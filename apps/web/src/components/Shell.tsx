@@ -1,18 +1,10 @@
-// Page chrome: the Ledger-style top bar (logo left, links centre, one CTA right), footer, scroll reveal.
+// Page chrome: the Ledger / Trezor top bar (logo left, links centre, one CTA right), the solder-mask footer, scroll reveal.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { Icons, Mark } from "./kit";
 
-export function Mark({ size = 26 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="8" y="3" width="16" height="26" rx="4" fill="none" stroke="var(--gold)" strokeWidth="1.8" />
-      <rect x="11" y="6.5" width="10" height="13" rx="1.5" fill="var(--gold)" opacity=".22" />
-      <path d="M12 9.5h8M12 12.5h8M12 15.5h5" stroke="var(--gold)" strokeWidth="1" opacity=".8" />
-      <rect x="11" y="22" width="10" height="3.4" rx="1.7" fill="var(--gold)" />
-    </svg>
-  );
-}
+export { Mark };
 
 const LINKS: [string, string][] = [
   ["/#how", "How it works"],
@@ -41,35 +33,59 @@ export function TopBar() {
             ),
           )}
         </nav>
-        <Link to="/start" className="btn gold sm cta">Plug in your Orak</Link>
+        <div className="top-right">
+          <span className="chip net"><span className="dot" style={{ background: "var(--up)" }} /> Testnet</span>
+          <Link to="/start" className="btn primary sm has-disc cta">Plug in your Orak <span className="btn-disc">{Icons.arrow}</span></Link>
+        </div>
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 9h14M2 13h14" stroke="currentColor" strokeWidth="1.6" /></svg>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            {open ? <path d="M4 4l10 10M14 4L4 14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /> : <path d="M2 5h14M2 9h14M2 13h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
+          </svg>
         </button>
       </div>
     </header>
   );
 }
 
+/** A copper track with vias, the footer's top edge. */
+function FootTrack() {
+  return (
+    <svg className="foot-track" viewBox="0 0 1440 22" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 11H300L318 4H760L778 11H1120L1138 18H1440" fill="none" stroke="#a4532a" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 export function Footer() {
   return (
     <footer className="foot">
+      <FootTrack />
       <div className="wrap">
-        <div style={{ maxWidth: 360, display: "grid", gap: 12 }}>
-          <span className="logo"><Mark /> Orak <small>Stellar</small></span>
-          <p>A post-quantum hardware signer for Stellar smart accounts. Testnet only. Built for Stellar Hacks: Full Orbit.</p>
-          <p className="faint mono">MIT · © 2026 Nivesh Gajengi</p>
+        <div className="foot-col foot-brand" style={{ gap: 14, maxWidth: 380 }}>
+          <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>
+          <p>A post-quantum hardware signer for Stellar smart accounts. Testnet only, unaudited. Built for Stellar Hacks: Full Orbit.</p>
         </div>
-        <div style={{ display: "grid", gap: 8 }}>
-          <span className="eyebrow">Product</span>
+        <div className="foot-col">
+          <h4>Product</h4>
           <Link to="/start">Plug in your Orak</Link>
           <Link to="/app">Account</Link>
-          <Link to="/device">The device</Link>
+          <Link to="/device">Device screens</Link>
         </div>
-        <div style={{ display: "grid", gap: 8 }}>
-          <span className="eyebrow">Proof</span>
+        <div className="foot-col">
+          <h4>Proof</h4>
           <Link to="/costs">Cost table</Link>
           <Link to="/docs#verify">Verify it yourself</Link>
+          <Link to="/app/approvals">Recorded approvals</Link>
+        </div>
+        <div className="foot-col">
+          <h4>Read</h4>
+          <Link to="/docs#run">Run it</Link>
           <Link to="/docs#security">Security notes</Link>
+          <Link to="/docs#blocked">What is BLOCKED</Link>
+        </div>
+        <div className="foot-base">
+          <span>MIT licensed, © 2026 Nivesh Gajengi</span>
+          <span>Every signature on this site came from the Orak firmware in Espressif QEMU, and says so.</span>
         </div>
       </div>
     </footer>
