@@ -26,6 +26,19 @@ timelock. All of that is enforced on chain, and every rule ran on testnet.
 | `demos` | The eight testnet demos and their recorded results (`demos/results`) and Orak screens (`demos/shots`) |
 | `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)) |
 
+## Screenshots
+
+| Landing | Clear signing (demo 2) |
+|---|---|
+| ![Landing: a hacked laptop can't move your money](docs/media/landing.jpg) | ![The Orak's swapped-address refusal next to the honest payment, decoded from the bytes](docs/media/clear-signing.jpg) |
+| **Approvals (recorded testnet runs)** | **Send** |
+| ![Approvals queue with real testnet hashes](docs/media/approvals.jpg) | ![Send form with the Orak's review screen](docs/media/send.jpg) |
+| **Device screens** | **Phone** |
+| ![Every Orak screen from the QEMU runs](docs/media/device-screens.jpg) | ![Landing at 390 px](docs/media/landing-phone.jpg) |
+
+The device screens are the firmware's real frame buffers from Espressif QEMU, not the board. Object art is 3D renders
+([docs/ART.md](docs/ART.md)). The app shots were taken without the bridge running, so they show its offline state.
+
 ## Testnet deployment
 
 | What | Address |
