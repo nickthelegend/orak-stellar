@@ -1,0 +1,94 @@
+/* Orak Stellar's device logic, in plain C so the host tests drive the same code the firmware runs: the USB serial
+ * protocol (one JSON object per line), the keys, the review and the hold-to-sign flow. The board glue
+ * (orak_stellar.ino) supplies the HAL: serial out, the screens, the RNG, flash and the "big job" runner.
+ *
+ * Protocol (laptop -> Orak), one line each:
+ *   {"t":"hello"}
+ *   {"t":"keys"}                                   both public keys
+ *   {"t":"sign","id":"r1","preimage":"<base64 HashIdPreimage XDR>",
+ *    "claim_to":"G...","claim_amount":"12.5","claim_label":"Alice"}   (claim_* optional: what the laptop says)
+ *   {"t":"new_keys"}                               make fresh words on the device (shown on its screen only)
+ *   {"t":"restore","words":"w1 ... w24"}           restore from backup words (asks for a hold first)
+ *   {"t":"touch","x":160,"y":440,"ms":1500}        QEMU builds only: a finger on the virtual panel
+ *   {"t":"screen"}                                 which screen is up
+ * Orak -> laptop: {"t":"hello",...} {"t":"keys",...} {"t":"signed",...} {"t":"rejected",...} {"t":"refused",...}
+ *   {"t":"restored",...} {"t":"error","error":"..."} {"t":"screen","screen":"review"}.
+ * The backup words never leave the device: no command returns them.
+ * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "../core/stellar.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define OA_FW_VERSION "0.1.0"
+#define OA_CONTEXT "orak-stellar/v1"
+#define OA_MLDSA_PK 1952
+#define OA_MLDSA_SK 4032
+#define OA_MLDSA_SIG 3309
+#define OA_MAX_PREIMAGE 4096
+#define OA_LINE_MAX 8192
+
+enum { OA_SCR_BOOT, OA_SCR_HOME, OA_SCR_REVIEW, OA_SCR_SIGNING, OA_SCR_SIGNED, OA_SCR_REJECTED, OA_SCR_REFUSED,
+       OA_SCR_RESTORE, OA_SCR_WORDS, OA_SCR_NOKEYS };
+
+typedef struct {
+  char to[72];
+  char amount[40];
+  char label[40];
+  bool present;
+} oa_claim;
+
+typedef struct {
+  /* a line to the laptop (no newline; the HAL adds it) */
+  void (*send)(const char *line);
+  /* fills buf with true random bytes */
+  void (*rng)(uint8_t *buf, size_t n);
+  /* the 32-byte entropy in flash: load returns false when the device is empty */
+  bool (*load_entropy)(uint8_t ent[32]);
+  void (*save_entropy)(const uint8_t ent[32]);
+  /* runs job(arg) as the one "big job" (its own task, its own stack); done() is called from the UI loop after */
+  bool (*big_job)(void (*job)(void *), void *arg);
+  uint32_t (*now_ms)(void);
+  /* screens (ui.c on the device; the host tests record them) */
+  void (*screen)(int which);
+  const char *signer; /* "qemu" (Espressif QEMU, not the device), "device" or "host-test" */
+  const char *board;
+} oa_hal;
+
+void oa_init(const oa_hal *hal);
+/* one complete line from the laptop */
+void oa_line(const char *line);
+/* the UI loop calls this often: finishes a big job, runs timeouts */
+void oa_poll(void);
+
+/* ---- what the screens read */
+int oa_screen(void);
+bool oa_has_keys(void);
+const char *oa_address(void);         /* the ed25519 key as a G... StrKey */
+const char *oa_pq_fingerprint(void);  /* "#a1b2c3d4": the first 4 bytes of sha256(ML-DSA public key) */
+const sx_review *oa_review(void);
+const oa_claim *oa_claim_now(void);
+bool oa_mismatch(void);               /* the laptop's claim disagrees with the bytes */
+const char *oa_mismatch_why(void);
+const char *oa_refusal(void);
+uint32_t oa_last_sign_ms(void);
+int oa_last_attempts(void);
+const char *oa_words(int i);          /* only while the words screen is up */
+const char *oa_signer(void);
+
+/* ---- what the screens do */
+void oa_approve(void);  /* the hold completed on the review (or restore) screen */
+void oa_reject(void);   /* Reject tapped */
+void oa_dismiss(void);  /* back to home */
+
+/* test hook: deterministic ML-DSA (rnd = 0) for the host vector tests only */
+void oa_set_deterministic(bool on);
+
+#ifdef __cplusplus
+}
+#endif

@@ -15,3 +15,5 @@ dist/
 *.log
 contracts/*/test_snapshots/
 firmware/build/
+firmware/orak_stellar/vendor/
+firmware/test/build/
