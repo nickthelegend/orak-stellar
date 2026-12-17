@@ -219,3 +219,61 @@ level!(ml_dsa_65, "ml-dsa-65", 1952, 3309, verify65, try_verify65, ml_dsa::MlDsa
        MlDsa65DecodeVerifyingKey, MlDsa65DecodeSignature, VerifyMlDsa65Sig);
 level!(ml_dsa_44, "ml-dsa-44", 1312, 2420, verify44, try_verify44, ml_dsa::MlDsa44,
        MlDsa44DecodeVerifyingKey, MlDsa44DecodeSignature, VerifyMlDsa44Sig);
+
+/// Signatures made by the ESP32 firmware itself (the spike sketch), read from a
+/// directory written by firmware-spike/gate_log.py: pk, msg, ctx, sig_ctx.
+fn check_device_dir(dir: &str, level: u32) {
+    let rd = |f: &str| {
+        std::fs::read(std::format!("{dir}/{f}"))
+            .unwrap_or_else(|e| panic!("Setup required: no {dir}/{f} ({e}); run firmware-spike/gate_log.py first"))
+    };
+    let (pkb, msg, ctx, sigb) = (rd("pk.bin"), rd("msg.bin"), rd("ctx.bin"), rd("sig_ctx.bin"));
+    let env = Env::default();
+    let c = MlDsaGateClient::new(&env, &env.register(MlDsaGate, ()));
+    let (m, x) = (Bytes::from_slice(&env, &msg), Bytes::from_slice(&env, &ctx));
+    let bad = flip(&sigb, sigb.len() / 2, 1);
+    match level {
+        65 => {
+            let p = BytesN::<1952>::from_array(&env, pkb.as_slice().try_into().expect("pk size"));
+            let s = BytesN::<3309>::from_array(&env, sigb.as_slice().try_into().expect("sig size"));
+            c.verify65(&p, &m, &s, &x);
+            let sb = BytesN::<3309>::from_array(&env, bad.as_slice().try_into().unwrap());
+            let r = c.try_verify65(&p, &m, &sb, &x);
+            assert_crypto_reject(r, || c.verify65(&p, &m, &sb, &x), "device signature, flipped bit");
+        }
+        44 => {
+            let p = BytesN::<1312>::from_array(&env, pkb.as_slice().try_into().expect("pk size"));
+            let s = BytesN::<2420>::from_array(&env, sigb.as_slice().try_into().expect("sig size"));
+            c.verify44(&p, &m, &s, &x);
+            let sb = BytesN::<2420>::from_array(&env, bad.as_slice().try_into().unwrap());
+            let r = c.try_verify44(&p, &m, &sb, &x);
+            assert_crypto_reject(r, || c.verify44(&p, &m, &sb, &x), "device signature, flipped bit");
+        }
+        _ => panic!("level must be 44 or 65"),
+    }
+    println!("ACCEPTED ML-DSA-{level} signature from {dir}");
+}
+
+/// The ESP32 firmware image, run in Espressif QEMU (firmware-spike/qemu.sh):
+/// its hedged signature with context "orak-stellar/v1" is accepted.
+#[test]
+fn qemu_firmware_signature_accepted_ml_dsa_65() {
+    check_device_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../vectors/qemu/ml-dsa-65"), 65);
+}
+
+#[test]
+fn qemu_firmware_signature_accepted_ml_dsa_44() {
+    check_device_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../vectors/qemu/ml-dsa-44"), 44);
+}
+
+/// The real board: firmware-spike/flash.sh writes spikes/vectors/device/ml-dsa-<level>.
+/// Ignored until the board has run: `run.sh --ignored device`.
+#[test]
+#[ignore = "needs the HW-951 board: run firmware-spike/flash.sh first"]
+fn device_signature_accepted() {
+    let level: u32 = std::env::var("ORAK_DEVICE_LEVEL").ok().and_then(|v| v.parse().ok()).unwrap_or(65);
+    let dir = std::env::var("ORAK_DEVICE_VECTORS").unwrap_or_else(|_| {
+        std::format!("{}/../vectors/device/ml-dsa-{level}", env!("CARGO_MANIFEST_DIR"))
+    });
+    check_device_dir(&dir, level);
+}
