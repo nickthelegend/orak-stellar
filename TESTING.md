@@ -6,6 +6,7 @@
 | Firmware logic on the host + SDK | `pnpm test:firmware` | 13 passed | the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ed25519, mldsa-native) built for macOS with ASan/UBSan, driven by the SDK over a pipe |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 31 of 31 match | Horizon testnet, no keys |
+| Web app end to end | Playwright on `pnpm bridge:qemu`: Send form → review on the QEMU Orak's live screen → hold → landed | 1.5 XLM, tx `9ea9f6e3…` SUCCESS (and `23b5202c…`) | testnet, Orak firmware in Espressif QEMU |
 | Web app QA | Playwright, 8 routes x 1440 / 390 | 0 overflow, 0 console errors, 0 controls under 44 px | the built app served by the real bridge |
 
 No test that touches a chain uses a mocked client or a stub RPC. The contract tests use the Soroban test host; every
