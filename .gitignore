@@ -1,0 +1,8 @@
+# build outputs (kept on the SSD, never committed)
+spikes/target/
+spikes/host/build/
+firmware-spike/build/
+firmware-spike/mldsa_spike/vendor/
+*.o
+*.su
+.DS_Store
