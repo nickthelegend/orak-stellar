@@ -1,0 +1,106 @@
+/* Orak Stellar UI kit. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+
+/* HoldButton: gold pill with the device's 1.2 s ring */
+.hold {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 24px 0 10px; border-radius: 999px;
+  border: 0; cursor: pointer; font-weight: 700; font-size: 17px; color: var(--gold-ink); user-select: none; touch-action: none;
+  background: linear-gradient(180deg, var(--gold-2), var(--gold) 60%, #c9a35e);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 14px 34px -14px rgba(226,193,124,.7);
+}
+.hold svg { flex: none; background: rgba(255,255,255,.25); border-radius: 50%; }
+.hold[disabled] { opacity: .4; cursor: not-allowed; }
+
+/* StepRail: numbered pipeline (bem) */
+.rail { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: 0; }
+.rail::before { content: ""; position: absolute; left: 11px; top: 14px; bottom: 14px; width: 1px; background: linear-gradient(var(--gold-deep), var(--line-2)); }
+.rail-step { display: grid; grid-template-columns: 24px 44px 1fr auto; gap: 16px; align-items: start; padding: 18px 0; border-bottom: 1px solid var(--line); position: relative; }
+.rail-step:last-child { border-bottom: 0; }
+.rail-node { width: 23px; height: 23px; border-radius: 50%; border: 1px solid var(--gold-deep); background: var(--bg); position: relative; margin-top: 2px; }
+.rail-node::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--gold); }
+.rail-dot { position: absolute; left: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 12px var(--gold); animation: railDot 5s linear infinite; }
+@keyframes railDot { 0% { top: -330px; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { top: 6px; opacity: 0; } }
+.rail-n { color: var(--gold); padding-top: 3px; }
+.rail-step h3 { font-size: 20px; margin-bottom: 4px; }
+.rail-step p { font-size: 15px; max-width: 46em; }
+.rail-step .chip { margin-top: 2px; }
+@media (max-width: 720px) {
+  .rail-step { grid-template-columns: 24px 1fr; gap: 8px 14px; }
+  .rail-n { display: none; }
+  .rail-step .chip { grid-column: 2; justify-self: start; }
+}
+
+/* DecodedBytes: mono key/value readout */
+.decoded { border: 1px solid var(--line-2); border-radius: 16px; background: var(--stage); overflow: hidden; }
+.decoded.bad { border-color: rgba(240,86,92,.55); }
+.decoded-head { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.decoded-row { display: grid; grid-template-columns: 112px 1fr; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.decoded-row .k { color: var(--ink-3); font-size: 12px; }
+.decoded-row .v { font-size: 13px; color: var(--ink); word-break: break-all; }
+.decoded-row .v.bad { color: var(--down); }
+.decoded-row .v.ok { color: var(--up); }
+.decoded-foot { padding: 12px 16px; font-size: 14px; color: var(--ink-2); }
+.decoded.bad .decoded-foot { background: rgba(240,86,92,.08); color: #f6a5a8; }
+
+/* VaultCard: balance card with notched round actions */
+.vault { position: relative; padding-bottom: 46px; }
+.vault-body {
+  position: relative; border-radius: 26px; padding: 26px 26px 64px; overflow: hidden; border: 1px solid #3a3122;
+  background: radial-gradient(120% 90% at 85% 0%, rgba(226,193,124,.22), transparent 55%), linear-gradient(160deg, #17140e, #0d0d0f 60%);
+}
+.lattice-soft::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image: linear-gradient(rgba(226,193,124,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(226,193,124,.06) 1px, transparent 1px);
+  background-size: 32px 32px; mask-image: linear-gradient(90deg, transparent, #000 70%); }
+.vault-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: relative; z-index: 1; }
+.vault-bal { font-size: clamp(40px, 5vw, 56px); font-weight: 600; letter-spacing: -0.02em; margin-top: 18px; position: relative; z-index: 1; line-height: 1.05; }
+.vault-bal small { font-size: .45em; color: var(--gold); margin-left: 8px; font-weight: 500; }
+.vault-sub { position: relative; z-index: 1; margin-top: 6px; font-size: 15px; }
+.vault-id { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid rgba(226,193,124,.16); }
+.vault-id .addr { flex: 1; min-width: 0; font-size: 12px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy { width: 44px; height: 36px; border-radius: 10px; border: 1px solid var(--line-2); background: none; cursor: pointer; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.vault-actions { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: clamp(18px, 6vw, 56px); }
+.vault-act { display: grid; justify-items: center; gap: 6px; background: none; border: 0; cursor: pointer; color: var(--ink); font-size: 14px; font-weight: 600; min-width: 64px; }
+.vault-act .ring { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-2), var(--gold) 60%, #b99250); border: 5px solid var(--bg); box-shadow: 0 10px 24px -10px rgba(226,193,124,.7); transition: transform .2s; }
+.vault-act:hover .ring { transform: translateY(-2px); }
+.vault-act:hover { color: var(--ink); }
+
+/* ApprovalCard */
+.approval { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); padding: 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; transition: border-color .2s; }
+.approval:hover { border-color: var(--line-2); }
+.approval header { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.approval-meta { min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.approval h3 { font-size: 21px; }
+.approval-body { color: var(--ink-2); font-size: 15px; display: grid; gap: 8px; }
+.approval footer { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; align-items: center; }
+.approval .tx-link { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--ink-2); }
+.approval .tx-link:hover { border-color: var(--gold-deep); color: var(--gold); }
+
+/* CompareTable */
+.compare { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; }
+.compare th, .compare td { padding: 18px 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.compare thead th { font-family: var(--mono); font-weight: 400; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.compare thead th.us { color: var(--gold); }
+.compare tbody th { font-weight: 600; font-size: 16px; width: 24%; }
+.compare td.us { background: linear-gradient(180deg, rgba(226,193,124,.07), rgba(226,193,124,.03)); }
+.compare thead th.us { background: rgba(226,193,124,.07); border-radius: 14px 14px 0 0; }
+.compare td > .cell { display: flex; gap: 10px; align-items: flex-start; }
+.compare .ci { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 13px; }
+.compare .ci.yes { background: rgba(65,212,139,.14); color: var(--up); }
+.compare .ci.no { background: rgba(240,86,92,.14); color: var(--down); }
+.compare .ci.part { background: rgba(242,184,75,.14); color: var(--warn); }
+.compare .note { font-size: 14px; color: var(--ink-2); }
+
+/* DeviceScreen: the firmware's frame buffer in a gold-trim case */
+.dev { margin: 0; display: grid; gap: 12px; justify-items: center; }
+.dev-case { padding: 12px; border-radius: 34px; background: linear-gradient(160deg, #1b1915, #08090b); border: 1.5px solid #8c7244; box-shadow: 0 0 0 5px #0b0b0d, 0 30px 70px -30px rgba(226,193,124,.35); width: min(100%, 300px); }
+.dev-case img { border-radius: 20px; width: 100%; height: auto; image-rendering: auto; background: #07080a; }
+.dev figcaption { display: grid; gap: 6px; justify-items: center; text-align: center; font-size: 12px; }
+
+/* ProofStat */
+.stat { display: grid; gap: 4px; padding-right: 18px; }
+.stat-v { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); line-height: 1; }
+.stat-v small { font-size: 16px; color: var(--gold); margin-left: 4px; }
+.stat-l { font-size: 14px; color: var(--ink-2); }
+.stat-s { font-size: 11px; }
+.dev figcaption .chip { white-space: normal; text-align: center; justify-content: center; line-height: 1.4; max-width: 100%; }
+.decoded-row a { display: inline-flex; align-items: center; min-height: 44px; margin: -14px 0; }

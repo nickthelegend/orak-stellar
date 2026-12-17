@@ -1,0 +1,1041 @@
+[
+ {
+  "id": "0-setup",
+  "title": "Setup: deploy and fund the vault and the treasury",
+  "ranAt": "2026-12-17T16:53:28.058Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+   {
+    "what": "upload the account contract",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "679c77cc629a8b34c16adc73dd9f64607b8217cb85116dd865b768335f0a77b7",
+     "status": "SUCCESS",
+     "ledger": 6300269,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/679c77cc629a8b34c16adc73dd9f64607b8217cb85116dd865b768335f0a77b7",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/679c77cc629a8b34c16adc73dd9f64607b8217cb85116dd865b768335f0a77b7",
+     "instructions": 18464049,
+     "feeCharged": "78812125",
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300269,
+      "createdAt": "2026-12-17T16:29:59Z",
+      "feeCharged": "78812125",
+      "operationCount": 1
+     }
+    }
+   },
+   {
+    "what": "deploy the personal vault (1 Orak + passkey)",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "6bca3f8a539c6aee9445f47c35558a585d3d65a36bb21946327eb0778db97b61",
+     "status": "SUCCESS",
+     "ledger": 6300270,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/6bca3f8a539c6aee9445f47c35558a585d3d65a36bb21946327eb0778db97b61",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/6bca3f8a539c6aee9445f47c35558a585d3d65a36bb21946327eb0778db97b61",
+     "instructions": 1277205,
+     "feeCharged": "1294222136",
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300270,
+      "createdAt": "2026-12-17T16:30:04Z",
+      "feeCharged": "1294222136",
+      "operationCount": 1
+     }
+    }
+   },
+   {
+    "what": "fund the vault with 2000 testnet XLM",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "08dd7213849d4e31bfb49a39dc5847f0b70198b5d1d19417a0d3f9dbb61fbea5",
+     "status": "SUCCESS",
+     "ledger": 6300273,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/08dd7213849d4e31bfb49a39dc5847f0b70198b5d1d19417a0d3f9dbb61fbea5",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/08dd7213849d4e31bfb49a39dc5847f0b70198b5d1d19417a0d3f9dbb61fbea5",
+     "instructions": 242286,
+     "feeCharged": "530523",
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300273,
+      "createdAt": "2026-12-17T16:30:19Z",
+      "feeCharged": "530523",
+      "operationCount": 1
+     }
+    }
+   },
+   {
+    "what": "set the agent allowance (5 XLM a payment, 12 a day, merchant only)",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a",
+     "status": "SUCCESS",
+     "ledger": 6300277,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a",
+     "instructions": 5009384,
+     "feeCharged": "2818719",
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300277,
+      "createdAt": "2026-12-17T16:30:39Z",
+      "feeCharged": "2818719",
+      "operationCount": 1
+     }
+    }
+   },
+   {
+    "what": "deploy the treasury (2-of-3 Oraks) (second treasury, Oraks restored from cards)",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "98b1e0521b280eb73d08daee5fc127ffa5af5b6d8e042919adc87a13f66ca3de",
+     "status": "SUCCESS",
+     "ledger": 6300548,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/98b1e0521b280eb73d08daee5fc127ffa5af5b6d8e042919adc87a13f66ca3de",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/98b1e0521b280eb73d08daee5fc127ffa5af5b6d8e042919adc87a13f66ca3de",
+     "instructions": 1588063,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300548,
+      "createdAt": "2026-12-17T16:53:14Z",
+      "feeCharged": "60791093",
+      "operationCount": 1
+     },
+     "feeCharged": "60791093"
+    }
+   },
+   {
+    "what": "fund the treasury with 1000 testnet XLM (second treasury, Oraks restored from cards)",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "c17966a173d8a92937f6b1ca23dd0f67497bf7570c5e7e677f3b1bbcec9e111a",
+     "status": "SUCCESS",
+     "ledger": 6300550,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/c17966a173d8a92937f6b1ca23dd0f67497bf7570c5e7e677f3b1bbcec9e111a",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/c17966a173d8a92937f6b1ca23dd0f67497bf7570c5e7e677f3b1bbcec9e111a",
+     "instructions": 242286,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300550,
+      "createdAt": "2026-12-17T16:53:24Z",
+      "feeCharged": "534257",
+      "operationCount": 1
+     },
+     "feeCharged": "534257"
+    }
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "1-hacked-laptop",
+  "title": "Hacked laptop: the classical key alone moves nothing",
+  "ranAt": "2026-12-17T17:07:37.595Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+   {
+    "what": "attacker signs 500 XLM to itself with the Orak's real ed25519 key, no ML-DSA signature",
+    "signer": "attacker script (software ed25519)",
+    "expected": "refused",
+    "tx": {
+     "hash": "31d7e0557579a681b702b8f65b31b0c5812181c1ced5abaa0f5b6553fdd7da3d",
+     "status": "FAILED",
+     "ledger": 6300714,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/31d7e0557579a681b702b8f65b31b0c5812181c1ced5abaa0f5b6553fdd7da3d",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/31d7e0557579a681b702b8f65b31b0c5812181c1ced5abaa0f5b6553fdd7da3d",
+     "instructions": 13172942,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300714,
+      "createdAt": "2026-12-17T17:07:04Z",
+      "feeCharged": "23447",
+      "operationCount": 1
+     },
+     "feeCharged": "23447"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #1) PqSignatureMissing | HostError: Error(Auth, InvalidAction)"
+    },
+    "note": "the ed25519 secret is derived from the demo's backup card, standing in for a key a quantum computer recovered from the public key"
+   },
+   {
+    "what": "attacker adds a made-up ML-DSA-65 signature",
+    "signer": "attacker script (software)",
+    "expected": "refused",
+    "tx": {
+     "hash": "9a945adca3e9703c7d384afa70bc26fd5cf69eb523b11b8753644da3506b2461",
+     "status": "FAILED",
+     "ledger": 6300716,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/9a945adca3e9703c7d384afa70bc26fd5cf69eb523b11b8753644da3506b2461",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/9a945adca3e9703c7d384afa70bc26fd5cf69eb523b11b8753644da3506b2461",
+     "instructions": 13172942,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300716,
+      "createdAt": "2026-12-17T17:07:14Z",
+      "feeCharged": "30674",
+      "operationCount": 1
+     },
+     "feeCharged": "30674"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "HostError: Error(Auth, InvalidAction) (no account error code: a signature check in the host failed)"
+    }
+   },
+   {
+    "what": "the owner sends 25 XLM to Alice, approved on the Orak",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5",
+     "status": "SUCCESS",
+     "ledger": 6300720,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5",
+     "instructions": 4603948,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300720,
+      "createdAt": "2026-12-17T17:07:34Z",
+      "feeCharged": "18294",
+      "operationCount": 1
+     },
+     "feeCharged": "18294"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4603948
+    },
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 25 XLM",
+       "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+       "amount": "25",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 49,
+      "attempts": 1
+     }
+    ],
+    "screenshots": [
+     "demos/shots/1-honest-review.png",
+     "demos/shots/1-honest-signed.png"
+    ]
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "2-address-swap",
+  "title": "Address swap caught on the Orak's screen",
+  "ranAt": "2026-12-17T17:07:52.011Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+   {
+    "what": "laptop shows 20 XLM to Alice; malware swapped the destination to the attacker. The Orak shows the attacker's address and WON'T SIGN; Reject",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "refused",
+    "screenshots": [
+     "demos/shots/2-swapped-review.png",
+     "demos/shots/2-swapped-rejected.png"
+    ],
+    "device": {
+     "title": "Send 20 XLM",
+     "to": "GCHFO3B3Q3QIQC6BL2D7UVYFEIERCECAQWXKNRXH7CKJGIX7EBPLBZD2",
+     "amount": "20",
+     "mismatch": true
+    },
+    "note": "no transaction: the Orak answered \"Rejected on the Orak: owner rejected: the laptop showed something else\""
+   },
+   {
+    "what": "the same payment with the real destination: the screen matches, hold to sign",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "5f64ec29d903390aef96dd1840b96311d9ee7547656c9d7f47a09b7bdfa22f67",
+     "status": "SUCCESS",
+     "ledger": 6300723,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/5f64ec29d903390aef96dd1840b96311d9ee7547656c9d7f47a09b7bdfa22f67",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/5f64ec29d903390aef96dd1840b96311d9ee7547656c9d7f47a09b7bdfa22f67",
+     "instructions": 4603948,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300723,
+      "createdAt": "2026-12-17T17:07:49Z",
+      "feeCharged": "18294",
+      "operationCount": 1
+     },
+     "feeCharged": "18294"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4603948
+    },
+    "screenshots": [
+     "demos/shots/2-honest-review.png",
+     "demos/shots/2-honest-signed.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 20 XLM",
+       "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+       "amount": "20",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 48,
+      "attempts": 4
+     }
+    ]
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "3-daily-limit",
+  "title": "Daily limit: passkey for small, Orak for large",
+  "ranAt": "2026-12-17T17:08:23.240Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+   {
+    "what": "passkey alone: 20 XLM to the merchant (daily limit 50, 20 used today)",
+    "signer": "software P-256 passkey in WebAuthn format (the web app uses the browser's passkey)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "b1747e0e964c168c91842f86e9b141252d0639f2baa65973a26db285f5ca932d",
+     "status": "SUCCESS",
+     "ledger": 6300725,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/b1747e0e964c168c91842f86e9b141252d0639f2baa65973a26db285f5ca932d",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/b1747e0e964c168c91842f86e9b141252d0639f2baa65973a26db285f5ca932d",
+     "instructions": 4393249,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300725,
+      "createdAt": "2026-12-17T17:07:59Z",
+      "feeCharged": "13925",
+      "operationCount": 1
+     },
+     "feeCharged": "13925"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4393249
+    }
+   },
+   {
+    "what": "passkey alone: 40 XLM, over what is left of today's limit",
+    "signer": "software P-256 passkey in WebAuthn format (the web app uses the browser's passkey)",
+    "expected": "refused",
+    "tx": {
+     "hash": "878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c",
+     "status": "FAILED",
+     "ledger": 6300727,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c",
+     "instructions": 13172942,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300727,
+      "createdAt": "2026-12-17T17:08:09Z",
+      "feeCharged": "23883",
+      "operationCount": 1
+     },
+     "feeCharged": "23883"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #5) OverDailyLimit | HostError: Error(Auth, InvalidAction)"
+    }
+   },
+   {
+    "what": "the same 40 XLM, approved on the Orak (no limit for the hybrid key)",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "1124c533b37a30dc131cc082c059d27c9cc649b580471221756a5a3dfe357bcd",
+     "status": "SUCCESS",
+     "ledger": 6300729,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/1124c533b37a30dc131cc082c059d27c9cc649b580471221756a5a3dfe357bcd",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/1124c533b37a30dc131cc082c059d27c9cc649b580471221756a5a3dfe357bcd",
+     "instructions": 4603948,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300729,
+      "createdAt": "2026-12-17T17:08:19Z",
+      "feeCharged": "18294",
+      "operationCount": 1
+     },
+     "feeCharged": "18294"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4603948
+    },
+    "screenshots": [
+     "demos/shots/3-over-limit-review.png",
+     "demos/shots/3-over-limit-signed.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 40 XLM",
+       "to": "GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE",
+       "amount": "40",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 71,
+      "attempts": 6
+     }
+    ]
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "4-agent-allowance",
+  "title": "Agent allowance: allowlist and caps on chain",
+  "ranAt": "2026-12-17T16:47:26.609Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+   {
+    "what": "agent pays the merchant 4 XLM (caps: 5 a payment, 12 a day; 4 used today)",
+    "signer": "agent's allowance key (software ed25519, by design)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "2add331d1a7db05a9b964af87e6a1d9f5017483bc7c86c7cc79769e54b97c57f",
+     "status": "SUCCESS",
+     "ledger": 6300467,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/2add331d1a7db05a9b964af87e6a1d9f5017483bc7c86c7cc79769e54b97c57f",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/2add331d1a7db05a9b964af87e6a1d9f5017483bc7c86c7cc79769e54b97c57f",
+     "instructions": 1979731,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300467,
+      "createdAt": "2026-12-17T16:46:29Z",
+      "feeCharged": "12608",
+      "operationCount": 1
+     },
+     "feeCharged": "12608"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 1979731
+    }
+   },
+   {
+    "what": "agent tries 6 XLM to the merchant, over its per-payment cap",
+    "signer": "agent's allowance key (software ed25519, by design)",
+    "expected": "refused",
+    "tx": {
+     "hash": "9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6",
+     "status": "FAILED",
+     "ledger": 6300469,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6",
+     "instructions": 13172942,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300469,
+      "createdAt": "2026-12-17T16:46:39Z",
+      "feeCharged": "23290",
+      "operationCount": 1
+     },
+     "feeCharged": "23290"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #7) OverAgentCap | HostError: Error(Auth, InvalidAction)"
+    }
+   },
+   {
+    "what": "agent tries 1 XLM to Alice, who is not on its allowlist",
+    "signer": "agent's allowance key (software ed25519, by design)",
+    "expected": "refused",
+    "tx": {
+     "hash": "d7fb6ef610a4065dfd71b8b87194d3e064fcb90e836324afb84b5afea7d9abae",
+     "status": "FAILED",
+     "ledger": 6300471,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/d7fb6ef610a4065dfd71b8b87194d3e064fcb90e836324afb84b5afea7d9abae",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/d7fb6ef610a4065dfd71b8b87194d3e064fcb90e836324afb84b5afea7d9abae",
+     "instructions": 13172942,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300471,
+      "createdAt": "2026-12-17T16:46:49Z",
+      "feeCharged": "23290",
+      "operationCount": 1
+     },
+     "feeCharged": "23290"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #6) NotAllowlisted | HostError: Error(Auth, InvalidAction)"
+    }
+   },
+   {
+    "what": "agent pays the merchant 4 XLM (4 left of today's cap)",
+    "signer": "agent's allowance key (software ed25519, by design)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "d59f7380df289eed9f5e54cd523aff4f06ccda45daf2801b08157bf850a4a1dc",
+     "status": "SUCCESS",
+     "ledger": 6300473,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/d59f7380df289eed9f5e54cd523aff4f06ccda45daf2801b08157bf850a4a1dc",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/d59f7380df289eed9f5e54cd523aff4f06ccda45daf2801b08157bf850a4a1dc",
+     "instructions": 1979731,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300473,
+      "createdAt": "2026-12-17T16:46:59Z",
+      "feeCharged": "12608",
+      "operationCount": 1
+     },
+     "feeCharged": "12608"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 1979731
+    }
+   },
+   {
+    "what": "agent tries 1 more XLM: today's cap is used up",
+    "signer": "agent's allowance key (software ed25519, by design)",
+    "expected": "refused",
+    "tx": {
+     "hash": "2edd3ca03744f294711c073e5ab3e3fa56d7b8be457d6d0cede19cb1eb207f33",
+     "status": "FAILED",
+     "ledger": 6300475,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/2edd3ca03744f294711c073e5ab3e3fa56d7b8be457d6d0cede19cb1eb207f33",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/2edd3ca03744f294711c073e5ab3e3fa56d7b8be457d6d0cede19cb1eb207f33",
+     "instructions": 13172942,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300475,
+      "createdAt": "2026-12-17T16:47:09Z",
+      "feeCharged": "23290",
+      "operationCount": 1
+     },
+     "feeCharged": "23290"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #7) OverAgentCap | HostError: Error(Auth, InvalidAction)"
+    }
+   },
+   {
+    "what": "the agent asks its human: 6 XLM to the merchant, approved on the Orak",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "2cc7df93e584c2cd7d5845d377e2741a28a057f11c9bc1c05c6503f221551551",
+     "status": "SUCCESS",
+     "ledger": 6300478,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/2cc7df93e584c2cd7d5845d377e2741a28a057f11c9bc1c05c6503f221551551",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/2cc7df93e584c2cd7d5845d377e2741a28a057f11c9bc1c05c6503f221551551",
+     "instructions": 4603948,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300478,
+      "createdAt": "2026-12-17T16:47:24Z",
+      "feeCharged": "18294",
+      "operationCount": 1
+     },
+     "feeCharged": "18294"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4603948
+    },
+    "screenshots": [
+     "demos/shots/4-agent-escalation-review.png",
+     "demos/shots/4-agent-escalation-signed.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 6 XLM",
+       "to": "GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE",
+       "amount": "6",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 73,
+      "attempts": 2
+     }
+    ]
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "5-restore-rotate",
+  "title": "Lost Orak: restore from words, replace under a timelock",
+  "ranAt": "2026-12-17T17:04:16.674Z",
+  "network": "testnet",
+  "account": "CB7Y5JCOQP2NQWF4ICLEEL42NWT4XEGIKX4CNI7GQWO7C4VNCB6D564Q",
+  "steps": [
+   {
+    "what": "a fresh Orak restored from the 24 words signs 10 XLM to Alice (same keys, no change on chain)",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "f99fd1e4cc281d44610b906bae605908d92800b631f4e1df902db9d01624fb57",
+     "status": "SUCCESS",
+     "ledger": 6300636,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/f99fd1e4cc281d44610b906bae605908d92800b631f4e1df902db9d01624fb57",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/f99fd1e4cc281d44610b906bae605908d92800b631f4e1df902db9d01624fb57",
+     "instructions": 4603948,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300636,
+      "createdAt": "2026-12-17T17:00:34Z",
+      "feeCharged": "18294",
+      "operationCount": 1
+     },
+     "feeCharged": "18294"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4603948
+    },
+    "screenshots": [
+     "demos/shots/5-restored-home.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 10 XLM",
+       "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+       "amount": "10",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 78,
+      "attempts": 5
+     }
+    ]
+   },
+   {
+    "what": "deploy a rotation test account (Orak R + passkey, 120 s timelock)",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "74246ca8ffbd3fac5e20b7372e7a8ae3b37847983b2e22f7d43d8b3c461d8608",
+     "status": "SUCCESS",
+     "ledger": 6300637,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/74246ca8ffbd3fac5e20b7372e7a8ae3b37847983b2e22f7d43d8b3c461d8608",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/74246ca8ffbd3fac5e20b7372e7a8ae3b37847983b2e22f7d43d8b3c461d8608",
+     "instructions": 1276426,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300637,
+      "createdAt": "2026-12-17T17:00:39Z",
+      "feeCharged": "23184636",
+      "operationCount": 1
+     },
+     "feeCharged": "23184636"
+    }
+   },
+   {
+    "what": "fund it with 50 XLM",
+    "signer": "fee payer (G account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "ae8a26035bb99fc650cc3bc1ac89fda21c4b70fa7337c777d262e4cf2e09350a",
+     "status": "SUCCESS",
+     "ledger": 6300638,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/ae8a26035bb99fc650cc3bc1ac89fda21c4b70fa7337c777d262e4cf2e09350a",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/ae8a26035bb99fc650cc3bc1ac89fda21c4b70fa7337c777d262e4cf2e09350a",
+     "instructions": 242286,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300638,
+      "createdAt": "2026-12-17T17:00:44Z",
+      "feeCharged": "535003",
+      "operationCount": 1
+     },
+     "feeCharged": "535003"
+    }
+   },
+   {
+    "what": "a stolen passkey proposes swapping in the thief's Orak (allowed: it only starts the timelock)",
+    "signer": "software P-256 passkey",
+    "expected": "accepted",
+    "tx": {
+     "hash": "bd754826849ea399c7f5f3a8c6b5d499069b71a8daff5654795a335ed8992c3a",
+     "status": "SUCCESS",
+     "ledger": 6300641,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/bd754826849ea399c7f5f3a8c6b5d499069b71a8daff5654795a335ed8992c3a",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/bd754826849ea399c7f5f3a8c6b5d499069b71a8daff5654795a335ed8992c3a",
+     "instructions": 5030478,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300641,
+      "createdAt": "2026-12-17T17:00:59Z",
+      "feeCharged": "21385234",
+      "operationCount": 1
+     },
+     "feeCharged": "21385234"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 5030478
+    }
+   },
+   {
+    "what": "the owner's Orak cancels the rotation",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "e3f4c78d57d4f8895e9f42473f5b06f0a7f894179227a636916002e1b393f2ec",
+     "status": "SUCCESS",
+     "ledger": 6300645,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/e3f4c78d57d4f8895e9f42473f5b06f0a7f894179227a636916002e1b393f2ec",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/e3f4c78d57d4f8895e9f42473f5b06f0a7f894179227a636916002e1b393f2ec",
+     "instructions": 5086214,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300645,
+      "createdAt": "2026-12-17T17:01:19Z",
+      "feeCharged": "16267",
+      "operationCount": 1
+     },
+     "feeCharged": "16267"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 5086214
+    },
+    "screenshots": [
+     "demos/shots/5-cancel-review.png",
+     "demos/shots/5-cancel-signed.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Cancel the key rotation",
+       "to": "",
+       "amount": "",
+       "asset": "",
+       "mismatch": false
+      },
+      "qemuSignMs": 82,
+      "attempts": 2
+     }
+    ]
+   },
+   {
+    "what": "the owner's passkey proposes the new Orak (ML-DSA #cec9b5a7)",
+    "signer": "software P-256 passkey",
+    "expected": "accepted",
+    "tx": {
+     "hash": "f71aa321ea72788f8b1fe25e3333267999a98618c5e7f1221ad05506ad90f870",
+     "status": "SUCCESS",
+     "ledger": 6300648,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/f71aa321ea72788f8b1fe25e3333267999a98618c5e7f1221ad05506ad90f870",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/f71aa321ea72788f8b1fe25e3333267999a98618c5e7f1221ad05506ad90f870",
+     "instructions": 5058476,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300648,
+      "createdAt": "2026-12-17T17:01:34Z",
+      "feeCharged": "20104282",
+      "operationCount": 1
+     },
+     "feeCharged": "20104282"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 5058476
+    }
+   },
+   {
+    "what": "finish_rotation right away",
+    "signer": "anyone (fee payer)",
+    "expected": "refused",
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #14) TimelockActive | finish_rotation: HostError: Error(Contract, #14)"
+    },
+    "note": "simulation refused it (TimelockActive); not submitted"
+   },
+   {
+    "what": "finish_rotation after the timelock",
+    "signer": "anyone (fee payer)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "627ebbc0c33cc6ec8e889691549b14e294c29ba95b6ee5d83d4cb732605f6bec",
+     "status": "SUCCESS",
+     "ledger": 6300674,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/627ebbc0c33cc6ec8e889691549b14e294c29ba95b6ee5d83d4cb732605f6bec",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/627ebbc0c33cc6ec8e889691549b14e294c29ba95b6ee5d83d4cb732605f6bec",
+     "instructions": 916875,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300674,
+      "createdAt": "2026-12-17T17:03:44Z",
+      "feeCharged": "4380",
+      "operationCount": 1
+     },
+     "feeCharged": "4380"
+    }
+   },
+   {
+    "what": "the new Orak signs 5 XLM to Alice",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "b74d213e685c2e8e8b9bc46f94ee3528f35d24381f8410009c43fc7922b6c592",
+     "status": "SUCCESS",
+     "ledger": 6300676,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/b74d213e685c2e8e8b9bc46f94ee3528f35d24381f8410009c43fc7922b6c592",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/b74d213e685c2e8e8b9bc46f94ee3528f35d24381f8410009c43fc7922b6c592",
+     "instructions": 4575150,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300676,
+      "createdAt": "2026-12-17T17:03:54Z",
+      "feeCharged": "18285",
+      "operationCount": 1
+     },
+     "feeCharged": "18285"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4575150
+    },
+    "screenshots": [
+     "demos/shots/5-new-orak-review.png",
+     "demos/shots/5-new-orak-signed.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 5 XLM",
+       "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+       "amount": "5",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 82,
+      "attempts": 2
+     }
+    ]
+   },
+   {
+    "what": "the replaced Orak's signature is refused",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "refused",
+    "tx": {
+     "hash": "58ff5e812d9dcfb19f94dde5fba33a6d70e1508f2c44d2a301087e3a25dab81b",
+     "status": "FAILED",
+     "ledger": 6300680,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/58ff5e812d9dcfb19f94dde5fba33a6d70e1508f2c44d2a301087e3a25dab81b",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/58ff5e812d9dcfb19f94dde5fba33a6d70e1508f2c44d2a301087e3a25dab81b",
+     "instructions": 13157518,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300680,
+      "createdAt": "2026-12-17T17:04:14Z",
+      "feeCharged": "30670",
+      "operationCount": 1
+     },
+     "feeCharged": "30670"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "HostError: Error(Auth, InvalidAction) (no account error code: a signature check in the host failed)"
+    }
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "6-two-of-three",
+  "title": "Treasury: 2-of-3 Oraks",
+  "ranAt": "2026-12-17T17:09:09.598Z",
+  "network": "testnet",
+  "account": "CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN",
+  "steps": [
+   {
+    "what": "one Orak (T1) approves 100 XLM to Alice",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "refused",
+    "tx": {
+     "hash": "70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2",
+     "status": "FAILED",
+     "ledger": 6300733,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2",
+     "instructions": 13292801,
+     "error": "txFailed",
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6300733,
+      "createdAt": "2026-12-17T17:08:39Z",
+      "feeCharged": "30710",
+      "operationCount": 1
+     },
+     "feeCharged": "30710"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "Error(Contract, #2) BelowThreshold | HostError: Error(Auth, InvalidAction)"
+    },
+    "screenshots": [
+     "demos/shots/6-one-of-three-review.png",
+     "demos/shots/6-one-of-three-signed.png"
+    ]
+   },
+   {
+    "what": "T1 and T3 approve the same payment (two virtual Oraks, two QEMU processes)",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b",
+     "status": "SUCCESS",
+     "ledger": 6300738,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b",
+     "instructions": 8297694,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300738,
+      "createdAt": "2026-12-17T17:09:04Z",
+      "feeCharged": "26927",
+      "operationCount": 1
+     },
+     "feeCharged": "26927"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 8297694
+    },
+    "screenshots": [],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 100 XLM",
+       "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+       "amount": "100",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 64,
+      "attempts": 12
+     },
+     {
+      "slot": 2,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 100 XLM",
+       "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+       "amount": "100",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 77,
+      "attempts": 2
+     }
+    ]
+   }
+  ],
+  "passed": true
+ },
+ {
+  "id": "7-sep7-merchant",
+  "title": "SEP-7 merchant request paid with the Orak",
+  "ranAt": "2026-12-17T17:09:24.191Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+   {
+    "what": "pay the merchant's SEP-7 request: 7.5 XLM, \"Order 1042: two coffees\"",
+    "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
+     "status": "SUCCESS",
+     "ledger": 6300741,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
+     "instructions": 4603948,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6300741,
+      "createdAt": "2026-12-17T17:09:19Z",
+      "feeCharged": "18294",
+      "operationCount": 1
+     },
+     "feeCharged": "18294"
+    },
+    "simulation": {
+     "ok": true,
+     "instructions": 4603948
+    },
+    "screenshots": [
+     "demos/shots/7-sep7-review.png",
+     "demos/shots/7-sep7-signed.png"
+    ],
+    "device": [
+     {
+      "slot": 0,
+      "signer": "qemu",
+      "review": {
+       "title": "Send 7.5 XLM",
+       "to": "GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE",
+       "amount": "7.5",
+       "asset": "XLM",
+       "mismatch": false
+      },
+      "qemuSignMs": 38,
+      "attempts": 2
+     }
+    ],
+    "note": "SEP-7 URI: web+stellar:pay?destination=GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE&amount=7.5&msg=Order%201042%3A%20two%20coffees&network_passphrase=Test%20SDF%20Network%20%3B%20September%202015 | merchant balance 10145.5 -> 10153 XLM | the URI is unsigned (no origin_domain), so the web app labels it \"unverified merchant\""
+   }
+  ],
+  "passed": true
+ }
+]
