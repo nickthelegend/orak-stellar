@@ -8,7 +8,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const res = path.join(repo, "demos/results");
 const out = path.join(repo, "apps/web/src/data/runs.json");
 const runs = fs.existsSync(res)
-  ? fs.readdirSync(res).filter((f) => /^\d-.*\.json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(res, f), "utf8")))
+  ? fs.readdirSync(res).filter((f) => /^[0-7]-.*\.json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(res, f), "utf8")))
   : [];
 for (const r of runs) for (const s of r.steps ?? []) delete s.tx?.returnValue;
 fs.mkdirSync(path.dirname(out), { recursive: true });

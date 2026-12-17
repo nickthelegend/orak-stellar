@@ -24,7 +24,7 @@ export interface Step {
 }
 export interface Run { id: string; title: string; ranAt: string; network: string; account?: string; steps: Step[]; passed: boolean }
 
-export const RUNS = runsJson as unknown as Run[];
+export const RUNS = (runsJson as unknown as Run[]).filter((r) => Array.isArray(r.steps));
 export const DEMOS = RUNS.filter((r) => /^[1-7]-/.test(r.id));
 export const SETUP = RUNS.find((r) => r.id === "0-setup");
 export const ALL_STEPS = RUNS.flatMap((r) => r.steps.map((s) => ({ ...s, run: r })));
