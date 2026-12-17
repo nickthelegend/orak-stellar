@@ -7,3 +7,11 @@ firmware-spike/mldsa_spike/vendor/
 *.su
 .DS_Store
 spikes/verify/test_snapshots/
+target/
+node_modules/
+dist/
+.demo/
+.env
+*.log
+contracts/*/test_snapshots/
+firmware/build/
