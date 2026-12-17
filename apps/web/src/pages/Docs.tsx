@@ -18,7 +18,7 @@ export default function Docs() {
     <Page>
       <div className="wrap docs">
         <nav className="docs-toc" aria-label="On this page">
-          <span className="eyebrow">Docs</span>
+          <span className="toc-h">On this page</span>
           {TOC.map(([id, t]) => <a key={id} href={`#${id}`}>{t}</a>)}
         </nav>
         <article className="docs-body">
