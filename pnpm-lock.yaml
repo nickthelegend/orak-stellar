@@ -10,10 +10,13 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/server-mono':
-        specifier: ^5.2.1
-        version: 5.2.1
-      '@fontsource/ysabeau-office':
+      '@fontsource-variable/fustat':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/tektur':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/nova-mono':
         specifier: ^5.3.1
         version: 5.3.1
       react:
@@ -376,11 +379,14 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource/server-mono@5.2.1':
-    resolution: {integrity: sha512-8Uc3VJJPGeInNC2OdgHiHRI7amPws3jQtmcaKhA+m9Uu3En+72vasv/1n5TJj2Nc/RQEMqb0FTkV10SxnCH3Dw==}
+  '@fontsource-variable/fustat@5.3.1':
+    resolution: {integrity: sha512-evzDaVvGWeHxXZdZXWmvzdeuuLvEEgxFm3Rf3cngkg/fEBIRaOBUl8+74OGHSu2eFyGUSQ5FX2W9YrZvBuR+5A==}
 
-  '@fontsource/ysabeau-office@5.3.1':
-    resolution: {integrity: sha512-pmseoesje3eE/ycasAnrvEZ06Z1wXPJlrYG9S4MTcFOlOTP44SjhKM7UWqnpg1E5CU3rm62vb3ynVFsyY82rrA==}
+  '@fontsource-variable/tektur@5.3.1':
+    resolution: {integrity: sha512-3zO6QUJZTA7l1ggZRAfnwEAm+nZPyCr6atdUxO8HWvrHcQ8aMfJePW/Z0itdgWq8jyPWfcmeYkenMzpULjGQ+w==}
+
+  '@fontsource/nova-mono@5.3.1':
+    resolution: {integrity: sha512-StWwgVmgznj2aTEmcDppZUdRL96A266VWkZNBWsX3zIEdB+pIt9bc3oOoRxhfmLY7RDtr9JMlSu2Rw2K66iQcw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1609,9 +1615,11 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.0
 
-  '@fontsource/server-mono@5.2.1': {}
+  '@fontsource-variable/fustat@5.3.1': {}
 
-  '@fontsource/ysabeau-office@5.3.1': {}
+  '@fontsource-variable/tektur@5.3.1': {}
+
+  '@fontsource/nova-mono@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
