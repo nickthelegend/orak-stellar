@@ -6,7 +6,7 @@ import { TXS, fmtXlm, shortHash, type Step } from "../data";
 import "./landing.css";
 
 function proofOf(s: Step) {
-  if (/passkey/i.test(s.signer)) return "Passkey (P-256 WebAuthn)";
+  if (/passkey/i.test(s.signer)) return /propos/i.test(s.what) ? "Passkey proposes a key swap (new storage entry, rent)" : "Passkey (P-256 WebAuthn)";
   if (/agent/i.test(s.signer)) return "Agent key (ed25519 allowance)";
   if (/QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks (2 × ed25519 + ML-DSA-65)" : "Orak (ed25519 + ML-DSA-65)";
   if (/attacker/i.test(s.signer)) return "Attacker (refused)";
@@ -18,7 +18,7 @@ export default function Costs() {
   const rows = TXS.map((s) => ({ s, proof: proofOf(s), ins: s.tx!.instructions ?? 0, fee: Number(s.tx!.horizonChecked?.feeCharged ?? s.tx!.feeCharged ?? 0) / 1e7 }));
   const groups = new Map<string, typeof rows>();
   for (const r of rows) if (r.s.tx!.status === "SUCCESS" && r.proof !== "Plain G-account transaction") groups.set(r.proof, [...(groups.get(r.proof) ?? []), r]);
-  const order = ["Passkey (P-256 WebAuthn)", "Agent key (ed25519 allowance)", "Orak (ed25519 + ML-DSA-65)", "Two Oraks (2 × ed25519 + ML-DSA-65)"];
+  const order = ["Passkey (P-256 WebAuthn)", "Passkey proposes a key swap (new storage entry, rent)", "Agent key (ed25519 allowance)", "Orak (ed25519 + ML-DSA-65)", "Two Oraks (2 × ed25519 + ML-DSA-65)"];
   const summary = order.filter((k) => groups.has(k)).map((k) => ({ k, rs: groups.get(k)! }));
   const qemuMs = TXS.flatMap((s) => (Array.isArray(s.device) ? s.device : []).map((d: any) => d.qemuSignMs as number)).filter(Boolean);
   return (

@@ -9,7 +9,7 @@ const files = fs.readdirSync(RESULTS).filter((f) => /^\d-.*\.json$/.test(f) && !
 const rows: { proof: string; what: string; demo: string; status: string; instructions?: number; feeXlm?: number; hash: string; signer: string }[] = [];
 
 function proofOf(st: Step): string {
-  if (/passkey/i.test(st.signer)) return "Passkey (P-256 WebAuthn)";
+  if (/passkey/i.test(st.signer)) return /propos/i.test(st.what) ? "Passkey proposes a key swap (new storage entry, rent)" : "Passkey (P-256 WebAuthn)";
   if (/agent/i.test(st.signer)) return "Agent (ed25519 allowance key)";
   if (/QEMU/.test(st.signer)) return /T1 and T3|two virtual/.test(st.what) ? "Orak 2-of-3 (2 x ed25519 + ML-DSA-65)" : "Orak (ed25519 + ML-DSA-65)";
   if (/attacker/i.test(st.signer)) return "Attacker (ed25519 only / forged)";
