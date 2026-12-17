@@ -89,7 +89,11 @@ export async function horizonCheck(h: string, timeoutMs = 60000): Promise<NonNul
 async function sendAndWait(s: rpc.Server, tx: Transaction, instructions?: number): Promise<TxRecord> {
   const sent = await s.sendTransaction(tx);
   if (sent.status === "ERROR" || sent.status === "DUPLICATE" || sent.status === "TRY_AGAIN_LATER")
-    throw new Error(`sendTransaction ${sent.status}: ${sent.errorResult?.toXDR("base64") ?? ""}`);
+    throw new Error(
+      `sendTransaction ${sent.status}: ${(sent.errorResult as any)?.result?.type ?? ""} ${
+        (sent as any).diagnosticEvents?.map((e: any) => JSON.stringify(e.toXdrObject?.() ?? e, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? Buffer.from(v).toString("hex") : v))).join(" ; ") ?? ""
+      }`,
+    );
   const got = await waitFor(s, sent.hash);
   const rec: TxRecord = {
     hash: sent.hash,
@@ -196,13 +200,22 @@ export async function invokeAuthorized(s: rpc.Server, o: InvokeOptions): Promise
     .build();
   const sim2 = await s.simulateTransaction(tx2);
   if (rpc.Api.isSimulationError(sim2)) {
-    return { simulation: { ok: false, error: sim2.error }, requests };
+    return { simulation: { ok: false, error: contractErrorIn(sim2) ?? sim2.error }, requests };
   }
   const instructions = Number(sim2.transactionData.build().resources.instructions);
   const ready = rpc.assembleTransaction(tx2, sim2).build();
   ready.sign(o.payer);
   const rec = await sendAndWait(s, ready, instructions);
   return { simulation: { ok: true, instructions }, tx: rec, requests };
+}
+
+/** The account's own error code from a refused simulation's diagnostic events, e.g. "Error(Contract, #1)". */
+function contractErrorIn(sim: rpc.Api.SimulateTransactionErrorResponse): string | undefined {
+  const json = JSON.stringify((sim.events ?? []).map((e: any) => e.toXdrObject?.() ?? e), (_k, v) =>
+    typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? "" : v,
+  );
+  const m = json.match(/"error":\{"type":0,"contractCode":(\d+)\}/);
+  return m ? `Error(Contract, #${m[1]}) | ${sim.error.split("\n")[0]}` : undefined;
 }
 
 /** The ledger keys the account's __check_auth touches, which a recording simulation leaves out. */
@@ -245,7 +258,7 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   const probe = (await base()).addOperation(Operation.invokeHostFunction({ func: hostFn(o), auth: signed })).build();
   const sim2 = await s.simulateTransaction(probe);
   const simulation = rpc.Api.isSimulationError(sim2)
-    ? { ok: false, error: sim2.error }
+    ? { ok: false, error: contractErrorIn(sim2) ?? sim2.error }
     : { ok: true, instructions: Number(sim2.transactionData.build().resources.instructions) };
   if (simulation.ok) throw new Error("submitRefused: the account accepts this proof; use invokeAuthorized");
 
@@ -254,8 +267,12 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   const data = sim1.transactionData;
   const built = data.build();
   const res = built.resources;
-  const ro = [...res.footprint.readOnly, fp.codeKey];
-  const rw = [...res.footprint.readWrite, fp.instanceKey, fp.nonceKey];
+  // the recording simulation may already list some of these (P30 lists the account instance); every key once, RW wins
+  const k = (x: xdr.LedgerKey) => Buffer.from(x.toXdr()).toString("base64");
+  const rwMap = new Map([...res.footprint.readWrite, fp.instanceKey, fp.nonceKey].map((x) => [k(x), x]));
+  const roMap = new Map([...res.footprint.readOnly, fp.codeKey].filter((x) => !rwMap.has(k(x))).map((x) => [k(x), x]));
+  const ro = [...roMap.values()];
+  const rw = [...rwMap.values()];
   const cpu = Number(res.instructions) + 12_000_000;
   const readBytes = Number(res.diskReadBytes) + 40_000;
   const writeBytes = Number(res.writeBytes) + 4_000;

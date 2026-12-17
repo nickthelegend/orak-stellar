@@ -63,7 +63,7 @@ beforeAll(() => {
 });
 
 const A_TO = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
-const XLM = TESTNET.xlmSac;
+const XLM: string = TESTNET.xlmSac;
 
 function transferInvocation(from: string, to: string, stroops: bigint, token = XLM) {
   return new xdr.SorobanAuthorizedInvocation({

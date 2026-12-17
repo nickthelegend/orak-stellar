@@ -113,12 +113,28 @@ process.on("exit", () => {
  * Starts a virtual Orak. `fresh` copies the firmware image over its flash (an empty Orak, no keys); otherwise the
  * named Orak keeps the keys it had (its flash file under .demo/qemu).
  */
+/**
+ * A firmware update that keeps the keys: write the new app partition (0x10000 onward in the huge_app layout) over the
+ * virtual flash and leave NVS (0x9000, where the entropy lives) alone, as an over-USB app flash does on the board.
+ */
+const APP_OFFSET = 0x10000;
+function updateApp(flash: string) {
+  const img = fs.readFileSync(QEMU_IMAGE);
+  const fd = fs.openSync(flash, "r+");
+  try {
+    fs.writeSync(fd, img, APP_OFFSET, img.length - APP_OFFSET, APP_OFFSET);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export async function startQemuOrak(name: string, port: number, opts: { fresh?: boolean } = {}): Promise<QemuOrak> {
   if (!fs.existsSync(QEMU_BIN)) setupRequired("Espressif QEMU: run firmware-spike/qemu.sh once to fetch it");
   if (!fs.existsSync(QEMU_IMAGE)) setupRequired("the QEMU firmware image: run firmware/tools/build.sh qemu");
   fs.mkdirSync(QEMU_STATE, { recursive: true });
   const flash = path.join(QEMU_STATE, `${name}.bin`);
   if (opts.fresh || !fs.existsSync(flash)) fs.copyFileSync(QEMU_IMAGE, flash);
+  else if (fs.statSync(QEMU_IMAGE).mtimeMs > fs.statSync(flash).mtimeMs) updateApp(flash);
   const sock = path.join(QEMU_STATE, `${name}.qmp`);
   fs.rmSync(sock, { force: true });
   const p = spawn(
