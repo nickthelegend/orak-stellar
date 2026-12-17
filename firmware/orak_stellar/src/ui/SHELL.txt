@@ -1,0 +1,4 @@
+# Orak shell 3.0.0 from orak-shell d9e04c9 (orak_ui.c/.h only: Orak Stellar uses the tokens, cards, badges, buttons and the hold ring).
+# Copied with git show, byte for byte. Don't edit these here.
+d64041b13f65227e911e948b4a1472806c7c200182d75146c4057ce1187c4639  orak_ui.c
+165f43696c2514fe71739f80d731179942e8ba4dc6ea58748df9a4944bb19981  orak_ui.h
