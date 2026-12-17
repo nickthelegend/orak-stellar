@@ -206,6 +206,11 @@ static void sc_address(rd *r, sx_addr *a) {
       a->kind = SX_ADDR_OTHER;
       take(r, 32);
       break;
+    case 5: /* MUXED_CONTRACT (Protocol 30): id, then the contract id */
+      a->kind = SX_ADDR_CONTRACT;
+      a->mux_id = u64(r);
+      if ((k = take(r, 32))) memcpy(a->key, k, 32);
+      break;
     default:
       fail(r, "unknown address type");
   }
@@ -265,6 +270,7 @@ static void sc_val(rd *r, sx_val *v, int depth) {
       break;
     case 20: break;            /* LEDGER_KEY_CONTRACT_INSTANCE */
     case 21: u64(r); break;    /* LEDGER_KEY_NONCE */
+    case 22: v->data = opaque(r, &v->len, 65536); break; /* EXECUTABLE_TAG (Protocol 30): a string */
     default: fail(r, "unknown value type");
   }
   (void)q;
@@ -344,7 +350,8 @@ static void invocation(rd *r, sx_auth *a, int depth) {
 bool sx_parse_auth(const uint8_t *p, size_t n, sx_auth *out, char *err, size_t errcap) {
   memset(out, 0, sizeof *out);
   rd r = {p, n, 0, false, err, errcap};
-  if (u32(&r) != 9) { /* ENVELOPE_TYPE_SOROBAN_AUTHORIZATION */
+  uint32_t type = u32(&r);
+  if (type != 9 && type != 10) { /* ENVELOPE_TYPE_SOROBAN_AUTHORIZATION(_WITH_ADDRESS) */
     fail(&r, "not a Soroban authorization");
     return false;
   }
@@ -352,6 +359,10 @@ bool sx_parse_auth(const uint8_t *p, size_t n, sx_auth *out, char *err, size_t e
   if (id) memcpy(out->network_id, id, 32);
   out->nonce = (int64_t)u64(&r);
   out->exp_ledger = u32(&r);
+  if (type == 10) {
+    out->has_address = true;
+    sc_address(&r, &out->address);
+  }
   invocation(&r, out, 0);
   if (!r.bad && r.at != n) fail(&r, "trailing bytes");
   return !r.bad;
@@ -410,6 +421,7 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
   r->testnet = !memcmp(a->network_id, SX_TESTNET_ID, 32);
   r->exp_ledger = a->exp_ledger;
   r->extra_calls = a->ninv > 1 ? a->ninv - 1 : 0;
+  if (a->has_address) sx_strkey(&a->address, r->account);
   if (a->ninv == 0) {
     r->action = SX_ACT_CALL;
     strcpy(r->title, "Nothing to sign");

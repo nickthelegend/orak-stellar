@@ -62,9 +62,12 @@ typedef struct {
   int ninv;             /* the root first, then sub-invocations depth-first */
   sx_inv inv[SX_MAX_INV];
   int kind;             /* the root's function kind: 0 contract fn, 1/2 create contract */
+  bool has_address;     /* ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS (CAP-71, address credentials V2) */
+  sx_addr address;      /* the account the signature authorizes, when the preimage binds it */
 } sx_auth;
 
-/* Parses a HashIdPreimage that must be ENVELOPE_TYPE_SOROBAN_AUTHORIZATION and nothing else (every byte consumed).
+/* Parses a HashIdPreimage that must be ENVELOPE_TYPE_SOROBAN_AUTHORIZATION (9) or, from Protocol 30's address
+ * credentials V2, ENVELOPE_TYPE_SOROBAN_AUTHORIZATION_WITH_ADDRESS (10), and nothing else (every byte consumed).
  * false and err filled on anything it can't read in full; the device refuses to sign then. */
 bool sx_parse_auth(const uint8_t *p, size_t n, sx_auth *out, char *err, size_t errcap);
 
@@ -85,6 +88,7 @@ typedef struct {
   bool asset_known;
   char to[70];           /* the full destination StrKey */
   char from[70];         /* the account the call moves money from */
+  char account[70];      /* the authorizing account, when the preimage binds it (type 10), else empty */
   char contract[70];     /* the called contract */
   char fn[33];
   char detail[96];       /* one more line: the setting's value, the new key's fingerprint, the arg count */
