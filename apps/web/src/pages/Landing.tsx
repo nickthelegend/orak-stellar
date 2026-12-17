@@ -1,9 +1,10 @@
-// Landing, in the hardware-signer leaders' order (Ledger / Trezor): claim + device, proof row, how it works,
-// the comparison table, product cards (the four policies), proof from testnet, the device, FAQ, closing CTA.
-// Every number comes from the recorded testnet runs. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// Landing, in the hardware-signer leaders' order (Ledger Live / Trezor Suite / Keystone): claim + device, proof right
+// after the hero (every demo on testnet), how a payment gets out, clear signing on the device, the comparison table,
+// the four account rules, the device, FAQ, closing CTA. Every number comes from the recorded testnet runs.
+// Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { Link } from "react-router-dom";
 import { Page, Reveal } from "../components/Shell";
-import { CompareTable, DecodedBytes, DeviceScreen, Icons, ProofStat, StepRail } from "../components/kit";
+import { CompareTable, DecodedBytes, DeviceScreen, Icons, ProofStat, TrackRail } from "../components/kit";
 import { DEMOS, RUNS, STATS, fmtXlm, shortAddr, shortHash, shotUrl, type Run } from "../data";
 import "./landing.css";
 
@@ -12,11 +13,11 @@ const firstTx = (r: Run | undefined, status: "SUCCESS" | "FAILED") => r?.steps.f
 
 function TxLink({ r, status }: { r?: Run; status: "SUCCESS" | "FAILED" }) {
   const tx = firstTx(r, status);
-  if (!tx) return <span className="faint mono">not run yet</span>;
+  if (!tx) return <span className="txl faint">{status === "SUCCESS" ? "No landed tx recorded" : "No refusal recorded"}</span>;
   return (
-    <a className="txl mono" href={tx.explorer} target="_blank" rel="noreferrer">
+    <a className="txl" href={tx.explorer} target="_blank" rel="noreferrer">
       <span className={"pill " + (status === "SUCCESS" ? "ok" : "bad")}>{status === "SUCCESS" ? "landed" : "refused on chain"}</span>
-      {shortHash(tx.hash)} {Icons.ext}
+      <span className="mono">{shortHash(tx.hash)}</span> {Icons.ext}
     </a>
   );
 }
@@ -31,86 +32,132 @@ export default function Landing() {
     <Page>
       {/* hero */}
       <section className="hero">
-        <div className="beam" aria-hidden="true" />
         <div className="wrap hero-grid">
           <div className="hero-copy">
-            <span className="eyebrow">Stellar testnet · ed25519 + ML-DSA-65</span>
+            <span className="chip"><span className="dot" style={{ background: "var(--copper)" }} /> ed25519 + ML-DSA-65 on Stellar testnet</span>
             <h1>A hacked laptop can’t move your money.</h1>
             <p className="lede">
-              Orak is a pocket signer for a Stellar smart account. Every large payment needs two signatures from the device,
-              ed25519 and the post-quantum ML-DSA-65, over bytes the Orak decodes and shows itself. Small ones go with your
-              passkey, under a daily limit the contract enforces.
+              A pocket signer for your Stellar smart account. Large payments need its ed25519 and post-quantum ML-DSA-65
+              signatures, over bytes it decodes itself.
             </p>
             <div className="hero-cta">
-              <Link to="/start" className="btn gold">Plug in your Orak</Link>
+              <Link to="/start" className="btn primary has-disc">Plug in your Orak <span className="btn-disc">{Icons.arrow}</span></Link>
               <a href="#proof" className="btn">See the testnet runs</a>
             </div>
             <div className="hero-stats">
-              <ProofStat value={STATS.txs} label="testnet transactions recorded" sub="each checked on Horizon" />
+              <ProofStat value={STATS.txs} label="testnet transactions recorded" sub="each one checked on Horizon" />
               <ProofStat value={STATS.refusedOnChain} label="attacks refused on chain" sub="FAILED, with real hashes" />
               <ProofStat value={<>2.77<small>M</small></>} label="instructions per ML-DSA-65 verify" sub="Soroban, Protocol 30" />
             </div>
           </div>
           <div className="hero-art">
-            <img className="hero-render float" src="/art/hero-beam.webp" alt="The Orak: a black pocket signer with a gold edge, lit from above" width={1536} height={1024} />
-            {honest?.screenshots?.[0] && (
-              <div className="hero-screen">
-                <DeviceScreen src={shotUrl(honest.screenshots[0])} alt="The Orak's review screen: you send 20 XLM to Alice's address, read from the bytes" caption="the real review screen, demo 2" />
-              </div>
-            )}
+            <figure className="hero-fig">
+              <img className="hero-render" src="/art/hero.webp" alt="A 3D render of the Orak: a palm-size signer in a cast grey casing with a copper-braided USB-C cable" width={1236} height={1024} />
+              {honest?.screenshots?.[0] && (
+                <div className="hero-screen">
+                  <DeviceScreen size="sm" src={shotUrl(honest.screenshots[0])} alt="The Orak's review screen: you send 20 XLM to Alice's address, read from the bytes" />
+                </div>
+              )}
+            </figure>
+            <p className="hero-cap">3D render of the Orak. Inset: the firmware’s real review screen, recorded in Espressif QEMU, not the device.</p>
           </div>
         </div>
         <div className="wrap">
-          <p className="honest mono">
-            <span className="chip bad"><span className="dot" /> Board: BLOCKED</span> The firmware builds for the HW-951 board (ESP32, 3.5″ touch),
-            but the board is not plugged in yet. Every Orak signature on this site came from the same firmware running in Espressif QEMU, and says so.
+          <p className="honest">
+            <span className="chip bad"><span className="dot" /> Board: BLOCKED</span>
+            <span>The firmware builds for the HW-951 board (ESP32, 3.5″ touch), but the board is not plugged in yet. Every Orak signature on this site came from the same firmware in Espressif QEMU, and is labelled that way.</span>
           </p>
         </div>
       </section>
 
-      {/* how it works */}
-      <section id="how" className="hair">
+      {/* proof right after the hero */}
+      <section id="proof" className="proof">
         <div className="wrap">
-          <Reveal className="sec-head">
-            <div>
-              <span className="eyebrow">How a payment gets out</span>
-              <h2>Six steps. Two of them only the Orak can do.</h2>
+          <Reveal className="sec-head row">
+            <div className="grid" style={{ gap: 14 }}>
+              <h2>Every demo, on testnet.</h2>
+              <p className="lede">
+                {STATS.demosPassed} of {STATS.demos} demos passed in the latest recorded runs
+                {STATS.lastRun ? `, ${new Date(STATS.lastRun).toUTCString().slice(5, 22)} UTC` : ""}. Refusals were put on chain on purpose, so you can watch the account say no.
+              </p>
             </div>
+            <div className="proof-links">
+              <Link to="/docs#verify" className="btn sm">Verify it in one command</Link>
+              {STATS.vault && <a className="btn sm" href={`https://stellar.expert/explorer/testnet/contract/${STATS.vault}`} target="_blank" rel="noreferrer">Vault {shortAddr(STATS.vault)} {Icons.ext}</a>}
+            </div>
+          </Reveal>
+          {DEMOS.length === 0 ? (
+            <div className="state center"><img src="/art/empty.webp" alt="" width={120} height={120} /><h3>No runs recorded yet</h3><p className="muted">Run <code>pnpm demo</code> to put the seven demos on testnet.</p></div>
+          ) : (
+            <Reveal className="runs">
+              {DEMOS.map((r) => {
+                const txs = r.steps.filter((s) => s.tx);
+                const refused = txs.filter((s) => s.tx!.status === "FAILED").length;
+                const last = txs[txs.length - 1]?.tx;
+                const n = r.id.split("-")[0];
+                return (
+                  <article key={r.id} className="run">
+                    <div className="run-top">
+                      <span className="run-n">{n.padStart(2, "0")}</span>
+                      <span className={"pill " + (r.passed ? "ok" : "bad")}>{r.passed ? "passed" : "failed"}</span>
+                    </div>
+                    <h3>{r.title}</h3>
+                    <dl className="run-facts">
+                      <div><dt>Steps</dt><dd>{r.steps.length}</dd></div>
+                      <div><dt>Txs</dt><dd>{txs.length}</dd></div>
+                      <div><dt>Refused</dt><dd className={refused ? "down" : ""}>{refused}</dd></div>
+                    </dl>
+                    <div className="run-foot">
+                      <span className="faint">{r.steps.some((s) => /QEMU/.test(s.signer)) ? "Orak firmware in QEMU" : "software keys"}</span>
+                      {last ? <a className="mono" href={last.explorer} target="_blank" rel="noreferrer">{shortHash(last.hash)} {Icons.ext}</a> : <span className="faint">no tx</span>}
+                    </div>
+                  </article>
+                );
+              })}
+            </Reveal>
+          )}
+        </div>
+      </section>
+
+      {/* how it works */}
+      <section id="how" className="how">
+        <div className="wrap how-grid">
+          <Reveal className="sec-head how-head">
+            <h2>Six steps. Two only the Orak can do.</h2>
             <p className="lede">
               The laptop never holds a key that can move money alone. It builds the payment and asks; the Orak reads the same
               bytes the network will hash, shows them, and signs only while you hold.
             </p>
+            <Link to="/docs#account" className="btn sm" style={{ justifySelf: "start" }}>How the account checks it</Link>
           </Reveal>
-          <Reveal>
-            <StepRail
+          <div className="card how-card">
+            <TrackRail
               steps={[
                 { n: "01", title: "The laptop builds the payment", detail: "A Soroban call (here an XLM transfer) and its authorization entry, simulated on testnet RPC.", where: "laptop" },
-                { n: "02", title: "The Orak decodes the auth bytes", detail: "It parses the HashIdPreimage itself: network, nonce, expiry, contract, function, amount, destination. If what the laptop said differs, it won’t sign.", where: "Orak" },
-                { n: "03", title: "You hold Sign for 1.2 seconds", detail: "A ring fills under your thumb. Let go early and nothing happens. Reject is always one tap.", where: "Orak" },
+                { n: "02", title: "The Orak decodes the auth bytes", detail: "It parses the HashIdPreimage itself: network, nonce, expiry, contract, function, amount, destination. If the laptop said otherwise, it won’t sign.", where: "Orak" },
+                { n: "03", title: "You hold Sign for 1.2 seconds", detail: "An arc fills under your thumb. Let go early and nothing happens. Reject is always one tap.", where: "Orak" },
                 { n: "04", title: "ed25519 and ML-DSA-65, both", detail: "Keys come from your 24 words. ML-DSA-65 runs as a big job in its own 20 KB task, then the secret is wiped.", where: "Orak" },
                 { n: "05", title: "__check_auth verifies both halves", detail: "The account contract checks the ed25519 signature and calls ml_dsa_65_verify with the context “orak-stellar/v1”. Missing either: refused.", where: "Soroban" },
                 { n: "06", title: "The ledger has it", detail: "The bridge waits for the result and checks the same hash on Horizon before it says done.", where: "testnet" },
               ]}
             />
-          </Reveal>
+          </div>
         </div>
       </section>
 
-      {/* decoded bytes */}
-      <section className="hair stage">
+      {/* clear signing, on the deck */}
+      <section className="deck">
         <div className="wrap">
           <Reveal className="sec-head">
-            <div>
-              <span className="eyebrow">Clear signing</span>
-              <h2>Malware swapped the address. The Orak said so.</h2>
-            </div>
+            <h2>Malware swapped the address. The Orak said so.</h2>
             <p className="lede">
-              Demo 2 on testnet: the laptop showed 20 XLM to Alice, the bytes paid the attacker. The Orak compares what it
-              decoded with what the laptop claimed, turns the screen red and offers only Reject.
+              Demo 2 on testnet: the laptop showed 20 XLM to Alice, the bytes paid the attacker. The Orak compares what it decoded
+              with what the laptop claimed, turns the screen red and offers only Reject.
             </p>
           </Reveal>
-          <div className="decoded-grid">
-            <Reveal className="decoded-col">
+          <div className="clear-grid">
+            <Reveal className="clear-col">
+              {swapped?.screenshots?.[0] && <DeviceScreen size="sm" src={shotUrl(swapped.screenshots[0])} alt="The Orak's red WON'T SIGN screen showing the attacker's address" />}
               {sd ? (
                 <DecodedBytes
                   tone="bad"
@@ -120,16 +167,16 @@ export default function Landing() {
                     ["to", sd.to, "bad"],
                     ["amount", `${sd.amount} XLM`],
                     ["laptop said", "Alice, 20 XLM"],
-                    ["result", "WON'T SIGN · rejected", "bad"],
+                    ["result", "WON'T SIGN, rejected", "bad"],
                   ]}
                   foot="No transaction exists for this one: the Orak answered with a refusal, not a signature."
                 />
               ) : (
-                <div className="state">Demo 2 has not been run yet.</div>
+                <div className="state center"><h3>Demo 2 has not been run yet</h3><p className="muted">Run <code>pnpm demo</code>.</p></div>
               )}
-              {swapped?.screenshots?.[0] && <DeviceScreen src={shotUrl(swapped.screenshots[0])} alt="The Orak's red WON'T SIGN screen showing the attacker's address" caption="the swapped review" />}
             </Reveal>
-            <Reveal className="decoded-col" delay={120}>
+            <Reveal className="clear-col" delay={120}>
+              {honest?.screenshots?.[1] && <DeviceScreen size="sm" src={shotUrl(honest.screenshots[1])} alt="The Orak's Signed screen" />}
               {hd ? (
                 <DecodedBytes
                   title="The real payment"
@@ -138,29 +185,26 @@ export default function Landing() {
                     ["to", hd.review.to, "ok"],
                     ["amount", `${hd.review.amount} ${hd.review.asset}`],
                     ["signatures", "ed25519 + ML-DSA-65"],
-                    ["tx", honest?.tx ? <a href={honest.tx.explorer} target="_blank" rel="noreferrer">{shortHash(honest.tx.hash)} ↗</a> : "-"],
+                    ["tx", honest?.tx ? <a href={honest.tx.explorer} target="_blank" rel="noreferrer">{shortHash(honest.tx.hash)} {Icons.ext}</a> : "-"],
                   ]}
                   foot={<>Signed in {hd.qemuSignMs} ms of QEMU time ({hd.attempts} ML-DSA attempts). Not device time.</>}
                 />
               ) : (
-                <div className="state">Demo 2 has not been run yet.</div>
+                <div className="state center"><h3>Demo 2 has not been run yet</h3><p className="muted">Run <code>pnpm demo</code>.</p></div>
               )}
-              {honest?.screenshots?.[1] && <DeviceScreen src={shotUrl(honest.screenshots[1])} alt="The Orak's Signed screen" caption="after the hold" />}
             </Reveal>
           </div>
         </div>
       </section>
 
       {/* comparison */}
-      <section className="hair">
+      <section className="compare-sec">
         <div className="wrap">
           <Reveal className="sec-head">
-            <div>
-              <span className="eyebrow">Why a device</span>
-              <h2>What each setup stops.</h2>
-            </div>
-            <p className="lede">An honest table. A passkey smart wallet is a big step up from a hot key; it still trusts the screen of the machine that asks.</p>
+            <h2>What each setup stops.</h2>
+            <p className="lede">A passkey smart wallet is a big step up from a hot key. It still trusts the screen of the machine that asks.</p>
           </Reveal>
+          <img className="compare-art" src="/art/laptop.webp" alt="" width={640} height={544} loading="lazy" />
           <Reveal>
             <CompareTable
               cols={["Orak account", "Software wallet", "Passkey-only smart wallet"]}
@@ -177,107 +221,61 @@ export default function Landing() {
       </section>
 
       {/* policies */}
-      <section className="hair stage" id="policies">
+      <section className="rules-sec" id="policies">
         <div className="wrap">
           <Reveal className="sec-head">
-            <div>
-              <span className="eyebrow">One account, four rules</span>
-              <h2>The contract decides who may sign what.</h2>
-            </div>
-            <p className="lede">Each rule lives in the account’s __check_auth and each one ran on testnet. The links open the real transactions.</p>
+            <h2>One account, four rules.</h2>
+            <p className="lede">Each rule lives in the account’s __check_auth, and each one ran on testnet. The links open the real transactions.</p>
           </Reveal>
-          <div className="bento">
+          <div className="policy-grid">
             {[
-              { img: "/art/gauge.webp", t: "Daily limit", d: "Your passkey alone may send up to 50 XLM a day. Above that, the contract asks for the Orak.", r: run("3-") },
+              { img: "/art/limit.webp", t: "Daily limit", d: "Your passkey alone may send up to 50 XLM a day. Above that, the contract asks for the Orak.", r: run("3-") },
               { img: "/art/agent.webp", t: "Agent allowance", d: "An AI agent’s key may pay only allowlisted addresses: 5 XLM a payment, 12 a day. Anything else waits for you.", r: run("4-") },
-              { img: "/art/multisig.webp", t: "2-of-3 treasury", d: "Three Oraks, any two. One approval is refused on chain with BelowThreshold.", r: run("6-") },
-              { img: "/art/hourglass.webp", t: "Lost Orak", d: "Restore the same keys from 24 words, or swap in a new device under a timelock your old Orak can cancel.", r: run("5-") },
+              { img: "/art/multisig.webp", t: "2-of-3 treasury", d: "Three Oraks, any two. One approval alone is refused on chain with BelowThreshold.", r: run("6-") },
+              { img: "/art/recovery.webp", t: "Lost Orak", d: "Restore the same keys from 24 words, or swap in a new device under a timelock your old Orak can cancel.", r: run("5-") },
             ].map((c, i) => (
-              <Reveal key={c.t} className="bento-cell" delay={i * 80}>
-                <img src={c.img} alt="" width={280} height={280} loading="lazy" />
+              <Reveal key={c.t} className="policy" delay={i * 80}>
+                <div className="policy-art"><img src={c.img} alt="" width={320} height={320} loading="lazy" /></div>
                 <h3>{c.t}</h3>
                 <p className="muted">{c.d}</p>
-                <div className="bento-tx">
+                <div className="policy-tx">
                   <TxLink r={c.r} status="SUCCESS" />
                   <TxLink r={c.r} status="FAILED" />
                 </div>
               </Reveal>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* proof */}
-      <section className="hair" id="proof">
-        <div className="wrap">
-          <Reveal className="sec-head">
-            <div>
-              <span className="eyebrow">Proof, not promises</span>
-              <h2>Every demo, on testnet.</h2>
-            </div>
-            <p className="lede">
-              {STATS.demosPassed} of {STATS.demos} demos passed in the latest recorded runs
-              {STATS.lastRun ? `, ${new Date(STATS.lastRun).toUTCString().slice(5, 22)} UTC` : ""}. Refusals were put on chain on purpose, so you can see the account say no.
-            </p>
-          </Reveal>
-          <Reveal className="card scroll-x">
-            <table className="table">
-              <thead>
-                <tr><th>Demo</th><th>Result</th><th>Signer</th><th className="num">Txs</th><th>Latest</th></tr>
-              </thead>
-              <tbody>
-                {DEMOS.map((r) => {
-                  const txs = r.steps.filter((s) => s.tx);
-                  const last = txs[txs.length - 1]?.tx;
-                  return (
-                    <tr key={r.id}>
-                      <td><b>{r.title}</b><span className="sub">{r.steps.length} steps · {txs.filter((s) => s.tx!.status === "FAILED").length} refused on chain</span></td>
-                      <td><span className={"pill " + (r.passed ? "ok" : "bad")}>{r.passed ? "pass" : "fail"}</span></td>
-                      <td className="muted">{r.steps.some((s) => /QEMU/.test(s.signer)) ? "Espressif QEMU firmware" : "software keys"}</td>
-                      <td className="num">{txs.length}</td>
-                      <td>{last ? <a className="mono" href={last.explorer} target="_blank" rel="noreferrer">{shortHash(last.hash)} ↗</a> : <span className="faint">-</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Reveal>
-          <div className="proof-links">
-            <Link to="/costs" className="btn sm">Cost of each approval</Link>
-            <Link to="/docs#verify" className="btn sm">Verify it in one command</Link>
-            {STATS.vault && <a className="btn sm" href={`https://stellar.expert/explorer/testnet/contract/${STATS.vault}`} target="_blank" rel="noreferrer">Vault {shortAddr(STATS.vault)} ↗</a>}
-          </div>
+          <p className="faint render-note">Object art is 3D renders, not photos of the device.</p>
         </div>
       </section>
 
       {/* the device */}
-      <section className="hair stage device-sec">
+      <section className="device-sec">
         <div className="wrap device-grid">
           <Reveal className="device-art">
-            <img src="/art/exploded.webp" alt="The Orak taken apart: glass, screen, ESP32 board, battery, back shell" width={1024} height={1536} loading="lazy" />
+            <figure>
+              <img src="/art/exploded.webp" alt="A 3D render of the Orak taken apart: glass, screen, ESP32 board, battery, back shell" width={572} height={1000} loading="lazy" />
+              <figcaption><span className="fig-tag">FIG. 1</span> 3D render of the layers, not the board</figcaption>
+            </figure>
           </Reveal>
           <Reveal className="device-copy">
-            <span className="eyebrow">The device</span>
             <h2>A $15 board, read like a contract.</h2>
             <dl className="specs">
-              <div><dt>Board</dt><dd>HW-951: ESP32-WROOM-32, no PSRAM, 3.5″ ST7796 touch</dd></div>
-              <div><dt>Keys</dt><dd>24 words → BIP39 seed → ed25519 (SEP-0005, m/44′/148′/0′) and ML-DSA-65 (FIPS 204 from a 32-byte seed)</dd></div>
-              <div><dt>Signing</dt><dd>ML-DSA-65 hedged, in its own 20 KB task; 14.2 KB peak stack in QEMU</dd></div>
-              <div><dt>Firmware</dt><dd>715 KB device build, 625 KB QEMU build; arduino-cli, ESP32 core 3.3.10</dd></div>
-              <div><dt>On the board</dt><dd><span className="chip bad"><span className="dot" /> BLOCKED</span> flashing and timing wait for the board to be plugged in</dd></div>
+              <div><dt><span className="fig-tag">BOARD</span></dt><dd>HW-951: ESP32-WROOM-32, no PSRAM, 3.5″ ST7796 touch</dd></div>
+              <div><dt><span className="fig-tag">KEYS</span></dt><dd>24 words → BIP39 seed → ed25519 (SEP-0005, m/44′/148′/0′) and ML-DSA-65 (FIPS 204 from a 32-byte seed)</dd></div>
+              <div><dt><span className="fig-tag">SIGNING</span></dt><dd>ML-DSA-65 hedged, in its own 20 KB task; 14.2 KB peak stack in QEMU</dd></div>
+              <div><dt><span className="fig-tag">FIRMWARE</span></dt><dd>715 KB device build, 625 KB QEMU build; arduino-cli, ESP32 core 3.3.10</dd></div>
+              <div><dt><span className="fig-tag">ON BOARD</span></dt><dd><span className="chip bad"><span className="dot" /> BLOCKED</span> flashing and timing wait for the board to be plugged in</dd></div>
             </dl>
-            <Link to="/device" className="btn">Every screen of the Orak</Link>
+            <Link to="/device" className="btn has-disc">Every screen of the Orak <span className="btn-disc dark">{Icons.arrow}</span></Link>
           </Reveal>
         </div>
       </section>
 
       {/* faq */}
-      <section className="hair">
+      <section className="faq-sec">
         <div className="wrap faq">
-          <div>
-            <span className="eyebrow">Questions</span>
-            <h2>Asked by people who hold keys.</h2>
-          </div>
+          <h2>Asked by people who hold keys.</h2>
           <div className="faq-list">
             {[
               ["Is this on mainnet?", "No. Orak Stellar is testnet only. The account contract, the firmware and the bridge are hackathon software, unaudited."],
@@ -297,16 +295,18 @@ export default function Landing() {
 
       {/* closing */}
       <section className="closing">
-        <div className="wrap closing-inner">
-          <img src="/art/plug.webp" alt="" width={320} height={320} loading="lazy" />
-          <div>
-            <h2>Plug it in. Hold to sign.</h2>
-            <p className="lede">The bridge finds the Orak on USB and refuses to sign without it. No board? Run the QEMU Orak, labelled as such.</p>
-            <div className="hero-cta">
-              <Link to="/start" className="btn gold">Plug in your Orak</Link>
-              <Link to="/docs" className="btn">Read the docs</Link>
+        <div className="wrap">
+          <div className="closing-card">
+            <img src="/art/plug.webp" alt="" width={800} height={632} loading="lazy" />
+            <div className="closing-copy">
+              <h2>Plug it in. Hold to sign.</h2>
+              <p className="lede">The bridge finds the Orak on USB and refuses to sign without it. No board? Run the QEMU Orak, labelled as such.</p>
+              <div className="hero-cta">
+                <Link to="/start" className="btn primary has-disc">Plug in your Orak <span className="btn-disc">{Icons.arrow}</span></Link>
+                <Link to="/docs" className="btn">Read the docs</Link>
+              </div>
+              <p className="faint" style={{ fontSize: 14 }}>The demo vault’s passkey limit is {fmtXlm(50)} XLM a day; its live balance and limits are in the app.</p>
             </div>
-            <p className="faint mono" style={{ marginTop: 18 }}>vault balance and limits are live in the app · {fmtXlm(50)} XLM daily passkey limit on the demo vault</p>
           </div>
         </div>
       </section>
