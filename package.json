@@ -1,0 +1,17 @@
+{
+  "name": "orak-stellar",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "pnpm -r test",
+    "test:contract": "CARGO_TARGET_DIR=$PWD/target cargo test -j 2 -p orak-account",
+    "build:contract": "CARGO_TARGET_DIR=$PWD/target CARGO_BUILD_JOBS=2 stellar contract build --manifest-path contracts/orak-account/Cargo.toml",
+    "build:firmware": "firmware/tools/build.sh qemu",
+    "test:firmware": "make -C firmware/test && pnpm --filter orak-stellar-sdk test",
+    "bridge": "pnpm --filter orak-stellar-bridge start",
+    "verify": "node scripts/verify.mjs"
+  },
+  "packageManager": "pnpm@10.30.3"
+}
