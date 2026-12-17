@@ -1,0 +1,26 @@
+# ML-DSA-44 on ESP32 (xtensa-esp32-elf-gcc 14.2, Arduino -Os), build /Volumes/Extreme SSD/Projects/grokbot/projects/orak-stellar/firmware-spike/build/ml-dsa-44
+
+## Worst-case stack per entry point (frames from -fstack-usage / -fcallgraph-info)
+- **keygen from xi: 9200 bytes**
+  - chain: orak_mldsa_keypair_internal (4432) -> mld_compute_pack_t0_t1$isra$0 (3168) -> orak_mldsa_polyvec_matrix_pointwise_montgomery_row_lazy (128) -> orak_mldsa_poly_uniform (1120) -> orak_mldsa_shake128_absorb (32) -> keccak_absorb (32) -> mld_keccakf1600_permute_c (288)
+  - precompiled callees reachable, counted as 0: __stack_chk_fail, memcpy, memset
+- **sign (Sign_internal): 11120 bytes**
+  - chain: orak_mldsa_signature_internal (9504) -> orak_mldsa_polyvec_matrix_pointwise_montgomery_yvec_lazy (144) -> orak_mldsa_poly_uniform (1120) -> orak_mldsa_shake128_absorb (32) -> keccak_absorb (32) -> mld_keccakf1600_permute_c (288)
+  - precompiled callees reachable, counted as 0: __ashldi3, __stack_chk_fail, memcpy, memset
+- **verify: 11248 bytes**
+  - chain: orak_mldsa_verify (432) -> orak_mldsa_verify_internal (9216) -> orak_mldsa_polyvec_matrix_pointwise_montgomery_row_lazy (128) -> orak_mldsa_poly_uniform (1120) -> orak_mldsa_shake128_absorb (32) -> keccak_absorb (32) -> mld_keccakf1600_permute_c (288)
+  - precompiled callees reachable, counted as 0: __ashldi3, __stack_chk_fail, memcpy, memset
+- **sketch: sign_with (prefix + Sign_internal): 11504 bytes**
+  - chain: _ZL9sign_withPhPKhS1_jS1_ (384) -> orak_mldsa_signature_internal (9504) -> orak_mldsa_polyvec_matrix_pointwise_montgomery_yvec_lazy (144) -> orak_mldsa_poly_uniform (1120) -> orak_mldsa_shake128_absorb (32) -> keccak_absorb (32) -> mld_keccakf1600_permute_c (288)
+  - precompiled callees reachable, counted as 0: __ashldi3, __stack_chk_fail, memcpy, memset
+- **sketch: whole signing task: 11760 bytes**
+  - chain: _ZL9sign_taskPv (256) -> _ZL9sign_withPhPKhS1_jS1_ (384) -> orak_mldsa_signature_internal (9504) -> orak_mldsa_polyvec_matrix_pointwise_montgomery_yvec_lazy (144) -> orak_mldsa_poly_uniform (1120) -> orak_mldsa_shake128_absorb (32) -> keccak_absorb (32) -> mld_keccakf1600_permute_c (288)
+  - precompiled callees reachable, counted as 0: _ZN5Print5printEPKc, _ZN5Print6printfEPKcz, _ZN5Print7printlnEPKc, __ashldi3, __divdf3, __floatsidf, __floatunsidf, __stack_chk_fail, esp_fill_random, esp_timer_get_time, heap_caps_free, heap_caps_get_free_size, heap_caps_get_largest_free_block, heap_caps_get_minimum_free_size, heap_caps_malloc, mbedtls_sha256, memcpy, memset, qsort, sprintf, strcmp, uxTaskGetStackHighWaterMark, vTaskDelay, vTaskDelete, xTaskGenericNotify
+
+## Heap buffers the caller holds while signing
+- pk 1312 + sk 2560 + sig 2420 = 6292 bytes
+- upstream MLD_TOTAL_ALLOC (REDUCE_RAM, on the stack here): keypair 7488, sign 9792, verify 9120
+
+## Static RAM and flash
+- whole spike image: .dram0.data 16833 + .dram0.bss 5264 = 22097 bytes static DRAM
+- mldsa-native's own symbols in the linked image: 13517 bytes in flash (code + const tables), 0 bytes of static DRAM, 0 bytes of IRAM
