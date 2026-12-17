@@ -50,8 +50,9 @@ export interface OrakSignerOptions {
   keys: Keys;
   /** what the laptop claims the payment is (the device compares it with the bytes) */
   claim?: Claim;
-  /** QEMU only: inject the hold (or the Reject tap) with a finger over serial; ignored for the physical device */
-  qemuAction?: "hold" | "reject";
+  /** QEMU only: inject the hold (or the Reject tap) with a finger over serial, or "manual" to leave it to the caller
+   * (the bridge waits for the person to hold the web app's button); ignored for the physical device */
+  qemuAction?: "hold" | "reject" | "manual";
   /** QEMU only: called with the review on screen, before the finger (for screenshots) */
   onReview?: (r: Review) => Promise<void> | void;
   onSigned?: (s: Signed) => Promise<void> | void;
@@ -66,7 +67,7 @@ export async function orakApprove(o: OrakSignerOptions, req: AuthRequest): Promi
   if (review.payload !== Buffer.from(req.payload).toString("hex"))
     throw new Error(`the Orak hashed a different payload (${review.payload}) than the laptop (${Buffer.from(req.payload).toString("hex")})`);
   await o.onReview?.(review);
-  if (signer === "qemu") {
+  if (signer === "qemu" && o.qemuAction !== "manual") {
     const act = o.qemuAction ?? "hold";
     const at = act === "hold" ? PANEL.hold : review.mismatch ? PANEL.rejectWide : PANEL.reject;
     await o.link.touch(at.x, at.y, act === "hold" ? PANEL.holdMs : 120);
