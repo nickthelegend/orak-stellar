@@ -11,7 +11,10 @@
     "build:firmware": "firmware/tools/build.sh qemu",
     "test:firmware": "make -C firmware/test && pnpm --filter orak-stellar-sdk test",
     "bridge": "pnpm --filter orak-stellar-bridge start",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "bridge:qemu": "pnpm --filter orak-stellar-bridge qemu",
+    "demo": "pnpm --filter orak-stellar-demos demo",
+    "web:build": "pnpm --filter orak-stellar-web build"
   },
   "packageManager": "pnpm@10.30.3"
 }
