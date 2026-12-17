@@ -91,11 +91,11 @@ Every transaction (Horizon-checked; "refused on chain" means the account's `__ch
 | 6 | T1 and T3 approve the same payment (two virtual Oraks, two QEMU processes) | Orak firmware, Espressif QEMU (not the device) | landed | [`f52f904a58…`](https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b) |
 | 7 | pay the merchant's SEP-7 request: 7.5 XLM, "Order 1042: two coffees" | Orak firmware, Espressif QEMU (not the device) | landed | [`c4ef739bdf…`](https://stellar.expert/explorer/testnet/tx/c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c) |
 
-Through the web app (\`pnpm bridge:qemu\`, Playwright filling Send and holding the button; the hold is injected into
-the QEMU Orak as a finger): 1.5 XLM to Alice [\`9ea9f6e3…\`](https://stellar.expert/explorer/testnet/tx/9ea9f6e3ba8ab86b30f8ad68c45b88106dd1f344eda0987af8bf40ee1991e7bb)
-and [\`23b5202c…\`](https://stellar.expert/explorer/testnet/tx/23b5202c4b924bc3c4281a33eabca4f278d7342c939d27f362532884c8f4752d),
-both signed by the Orak firmware in Espressif QEMU (not the device). Without \`--qemu\` and without a USB Orak the bridge
-answered \`409 Plug in your Orak\`.
+Through the web app (`pnpm bridge:qemu`, Playwright filling Send and holding the button; the hold is injected into
+the QEMU Orak as a finger): 1.5 XLM to Alice [`9ea9f6e3…`](https://stellar.expert/explorer/testnet/tx/9ea9f6e3ba8ab86b30f8ad68c45b88106dd1f344eda0987af8bf40ee1991e7bb)
+and [`23b5202c…`](https://stellar.expert/explorer/testnet/tx/23b5202c4b924bc3c4281a33eabca4f278d7342c939d27f362532884c8f4752d),
+both signed by the Orak firmware in Espressif QEMU (not the device). Without `--qemu` and without a USB Orak the bridge
+answered `409 Plug in your Orak`.
 
 Check them all yourself with one command: `pnpm verify` (see [JUDGES.md](JUDGES.md)).
 
