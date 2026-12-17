@@ -1,0 +1,24 @@
+{
+  "name": "orak-stellar-demos",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "setup": "tsx src/setup.ts",
+    "demo": "tsx src/run.ts",
+    "table": "tsx src/table.ts"
+  },
+  "dependencies": {
+    "orak-stellar-sdk": "workspace:*",
+    "@scure/bip39": "^2.0.0",
+    "@noble/curves": "^2.0.0",
+    "@noble/hashes": "^2.0.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "@types/node": "^24.0.0"
+  }
+}

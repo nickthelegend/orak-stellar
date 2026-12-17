@@ -1,0 +1,71 @@
+{
+  "id": "2-address-swap",
+  "title": "Address swap caught on the Orak's screen",
+  "ranAt": "2026-12-17T17:07:52.011Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+    {
+      "what": "laptop shows 20 XLM to Alice; malware swapped the destination to the attacker. The Orak shows the attacker's address and WON'T SIGN; Reject",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "refused",
+      "screenshots": [
+        "demos/shots/2-swapped-review.png",
+        "demos/shots/2-swapped-rejected.png"
+      ],
+      "device": {
+        "title": "Send 20 XLM",
+        "to": "GCHFO3B3Q3QIQC6BL2D7UVYFEIERCECAQWXKNRXH7CKJGIX7EBPLBZD2",
+        "amount": "20",
+        "mismatch": true
+      },
+      "note": "no transaction: the Orak answered \"Rejected on the Orak: owner rejected: the laptop showed something else\""
+    },
+    {
+      "what": "the same payment with the real destination: the screen matches, hold to sign",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "5f64ec29d903390aef96dd1840b96311d9ee7547656c9d7f47a09b7bdfa22f67",
+        "status": "SUCCESS",
+        "ledger": 6300723,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5f64ec29d903390aef96dd1840b96311d9ee7547656c9d7f47a09b7bdfa22f67",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/5f64ec29d903390aef96dd1840b96311d9ee7547656c9d7f47a09b7bdfa22f67",
+        "instructions": 4603948,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300723,
+          "createdAt": "2026-12-17T17:07:49Z",
+          "feeCharged": "18294",
+          "operationCount": 1
+        },
+        "feeCharged": "18294"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 4603948
+      },
+      "screenshots": [
+        "demos/shots/2-honest-review.png",
+        "demos/shots/2-honest-signed.png"
+      ],
+      "device": [
+        {
+          "slot": 0,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 20 XLM",
+            "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+            "amount": "20",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 48,
+          "attempts": 4
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

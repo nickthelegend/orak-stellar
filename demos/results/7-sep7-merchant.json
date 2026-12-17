@@ -1,0 +1,56 @@
+{
+  "id": "7-sep7-merchant",
+  "title": "SEP-7 merchant request paid with the Orak",
+  "ranAt": "2026-12-17T17:09:24.191Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+    {
+      "what": "pay the merchant's SEP-7 request: 7.5 XLM, \"Order 1042: two coffees\"",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
+        "status": "SUCCESS",
+        "ledger": 6300741,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
+        "instructions": 4603948,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300741,
+          "createdAt": "2026-12-17T17:09:19Z",
+          "feeCharged": "18294",
+          "operationCount": 1
+        },
+        "feeCharged": "18294"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 4603948
+      },
+      "screenshots": [
+        "demos/shots/7-sep7-review.png",
+        "demos/shots/7-sep7-signed.png"
+      ],
+      "device": [
+        {
+          "slot": 0,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 7.5 XLM",
+            "to": "GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE",
+            "amount": "7.5",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 38,
+          "attempts": 2
+        }
+      ],
+      "note": "SEP-7 URI: web+stellar:pay?destination=GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE&amount=7.5&msg=Order%201042%3A%20two%20coffees&network_passphrase=Test%20SDF%20Network%20%3B%20September%202015 | merchant balance 10145.5 -> 10153 XLM | the URI is unsigned (no origin_domain), so the web app labels it \"unverified merchant\""
+    }
+  ],
+  "passed": true
+}

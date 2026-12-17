@@ -1,0 +1,95 @@
+{
+  "id": "6-two-of-three",
+  "title": "Treasury: 2-of-3 Oraks",
+  "ranAt": "2026-12-17T17:09:09.598Z",
+  "network": "testnet",
+  "account": "CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN",
+  "steps": [
+    {
+      "what": "one Orak (T1) approves 100 XLM to Alice",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "refused",
+      "tx": {
+        "hash": "70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2",
+        "status": "FAILED",
+        "ledger": 6300733,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2",
+        "instructions": 13292801,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300733,
+          "createdAt": "2026-12-17T17:08:39Z",
+          "feeCharged": "30710",
+          "operationCount": 1
+        },
+        "feeCharged": "30710"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "Error(Contract, #2) BelowThreshold | HostError: Error(Auth, InvalidAction)"
+      },
+      "screenshots": [
+        "demos/shots/6-one-of-three-review.png",
+        "demos/shots/6-one-of-three-signed.png"
+      ]
+    },
+    {
+      "what": "T1 and T3 approve the same payment (two virtual Oraks, two QEMU processes)",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b",
+        "status": "SUCCESS",
+        "ledger": 6300738,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b",
+        "instructions": 8297694,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300738,
+          "createdAt": "2026-12-17T17:09:04Z",
+          "feeCharged": "26927",
+          "operationCount": 1
+        },
+        "feeCharged": "26927"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 8297694
+      },
+      "screenshots": [],
+      "device": [
+        {
+          "slot": 0,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 100 XLM",
+            "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+            "amount": "100",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 64,
+          "attempts": 12
+        },
+        {
+          "slot": 2,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 100 XLM",
+            "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+            "amount": "100",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 77,
+          "attempts": 2
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

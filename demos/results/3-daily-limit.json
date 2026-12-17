@@ -1,0 +1,107 @@
+{
+  "id": "3-daily-limit",
+  "title": "Daily limit: passkey for small, Orak for large",
+  "ranAt": "2026-12-17T17:08:23.240Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+    {
+      "what": "passkey alone: 20 XLM to the merchant (daily limit 50, 20 used today)",
+      "signer": "software P-256 passkey in WebAuthn format (the web app uses the browser's passkey)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "b1747e0e964c168c91842f86e9b141252d0639f2baa65973a26db285f5ca932d",
+        "status": "SUCCESS",
+        "ledger": 6300725,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/b1747e0e964c168c91842f86e9b141252d0639f2baa65973a26db285f5ca932d",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/b1747e0e964c168c91842f86e9b141252d0639f2baa65973a26db285f5ca932d",
+        "instructions": 4393249,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300725,
+          "createdAt": "2026-12-17T17:07:59Z",
+          "feeCharged": "13925",
+          "operationCount": 1
+        },
+        "feeCharged": "13925"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 4393249
+      }
+    },
+    {
+      "what": "passkey alone: 40 XLM, over what is left of today's limit",
+      "signer": "software P-256 passkey in WebAuthn format (the web app uses the browser's passkey)",
+      "expected": "refused",
+      "tx": {
+        "hash": "878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c",
+        "status": "FAILED",
+        "ledger": 6300727,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c",
+        "instructions": 13172942,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300727,
+          "createdAt": "2026-12-17T17:08:09Z",
+          "feeCharged": "23883",
+          "operationCount": 1
+        },
+        "feeCharged": "23883"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "Error(Contract, #5) OverDailyLimit | HostError: Error(Auth, InvalidAction)"
+      }
+    },
+    {
+      "what": "the same 40 XLM, approved on the Orak (no limit for the hybrid key)",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "1124c533b37a30dc131cc082c059d27c9cc649b580471221756a5a3dfe357bcd",
+        "status": "SUCCESS",
+        "ledger": 6300729,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/1124c533b37a30dc131cc082c059d27c9cc649b580471221756a5a3dfe357bcd",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/1124c533b37a30dc131cc082c059d27c9cc649b580471221756a5a3dfe357bcd",
+        "instructions": 4603948,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300729,
+          "createdAt": "2026-12-17T17:08:19Z",
+          "feeCharged": "18294",
+          "operationCount": 1
+        },
+        "feeCharged": "18294"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 4603948
+      },
+      "screenshots": [
+        "demos/shots/3-over-limit-review.png",
+        "demos/shots/3-over-limit-signed.png"
+      ],
+      "device": [
+        {
+          "slot": 0,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 40 XLM",
+            "to": "GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE",
+            "amount": "40",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 71,
+          "attempts": 6
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

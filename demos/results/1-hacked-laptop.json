@@ -1,0 +1,108 @@
+{
+  "id": "1-hacked-laptop",
+  "title": "Hacked laptop: the classical key alone moves nothing",
+  "ranAt": "2026-12-17T17:07:37.595Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+    {
+      "what": "attacker signs 500 XLM to itself with the Orak's real ed25519 key, no ML-DSA signature",
+      "signer": "attacker script (software ed25519)",
+      "expected": "refused",
+      "tx": {
+        "hash": "31d7e0557579a681b702b8f65b31b0c5812181c1ced5abaa0f5b6553fdd7da3d",
+        "status": "FAILED",
+        "ledger": 6300714,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/31d7e0557579a681b702b8f65b31b0c5812181c1ced5abaa0f5b6553fdd7da3d",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/31d7e0557579a681b702b8f65b31b0c5812181c1ced5abaa0f5b6553fdd7da3d",
+        "instructions": 13172942,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300714,
+          "createdAt": "2026-12-17T17:07:04Z",
+          "feeCharged": "23447",
+          "operationCount": 1
+        },
+        "feeCharged": "23447"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "Error(Contract, #1) PqSignatureMissing | HostError: Error(Auth, InvalidAction)"
+      },
+      "note": "the ed25519 secret is derived from the demo's backup card, standing in for a key a quantum computer recovered from the public key"
+    },
+    {
+      "what": "attacker adds a made-up ML-DSA-65 signature",
+      "signer": "attacker script (software)",
+      "expected": "refused",
+      "tx": {
+        "hash": "9a945adca3e9703c7d384afa70bc26fd5cf69eb523b11b8753644da3506b2461",
+        "status": "FAILED",
+        "ledger": 6300716,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9a945adca3e9703c7d384afa70bc26fd5cf69eb523b11b8753644da3506b2461",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/9a945adca3e9703c7d384afa70bc26fd5cf69eb523b11b8753644da3506b2461",
+        "instructions": 13172942,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300716,
+          "createdAt": "2026-12-17T17:07:14Z",
+          "feeCharged": "30674",
+          "operationCount": 1
+        },
+        "feeCharged": "30674"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "HostError: Error(Auth, InvalidAction) (no account error code: a signature check in the host failed)"
+      }
+    },
+    {
+      "what": "the owner sends 25 XLM to Alice, approved on the Orak",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5",
+        "status": "SUCCESS",
+        "ledger": 6300720,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5",
+        "instructions": 4603948,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300720,
+          "createdAt": "2026-12-17T17:07:34Z",
+          "feeCharged": "18294",
+          "operationCount": 1
+        },
+        "feeCharged": "18294"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 4603948
+      },
+      "device": [
+        {
+          "slot": 0,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 25 XLM",
+            "to": "GDLN3IN7G3JCA7QG2LKB3CUJYKLKJ3NHVDKH73FQMEBYATEKVUPEKNCZ",
+            "amount": "25",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 49,
+          "attempts": 1
+        }
+      ],
+      "screenshots": [
+        "demos/shots/1-honest-review.png",
+        "demos/shots/1-honest-signed.png"
+      ]
+    }
+  ],
+  "passed": true
+}

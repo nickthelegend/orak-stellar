@@ -1,0 +1,138 @@
+{
+  "id": "0-setup",
+  "title": "Setup: deploy and fund the vault and the treasury",
+  "ranAt": "2026-12-17T16:53:28.058Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+    {
+      "what": "upload the account contract",
+      "signer": "fee payer (G account)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "679c77cc629a8b34c16adc73dd9f64607b8217cb85116dd865b768335f0a77b7",
+        "status": "SUCCESS",
+        "ledger": 6300269,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/679c77cc629a8b34c16adc73dd9f64607b8217cb85116dd865b768335f0a77b7",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/679c77cc629a8b34c16adc73dd9f64607b8217cb85116dd865b768335f0a77b7",
+        "instructions": 18464049,
+        "feeCharged": "78812125",
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300269,
+          "createdAt": "2026-12-17T16:29:59Z",
+          "feeCharged": "78812125",
+          "operationCount": 1
+        }
+      }
+    },
+    {
+      "what": "deploy the personal vault (1 Orak + passkey)",
+      "signer": "fee payer (G account)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "6bca3f8a539c6aee9445f47c35558a585d3d65a36bb21946327eb0778db97b61",
+        "status": "SUCCESS",
+        "ledger": 6300270,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/6bca3f8a539c6aee9445f47c35558a585d3d65a36bb21946327eb0778db97b61",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/6bca3f8a539c6aee9445f47c35558a585d3d65a36bb21946327eb0778db97b61",
+        "instructions": 1277205,
+        "feeCharged": "1294222136",
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300270,
+          "createdAt": "2026-12-17T16:30:04Z",
+          "feeCharged": "1294222136",
+          "operationCount": 1
+        }
+      }
+    },
+    {
+      "what": "fund the vault with 2000 testnet XLM",
+      "signer": "fee payer (G account)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "08dd7213849d4e31bfb49a39dc5847f0b70198b5d1d19417a0d3f9dbb61fbea5",
+        "status": "SUCCESS",
+        "ledger": 6300273,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/08dd7213849d4e31bfb49a39dc5847f0b70198b5d1d19417a0d3f9dbb61fbea5",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/08dd7213849d4e31bfb49a39dc5847f0b70198b5d1d19417a0d3f9dbb61fbea5",
+        "instructions": 242286,
+        "feeCharged": "530523",
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300273,
+          "createdAt": "2026-12-17T16:30:19Z",
+          "feeCharged": "530523",
+          "operationCount": 1
+        }
+      }
+    },
+    {
+      "what": "set the agent allowance (5 XLM a payment, 12 a day, merchant only)",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a",
+        "status": "SUCCESS",
+        "ledger": 6300277,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a",
+        "instructions": 5009384,
+        "feeCharged": "2818719",
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300277,
+          "createdAt": "2026-12-17T16:30:39Z",
+          "feeCharged": "2818719",
+          "operationCount": 1
+        }
+      }
+    },
+    {
+      "what": "deploy the treasury (2-of-3 Oraks) (second treasury, Oraks restored from cards)",
+      "signer": "fee payer (G account)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "98b1e0521b280eb73d08daee5fc127ffa5af5b6d8e042919adc87a13f66ca3de",
+        "status": "SUCCESS",
+        "ledger": 6300548,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/98b1e0521b280eb73d08daee5fc127ffa5af5b6d8e042919adc87a13f66ca3de",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/98b1e0521b280eb73d08daee5fc127ffa5af5b6d8e042919adc87a13f66ca3de",
+        "instructions": 1588063,
+        "returnValue": "CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN",
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300548,
+          "createdAt": "2026-12-17T16:53:14Z",
+          "feeCharged": "60791093",
+          "operationCount": 1
+        },
+        "feeCharged": "60791093"
+      }
+    },
+    {
+      "what": "fund the treasury with 1000 testnet XLM (second treasury, Oraks restored from cards)",
+      "signer": "fee payer (G account)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "c17966a173d8a92937f6b1ca23dd0f67497bf7570c5e7e677f3b1bbcec9e111a",
+        "status": "SUCCESS",
+        "ledger": 6300550,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c17966a173d8a92937f6b1ca23dd0f67497bf7570c5e7e677f3b1bbcec9e111a",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/c17966a173d8a92937f6b1ca23dd0f67497bf7570c5e7e677f3b1bbcec9e111a",
+        "instructions": 242286,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300550,
+          "createdAt": "2026-12-17T16:53:24Z",
+          "feeCharged": "534257",
+          "operationCount": 1
+        },
+        "feeCharged": "534257"
+      }
+    }
+  ],
+  "passed": true
+}

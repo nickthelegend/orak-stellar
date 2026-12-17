@@ -1,0 +1,185 @@
+{
+  "id": "4-agent-allowance",
+  "title": "Agent allowance: allowlist and caps on chain",
+  "ranAt": "2026-12-17T16:47:26.609Z",
+  "network": "testnet",
+  "account": "CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG",
+  "steps": [
+    {
+      "what": "agent pays the merchant 4 XLM (caps: 5 a payment, 12 a day; 4 used today)",
+      "signer": "agent's allowance key (software ed25519, by design)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "2add331d1a7db05a9b964af87e6a1d9f5017483bc7c86c7cc79769e54b97c57f",
+        "status": "SUCCESS",
+        "ledger": 6300467,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/2add331d1a7db05a9b964af87e6a1d9f5017483bc7c86c7cc79769e54b97c57f",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/2add331d1a7db05a9b964af87e6a1d9f5017483bc7c86c7cc79769e54b97c57f",
+        "instructions": 1979731,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300467,
+          "createdAt": "2026-12-17T16:46:29Z",
+          "feeCharged": "12608",
+          "operationCount": 1
+        },
+        "feeCharged": "12608"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 1979731
+      }
+    },
+    {
+      "what": "agent tries 6 XLM to the merchant, over its per-payment cap",
+      "signer": "agent's allowance key (software ed25519, by design)",
+      "expected": "refused",
+      "tx": {
+        "hash": "9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6",
+        "status": "FAILED",
+        "ledger": 6300469,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6",
+        "instructions": 13172942,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300469,
+          "createdAt": "2026-12-17T16:46:39Z",
+          "feeCharged": "23290",
+          "operationCount": 1
+        },
+        "feeCharged": "23290"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "Error(Contract, #7) OverAgentCap | HostError: Error(Auth, InvalidAction)"
+      }
+    },
+    {
+      "what": "agent tries 1 XLM to Alice, who is not on its allowlist",
+      "signer": "agent's allowance key (software ed25519, by design)",
+      "expected": "refused",
+      "tx": {
+        "hash": "d7fb6ef610a4065dfd71b8b87194d3e064fcb90e836324afb84b5afea7d9abae",
+        "status": "FAILED",
+        "ledger": 6300471,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/d7fb6ef610a4065dfd71b8b87194d3e064fcb90e836324afb84b5afea7d9abae",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/d7fb6ef610a4065dfd71b8b87194d3e064fcb90e836324afb84b5afea7d9abae",
+        "instructions": 13172942,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300471,
+          "createdAt": "2026-12-17T16:46:49Z",
+          "feeCharged": "23290",
+          "operationCount": 1
+        },
+        "feeCharged": "23290"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "Error(Contract, #6) NotAllowlisted | HostError: Error(Auth, InvalidAction)"
+      }
+    },
+    {
+      "what": "agent pays the merchant 4 XLM (4 left of today's cap)",
+      "signer": "agent's allowance key (software ed25519, by design)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "d59f7380df289eed9f5e54cd523aff4f06ccda45daf2801b08157bf850a4a1dc",
+        "status": "SUCCESS",
+        "ledger": 6300473,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/d59f7380df289eed9f5e54cd523aff4f06ccda45daf2801b08157bf850a4a1dc",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/d59f7380df289eed9f5e54cd523aff4f06ccda45daf2801b08157bf850a4a1dc",
+        "instructions": 1979731,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300473,
+          "createdAt": "2026-12-17T16:46:59Z",
+          "feeCharged": "12608",
+          "operationCount": 1
+        },
+        "feeCharged": "12608"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 1979731
+      }
+    },
+    {
+      "what": "agent tries 1 more XLM: today's cap is used up",
+      "signer": "agent's allowance key (software ed25519, by design)",
+      "expected": "refused",
+      "tx": {
+        "hash": "2edd3ca03744f294711c073e5ab3e3fa56d7b8be457d6d0cede19cb1eb207f33",
+        "status": "FAILED",
+        "ledger": 6300475,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/2edd3ca03744f294711c073e5ab3e3fa56d7b8be457d6d0cede19cb1eb207f33",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/2edd3ca03744f294711c073e5ab3e3fa56d7b8be457d6d0cede19cb1eb207f33",
+        "instructions": 13172942,
+        "error": "txFailed",
+        "horizonChecked": {
+          "successful": false,
+          "ledger": 6300475,
+          "createdAt": "2026-12-17T16:47:09Z",
+          "feeCharged": "23290",
+          "operationCount": 1
+        },
+        "feeCharged": "23290"
+      },
+      "simulation": {
+        "ok": false,
+        "error": "Error(Contract, #7) OverAgentCap | HostError: Error(Auth, InvalidAction)"
+      }
+    },
+    {
+      "what": "the agent asks its human: 6 XLM to the merchant, approved on the Orak",
+      "signer": "Orak Stellar firmware in Espressif QEMU (not the device)",
+      "expected": "accepted",
+      "tx": {
+        "hash": "2cc7df93e584c2cd7d5845d377e2741a28a057f11c9bc1c05c6503f221551551",
+        "status": "SUCCESS",
+        "ledger": 6300478,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/2cc7df93e584c2cd7d5845d377e2741a28a057f11c9bc1c05c6503f221551551",
+        "horizon": "https://horizon-testnet.stellar.org/transactions/2cc7df93e584c2cd7d5845d377e2741a28a057f11c9bc1c05c6503f221551551",
+        "instructions": 4603948,
+        "returnValue": null,
+        "horizonChecked": {
+          "successful": true,
+          "ledger": 6300478,
+          "createdAt": "2026-12-17T16:47:24Z",
+          "feeCharged": "18294",
+          "operationCount": 1
+        },
+        "feeCharged": "18294"
+      },
+      "simulation": {
+        "ok": true,
+        "instructions": 4603948
+      },
+      "screenshots": [
+        "demos/shots/4-agent-escalation-review.png",
+        "demos/shots/4-agent-escalation-signed.png"
+      ],
+      "device": [
+        {
+          "slot": 0,
+          "signer": "qemu",
+          "review": {
+            "title": "Send 6 XLM",
+            "to": "GABPFYV3B6YK7ANIJGV6OQVDQCQ4DP7UU7ZJREAFISRCMDUEQ6SCLVDE",
+            "amount": "6",
+            "asset": "XLM",
+            "mismatch": false
+          },
+          "qemuSignMs": 73,
+          "attempts": 2
+        }
+      ]
+    }
+  ],
+  "passed": true
+}
