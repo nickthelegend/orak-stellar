@@ -3,13 +3,13 @@
 import { Link } from "react-router-dom";
 import { usePoll, type Status } from "../api";
 import { Page } from "../components/Shell";
-import { Addr } from "../components/kit";
+import { Addr, Icons } from "../components/kit";
 import "./app.css";
 
 function Step({ n, title, state, children }: { n: number; title: string; state: "done" | "now" | "todo" | "bad"; children?: React.ReactNode }) {
   return (
     <li className={"cstep " + state}>
-      <span className="cstep-n mono" aria-hidden="true">{state === "done" ? "✓" : state === "bad" ? "!" : n}</span>
+      <span className="cstep-n" aria-hidden="true">{state === "done" ? Icons.check : state === "bad" ? "!" : n}</span>
       <div>
         <h3>{title}</h3>
         {children && <div className="muted cstep-body">{children}</div>}
@@ -29,7 +29,6 @@ export default function Start() {
       <section className="connect">
         <div className="wrap connect-grid">
           <div className="connect-copy">
-            <span className="eyebrow">Get started</span>
             <h1 className="h-page">Plug in your Orak</h1>
             <p className="lede">The web app never holds a key. It talks to a small bridge on your computer, and the bridge talks to the Orak over USB.</p>
             <ol className="csteps">
@@ -45,7 +44,7 @@ export default function Start() {
               <Step n={2} title="Connect the Orak by USB" state={!bridgeUp ? "todo" : signer ? "done" : "now"}>
                 {signer ? (
                   signer.kind === "qemu" ? (
-                    <><span className="chip gold"><span className="dot" /> {signer.label}</span> A virtual Orak, not the device. It runs the same firmware image.</>
+                    <><span className="chip qemu"><span className="dot" /> {signer.label}</span> A virtual Orak, not the device. It runs the same firmware image.</>
                   ) : (
                     <><span className="chip ok"><span className="dot" /> {signer.label}</span></>
                   )
@@ -76,22 +75,22 @@ export default function Start() {
               </Step>
             </ol>
             <div className="hero-cta">
-              {ready ? <Link to="/app" className="btn gold">Open the account</Link> : <button className="btn gold" disabled>Open the account</button>}
+              {ready ? <Link to="/app" className="btn primary has-disc">Open the account <span className="btn-disc">{Icons.arrow}</span></Link> : <button className="btn primary" disabled>Open the account</button>}
               <Link to="/docs#run" className="btn">How to run it</Link>
             </div>
           </div>
           <div className="connect-art" aria-live="polite">
             <div className={"connect-stage " + (signer ? "on" : "")}>
-              <img src="/art/plug.webp" alt="The Orak with a USB-C cable plugged in" width={640} height={640} />
+              <img src={signer?.kind === "qemu" ? "/art/qemu.webp" : "/art/plug.webp"} alt={signer?.kind === "qemu" ? "A 3D render of a glass ghost of the Orak: the virtual copy in QEMU" : "A 3D render of the Orak with a USB-C cable plugged in"} width={640} height={640} />
               <div className="connect-badge">
                 {signer ? (
-                  <span className={"chip " + (signer.kind === "qemu" ? "gold" : "ok")}><span className="dot" /> {signer.kind === "qemu" ? "QEMU Orak connected · not the device" : "Orak connected"}</span>
+                  <span className={"chip " + (signer.kind === "qemu" ? "qemu" : "ok")}><span className="dot" /> {signer.kind === "qemu" ? "QEMU Orak connected, not the device" : "Orak connected"}</span>
                 ) : (
-                  <span className="chip bad"><span className="dot" /> No Orak · nothing can be signed</span>
+                  <span className="chip bad"><span className="dot" /> No Orak, nothing can be signed</span>
                 )}
               </div>
             </div>
-            <p className="faint mono connect-note">The physical board is BLOCKED: it isn’t plugged in yet. Flashing and on-device timing wait for it.</p>
+            <p className="faint connect-note">The physical board is BLOCKED: it isn’t plugged in yet. Flashing and on-device timing wait for it.</p>
           </div>
         </div>
       </section>
