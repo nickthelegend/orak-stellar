@@ -6,3 +6,4 @@ firmware-spike/mldsa_spike/vendor/
 *.o
 *.su
 .DS_Store
+spikes/verify/test_snapshots/
