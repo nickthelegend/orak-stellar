@@ -81,8 +81,12 @@ static void draw_review(void) {
   const oa_claim *c = oa_claim_now();
   bool bad = oa_mismatch();
   char sub[48];
-  snprintf(sub, sizeof sub, "%s  |  until ledger %u", r->network, (unsigned)r->exp_ledger);
+  snprintf(sub, sizeof sub, "%s | to ledger %u", r->network, (unsigned)r->exp_ledger);
   ou_top_bar("Review", sub);
+  if (QEMU) { /* the top bar has no right-hand slot: name the signer here too */
+    lv_obj_t *q = ou_text(OU_ROOT, &gk_mono_12, C_DOWN, "QEMU - not the device");
+    lv_obj_align(q, LV_ALIGN_TOP_RIGHT, -16, 10);
+  }
   lv_obj_t *v = ou_badge(OU_ROOT, bad ? "WON'T SIGN" : "READ FROM BYTES", bad ? 2 : 0);
   lv_obj_set_pos(v, 16, 82);
   int y = 112;
