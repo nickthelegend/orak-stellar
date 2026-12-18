@@ -207,3 +207,156 @@ Premium studio 3D product render for an engineer’s hardware catalogue. Origina
 
 Isolate the entire assembly, centred with generous clear margin on every side, on a genuinely transparent PNG background with a real alpha channel. No floor, backdrop, checkerboard or cast shadow outside the object. Keep any gaps between objects transparent.
 ```
+
+## More renders (Dec 18)
+
+Twenty more renders in the same material set, for the how-it-works steps, the proof, costs and docs heads, the app's recorded and empty states, the connect page's waiting state and a new 404 page. Same model, trimmed and converted to 640x640 transparent WebP (24 to 86 KB). Every one is labelled as a render where it appears: a `fig-tag` caption ("3D render"), a render note under the group ("Step art is 3D renders, not photos of the device.", "Row art is 3D renders…"), or alt text starting "A 3D render of". The first take of `notfound` bent its cable into digits, so it was regenerated as a plain S-curve with no text. The icons use the existing `.float`, which reduced motion turns off.
+
+| File | Used on |
+|---|---|
+| `step-build.webp` | landing How it works, step 01 |
+| `step-decode.webp` | landing How it works, step 02 |
+| `step-hold.webp` | landing How it works, step 03 |
+| `step-two-keys.webp` | landing How it works, step 04; Costs row: Orak |
+| `step-check.webp` | landing How it works, step 05 |
+| `step-ledger.webp` | landing How it works, step 06 |
+| `proof.webp` | landing: Every demo, on testnet |
+| `costs.webp` | Costs page head (FIG. C) |
+| `signer-passkey.webp` | Costs row: Passkey |
+| `agent-puck.webp` | Costs row: Agent key |
+| `docs-head.webp` | Docs head (FIG. D) |
+| `docs-run.webp` | Docs: Run it |
+| `docs-verify.webp` | Docs: Verify it yourself |
+| `docs-security.webp` | Docs: Security notes |
+| `docs-blocked.webp` | Docs: What is BLOCKED |
+| `sent.webp` | App overview, Recorded on testnet: signed by the QEMU Orak |
+| `rejected.webp` | App overview, Recorded on testnet: refused on chain |
+| `approvals-empty.webp` | App approvals, when a filter matches nothing |
+| `searching.webp` | Connect page, bridge up but no Orak on USB yet |
+| `notfound.webp` | 404 page (FIG. 404); unknown paths used to redirect home |
+
+Shared style line for this batch:
+
+```text
+Premium studio 3D product render for an engineer's hardware catalogue, part of one set with the Orak's existing renders. Original industrial design, calm and precise. One consistent material set: bead-blasted cast aluminium in a cool light grey (#c9cfca) for casings and blocks, glossy deep green solder-mask circuit board (#0b231d to #12302a) with fine polished copper tracks, pads and vias (#b8693a), matte black glass for screens, and nothing else. Soft cool daylight from the upper left, gentle contact shading between touching parts, crisp chamfers and realistic material reflections. Palette limited to cool grey, deep green and copper: no gold, no blue, no purple, no neon, no glow. Square 1024x1024 product cutout on a genuinely transparent background with a real alpha channel (transparent): the whole object centred with generous clear margin, no floor, no backdrop, no checkerboard, no cast shadow in the empty space. No text, letters, numbers, logos, real brands, people, hands or watermark.
+```
+
+### step-build.png
+
+```text
+transparent. An open cast aluminium laptop in three-quarter view with blank unmarked keys and a dark black glass screen; above the keyboard floats one small thin rectangular deep green solder-mask tile with a short copper track pattern, as if the laptop just built a payment.
+```
+
+### step-decode.png
+
+```text
+transparent. A small cast aluminium reader block with a slot; a long thin ribbon of deep green solder mask covered in a neat row of tiny copper pads feeds through the slot and curls out the other side. Means "decoding the bytes".
+```
+
+### step-hold.png
+
+```text
+transparent. One round cast aluminium push button set in a small square aluminium base, with a polished copper arc inlaid around it that is three quarters complete and one quarter still bare. Three-quarter view from above. Means "hold to sign".
+```
+
+### step-two-keys.png
+
+```text
+transparent. Two polished copper keys hanging together from one cast aluminium ring: one with a plain round bow, one whose bow is a dense square lattice grid. Means "two signatures, classic and post-quantum".
+```
+
+### step-check.png
+
+```text
+transparent. A thick cast aluminium block with a glossy deep green solder-mask top face; two copper keys are inserted side by side into two copper-rimmed slots on top. Means "the contract checks both halves".
+```
+
+### step-ledger.png
+
+```text
+transparent. A neat stack of seven thin cast aluminium plates with a fine copper stripe on every edge, the top plate carrying one large plated copper via. Means "the ledger has it".
+```
+
+### proof.png
+
+```text
+transparent. A cast aluminium rack with seven narrow slots holding seven thin deep green solder-mask cards upright, each card with a different simple copper track pattern. Means "seven demos on testnet".
+```
+
+### costs.png
+
+```text
+transparent. A small precise cast aluminium balance scale with a copper beam; one pan holds a single thin solder-mask chip, the other a short stack of three thin aluminium discs, the beam level. Means "what an approval costs".
+```
+
+### signer-passkey.png
+
+```text
+transparent. A round cast aluminium puck whose top face has a raised polished copper fingerprint swirl. Three-quarter view. Means "your passkey".
+```
+
+### agent-puck.png
+
+```text
+transparent. A small round cast aluminium robot puck with exactly two dark lens dots and a short copper antenna, alone, three-quarter view. Means "the AI agent's key".
+```
+
+### docs-head.png
+
+```text
+transparent. Three thin deep green solder-mask boards fanned slightly like pages of a book, fine copper tracks running across each, resting on a cast aluminium spine block. Means "the docs".
+```
+
+### docs-run.png
+
+```text
+transparent. A tiny cast aluminium desktop terminal with a dark blank black-glass screen and a short copper-braided cable trailing from its back. Means "run it".
+```
+
+### docs-verify.png
+
+```text
+transparent. A copper-rimmed round magnifying lens on a short aluminium handle hovering over a small square of deep green solder mask with copper tracks, the tracks enlarged through the lens. Means "verify it yourself".
+```
+
+### docs-security.png
+
+```text
+transparent. A cast aluminium shield shape with a raised border made of one continuous copper track and a single plated copper via in its centre. Means "security notes".
+```
+
+### docs-blocked.png
+
+```text
+transparent. A small bare deep green development board with a silver shielded radio module and copper tracks lying flat, a copper-braided USB-C cable lying beside it with its plug clearly unplugged and a gap between them. Means "the real board is not plugged in yet".
+```
+
+### sent.png
+
+```text
+transparent. A thick rounded-square deep green solder-mask tile with one bold polished copper track bent into a check-mark shape ending in a plated via. Slight tilt showing thickness. Means "sent and confirmed".
+```
+
+### rejected.png
+
+```text
+transparent. A thick rounded-square deep green solder-mask tile whose single copper track is cut cleanly in two with a visible gap, the two cut ends ending in plated pads. Slight tilt showing thickness. Means "refused".
+```
+
+### approvals-empty.png
+
+```text
+transparent. A cast aluminium clipboard with a polished copper clip holding nothing, its face a blank matte black glass pad. Three-quarter view. Means "no approvals yet".
+```
+
+### searching.png
+
+```text
+transparent. A cast aluminium USB-C port block, its port facing the viewer, surrounded on its deep green solder-mask face by three concentric copper ring tracks. Means "looking for the device".
+```
+
+### notfound.png
+
+```text
+transparent. One copper-braided USB-C cable lying in a loose, irregular, open S-curve (do not shape it into any digit, letter or symbol), both ends free; one aluminium USB-C plug end lifted slightly, pointing at nothing. Means "page not found": a cable with nothing to plug into.
+```

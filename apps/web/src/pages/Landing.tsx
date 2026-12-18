@@ -83,6 +83,7 @@ export default function Landing() {
               </p>
             </div>
             <div className="proof-links">
+              <img className="proof-art float" src="/art/proof.webp" alt="A 3D render of seven test boards in an aluminium rack, one per demo" width={120} height={120} loading="lazy" />
               <Link to="/docs#verify" className="btn sm">Verify it in one command</Link>
               {STATS.vault && <a className="btn sm" href={`https://stellar.expert/explorer/testnet/contract/${STATS.vault}`} target="_blank" rel="noreferrer">Vault {shortAddr(STATS.vault)} {Icons.ext}</a>}
             </div>
@@ -134,14 +135,15 @@ export default function Landing() {
           <div className="card how-card">
             <TrackRail
               steps={[
-                { n: "01", title: "The laptop builds the payment", detail: "A Soroban call (here an XLM transfer) and its authorization entry, simulated on testnet RPC.", where: "laptop" },
-                { n: "02", title: "The Orak decodes the auth bytes", detail: "It parses the HashIdPreimage itself: network, nonce, expiry, contract, function, amount, destination. If the laptop said otherwise, it won’t sign.", where: "Orak" },
-                { n: "03", title: "You hold Sign for 1.2 seconds", detail: "An arc fills under your thumb. Let go early and nothing happens. Reject is always one tap.", where: "Orak" },
-                { n: "04", title: "ed25519 and ML-DSA-65, both", detail: "Keys come from your 24 words. ML-DSA-65 runs as a big job in its own 20 KB task, then the secret is wiped.", where: "Orak" },
-                { n: "05", title: "__check_auth verifies both halves", detail: "The account contract checks the ed25519 signature and calls ml_dsa_65_verify with the context “orak-stellar/v1”. Missing either: refused.", where: "Soroban" },
-                { n: "06", title: "The ledger has it", detail: "The bridge waits for the result and checks the same hash on Horizon before it says done.", where: "testnet" },
+                { n: "01", title: "The laptop builds the payment", detail: "A Soroban call (here an XLM transfer) and its authorization entry, simulated on testnet RPC.", where: "laptop", art: { src: "/art/step-build.webp", alt: "A 3D render of a laptop with a small solder-mask board on its keyboard" } },
+                { n: "02", title: "The Orak decodes the auth bytes", detail: "It parses the HashIdPreimage itself: network, nonce, expiry, contract, function, amount, destination. If the laptop said otherwise, it won’t sign.", where: "Orak", art: { src: "/art/step-decode.webp", alt: "A 3D render of a cast aluminium reader taking in a ribbon of circuit board" } },
+                { n: "03", title: "You hold Sign for 1.2 seconds", detail: "An arc fills under your thumb. Let go early and nothing happens. Reject is always one tap.", where: "Orak", art: { src: "/art/step-hold.webp", alt: "A 3D render of a round aluminium button ringed by a copper arc" } },
+                { n: "04", title: "ed25519 and ML-DSA-65, both", detail: "Keys come from your 24 words. ML-DSA-65 runs as a big job in its own 20 KB task, then the secret is wiped.", where: "Orak", art: { src: "/art/step-two-keys.webp", alt: "A 3D render of two copper keys on one ring, one plain and one lattice" } },
+                { n: "05", title: "__check_auth verifies both halves", detail: "The account contract checks the ed25519 signature and calls ml_dsa_65_verify with the context “orak-stellar/v1”. Missing either: refused.", where: "Soroban", art: { src: "/art/step-check.webp", alt: "A 3D render of two copper keys standing in a solder-mask lock block" } },
+                { n: "06", title: "The ledger has it", detail: "The bridge waits for the result and checks the same hash on Horizon before it says done.", where: "testnet", art: { src: "/art/step-ledger.webp", alt: "A 3D render of a stack of aluminium plates with copper edges" } },
               ]}
             />
+            <p className="faint render-note">Step art is 3D renders, not photos of the device.</p>
           </div>
         </div>
       </section>

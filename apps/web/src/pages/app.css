@@ -102,3 +102,7 @@
 .send .bridge-down { background: var(--surface-2); }
 .on-orak { display: grid; gap: 14px; justify-items: center; text-align: center; }
 .on-orak .hold { width: 100%; justify-content: center; }
+
+/* More 3D renders (Dec 18) */
+.cell-art { display: inline-flex; align-items: center; gap: 8px; }
+.cell-art img { width: 28px; height: 28px; object-fit: contain; flex: none; }

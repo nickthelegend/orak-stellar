@@ -138,3 +138,16 @@
   .runs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 80%; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--pad)); padding: 4px var(--pad) 16px; scroll-padding: 0 var(--pad); }
   .run { scroll-snap-align: start; }
 }
+
+/* More 3D renders (Dec 18) */
+.proof-links { align-items: center; }
+.proof-art { width: 120px; height: 120px; object-fit: contain; }
+@media (max-width: 760px) { .proof-art { width: 88px; height: 88px; } }
+.docs-head { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; align-items: end; }
+.docs-head .page-head-art img { width: 130px; }
+@media (max-width: 720px) { .docs-head { grid-template-columns: 1fr; } .docs-head .page-head-art { display: none; } }
+.h2-art { display: flex; align-items: center; gap: 12px; }
+.h2-art img { width: 44px; height: 44px; object-fit: contain; flex: none; }
+.lost { min-height: 62vh; display: grid; place-items: center; text-align: center; }
+.lost-card { display: grid; justify-items: center; gap: 14px; max-width: 520px; }
+.lost-card img { width: 200px; height: 200px; object-fit: contain; }

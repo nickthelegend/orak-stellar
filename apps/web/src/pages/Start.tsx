@@ -81,7 +81,11 @@ export default function Start() {
           </div>
           <div className="connect-art" aria-live="polite">
             <div className={"connect-stage " + (signer ? "on" : "")}>
-              <img src={signer?.kind === "qemu" ? "/art/qemu.webp" : "/art/plug.webp"} alt={signer?.kind === "qemu" ? "A 3D render of a glass ghost of the Orak: the virtual copy in QEMU" : "A 3D render of the Orak with a USB-C cable plugged in"} width={640} height={640} />
+              {bridgeUp && !signer ? (
+                <img src="/art/searching.webp" alt="A 3D render of a USB-C port ringed by copper, waiting for a device" width={640} height={640} />
+              ) : (
+                <img src={signer?.kind === "qemu" ? "/art/qemu.webp" : "/art/plug.webp"} alt={signer?.kind === "qemu" ? "A 3D render of a glass ghost of the Orak: the virtual copy in QEMU" : "A 3D render of the Orak with a USB-C cable plugged in"} width={640} height={640} />
+              )}
               <div className="connect-badge">
                 {signer ? (
                   <span className={"chip " + (signer.kind === "qemu" ? "qemu" : "ok")}><span className="dot" /> {signer.kind === "qemu" ? "QEMU Orak connected, not the device" : "Orak connected"}</span>

@@ -64,7 +64,7 @@ export function HoldButton({ onDone, label = "Hold to sign", ms = 1200, disabled
   );
 }
 
-export interface RailStep { n: string; title: string; detail: string; where: string }
+export interface RailStep { n: string; title: string; detail: string; where: string; art?: { src: string; alt: string } }
 export function TrackRail({ steps }: { steps: RailStep[] }) {
   const ref = useRef<HTMLOListElement>(null);
   const [on, setOn] = useState(false);
@@ -76,13 +76,14 @@ export function TrackRail({ steps }: { steps: RailStep[] }) {
     return () => io.disconnect();
   }, []);
   return (
-    <ol ref={ref} className={"track" + (on ? " on" : "")}>
+    <ol ref={ref} className={"track" + (on ? " on" : "") + (steps.some((s) => s.art) ? " has-art" : "")}>
       {steps.map((s, i) => {
         const orak = s.where === "Orak";
         return (
           <li key={s.n} className={"track-step" + (orak ? " orak" : "")} style={{ transitionDelay: `${i * 120}ms` }}>
             <span className="track-via" aria-hidden="true" />
             <span className="track-n">{s.n}</span>
+            {s.art && <img className="track-art float" src={s.art.src} alt={s.art.alt} width={64} height={64} loading="lazy" />}
             <div className="track-body">
               <h3>{s.title}</h3>
               <p className="muted">{s.detail}</p>
@@ -227,7 +228,7 @@ export function LimitMeter({ used, cap, label, segments = 12 }: { used: number; 
   );
 }
 
-export interface CostRow { k: string; n: number; ins: number; fee: number; href: string; hash: string }
+export interface CostRow { k: string; n: number; ins: number; fee: number; href: string; hash: string; art?: string }
 export function CostTable({ rows, budget = 100_000_000 }: { rows: CostRow[]; budget?: number }) {
   if (!rows.length) return <div className="state center"><h3>No approvals recorded yet</h3><p className="muted">Run <code>pnpm demo</code> to fill this table from testnet.</p></div>;
   return (
@@ -237,7 +238,7 @@ export function CostTable({ rows, budget = 100_000_000 }: { rows: CostRow[]; bud
         <tbody>
           {rows.map((r) => (
             <tr key={r.k}>
-              <td><b>{r.k}</b></td>
+              <td>{r.art ? <span className="cost-who"><img src={r.art} alt="" width={40} height={40} loading="lazy" /><b>{r.k}</b></span> : <b>{r.k}</b>}</td>
               <td className="num">{r.n}</td>
               <td>
                 <div className="cost-ins">

@@ -189,3 +189,15 @@
 .stat-v small { font-size: 20px; color: var(--ink-3); margin-left: 3px; }
 .stat-l { font-size: 15px; color: var(--ink-2); line-height: 1.35; }
 .stat-s { font-size: 13px; color: var(--ink-3); }
+
+/* More 3D renders (Dec 18): a small render per TrackRail step, and per "Who approved" row */
+.track.has-art .track-step { grid-template-columns: 32px 44px 64px minmax(0, 1fr) auto; }
+.track-art { width: 64px; height: 64px; object-fit: contain; }
+.cost-who { display: inline-flex; align-items: center; gap: 10px; }
+.cost-who img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+@media (max-width: 720px) {
+  .track.has-art .track-step { grid-template-columns: 32px minmax(0, 1fr) 52px; }
+  .track.has-art .track-art { grid-column: 3; grid-row: 1; width: 52px; height: 52px; }
+  .track.has-art .track-body { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 560px) { .cost-who img { display: none; } }

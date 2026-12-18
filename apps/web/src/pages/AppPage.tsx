@@ -47,8 +47,8 @@ function Recorded() {
       </div>
       <div className="rec-stats">
         <div className="cell"><span className="cell-l">Transactions</span><span className="big"><CountUp value={STATS.txs} format={whole} /></span></div>
-        <div className="cell"><span className="cell-l">Signed by the QEMU Orak</span><span className="big"><CountUp value={STATS.orakApprovals} format={whole} /></span></div>
-        <div className="cell"><span className="cell-l">Refused on chain</span><span className="big down"><CountUp value={STATS.refusedOnChain} format={whole} /></span></div>
+        <div className="cell"><span className="cell-l cell-art"><img src="/art/sent.webp" alt="" width={28} height={28} loading="lazy" />Signed by the QEMU Orak</span><span className="big"><CountUp value={STATS.orakApprovals} format={whole} /></span></div>
+        <div className="cell"><span className="cell-l cell-art"><img src="/art/rejected.webp" alt="" width={28} height={28} loading="lazy" />Refused on chain</span><span className="big down"><CountUp value={STATS.refusedOnChain} format={whole} /></span></div>
       </div>
       <div className="grid" style={{ gap: 10 }}>
         {latest.map((s, i) => (
@@ -283,6 +283,9 @@ function Approvals() {
         ))}
         <span className="faint seg-note">Recorded testnet runs, {STATS.txs} transactions</span>
       </div>
+      {steps.length === 0 && (
+        <div className="state center"><img className="float" src="/art/approvals-empty.webp" alt="A 3D render of an aluminium clipboard holding a blank screen" width={110} height={110} /><h3>No approvals match</h3><p className="muted">Nothing in the recorded runs fits this filter.</p></div>
+      )}
       <div className="approvals">
         <AnimatePresence mode="popLayout" initial={false}>
         {steps.map((s, i) => {

@@ -12,6 +12,14 @@ function proofOf(s: Step) {
   if (/attacker/i.test(s.signer)) return "Attacker (refused)";
   return "Plain G-account transaction";
 }
+/** A small 3D render per kind of approver (renders, not the device). */
+const ART_OF: Record<string, string> = {
+  "Passkey (P-256 WebAuthn)": "/art/signer-passkey.webp",
+  "Passkey proposes a key swap (new storage entry, rent)": "/art/recovery.webp",
+  "Agent key (ed25519 allowance)": "/art/agent-puck.webp",
+  "Orak (ed25519 + ML-DSA-65)": "/art/step-two-keys.webp",
+  "Two Oraks (2 × ed25519 + ML-DSA-65)": "/art/multisig.webp",
+};
 const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
 
 export default function Costs() {
@@ -24,11 +32,15 @@ export default function Costs() {
   return (
     <Page>
       <section className="page-head">
-        <div className="wrap">
+        <div className="wrap page-head-grid">
           <Reveal className="sec-head" >
             <h1 className="h-page">What a post-quantum approval costs.</h1>
             <p className="lede">Demo 8. Medians over the recorded testnet transactions. Instructions are the CPU budget each transaction declared after simulation; fees are what Horizon says was charged, rent included.</p>
           </Reveal>
+          <figure className="page-head-art">
+            <img className="float" src="/art/costs.webp" alt="A 3D render of an aluminium balance scale weighing a small board against a coin" width={150} height={150} />
+            <figcaption><span className="fig-tag">FIG. C</span> 3D render</figcaption>
+          </figure>
         </div>
       </section>
       <section style={{ paddingTop: 0 }}>
@@ -47,9 +59,11 @@ export default function Costs() {
                 fee: med(rs.map((r) => r.fee)),
                 href: rs[0].s.tx!.explorer,
                 hash: shortHash(rs[0].s.tx!.hash),
+                art: ART_OF[k],
               }))}
             />
           </Reveal>
+          <p className="faint render-note">Row art is 3D renders, not photos of the device.</p>
           <h2 style={{ fontSize: 30, margin: "64px 0 20px" }}>Every transaction</h2>
           <div className="card scroll-x">
             <table className="table">
