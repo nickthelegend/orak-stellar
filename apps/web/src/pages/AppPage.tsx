@@ -11,6 +11,9 @@ import { TopBar } from "../components/Shell";
 import { Addr, ApprovalCard, DecodedBytes, DeviceScreen, HoldButton, Icons, LimitMeter, Mark, SignerList, StatCell, VaultCard } from "../components/kit";
 import { ALL_STEPS, RUNS, STATS, fmtXlm, shortAddr, shortHash, shotUrl, signerKind } from "../data";
 import "./app.css";
+import { AnimatePresence, CountUp, m, Pill, reveal, useGlide, ViewFade } from "../components/motion";
+
+const whole = (n: number) => String(Math.round(n));
 
 function BridgeDown({ err }: { err: BridgeError }) {
   const setup = /Setup required/.test(err.message);
@@ -43,12 +46,13 @@ function Recorded() {
         <span className="faint" style={{ fontSize: 13 }}>from the demo runs{STATS.lastRun ? `, ${new Date(STATS.lastRun).toUTCString().slice(5, 22)} UTC` : ""}, not live</span>
       </div>
       <div className="rec-stats">
-        <div className="cell"><span className="cell-l">Transactions</span><span className="big">{STATS.txs}</span></div>
-        <div className="cell"><span className="cell-l">Signed by the QEMU Orak</span><span className="big">{STATS.orakApprovals}</span></div>
-        <div className="cell"><span className="cell-l">Refused on chain</span><span className="big down">{STATS.refusedOnChain}</span></div>
+        <div className="cell"><span className="cell-l">Transactions</span><span className="big"><CountUp value={STATS.txs} format={whole} /></span></div>
+        <div className="cell"><span className="cell-l">Signed by the QEMU Orak</span><span className="big"><CountUp value={STATS.orakApprovals} format={whole} /></span></div>
+        <div className="cell"><span className="cell-l">Refused on chain</span><span className="big down"><CountUp value={STATS.refusedOnChain} format={whole} /></span></div>
       </div>
       <div className="grid" style={{ gap: 10 }}>
         {latest.map((s, i) => (
+          <m.div key={i} {...reveal(i)}>
           <ApprovalCard
             key={i}
             meta={<>{s.run.title}, {signerKind(s)}</>}
@@ -57,6 +61,7 @@ function Recorded() {
             title={s.what}
             actions={<a className="tx-link" href={s.tx!.explorer} target="_blank" rel="noreferrer">{shortHash(s.tx!.hash)} {Icons.ext}</a>}
           />
+          </m.div>
         ))}
       </div>
       <Link to="/app/approvals" className="btn sm" style={{ justifySelf: "start" }}>All {STATS.txs} recorded approvals</Link>
@@ -266,25 +271,27 @@ function LiveApproval() {
 }
 
 function Approvals() {
+  const glide = useGlide();
   const [filter, setFilter] = useState<"all" | "ok" | "bad">("all");
   const steps = ALL_STEPS.filter((s) => s.run.id !== "0-setup").filter((s) => filter === "all" || (filter === "ok" ? s.tx?.status === "SUCCESS" : s.expected === "refused"));
   return (
     <div className="grid" style={{ gap: 20 }}>
       <LiveApproval />
-      <div className="seg" role="tablist" aria-label="Filter approvals">
+      <div className="seg has-pill" role="tablist" aria-label="Filter approvals">
         {([["all", "All"], ["ok", "Landed"], ["bad", "Refused"]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}</button>
+          <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{filter === k && <Pill id="ap-seg" />}{l}</button>
         ))}
         <span className="faint seg-note">Recorded testnet runs, {STATS.txs} transactions</span>
       </div>
       <div className="approvals">
+        <AnimatePresence mode="popLayout" initial={false}>
         {steps.map((s, i) => {
           const tone = s.tx?.status === "SUCCESS" ? "ok" : "bad";
           const status = s.tx ? (s.tx.status === "SUCCESS" ? "landed" : "refused on chain") : s.expected === "refused" ? "refused before chain" : "no tx";
           const shot = s.screenshots?.[0];
           return (
+            <m.div key={`${s.run.id}:${ALL_STEPS.indexOf(s)}`} {...reveal(i)} layout={glide} exit={{ opacity: 0, transition: { duration: 0.14 } }}>
             <ApprovalCard
-              key={i}
               meta={<>{s.run.title}, {signerKind(s)}</>}
               status={status}
               tone={s.tx ? tone : s.expected === "refused" ? "bad" : "wait"}
@@ -295,8 +302,10 @@ function Approvals() {
               <span className="mono faint">{s.signer}</span>
               {s.simulation?.error && <span className="mono down ap-err">{s.simulation.error.split("|")[0].slice(0, 140)}</span>}
             </ApprovalCard>
+            </m.div>
           );
         })}
+        </AnimatePresence>
       </div>
     </div>
   );
@@ -324,10 +333,10 @@ export default function AppPage() {
             </div>
             <span className="chip side-net">Testnet</span>
           </div>
-          <nav className="side-nav">
-            <NavLink end to="/app">{Icons.overview} Overview</NavLink>
-            <NavLink to="/app/send">{Icons.send} Send</NavLink>
-            <NavLink to="/app/approvals">{Icons.queue} Approvals</NavLink>
+          <nav className="side-nav has-pill">
+            <NavLink end to="/app">{({ isActive }) => <>{isActive && <Pill id="side-nav" />}{Icons.overview} Overview</>}</NavLink>
+            <NavLink to="/app/send">{({ isActive }) => <>{isActive && <Pill id="side-nav" />}{Icons.send} Send</>}</NavLink>
+            <NavLink to="/app/approvals">{({ isActive }) => <>{isActive && <Pill id="side-nav" />}{Icons.queue} Approvals</>}</NavLink>
             <Link to="/costs">{Icons.cost} Costs</Link>
             <Link to="/device">{Icons.screen} Device screens</Link>
           </nav>
@@ -344,9 +353,11 @@ export default function AppPage() {
             <h1 className="h-app">{title}</h1>
             {view !== "send" && <Link to="/app/send" className="btn primary sm has-disc">Send <span className="btn-disc">{Icons.arrow}</span></Link>}
           </div>
-          {view === "overview" && <Overview />}
-          {view === "send" && <Send />}
-          {view === "approvals" && <Approvals />}
+          <ViewFade id={view}>
+            {view === "overview" && <Overview />}
+            {view === "send" && <Send />}
+            {view === "approvals" && <Approvals />}
+          </ViewFade>
         </main>
       </div>
     </>

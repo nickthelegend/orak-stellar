@@ -1,0 +1,9 @@
+/* Motion only: the gliding indicator behind the active nav link and segment. It carries the same fill, ring and shadow the active item had. */
+.nav.has-pill a, .side-nav.has-pill a, .seg.has-pill button { position: relative; isolation: isolate; }
+.nav.has-pill a.on { background: transparent; box-shadow: none; }
+.nav.has-pill .m-pill { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: inherit; }
+.side-nav.has-pill a.active { background: transparent; box-shadow: none; }
+.side-nav.has-pill .m-pill { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; }
+.seg.has-pill button.on { background: transparent; border-color: transparent; box-shadow: none; }
+.seg.has-pill .m-pill { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--line-2); border-radius: 999px; inset: -1px; }
+.m-pill { position: absolute; inset: 0; z-index: -1; pointer-events: none; }

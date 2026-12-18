@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppPage from "./pages/AppPage";
 import Costs from "./pages/Costs";
 import Device from "./pages/Device";
@@ -9,11 +9,15 @@ import Docs from "./pages/Docs";
 import Landing from "./pages/Landing";
 import Start from "./pages/Start";
 import "./styles.css";
+import "./components/motion.css";
+import { MotionRoot, RouteFade } from "./components/motion";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <Routes>
+/** Route changes fade with a small rise. Keyed by the first path segment, so the account app's own tabs stay mounted. */
+function AppRoutes() {
+  const loc = useLocation();
+  return (
+    <RouteFade id={loc.pathname.split("/")[1]}>
+      <Routes location={loc}>
         <Route path="/" element={<Landing />} />
         <Route path="/start" element={<Start />} />
         <Route path="/app/*" element={<AppPage />} />
@@ -22,6 +26,16 @@ createRoot(document.getElementById("root")!).render(
         <Route path="/docs" element={<Docs />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </RouteFade>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <MotionRoot>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </MotionRoot>
   </StrictMode>,
 );

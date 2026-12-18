@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Icons, Mark } from "./kit";
+import { Pill } from "./motion";
 
 export { Mark };
 
@@ -24,12 +25,12 @@ export function TopBar() {
         <Link to="/" className="logo" aria-label="Orak Stellar home">
           <Mark /> Orak <small>Stellar</small>
         </Link>
-        <nav className={"nav" + (open ? " open" : "")} aria-label="Main">
+        <nav className={"nav has-pill" + (open ? " open" : "")} aria-label="Main">
           {LINKS.map(([to, label]) =>
             to.startsWith("/#") ? (
               <a key={to} href={to}>{label}</a>
             ) : (
-              <NavLink key={to} to={to} className={({ isActive }) => (isActive ? "on" : "")}>{label}</NavLink>
+              <NavLink key={to} to={to} className={({ isActive }) => (isActive ? "on" : "")}>{({ isActive }) => <>{isActive && <Pill id="top-nav" />}{label}</>}</NavLink>
             ),
           )}
         </nav>

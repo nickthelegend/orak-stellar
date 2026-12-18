@@ -7,6 +7,7 @@ import { Page, Reveal } from "../components/Shell";
 import { CompareTable, DecodedBytes, DeviceScreen, Icons, ProofStat, TrackRail } from "../components/kit";
 import { DEMOS, RUNS, STATS, fmtXlm, shortAddr, shortHash, shotUrl, type Run } from "../data";
 import "./landing.css";
+import { CountUp } from "../components/motion";
 
 const run = (id: string) => RUNS.find((r) => r.id.startsWith(id));
 const firstTx = (r: Run | undefined, status: "SUCCESS" | "FAILED") => r?.steps.find((s) => s.tx?.status === status)?.tx;
@@ -45,9 +46,9 @@ export default function Landing() {
               <a href="#proof" className="btn">See the testnet runs</a>
             </div>
             <div className="hero-stats">
-              <ProofStat value={STATS.txs} label="testnet transactions recorded" sub="each one checked on Horizon" />
-              <ProofStat value={STATS.refusedOnChain} label="attacks refused on chain" sub="FAILED, with real hashes" />
-              <ProofStat value={<>2.77<small>M</small></>} label="instructions per ML-DSA-65 verify" sub="Soroban, Protocol 30" />
+              <ProofStat value={<CountUp value={STATS.txs} format={(n) => String(Math.round(n))} />} label="testnet transactions recorded" sub="each one checked on Horizon" />
+              <ProofStat value={<CountUp value={STATS.refusedOnChain} format={(n) => String(Math.round(n))} />} label="attacks refused on chain" sub="FAILED, with real hashes" />
+              <ProofStat value={<><CountUp value={2.77} format={(n) => n.toFixed(2)} /><small>M</small></>} label="instructions per ML-DSA-65 verify" sub="Soroban, Protocol 30" />
             </div>
           </div>
           <div className="hero-art">
