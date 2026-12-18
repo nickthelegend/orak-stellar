@@ -111,7 +111,10 @@ export function Reveal({ children, delay = 0, as: As = "div", className = "" }: 
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  useEffect(() => window.scrollTo(0, 0), []);
+  // A block body: window.scrollTo returns a Promise in current Chrome, and React would call it as the cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   return (
     <>
       <TopBar />
