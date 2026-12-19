@@ -1,6 +1,6 @@
 # Host build of Orak Stellar's device logic (firmware/orak_stellar/src/app + src/core + mldsa-native) for the tests.
 #   make -C firmware/test            -> build/orak-host
-# Needs firmware/tools/sync-mldsa.sh to have run (vendor/mldsa). Copyright (c) 2026 Nivesh Gajengi. MIT License.
+# Runs firmware/tools/sync-mldsa.sh first when vendor/mldsa is missing (needs the mldsa-native submodule). Copyright (c) 2026 Nivesh Gajengi. MIT License.
 FW = ../orak_stellar
 B = build
 C_SRC = $(FW)/src/app/oa.c $(FW)/src/core/stellar.c $(FW)/src/core/keys.c $(FW)/src/core/bip39.c $(FW)/src/core/hash.c \
@@ -12,7 +12,7 @@ SAN = -fsanitize=address,undefined
 CFLAGS = -O1 -g -Wall -Wno-unused-function $(SAN) -DORAK_MLDSA_LEVEL=65
 
 $(B)/orak-host: $(C_SRC) $(CXX_SRC) $(wildcard $(FW)/src/app/*.h $(FW)/src/core/*.h) $(FW)/orak_mldsa_config.h
-	@test -f $(FW)/vendor/mldsa/mldsa_native.c || { echo "Setup required: firmware/tools/sync-mldsa.sh"; exit 1; }
+	@test -f $(FW)/vendor/mldsa/mldsa_native.c || ../tools/sync-mldsa.sh
 	mkdir -p $(B)/c $(B)/cxx
 	cd $(B)/c && $(CC) $(CFLAGS) -std=gnu11 -c $(addprefix ../../,$(C_SRC))
 	cd $(B)/cxx && $(CXX) $(CFLAGS) -std=c++11 -c $(addprefix ../../,$(CXX_SRC))
