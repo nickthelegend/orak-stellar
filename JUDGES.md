@@ -21,7 +21,7 @@ refused failed on chain. No keys, no accounts, about a minute. Expected last lin
 4. **The firmware:** `firmware/orak_stellar/src/core/stellar.c` (the XDR reader) and `src/app/oa.c` (keys, the signing job).
    `pnpm test:firmware` runs that C code on the host against independent implementations.
 5. **The web app:** `pnpm web:build && pnpm bridge`, open http://127.0.0.1:7457. Without an Orak on USB it says
-   "Plug in your Orak" and the bridge refuses to sign. `pnpm bridge:qemu` (after `pnpm --filter orak-stellar-demos setup`)
+   "Plug in your Orak" and the bridge refuses to sign. `pnpm bridge:qemu` (after `pnpm demo:setup`)
    lets you approve with the firmware in Espressif QEMU; the screen and every label say it is QEMU.
 
 ## What is not done

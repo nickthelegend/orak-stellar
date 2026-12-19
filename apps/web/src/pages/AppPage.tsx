@@ -23,7 +23,7 @@ function BridgeDown({ err }: { err: BridgeError }) {
       <span className={"chip " + (setup ? "qemu" : "bad")}><span className="dot" /> {setup ? "Setup required" : "Bridge offline"}</span>
       <h3>{setup ? err.message.replace(/^Setup required:\s*/, "") : "Live data needs the bridge on this computer."}</h3>
       <p className="muted">
-        {setup ? <>Run <code>pnpm --filter orak-stellar-demos setup</code> to deploy a testnet account.</> : <>Start it with <code>pnpm bridge</code> (USB Orak) or <code>pnpm bridge:qemu</code> (Espressif QEMU, not the device). Nothing here is filled in without it.</>}
+        {setup ? <>Run <code>pnpm demo:setup</code> to deploy a testnet account.</> : <>Start it with <code>pnpm bridge</code> (USB Orak) or <code>pnpm bridge:qemu</code> (Espressif QEMU, not the device). Nothing here is filled in without it.</>}
       </p>
       {!setup && <Link to="/app/approvals" className="btn sm">See the recorded approvals</Link>}
     </div>

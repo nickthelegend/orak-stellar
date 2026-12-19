@@ -66,7 +66,7 @@ export default function Start() {
               </Step>
               <Step n={4} title="Open the account" state={ready ? "now" : ok && !ok.account ? "bad" : "todo"}>
                 {ok && !ok.account ? (
-                  <>Setup required: no Orak account yet. Run <code className="code">pnpm --filter orak-stellar-demos setup</code> to deploy one on testnet.</>
+                  <>Setup required: no Orak account yet. Run <code className="code">pnpm demo:setup</code> to deploy one on testnet.</>
                 ) : ready ? (
                   <>Account <Addr a={ok!.account!} /> on testnet.</>
                 ) : (

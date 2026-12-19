@@ -13,6 +13,7 @@
     "bridge": "pnpm --filter orak-stellar-bridge start",
     "verify": "node scripts/verify.mjs",
     "bridge:qemu": "pnpm --filter orak-stellar-bridge qemu",
+    "demo:setup": "pnpm --filter orak-stellar-demos run setup",
     "demo": "pnpm --filter orak-stellar-demos demo",
     "web:build": "pnpm --filter orak-stellar-web build"
   },

@@ -60,7 +60,7 @@ const st: DemoState = loadState();
 const enc = new TextEncoder();
 
 function need<T>(v: T | undefined, what: string): T {
-  if (!v) throw new Error(`Setup required: ${what} (run pnpm --filter orak-stellar-demos setup)`);
+  if (!v) throw new Error(`Setup required: ${what} (run pnpm demo:setup)`);
   return v;
 }
 const vault = () => need(st.vault, "the vault").contractId;

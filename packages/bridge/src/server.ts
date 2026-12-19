@@ -83,7 +83,7 @@ let pending: Pending | null = null;
 
 function payer(): Keypair {
   const secret = process.env.ORAK_PAYER_SECRET ?? st.payer;
-  if (!secret) throw httpError(503, "Setup required: no fee payer. Run pnpm --filter orak-stellar-demos setup, or set ORAK_PAYER_SECRET");
+  if (!secret) throw httpError(503, "Setup required: no fee payer. Run pnpm demo:setup, or set ORAK_PAYER_SECRET");
   return Keypair.fromSecret(secret);
 }
 const vaultId = () => process.env.ORAK_ACCOUNT ?? st.vault?.contractId;
