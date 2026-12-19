@@ -66,7 +66,7 @@
 .decoded.bad .decoded-foot { background: rgba(196, 48, 47, 0.07); color: #8e1d1c; }
 
 /* VaultCard (w130-02): the balance, link chips, address, and stat cells nested in its lower edge */
-.vault { border-radius: 28px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 26px 26px 10px; display: grid; gap: 16px; }
+.vault { border-radius: 28px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); padding: 26px 26px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .vault-top { display: flex; align-items: center; gap: 10px; }
 .vault-top b { font: 500 18px/1 var(--display); }
 .vault-top .chip { margin-left: auto; }
@@ -86,7 +86,7 @@
 .vault-id { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
 .vault-id .addr { flex: 1; min-width: 0; font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .copy { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.vault-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 6px -16px 0; padding: 0 0 6px; }
+.vault-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin: 6px -16px 0; padding: 0 0 6px; }
 .cell { background: var(--bg); border-radius: 18px; padding: 16px 18px; display: grid; gap: 10px; align-content: start; border: 1px solid var(--line); }
 .cell-l { font: 500 13px/1.2 var(--sans); color: var(--ink-3); }
 .cell .big { font: 460 26px/1 var(--display); letter-spacing: -0.02em; }
