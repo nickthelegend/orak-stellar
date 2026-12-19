@@ -35,11 +35,14 @@ export default function Docs() {
           </div>
 
           <h2 id="run" className="h2-art"><img src="/art/docs-run.webp" alt="" width={44} height={44} loading="lazy" />Run it</h2>
-          <pre className="code-block">{`pnpm install
+          <pre className="code-block">{`git submodule update --init  # mldsa-native (or clone with --recurse-submodules)
+pnpm install
 pnpm test:contract            # 26 contract tests (native host)
 pnpm test:firmware            # firmware core on the host + SDK tests
+pnpm build:contract           # the account Wasm the demos deploy
 pnpm build:firmware           # QEMU image (arduino-cli, ESP32 core 3.3.10)
-pnpm --filter orak-stellar-demos setup   # testnet accounts, contracts, virtual Oraks
+firmware/tools/get-qemu.sh    # Espressif QEMU, once
+pnpm demo:setup               # testnet accounts, contracts, virtual Oraks
 pnpm demo                     # demos 1-7 on testnet, results in demos/results
 pnpm web:build && pnpm bridge # this app on http://127.0.0.1:7457, USB Orak only
 pnpm bridge:qemu              # or the firmware in Espressif QEMU, labelled`}</pre>

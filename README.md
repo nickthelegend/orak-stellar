@@ -125,16 +125,29 @@ Check them all yourself with one command: `pnpm verify` (see [JUDGES.md](JUDGES.
 
 ## Run it
 
+Tested on macOS arm64. What each step needs:
+
+| Steps | Needs |
+|---|---|
+| `pnpm verify`, the web app, the bridge | Node 22+, pnpm 10 |
+| `pnpm test:contract`, `pnpm build:contract` | Rust stable with the `wasm32v1-none` target, [stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 |
+| `pnpm test:firmware` | a C/C++ compiler with ASan (Xcode command-line tools), the mldsa-native submodule |
+| `pnpm build:firmware` | `arduino-cli`, then `arduino-cli core install esp32:esp32@3.3.10` and `arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0` (the build installs Orak's `firmware/lv_conf.h` next to them) |
+| demos and `pnpm bridge:qemu` | Espressif QEMU (`firmware/tools/get-qemu.sh`, macOS arm64; needs `brew install pixman libgcrypt sdl2-compat`), testnet friendbot |
+
 ```sh
+git clone --recurse-submodules <repo-url> && cd orak-stellar   # in an existing clone: git submodule update --init
 pnpm install
+pnpm verify                               # every recorded tx against Horizon, no keys or toolchains needed
 pnpm test:contract                        # 26 contract tests
 pnpm test:firmware                        # firmware logic on the host + 13 SDK tests
+pnpm build:contract                       # the account Wasm the demos deploy (sha256 09e85ed0...3fd0967c)
 pnpm build:firmware                       # the QEMU image (arduino-cli, ESP32 core 3.3.10)
-pnpm --filter orak-stellar-demos setup    # testnet accounts, contracts, virtual Oraks (friendbot)
-pnpm demo                                 # demos 1-7; pnpm --filter orak-stellar-demos table for demo 8
+firmware/tools/get-qemu.sh                # Espressif QEMU, once
+pnpm demo:setup                           # testnet accounts, contracts, virtual Oraks (friendbot)
+pnpm demo                                 # demos 1-7 (or `pnpm demo 4`); pnpm --filter orak-stellar-demos table for demo 8
 pnpm web:build && pnpm bridge             # http://127.0.0.1:7457, USB Orak only
 pnpm bridge:qemu                          # or the firmware in Espressif QEMU, labelled as such
-pnpm verify                               # every recorded tx against Horizon, no keys needed
 ```
 
 Secrets (fee payer, demo keys, backup cards of the virtual Oraks) live only in the gitignored `.demo/`.
