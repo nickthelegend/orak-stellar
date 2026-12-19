@@ -129,7 +129,7 @@ function updateApp(flash: string) {
 }
 
 export async function startQemuOrak(name: string, port: number, opts: { fresh?: boolean } = {}): Promise<QemuOrak> {
-  if (!fs.existsSync(QEMU_BIN)) setupRequired("Espressif QEMU: run firmware-spike/qemu.sh once to fetch it");
+  if (!fs.existsSync(QEMU_BIN)) setupRequired("Espressif QEMU: run firmware/tools/get-qemu.sh once to fetch it");
   if (!fs.existsSync(QEMU_IMAGE)) setupRequired("the QEMU firmware image: run firmware/tools/build.sh qemu");
   fs.mkdirSync(QEMU_STATE, { recursive: true });
   const flash = path.join(QEMU_STATE, `${name}.bin`);
