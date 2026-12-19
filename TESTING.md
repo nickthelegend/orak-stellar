@@ -35,6 +35,15 @@ byte for byte equal to noble's deterministic FIPS 204. Review: a swapped destina
 nothing, Reject answers); an understated amount is a mismatch too; unknown tokens are named, not guessed; a key
 rotation on the account shows the new key's fingerprint; bytes it can't read in full are refused.
 
+## Fresh-clone run (Dec 19 2026)
+
+From a clean `git clone` (see [JUDGE-FRESH-CLONE.md](JUDGE-FRESH-CLONE.md)): `pnpm verify` 31 of 31 match,
+`pnpm test:contract` 26 passed, `pnpm test:firmware` 13 passed, the contract Wasm rebuilt byte for byte
+(sha256 `09e85ed0…3fd0967c`), `pnpm demo:setup` and `pnpm demo 4` PASS on new testnet accounts (QEMU Orak), and a
+1.25 XLM send through the web app and `pnpm bridge:qemu` landed:
+[`0bea7c85…`](https://stellar.expert/explorer/testnet/tx/0bea7c8586500a75008a99fcca8b952538896e1f8ae75bd8c4aebbf30b00c98a)
+(Orak firmware in Espressif QEMU, not the device).
+
 ## Testnet demos
 
 Each run writes `demos/results/<id>.json`: every step, the signer that produced it, the transaction, the Horizon check,

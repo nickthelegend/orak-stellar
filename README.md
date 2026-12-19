@@ -155,6 +155,16 @@ Secrets (fee payer, demo keys, backup cards of the virtual Oraks) live only in t
 More: [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [JUDGES.md](JUDGES.md),
 [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md).
 
+## What's real vs BLOCKED
+
+| Part | State |
+|---|---|
+| Account contract: hybrid ed25519 + ML-DSA-65 auth, passkey limit, agent allowance, 2-of-3, timelocked rotation | **Real**, on testnet (31 recorded txs, `pnpm verify`) and in 26 contract tests |
+| Orak firmware: XDR review, WON'T SIGN on a swapped address, hold-to-sign, BIP39 restore | **Real firmware, run in Espressif QEMU**; every signature and screen is labelled QEMU |
+| Web app + bridge | **Real**: `pnpm bridge:qemu` signs and lands testnet sends; `pnpm bridge` without a USB Orak answers `409 Plug in your Orak` |
+| The HW-951 board: flashing, on-device sign time, a physical hold | **BLOCKED**: the board is not plugged in |
+| Passkey | software P-256 in WebAuthn format in the demos, not a hardware authenticator |
+
 ## What was reused (and what is new)
 
 Reused from Orak Solana and the Orak v3 shell (commit `f5b0e8c`, listed so judges can separate it): BIP39 and SHA-2
