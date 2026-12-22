@@ -350,7 +350,7 @@ bool kv_begin(const kv_port *port) {
 }
 
 bool kv_save(const kv_keys *keys, bool words_checked) {
-  if (keys->n > KV_MAX) return false;
+  if (keys->n > KV_MAX || kv_is_old()) return false;
   R.flags = (words_checked ? F_WORDS : 0) | (CLEAN ? F_CLEAN : 0);
   fill(keys, NULL, 0);
   PROVED = false;

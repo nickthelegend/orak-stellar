@@ -83,7 +83,8 @@ int kv_tries_left(void);     /* before the wipe; -1: this one never wipes */
 uint32_t kv_wait_ms(void);   /* before the next try is taken */
 uint32_t kv_rounds(void);
 
-/* New keys take the old ones' place, and have no PIN yet. */
+/* New keys take the old ones' place, and have no PIN yet. Not over a wallet that older firmware locked: kv_wipe() clears that one first, so that
+ * the two never lie side by side, and damage to the new one can't bring back the old one. */
 bool kv_save(const kv_keys *keys, bool words_checked);
 /* The words were just typed back. With a PIN, only while no wrong try is open: from now on ten of them wipe. */
 bool kv_mark_words(void);

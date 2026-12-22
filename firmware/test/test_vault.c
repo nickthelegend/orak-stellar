@@ -133,8 +133,9 @@ static bool f_tidy(void) {
   }
   return true;
 }
+static bool WIPING; /* because a person asked for it */
 static bool o_erase(void) {
-  if (!spent()) { /* unless it is being wiped, there has to be a new copy in the flash by now */
+  if (!spent() && !WIPING) { /* unless it is being wiped, there has to be a new copy in the flash by now */
     record now;
     bool there = (load(0, &now) || load(1, &now)) && !(now.flags & F_OLD);
     CHECK(there && (!(now.flags & F_PIN) || FROM_FLASH), "the old keys go before the new copy was opened from the flash");
@@ -451,6 +452,26 @@ static void after_there(void) {
   kv_begin(&PORT);
   CHECK(there != kv_is_old() && unlock(PIN_A), "\"the keys are in the vault\" is only said when they are");
 }
+/* Other words over an old wallet: it has to go first. Two wallets side by side, and damage to the new one would bring back the old one */
+static void other_words(void) {
+  WIPING = true;
+  if (kv_wipe()) kv_save(&OTHER, true);
+  WIPING = false;
+}
+static void after_other_words(void) {
+  uint8_t was[SIZE];
+  kv_keys e;
+  WIPING = false;
+  if (kv_is_old()) { /* cut in the wipe: the person does it again. Until then there is nothing new */
+    CHECK(!kv_save(&OTHER, true), "no new keys while an old wallet may be there");
+    other_words();
+  } else if (!kv_has_keys()) CHECK(kv_save(&OTHER, true), "or they can be saved now");
+  CHECK(kv_read(&e) && is(&e, &OTHER) && OLD[0] == 0xff && !bare(&KEYS), "the new keys, and nothing of the old ones");
+  int s = in_use();
+  flip(s, (int)(rnd() % (sizeof(record) * 8)));
+  memcpy(was, F, SIZE);
+  CHECK(!kv_begin(&PORT) && kv_trouble() == KV_DAMAGED && !kv_has_keys() && !memcmp(was, F, SIZE), "damaged, they never turn into the old wallet");
+}
 static void damaged_counter(void) {
   static const int TRIED[] = {0, 2, 3, 6, 9};
   kv_keys e;
@@ -553,6 +574,12 @@ static void damaged_counter(void) {
   printf("ok   %-58s %6ld guesses\n", DOING, GUESSES);
   old_with(0, KV_OLD_WORDS);
   every_cut("is it in the vault yet?", move_in, after_there, 24);
+  DOING = "other words over an old wallet";
+  old_with(2, KV_OLD_WORDS);
+  memcpy(was, F, SIZE), memcpy(old, OLD, sizeof OLD);
+  CHECK(!kv_save(&OTHER, true) && !memcmp(was, F, SIZE) && !memcmp(old, OLD, sizeof OLD) && unlock(PIN_A), "they are refused, and the old one still opens");
+  old_with(2, KV_OLD_WORDS);
+  every_cut("other words over an old wallet", other_words, after_other_words, 24);
 }
 
 static uint32_t still(void) { return 5; }

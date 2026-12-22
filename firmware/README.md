@@ -31,6 +31,18 @@ NVS says that it has no free page. The core starts NVS before `setup()`, so `boa
 `partitions.csv` gives the vault two sectors where the Arduino core's `huge_app` layout has room that nothing used, and no crash-dump partition. Check that
 your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vault.c`, `test/test_settings.c`, and in `packages/sdk/test` `pin.test.ts`, `holds.test.ts`, `unsure.test.ts` and `pin.qemu.ts`.
 
+## Frozen, and known
+
+The firmware is frozen for the submission since December 23, 2026. Only a fault that can lose a wallet, leak a key or sign without a press opens it again.
+Known, and left as it is:
+
+- **Another edition's old wallet on the same phone.** Each edition looks for its own old wallet before the settings store starts, and lets it start once that one is
+  safe. If the store's memory is damaged, the start can still erase what another edition kept there. Orak Stellar never erases it itself.
+- **An old wallet that was just being replaced when the power went** counts as "can't be read", also when ESP-IDF's store would have kept one of the two. The
+  24 words bring it back.
+- **After damage to the count of tries** of a wallet that older firmware locked (sister editions only), wrong PINs wait instead of erasing, until the right one was typed and the
+  words were typed back again.
+
 ## What is built, and how to get it back
 
 Nothing in these folders is in git, and all of it can be deleted. Each row brings one back.

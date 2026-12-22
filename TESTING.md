@@ -4,9 +4,9 @@
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
 | Firmware logic + SDK | `pnpm test:firmware` | 190 passed | 85 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain) |
-| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,076,085 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
-| Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 125,043 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
-| The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones | settings.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use and power cuts |
+| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
+| Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 125,073 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
+| The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones | settings.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, and one wrong bit 549,600 times |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
@@ -313,12 +313,16 @@ keys over the old ones. Now "can't tell" is an answer of its own, and with it no
 - **The old settings.** ESP-IDF erases what it can't read when its settings store starts, which is before a sketch runs. So `settings.c` looks at the raw pages before
   that, and with any doubt the store isn't started. One wrong bit anywhere in a real wallet's page: found 6 times, "can't tell" 1,530 times, never "there is none".
 - **Few false alarms.** Beside ESP-IDF's own store, 3,000 simulated phones: after a clean stop always the same answer (13,000 of 13,000). After a power cut in the middle of
-  a write it couldn't tell 74 times in 6,500, and it never said "none" when a wallet was there.
+  a write it couldn't tell 202 times in 6,500 (they write wallets over wallets all the time, which nobody does). It never said "none" when a wallet was
+  there, and never "there" when ESP-IDF's store then lost it.
+- **One wrong bit in such a phone**, 549,600 times: every bit of each page's state, which no checksum covers, and others at random. Whenever the look let
+  the store start, the wallet was still there. The look as it was before that day lost it 3,349 times.
 - **The vault.** One wrong bit in the record: not erased, no new keys, and only 24 typed words take its place. Tries that can't be read count as tries, and never
   erase the keys. The right PIN on an Orak without the memory to work out its keys, twelve times in a row, isn't ten wrong ones.
 - **A count that is damaged**, while the keys are still where older firmware locked them (the sister editions have such phones; Orak Stellar has none, but shares the
   file). The old wallet still opens. Every bit of the record wrong in turn, after 0 to 9 wrong tries: the count goes on where the log says, never below
   three, so the next try waits. Pulling the plug at any step of that start gives no try, and thirty wrong tries later nothing is erased, because the count was a guess.
+  Other words are refused while the old wallet is there: the wipe comes first, so damage can never bring an old wallet back in a new one's place.
 
 **The ESP32 image, `packages/sdk/test/pin.qemu.ts`**, in CI on every change to the firmware. After each step it searches all 4 MB of flash for the
 32 bytes behind the words, both private keys, and the words:
