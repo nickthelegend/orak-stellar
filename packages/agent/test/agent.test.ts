@@ -33,6 +33,14 @@ describe("the loop", () => {
     expect(last.role).toBe("user");
     expect(last.content.map((c: any) => [c.tool_use_id, c.is_error])).toEqual([["t0", false], ["t1", true]]);
   });
+  it("goes on with the talk so far, and only ever adds to it", async () => {
+    const talk: any[] = [], answers = [calls(1), says("One."), says("Two.")], seen: string[] = [];
+    const think = async (m: any[]) => (seen.push(JSON.stringify(m).slice(0, -1)), answers.shift()!);
+    await work("First", think, async (t, i) => step(t, i), undefined, 8, talk);
+    await work("Second", think, async (t, i) => step(t, i), undefined, 8, talk);
+    expect(talk.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant", "user", "assistant"]);
+    for (let i = 1; i < seen.length; i++) expect(seen[i].startsWith(seen[i - 1])).toBe(true);
+  });
   it("stops at the most turns it may take", async () => {
     let n = 0;
     const d = await work("Go on forever", async () => (n++, calls(1)), async (t, i) => step(t, i), undefined, 3);

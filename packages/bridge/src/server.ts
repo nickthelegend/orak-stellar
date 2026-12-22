@@ -18,7 +18,7 @@ import {
   TESTNET,
   accountActivity,
   accountInfo,
-  allowanceStep,
+  allowanceSteps,
   findOrak,
   invokeAuthorized,
   noAllowanceStep,
@@ -34,6 +34,7 @@ import {
   type Review,
   type Step,
 } from "orak-stellar-sdk";
+import { agentPage, agentStatus, agentThink } from "./agent.js";
 import { DEMO_DIR, loadState, orak as qemuOrak, stopAll, type DemoState } from "../../../demos/src/lib.js";
 
 const PORT = Number(process.env.ORAK_BRIDGE_PORT ?? 7457);
@@ -147,7 +148,7 @@ async function allowance(body: Partial<AllowanceAsk> & { off?: boolean }) {
   const wrong = body.off ? undefined : wrongAllowance(a);
   if (wrong) throw httpError(400, wrong);
   const { id, sg } = await ready();
-  return approve(sg, id, async () => [body.off ? noAllowanceStep(id) : await allowanceStep(s, id, a)]);
+  return approve(sg, id, async () => (body.off ? [noAllowanceStep(id)] : allowanceSteps(s, id, a)));
 }
 
 /** Puts each step on the Orak's screen, one after another, and sends what the person held for. */
@@ -245,6 +246,9 @@ async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
   }
   if (p === "/api/send" && req.method === "POST") return send(await readJson(req));
   if (p === "/api/allowance" && req.method === "POST") return allowance(await readJson(req));
+  if (p === "/api/agent") return agentStatus();
+  if (p === "/api/agent/think" && req.method === "POST") return agentThink(await readJson(req, 50_000));
+  if (p === "/api/agent/page" && req.method === "POST") return agentPage(await readJson(req, 20_000));
   if (p === "/api/pending") return pending;
   if (p === "/api/qemu/hold" && req.method === "POST") {
     const sg = await getSigner();
@@ -263,12 +267,12 @@ async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
   throw httpError(404, "no such endpoint");
 }
 
-function readJson(req: http.IncomingMessage): Promise<any> {
+function readJson(req: http.IncomingMessage, most = 10_000): Promise<any> {
   return new Promise((resolve, reject) => {
     let b = "";
     req.on("data", (d) => {
       b += d;
-      if (b.length > 10_000) reject(httpError(413, "request too large"));
+      if (b.length > most) reject(httpError(413, "request too large"));
     });
     req.on("end", () => {
       try {
