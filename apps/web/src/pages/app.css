@@ -52,7 +52,7 @@
 .side-signer { margin-top: auto; display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--deck); color: var(--on-deck); }
 .side-signer b { display: block; font-size: 16px; font-weight: 600; }
 .side-signer small { display: block; font-size: 14px; color: var(--on-deck-2); }
-.side-signer small a { color: var(--copper-on-deck); display: inline-flex; min-height: 24px; align-items: center; }
+.side-signer small a { color: var(--copper-on-deck); display: inline-flex; min-height: 44px; margin: -10px 0 -12px; padding-right: 24px; align-items: center; }
 .side-signer .dot { width: 10px; height: 10px; border-radius: 50%; background: #ef6b62; }
 .side-signer.d .dot { background: #4fc38d; }
 .side-signer.q .dot { background: var(--copper-on-deck); }
@@ -157,4 +157,5 @@
   .table.acts td:nth-child(2) .sub { display: none; }
   .table.acts td:nth-child(3) { grid-area: 1 / 2; font-size: 20px; }
   .table.acts td:nth-child(4) { grid-area: 2 / 2; justify-self: end; }
+  .table.acts a.mono { margin: 0; }
 }

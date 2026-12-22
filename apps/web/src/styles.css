@@ -178,7 +178,7 @@ section { padding: 104px 0; }
 .foot .logo { color: var(--on-deck); }
 .foot .logo small { background: rgba(227, 154, 104, 0.14); color: var(--copper-on-deck); }
 .foot h4 { margin: 0 0 6px; font: 500 13px/1.2 var(--sans); color: var(--on-deck-2); }
-.foot a { color: var(--on-deck); display: inline-flex; align-items: center; min-height: 40px; }
+.foot a { color: var(--on-deck); display: inline-flex; align-items: center; min-height: 44px; }
 .foot a:hover { color: var(--copper-on-deck); }
 .foot-col { display: grid; align-content: start; }
 .foot-base { grid-column: 1 / -1; border-top: 1px solid var(--deck-line); padding-top: 20px; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
@@ -224,7 +224,7 @@ section { padding: 104px 0; }
 .table th.num { text-align: right; }
 .table td.num { text-align: right; font-family: var(--display); font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table .sub { display: block; font-size: 14px; color: var(--ink-3); margin-top: 3px; }
-.table a.mono { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+.table a.mono { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -11px 0; }
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .h-page { font-size: clamp(38px, 4.6vw, 60px); }

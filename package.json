@@ -13,6 +13,8 @@
     "build:firmware": "firmware/tools/build.sh qemu",
     "build:wasm": "firmware/web/build.sh",
     "test:firmware": "make -C firmware/test && pnpm --filter orak-stellar-sdk test",
+    "test:browser": "pnpm --filter orak-stellar-web test:pages",
+    "test:browser:testnet": "pnpm --filter orak-stellar-web test:testnet",
     "bridge": "pnpm --filter orak-stellar-bridge start",
     "verify": "node scripts/verify.mjs",
     "bridge:qemu": "pnpm --filter orak-stellar-bridge qemu",
