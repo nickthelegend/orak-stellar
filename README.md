@@ -44,7 +44,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 | Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:352`](contracts/orak-account/src/lib.rs#L352-L354) |
 | A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:367`](contracts/orak-account/src/lib.rs#L367) |
 | An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:361`](contracts/orak-account/src/lib.rs#L361-L368): both signatures cover the exact payment |
-| The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:331`](firmware/orak_stellar/src/app/oa.c#L323-L340) |
+| The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:337`](firmware/orak_stellar/src/app/oa.c#L329-L346) |
 | A lost Orak is replaced, and the old one stops working | swap [`7bd3def3…`](https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d) landed, old Orak [`56d997dc…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) failed | [`lib.rs:297`](contracts/orak-account/src/lib.rs#L297-L335) |
 | The old Orak can stop a swap it didn't want | [`d76a5c33…`](https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6) landed | [`lib.rs:313`](contracts/orak-account/src/lib.rs#L313-L321) |
 | A passkey can spend only up to a daily limit | [`878a5e90…`](https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c) failed: `OverDailyLimit` | [`lib.rs:426`](contracts/orak-account/src/lib.rs#L425-L429) |
@@ -90,9 +90,10 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py); the site loads a compressed copy, [model/ship.py](model/ship.py)), with the firmware's live picture on its screen. The device page shows a photo of the real one beside it. The keys go straight to the firmware: `#` holds, `*` goes back or rejects. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
-| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but no board has been plugged in: no flashing, no measured sign time, no physical hold |
+| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but no board has been plugged in: no flashing, no measured sign time, no physical hold. `pnpm phone` will do all of it in one go ([the day the phone is plugged in](docs/PHONE-DAY.md)) |
+| A PIN on the Orak | **None** in this edition, and its flash isn't encrypted: whoever holds the phone can use it, and could copy its keys |
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
-| Restoring an Orak from its 24 words | Works, but the words are typed on the laptop and sent over USB, not on the Orak's own screen |
+| Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
 | Docker files | **Tested in CI**, on every push: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
@@ -137,7 +138,8 @@ testnet's storage past its target size, one cost 115 XLM in the morning and over
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 34 tests of the firmware logic, 18 of fees and prices, 20 of the keypad: this computer's build and the browser build
+pnpm test:firmware           # 41 tests of the firmware logic, 18 of typing the words, 20 of the keypad, 18 of fees and prices
+pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 ```
@@ -149,9 +151,9 @@ pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 min
 | `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
 | `pnpm build:firmware` | `arduino-cli`, then `arduino-cli core install esp32:esp32@3.3.10` and `arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0` |
-| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 only (`brew install pixman libgcrypt sdl2-compat`) |
+| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 only (`brew install pixman libgcrypt sdl2-compat`) |
 
-`pnpm bridge` serves the app for an Orak on USB only. The demos' keys live in the gitignored `.demo/`.
+`pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 
 **Hosting it.** `vercel.json` builds the site as static files; the browser Orak and live reads need no server. `docker compose up
 --build` runs the app and its bridge in one container, on this computer only; CI builds and tests it on every push. Neither has been deployed.

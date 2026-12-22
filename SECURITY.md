@@ -35,13 +35,17 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   ed25519. A quantum attacker could forge the fee payer's envelope, but not authorize the account's transfers.
 - **Side channels.** mldsa-native and the ed25519 code are not hardened against power or EM analysis on the ESP32,
   and the ESP32-WROOM-32 has no secure element. The firmware keeps only the 32-byte ML-DSA seed resident, expands the
-  key inside the signing job and wipes it after. Flash encryption and secure boot are not enabled in this build.
+  key inside the signing job and wipes it after. Secure boot is not enabled in this build either.
 - **Seed design.** 24 BIP39 words → BIP39 seed. ed25519 = SEP-0005 (SLIP-0010 m/44'/148'/0'). ML-DSA-65 seed =
   `HMAC-SHA512("Orak ML-DSA-65 seed v1", seed)[0..32]` → FIPS 204 KeyGen. One backup restores both keys; the ML-DSA
   derivation is our own (no standard exists yet), so other wallets can restore the ed25519 key but not the ML-DSA key.
-- **Restore input.** New words are generated on the Orak and shown only on its screen; no message sends them out
-  (tested). Restoring takes the words over USB from the laptop in this version, so restore on a trusted machine;
-  typing them on the Orak's screen is not built yet.
+- **Backup words stay on the Orak.** New words are made there and shown only on its screen; no message sends them out (tested).
+  To restore, they are typed on the Orak itself. The laptop can ask for them, but the board refuses words sent to it, and while they are
+  typed it answers every other request with "busy". What was typed is wiped from memory when it is done with. Only the QEMU and
+  test builds take words over the line, for test keys.
+- **No PIN, no flash encryption.** This edition has no PIN (Orak Solana does), and the 32 bytes behind the words sit unencrypted in the
+  ESP32's flash. Whoever holds the phone can sign with it, or copy its flash over USB. Treat a lost Orak as a stolen one: replace it
+  with the passkey or another Orak, or move the money with the restored words.
 - **Testnet CPU limits.** One ML-DSA-65 verify costs about 2.77 M of the 100 M per-transaction instruction budget; a
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can

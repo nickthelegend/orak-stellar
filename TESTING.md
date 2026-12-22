@@ -3,8 +3,10 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 52 passed | 18 on the network fee, top-ups and storage prices (real XDR, no chain), 34 on the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
+| Firmware logic + SDK | `pnpm test:firmware` | 59 passed | 18 on the network fee, top-ups and storage prices (real XDR, no chain), 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
+| Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
+| The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
 | Every page in Chrome | `pnpm test:browser` | 68 passed: 24 page checks, 24 with testnet cut off, 6 without WebGL, 6 for the shared vault, 8 on the phone | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `14670d7`: every step ended as it should, then the script's own check stopped, [see below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
@@ -57,7 +59,7 @@ Testnet's storage price moves with every ledger, so a transaction can need more 
 - A payment shows no fee before it is signed. The network's unsigned simulation is about 1,000 times too high: it prices the approval's
   one-time number at the longest life storage can have, 180 days, because its expiry isn't known yet (72 bytes: 3.505 XLM by the network's
   formula, 3.505 measured). After the signature it is simulated again and shown. Once it lands, the page shows what Horizon says was charged.
-- What is offered is the simulation plus 10 XLM, or 2% when that is more, and never more than 25% over the fee shown. Past that somebody is asked again, and "no"
+- What is offered is the simulation plus 10 XLM, or 5% when that is more, and never more than 25% (or 0.1 XLM, for a small one) over the fee shown. Past that somebody is asked again, and "no"
   sends nothing. With nothing shown yet, anything over 1 XLM is asked about.
 - One retry, only for "insufficient refundable fee". A failed transaction uses up no approval, so nobody signs twice.
 - A payer that can't cover a transaction gets more test XLM first ([below](#at-500-1500-and-4000-xlm-per-kb)). If even that isn't enough, it stops
@@ -149,6 +151,31 @@ The page checks break the network in the browser, on purpose, in three ways:
 
 In each, the three tabs of `/try` must show the recorded steps with their explorer links, and never an account that wasn't opened.
 
+## The 24 words, typed on the Orak (Dec 22 2026)
+
+The phone's 12 keys work as on an old phone: one press per letter, `0` for the next match, `#` to take it. Four matches are shown, so a word
+takes 3.3 presses on average before it can be taken, over the whole list of 2,048.
+
+- **What comes out:** the same ed25519 and ML-DSA-65 keys as independent code gets from the same words (SEP-0005's published phrase), and
+  nothing is stored before the hold.
+- **What stays in:** no reply carries a word. The browser build refuses words sent by the page, as the board does. While words are typed, the
+  laptop's requests are answered with "busy" and change nothing on the screen.
+- **A wrong word:** 24 words that don't add up offer nothing. The Orak lists them; the wrong one is picked by its number or with a finger and
+  typed again.
+- **Where:** `device-core.test.ts` on both builds, with keys and with a finger; `pnpm test:browser` in Chrome at 1440 and 390, with writes
+  to testnet blocked; `pnpm test:words:qemu` on the ESP32 image: 131 presses, one word typed wrong first. Not on the phone.
+
+## The script for the real phone (Dec 22 2026)
+
+[`pnpm phone`](docs/PHONE-DAY.md) has not met the phone yet. Its steps were run against stand-ins:
+
+| Step | Stand-in | Result |
+|---|---|---|
+| `save`, `flash`, `back` | the ESP32's boot loader in Espressif QEMU, with esptool 4.5.1 (the script uses the 5.x that comes with the ESP32 core; 5.x can't talk to a socket) | the copy, the new image and the restored flash are each byte for byte right; flashing without a copy is refused |
+| `check` | the firmware in Espressif QEMU | 3 signatures right, 1 rejected |
+| `pay` | the same, on live testnet | opened [`02be7f83…`](https://stellar.expert/explorer/testnet/tx/02be7f83c995f513a08740476ecd7a72fb721bf9f1fe3e066b8ddb553be9330d), paid [`5db7ce6a…`](https://stellar.expert/explorer/testnet/tx/5db7ce6aef221d9a7cad49e0036c3826600c7aaa2bb6cdb5726e5b29878d4209) |
+| `time` | TIMEROW | |
+
 ## Keypad tests (firmware/test/test_keypad.c)
 
 Each key reads as its own pair of wires. Setup on first boot: a key held at boot isn't taken as key 1, the same key twice and two keys at once
@@ -180,7 +207,7 @@ transaction on chain rather than only a simulation.
 Known limits of the recorded runs:
 
 - **Espressif QEMU or a browser, not the device.** The board is not plugged in; flashing, on-device sign time, stack and heap, and
-  a physical hold are BLOCKED (`firmware-spike/flash.sh` measures them once it is).
+  a physical hold are BLOCKED ([`pnpm phone`](docs/PHONE-DAY.md) does and measures them once it is).
 - QEMU does not keep the ESP32's NVS across restarts. Virtual Oraks are restored from their backup cards (gitignored)
   on each boot, and the runner stops if a known Orak comes back with different keys. The first treasury
   (`CDQ4K7XH…OOTJY`) was retired for this reason.

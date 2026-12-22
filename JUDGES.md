@@ -38,5 +38,5 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 
 - **The physical board is BLOCKED** (none has been plugged in): no flashing, no measured sign time, no physical hold.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
-- Restoring an Orak from its words is typed on the laptop and sent over USB, not on the Orak's screen.
+- The Orak has no PIN in this edition, and its flash isn't encrypted ([SECURITY.md](SECURITY.md)).
 - Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.
