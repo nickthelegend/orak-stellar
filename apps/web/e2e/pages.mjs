@@ -135,6 +135,25 @@ const noWrites = (price) => (ctx) =>
     return route.fulfill({ response: res, json: j });
   });
 const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
+
+// ------------------------------------------------------------------ the connection goes while a part of the app loads
+for (const [width, height] of TWO) {
+  const ctx = await b.newContext({ viewport: { width, height }, reducedMotion: "reduce" }), p = await ctx.newPage(), at = `${width} a page that can't be loaded`;
+  try {
+    await p.goto(BASE + "/costs");
+    await ctx.route(/\/assets\/Try-/, (r) => r.abort());
+    await p.evaluate(() => (history.pushState({}, "", "/try"), dispatchEvent(new PopStateEvent("popstate"))));
+    await p.getByRole("heading", { name: "This page stopped." }).waitFor({ timeout: 10_000 });
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/stopped-${width}.png` });
+    await ctx.unroute(/\/assets\/Try-/);
+    await p.getByRole("button", { name: "Load it again" }).click();
+    await p.getByRole("button", { name: /Make my keys/ }).waitFor({ timeout: 30_000 });
+    console.log(`ok    ${at}: it says so, and loads again`);
+  } catch (e) {
+    fail(`${at}  ${e.message.split("\n")[0]}`);
+  }
+  await ctx.close();
+}
 await look(t, ROUTES, "  (testnet cut off)", offline, cut);
 
 const vault = async (name, setup, says, { live, act } = {}) => {
