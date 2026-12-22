@@ -3,6 +3,8 @@
 //                          409 "Plug in your Orak" and nothing is signed by anything else.
 //   pnpm bridge --qemu     drives the virtual Orak "R" (the Orak Stellar firmware in Espressif QEMU, not the device)
 //                          so the web app can be tried without the board. Every answer says which signer it used.
+//   pnpm start             the same server as `pnpm bridge`, but it opens no USB port until you press "Look for it on USB"
+//                          on the Plug in your Orak page. The browser's own software Orak needs none of this.
 // It also serves the built web app (apps/web/dist) and the recorded testnet runs (demos/results).
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
@@ -29,7 +31,9 @@ import {
 import { loadState, orak as qemuOrak, stopAll, type DemoState } from "../../../demos/src/lib.js";
 
 const PORT = Number(process.env.ORAK_BRIDGE_PORT ?? 7457);
+const HOST = process.env.ORAK_BRIDGE_HOST ?? "127.0.0.1"; // the Docker image listens on 0.0.0.0 inside its own container
 const QEMU = process.argv.includes("--qemu");
+let usb = !process.argv.includes("--web"); // may this process open serial ports?
 const WEB = path.join(REPO, "apps/web/dist");
 const RESULTS = path.join(REPO, "demos/results");
 const s = rpcServer();
@@ -55,6 +59,7 @@ async function probe() {
     signer = { kind: "qemu", label: "Espressif QEMU (not the device)", link: q.link, keys, screenshot: (f) => q.screenshot(f) };
     return;
   }
+  if (!usb) return;
   const found = await findOrak().catch(() => null);
   if (!found) return;
   const keys = await found.link.keys();
@@ -159,11 +164,17 @@ async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
       bridge: "orak-stellar bridge 0.1.0",
       mode: QEMU ? "qemu" : "device",
       network: "testnet",
+      usb: QEMU || usb,
       signer: sg && { kind: sg.kind, label: sg.label, address: sg.keys.address, pqFingerprint: sg.keys.pqFingerprint },
       account: vaultId() ?? null,
       treasury: st.treasury?.contractId ?? null,
       payer: (process.env.ORAK_PAYER_SECRET ?? st.payer) ? payer().publicKey() : null,
     };
+  }
+  if (p === "/api/usb" && req.method === "POST") {
+    usb = true;
+    lastProbe = 0;
+    return { ok: true, signer: !!(await getSigner()) };
   }
   if (p === "/api/account") {
     const id = url.searchParams.get("id") ?? vaultId();
@@ -245,7 +256,8 @@ const srv = http.createServer(async (req, res) => {
     if (!f.startsWith(WEB)) throw httpError(400, "bad path");
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(WEB, "index.html");
     if (!fs.existsSync(f)) throw httpError(503, "Setup required: build the web app (pnpm --filter orak-stellar-web build)");
-    res.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "application/octet-stream" });
+    const asset = url.pathname.startsWith("/assets/");
+    res.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "application/octet-stream", "cache-control": asset ? "public, max-age=31536000, immutable" : "no-cache" });
     res.end(fs.readFileSync(f));
   } catch (e: any) {
     res.writeHead(e.status ?? 500, { "content-type": "application/json" });
@@ -253,11 +265,17 @@ const srv = http.createServer(async (req, res) => {
   }
 });
 
-srv.listen(PORT, "127.0.0.1", () => {
-  console.log(`Orak bridge on http://127.0.0.1:${PORT} (${QEMU ? "Espressif QEMU Orak, not the device" : "USB Orak only"})`);
+srv.on("error", (e: NodeJS.ErrnoException) => {
+  console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is already in use. Stop whatever has it, or pick another: ORAK_BRIDGE_PORT=7458 pnpm start` : e.message);
+  process.exit(1);
+});
+srv.listen(PORT, HOST, () => {
+  // localhost, not 127.0.0.1: browsers allow passkeys only on a host name
+  console.log(`Orak on http://localhost:${PORT} (${QEMU ? "Espressif QEMU Orak, not the device" : usb ? "looking for an Orak on USB" : "software Orak in the browser; USB when you ask for it"})`);
 });
 const stop = async () => {
   srv.close();
+  srv.closeAllConnections();
   await stopAll();
   process.exit(0);
 };

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "tsx src/server.ts",
+    "web": "tsx src/server.ts --web",
     "qemu": "tsx src/server.ts --qemu",
     "typecheck": "tsc --noEmit"
   },
