@@ -88,6 +88,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | December 17 | The account contract: two signatures, daily limit, agent allowance, 2 of 3, timed key swap. The signing app on the Orak: it reads Stellar's authorization bytes and signs with ed25519 and ML-DSA-65. The SDK, the local bridge, the first web app, and the demos on testnet |
 | December 18 and 19 | The web app's design, and setup steps that work from a fresh clone |
 | December 22 | That firmware running in a browser, so anybody can try it. The 3D phone. The keypad as signing keys, the 24 words typed on it, and the PIN. Fee bumps and top-ups for the week storage was dear. The script for the real phone |
+| December 23 | Payment links from shops (SEP-7). An agent's allowance and a 2-of-3 treasury, set up in the app. A phone that went off during a PIN check says so. Three faults in the firmware, looked for after a review of its sister, two of them found here and fixed ([SECURITY.md](SECURITY.md#faults-found-in-our-own-firmware-dec-23-2026)) |
 
 ## What's real, and what's not
 
@@ -151,7 +152,7 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 61 tests of the firmware logic, 24 of its PIN, 32 of payment links, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
+pnpm test:firmware           # 85 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 6 of installing, 20 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
