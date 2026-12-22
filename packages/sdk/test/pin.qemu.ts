@@ -216,6 +216,21 @@ async function pin() {
   await type("000000");
   await wait(6000);
   await shot("7-wrong");
+  // the right one, with the plug pulled while it is being checked: the count goes up like any other, and only an opened key clears it
+  let counted = 0, opened = 0;
+  for (const ms of [60, 500, 1100]) {
+    const tries = record()!.open;
+    await type(PIN);
+    await wait(ms);
+    await q.cut();
+    const now = record()!.open;
+    if (now === tries + 1) counted++;
+    else if (now === 0) opened++;
+    else throw new Error(`FAIL: ${tries} tries became ${now}`);
+    await start();
+    if (!q.link.hello!.locked) throw new Error("FAIL: it started open");
+  }
+  check(counted > 0, `the right one with the plug pulled while it is being checked: ${counted} times it counts as a try, ${opened} times it had already opened`);
   const t1 = Date.now();
   check((await unlock()).address === KEYS.address, `the right one opens the same keys, ${Date.now() - t1} ms from its first digit`);
   await wait(500);

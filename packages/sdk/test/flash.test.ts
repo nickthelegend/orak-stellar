@@ -20,6 +20,8 @@ const phone = (vault: boolean, nvs = 0x5000) => {
   return b;
 };
 const image = phone(true), plan = (p: Buffer) => install((at, n) => p.subarray(at, at + n), image);
+/** Byte for byte, without the matcher that walks 4 MB one number at a time. */
+const same = (a: { at: number; bytes: Uint8Array }[], b: { at: number; bytes: Uint8Array }[]) => a.length === b.length && a.every((p, i) => p.at === b[i].at && Buffer.compare(p.bytes, b[i].bytes) === 0);
 const touches = (parts: { at: number; bytes: Uint8Array }[], from: number, to: number) => parts.some((p) => p.at < to && p.at + p.bytes.length > from);
 
 describe("an install on a phone that is already in use", () => {
@@ -28,7 +30,7 @@ describe("an install on a phone that is already in use", () => {
       p.write("orak-xlm", 0x9048);
       const { parts, was } = plan(p);
       expect(was).toBe("ours");
-      expect(parts).toEqual(firmwareOf(image));
+      expect(same(parts, firmwareOf(image))).toBe(true);
       expect([touches(parts, FLASH.nvs, FLASH.nvsEnd), touches(parts, FLASH.keys, FLASH.end)]).toEqual([false, false]);
       expect(touches(parts, FLASH.table, FLASH.table + 0xc00) && touches(parts, FLASH.app, FLASH.app + 5000)).toBe(true);
     }
@@ -51,7 +53,10 @@ describe("an install on a phone that is already in use", () => {
     expect(() => plan(p)).toThrow(/Nothing was changed/);
   });
   it("gives a phone with another layout, or an empty chip, the whole image", () => {
-    for (const p of [phone(false, 0x6000), Buffer.alloc(FLASH.end, 0xff)]) expect(plan(p)).toEqual({ was: "new", parts: [{ at: 0, bytes: image }] });
+    for (const p of [phone(false, 0x6000), Buffer.alloc(FLASH.end, 0xff)]) {
+      const { was, parts } = plan(p);
+      expect([was, same(parts, [{ at: 0, bytes: image }])]).toEqual(["new", true]);
+    }
   });
   it("reads a partition table", () => expect(partitions(image.subarray(FLASH.table, FLASH.table + 0xc00)).map((p) => p.name)).toEqual(["nvs", "app0", "keys", "olddump"]));
 });
