@@ -17,6 +17,22 @@ Orak Stellar is unaudited hackathon software. **Testnet only.**
 - **Limits on chain, not in the app.** The passkey daily limit and the agent's allowlist and caps are enforced in
   `__check_auth`; they apply only to SAC `transfer` calls, never to settings.
 
+## An allowance, as the Orak shows it
+
+- **Its screen shows all of it:** the most for one payment, the most in a day, the whole address that may be paid, and the first 8 characters of
+  the fingerprint of the agent's key. If any amount, the token or the address isn't what the laptop showed, it offers only Reject.
+- **What it can't show in full, it refuses** (tested): more than one address, a token it doesn't know, an allowance on another account, or one with a
+  payment hidden in it. The contract allows more than one address; this screen doesn't.
+- It can't know who is behind an address. A name in the app is the laptop's word.
+
+## A treasury: any two of three Oraks
+
+- **The contract counts the Oraks.** One approval isn't enough for a payment or a change of settings; two different ones are (contract tests, and demo 6 on testnet).
+- **In the app all three run in one browser.** That shows how a treasury works. It doesn't protect against that computer, because all three keys are on it. For
+  that the Oraks have to be three devices, best in three places, and connecting three of them over USB isn't built.
+- **An Orak can't tell from a treasury's address whose keys are in it.** A hacked laptop could open one with keys of its own and ask you to move money there. Move a
+  little first, pay it back out with two of your Oraks, and only then move more.
+
 ## The browser Orak is not a safe place for keys
 
 The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, for trying the product on testnet.

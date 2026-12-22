@@ -45,4 +45,5 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 - The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
 - Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
 - Payment links were paid live, but the shop in that run was ours: its account is real, its web site a stand-in.
+- The app's treasury runs its three Oraks in one browser. It shows the rule, not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)).
 - Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.
