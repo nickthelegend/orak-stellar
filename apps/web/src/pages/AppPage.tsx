@@ -148,7 +148,7 @@ function CableSend({ signer }: { signer: Status["signer"] | null }) {
       <Phone className={"sending-orak soft-edge" + (signer ? "" : " none")} dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
       <div className="sending-slip">
         {signer ? (
-          <Slip to={to} amount={amount} onTo={setTo} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} asked={asked} onLink={link.open} onForget={() => (link.clear(), setTo(""), setAmount(""))} onSubmit={submit} busy={busy} ready={!link.reading} label={link.reading ? "Reading the link" : busy ? "Asking the Orak" : "Ask the Orak"} error={link.error ?? err} />
+          <Slip to={to} amount={amount} onTo={(t) => (link.error && link.clear(), setTo(t))} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} asked={asked} onLink={link.open} onForget={() => (link.clear(), setTo(""), setAmount(""))} onSubmit={submit} busy={busy} ready={!link.reading} label={link.reading ? "Reading the link" : busy ? "Asking the Orak" : "Ask the Orak"} error={link.error ?? err} />
         ) : (
           <div className="sending-none">
             <h2>Sending takes an Orak.</h2>

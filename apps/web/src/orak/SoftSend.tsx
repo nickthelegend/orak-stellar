@@ -62,7 +62,7 @@ export default function SoftSend() {
         <Slip
           to={to}
           amount={amount}
-          onTo={setTo}
+          onTo={(t) => (link.error && link.clear(), setTo(t))}
           onAmount={setAmount}
           friend={ALICE ? { name: "Alice", address: ALICE } : undefined}
           asked={asked && { ...asked, swap }}
