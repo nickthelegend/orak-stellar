@@ -11,6 +11,7 @@
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 29 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
 | Every page in Chrome | `pnpm test:browser` | 124 passed: 72 page checks, 24 with testnet cut off, 6 without WebGL, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 12 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
+| An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS (Dec 23): 10 landed, 2 refused on chain, 1 stopped on the Orak, [each linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
@@ -217,6 +218,34 @@ real; its web site, which would hold its key, is a stand-in in the test. Account
 |---|---|
 | 2.6184067 XLM swapped for 1.5 USDC on Soroswap, held on the Orak | [`14132f66…`](https://stellar.expert/explorer/testnet/tx/14132f660161b9e3cc7c5018af745924c0187b9724907afcd23a69f1ce3da63a) |
 | 1.5 USDC to the shop, order 1042, held on the Orak | [`809abf51…`](https://stellar.expert/explorer/testnet/tx/809abf51f88fa7fceed04f14e1167c594de88a8598d0f8600cf39f8f2eac8b56) |
+
+## An allowance and a treasury, in the app (Dec 23 2026)
+
+`pnpm test:browser:shared`, in Chrome on new accounts; each half also runs alone. Every result is read from Horizon, and the account's state
+from testnet, not from the page.
+
+**Allowance:** 5 XLM each time, 12 a day, only to Alice. The Orak holds for it once and stays shut while the agent pays.
+
+| | Result | Transaction |
+|---|---|---|
+| Opened your account, with this Orak as its only signer | landed | [`3a2b01e3…`](https://stellar.expert/explorer/testnet/tx/3a2b01e3b29431fdf5b899351358dbb4a308fab6e6032a56b9bc5e655c3b9058) |
+| Let an agent pay Alice, up to 12 XLM a day | landed | [`0b9e701b…`](https://stellar.expert/explorer/testnet/tx/0b9e701b79a86bed8bd956fc57428d28bc378a8dfa1464082ca10b96dd755681) |
+| The agent pays 5 XLM to Alice | landed | [`52824434…`](https://stellar.expert/explorer/testnet/tx/52824434a6f0f63efbcb3ef88f0aa1dc8e379e6ee07e471cd3830481b25ae075) |
+| The agent pays 6 XLM to Alice (the account said `OverAgentCap`) | **refused on chain** | [`0149f049…`](https://stellar.expert/explorer/testnet/tx/0149f049839fc7d0dbe0549f1dc720b0d1b330e43f12f60db0454ef759f16ac8) |
+| The agent pays 5 XLM to Alice | landed | [`5577e350…`](https://stellar.expert/explorer/testnet/tx/5577e350ea1bace9e3ca756b289beda67e8330483be391cb4e2a7d56f226387a) |
+| The agent pays 5 XLM to Alice (the account said `OverAgentCap`) | **refused on chain** | [`f78f92b9…`](https://stellar.expert/explorer/testnet/tx/f78f92b9c552b1b06ba813efc5dd0a2023bc2a37afef4341a503f940160eeb16) |
+| Turn the agent off | landed | [`20bf32e6…`](https://stellar.expert/explorer/testnet/tx/20bf32e65dd9dfd76846d630f94f6172aba126d15bc979f7e913063c730b9e79) |
+
+**Treasury** [`CBERY5XG…VCWGF`](https://stellar.expert/explorer/testnet/contract/CBERY5XG5MFLFNEGJ6UUVAUQBJRB2U7UFRZAJBG2CW6ZGCYTIIOVCWGF): three Oraks, any two pay. All three run in the one browser.
+
+| | Result | Transaction |
+|---|---|---|
+| Opened your account, with this Orak as its only signer | landed | [`8ba0da08…`](https://stellar.expert/explorer/testnet/tx/8ba0da08c076af68daea5df577a93425852a65c55640b08c71d353304a31186f) |
+| Opened the treasury: three Oraks, any two pay | landed | [`326d1ce5…`](https://stellar.expert/explorer/testnet/tx/326d1ce56b565a074dc80c87b14bbd8699e6dd4457bb7495afe6c650d2e7da94) |
+| Send 100 XLM to Treasury | landed | [`4e584c53…`](https://stellar.expert/explorer/testnet/tx/4e584c53fc16ba58dea8853ff398c52fce6192cbf43f41d84baa28c7b7f4734f) |
+| Send 10 XLM to Alice | landed | [`6718540f…`](https://stellar.expert/explorer/testnet/tx/6718540fe911f1e3e4b06712abff4c146119d83c26e15b429b06955bdb512e9a) |
+| Send 7 XLM to Alice (rejected on the Orak) | nothing sent | - |
+| Send 5 XLM to Alice | landed | [`ef87efa2…`](https://stellar.expert/explorer/testnet/tx/ef87efa2b39e6cf6ee0f1a18efbcd0680b7671822d25a2a49cdc9e3b64d0945c) |
 
 ## The PIN (Dec 22 2026)
 
