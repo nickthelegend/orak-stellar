@@ -74,8 +74,11 @@ export default function SoftSend({ team }: { team?: boolean }) {
           onAmount={setAmount}
           signs={team && (
             <div className="slip-to" role="group" aria-label="Which two sign">
-              <span>Signed by</span>
-              <span className="slip-two">{held.map((d, i) => <button key={i} type="button" aria-pressed={two.includes(i)} aria-label={`Orak ${i + 1}`} disabled={busy || !!outcome || !d?.keys || two.includes(i)} onClick={() => setPicked([two[1], i])}>{i + 1}</button>)}</span>
+              <span>{busy || outcome ? "Signed by" : "Who signs"}</span>
+              <span className="slip-two">{held.map((d, i) => {
+                const signed = (busy || !!outcome) && !!r?.signedBy?.includes(i), wait = busy && !signed && r!.phase === "review" && r!.on === i, chosen = two.includes(i);
+                return <button key={i} type="button" className={signed ? "signed" : wait ? "wait" : undefined} aria-pressed={chosen} aria-label={`Orak ${i + 1}${signed ? ", signed" : wait ? ", waiting for your hold" : ""}`} disabled={busy || !!outcome || !d?.keys || chosen} onClick={() => setPicked([two[1], i])}>{i + 1}</button>;
+              })}</span>
             </div>
           )}
           friend={ALICE ? { name: "Alice", address: ALICE } : undefined}

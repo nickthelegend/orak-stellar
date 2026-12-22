@@ -180,20 +180,34 @@ try {
     await said("It’s in");
     await last("pay", "landed");
     await button("Pay from it").click();
+    await p.locator(".side-acct", { hasText: "Your account" }).getByText("9,900 XLM").waitFor({ timeout: 8000 });
+    must(true, "your own account keeps its balance in the list: 9,900 XLM");
+    /** Which circles are filled, and which one is waited for: a signature may only show once it is here. */
+    const signers = async (filled, wait, when) => {
+      const is = (c) => p.locator(`.slip-two button.${c}`).allTextContents().then((x) => x.join());
+      await p.waitForFunction((w) => [...document.querySelectorAll(".slip-two button.wait")].map((x) => x.textContent).join() === w, wait, { timeout: 5000 });
+      must((await is("signed")) === filled, `${when}: ${filled ? `signed by ${filled}` : "nobody has signed"}${wait ? `, waiting for ${wait}` : ""}`);
+      const looks = await p.locator(".slip-two button").evaluateAll((b) => b.filter((x) => { const [r, g, z, a = 1] = getComputedStyle(x).backgroundColor.match(/[\d.]+/g).map(Number); return a > 0.5 && r + g + z < 200; }).map((x) => x.textContent).join());
+      must(looks === filled, `and exactly those circles are filled: ${looks || "none"}`);
+    };
     const two = async (a, c, amount, end = "Landed") => {
       await button(`Ask Oraks ${a} and ${c}`).waitFor({ timeout: 30_000 });
       await p.getByLabel(/^Amount in/).fill(amount);
       await button(`Ask Oraks ${a} and ${c}`).click();
       await button(`Hold on Orak ${a}`).waitFor({ timeout: 60_000 });
       await shows(new RegExp(`Send ${amount} XLM`));
+      await signers("", String(a), `Hold on Orak ${a}`);
       if (amount === "10") await snap("treasury-first");
       await hold();
       await button(`Hold on Orak ${c}`).waitFor({ timeout: 60_000 });
       await shows(new RegExp(`Send ${amount} XLM`));
+      await signers(String(a), String(c), `Hold on Orak ${c}`);
       if (amount === "10") await snap("treasury-second");
       await (end === "Landed" ? hold : reject)();
       await said(end);
       await last("pay", end === "Landed" ? "landed" : "stopped");
+      await signers(end === "Landed" ? `${a},${c}` : String(a), "", end);
+      if (end !== "Landed") await snap("treasury-stopped");
     };
     await snap("treasury-send");
     await two(1, 2, "10");
