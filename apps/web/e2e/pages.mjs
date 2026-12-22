@@ -20,7 +20,7 @@ if (half && !["pages", "states"].includes(half)) {
   process.exit(1);
 }
 await reachable();
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/costs", "/device", "/docs", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/treasury", "/costs", "/device", "/docs", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
   bad++;
