@@ -48,6 +48,11 @@ function Seen({ id }: { id: string }) {
   );
 }
 
+/** Commands, each with its note beside it, or under it in a smaller window. */
+function Cmds({ children }: { children: string }) {
+  return <pre className="code-block">{children.split("\n").map((l, i) => <span key={i}>{l.replace(/#.*/, "")}{l.includes("#") ? <i>{l.slice(l.indexOf("#")) + "\n"}</i> : "\n"}</span>)}</pre>;
+}
+
 export default function Docs() {
   return (
     <Page>
@@ -67,11 +72,11 @@ export default function Docs() {
           </div>
 
           <h2 id="run">Run it</h2>
-          <pre className="code-block">{`pnpm install
-pnpm start                    # this site on http://localhost:7457. Ctrl-C stops everything`}</pre>
+          <Cmds>{`pnpm install
+pnpm start                    # this site on http://localhost:7457. Ctrl-C stops everything`}</Cmds>
           <p>That is all it takes to open an account, pay, attack it and replace its Orak on testnet. No keys, no wallet, no toolchain.</p>
           <p>To build and test everything else:</p>
-          <pre className="code-block">{`git submodule update --init  # mldsa-native (or clone with --recurse-submodules)
+          <Cmds>{`git submodule update --init  # mldsa-native (or clone with --recurse-submodules)
 pnpm test:contract            # contract tests (native host)
 pnpm test:firmware            # firmware core on the host, SDK and browser Orak tests
 pnpm build:contract           # the account Wasm the demos deploy
@@ -81,11 +86,11 @@ firmware/tools/get-qemu.sh    # Espressif QEMU, once
 pnpm demo:setup               # testnet accounts, contracts, virtual Oraks
 pnpm demo                     # demos 1-7 on testnet, results in demos/results
 pnpm bridge                   # the site with a USB Orak
-pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled`}</pre>
+pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled`}</Cmds>
           <p>Without an Orak on USB, the bridge answers every signing request with <b>409 Plug in your Orak</b>. Nothing else signs in its place.</p>
 
           <h2 id="verify">Verify it yourself</h2>
-          <pre className="code-block">{`pnpm verify`}</pre>
+          <Cmds>{`pnpm verify`}</Cmds>
           <p>One command: it reads every recorded transaction in <code>demos/results</code> ({STATS.txs} of them), fetches each from Horizon and checks that the ones that should have landed did and the refusals failed on chain. It needs no keys.</p>
 
           <h2 id="account">The account contract</h2>

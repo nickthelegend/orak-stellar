@@ -17,7 +17,8 @@ export function useMedia(q: string) {
   }, [q]);
   return on;
 }
-export const NARROW = "(max-width: 1024px)";
+/** /try is a phone page up to here (orak.css and poses.ts say the same). */
+export const NARROW = "(max-width: 980px)";
 
 /** The one place a transaction is linked from: its hash is in the link's title, not on the screen. */
 export function OnChain({ tx, children = "On chain" }: { tx: { hash: string; explorer: string }; children?: ReactNode }) {

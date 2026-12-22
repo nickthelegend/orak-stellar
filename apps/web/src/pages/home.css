@@ -26,6 +26,7 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
 .hero-word p { font: 480 30px/1 var(--display); color: var(--copper-on-deck); }
 .again { min-height: 44px; padding: 0 16px; border: 1px solid var(--deck-line); border-radius: 999px; background: none; color: var(--on-deck); font-size: 16px; font-weight: 600; cursor: pointer; }
 .again:hover { border-color: var(--on-deck-2); }
+@media (min-width: 1025px) and (max-width: 1340px) { .hero-type h1 { font-size: 5.6vw; } } /* clear of the phone's edge */
 @media (max-width: 1024px) {
   /* the lid and its hinge end above the button */
   .hero { --top: calc(39px + 2.94 * clamp(41px, 11.4vw, 76px)); display: flex; flex-direction: column; height: max(980px, calc(var(--top) + 30px + (100svh - 162px - var(--top)) * 1.8134)); } /* --top: three lines of title */

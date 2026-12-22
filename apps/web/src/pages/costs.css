@@ -27,6 +27,12 @@
 .ledger .table b { font: 480 20px/1.2 var(--display); }
 .ledger .table td:last-child { text-align: right; padding-right: 0; }
 .ledger .btn { margin-top: 26px; }
+@media (min-width: 761px) and (max-width: 980px) {
+  /* its name goes above the scale, where there's room for both */
+  .price { --scale: min(62vw, 480px); height: calc(var(--scale) + 236px); min-height: 0; }
+  .price img { height: var(--scale); }
+  .price h1 span { top: calc(-1 * var(--scale) - 14px); }
+}
 @media (max-width: 760px) {
   .price { height: 548px; min-height: 0; }
   .price h1 { text-align: left; padding: 0 var(--pad) 26px; }
