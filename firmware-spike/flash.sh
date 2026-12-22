@@ -24,7 +24,7 @@ export ARDUINO_BUILD_CACHE_PATH="$here/build/cache"
 arduino-cli upload --fqbn esp32:esp32:esp32 -p "$port" --input-dir "$bp" "$here/mldsa_spike"
 log="$here/reports/device-ml-dsa-$level$suffix.log"
 mkdir -p "$here/reports"; : > "$log"
-arduino-cli monitor -p "$port" -c baudrate=115200 --quiet > "$log" 2>&1 &
+sleep 700 | arduino-cli monitor -p "$port" -c baudrate=115200 --quiet > "$log" 2>&1 & # it stops when its input ends
 mp=$!
 trap 'kill $mp 2>/dev/null || true' EXIT
 echo "capturing $port -> $log (press EN on the board if nothing starts within 10 s)"

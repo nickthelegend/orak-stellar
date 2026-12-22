@@ -1,6 +1,10 @@
 // The recorded testnet runs (demos/results, copied at build time by scripts/sync-web-data.mjs). Real hashes only.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import phoneJson from "./data/phone.json";
 import runsJson from "./data/runs.json";
+
+/** Measured on the real phone by `pnpm phone`. Empty until it has been plugged in. */
+export const PHONE: { sign?: { runs: number; p50: number; p99: number; max: number } } = phoneJson;
 
 export interface Tx {
   hash: string;

@@ -16,6 +16,8 @@
     "test:fees:testnet": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/fee-bump.testnet.ts",
     "test:topup:testnet": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/top-up.testnet.ts",
     "test:words:qemu": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/typed-words.qemu.ts",
+    "phone": "pnpm --filter orak-stellar-demos exec tsx src/phone.ts",
+    "phone:results": "pnpm --filter orak-stellar-demos table && node scripts/sync-web-data.mjs",
     "test:browser": "pnpm --filter orak-stellar-web test:pages",
     "test:browser:testnet": "pnpm --filter orak-stellar-web test:testnet",
     "bridge": "pnpm --filter orak-stellar-bridge start",

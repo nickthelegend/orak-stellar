@@ -82,6 +82,13 @@ export class SerialTransport extends EventEmitter implements Transport {
     if (!this.port) throw new Error("serial port not open");
     this.port.write(line + "\n");
   }
+  /** Restarts the board, the way esptool does: RTS pulls the chip's reset line down for a moment. */
+  async restart() {
+    const set = (rts: boolean) => new Promise<void>((res, rej) => this.port!.set({ dtr: false, rts }, (e) => (e ? rej(e) : res())));
+    await set(true);
+    await new Promise((r) => setTimeout(r, 120));
+    await set(false);
+  }
   async close() {
     await new Promise<void>((r) => (this.port?.isOpen ? this.port.close(() => r()) : r()));
   }

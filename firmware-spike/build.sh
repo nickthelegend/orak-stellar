@@ -10,7 +10,7 @@ case "$level" in 44|65) ;; *) echo "level must be 44 or 65" >&2; exit 2;; esac
 "$here/sync-mldsa.sh"
 bp="$here/build/ml-dsa-$level$([ "$wifi" = 1 ] && echo -wifi || true)"
 export ARDUINO_BUILD_CACHE_PATH="$here/build/cache"
-flags="-DORAK_MLDSA_LEVEL=$level -DORAK_GATE_WIFI=$wifi -fstack-usage -fcallgraph-info=su"
+flags="-DORAK_MLDSA_LEVEL=$level -DORAK_GATE_WIFI=$wifi -DORAK_GATE_RUNS=${ORAK_GATE_RUNS:-50} -fstack-usage -fcallgraph-info=su"
 [ -n "$stack" ] && flags="$flags -DORAK_SIGN_STACK=$stack"
 arduino-cli compile --fqbn esp32:esp32:esp32 --build-path "$bp" \
   --build-property "compiler.c.extra_flags=$flags" \

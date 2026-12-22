@@ -28,7 +28,7 @@ import {
   type OrakLink,
   type Review,
 } from "orak-stellar-sdk";
-import { loadState, orak as qemuOrak, stopAll, type DemoState } from "../../../demos/src/lib.js";
+import { DEMO_DIR, loadState, orak as qemuOrak, stopAll, type DemoState } from "../../../demos/src/lib.js";
 
 const PORT = Number(process.env.ORAK_BRIDGE_PORT ?? 7457);
 const HOST = process.env.ORAK_BRIDGE_HOST ?? "127.0.0.1"; // the Docker image listens on 0.0.0.0 inside its own container
@@ -87,11 +87,18 @@ interface Pending {
 let pending: Pending | null = null;
 
 function payer(): Keypair {
-  const secret = process.env.ORAK_PAYER_SECRET ?? st.payer;
+  const secret = process.env.ORAK_PAYER_SECRET ?? phone()?.payer ?? st.payer;
   if (!secret) throw httpError(503, "Setup required: no fee payer. Run pnpm demo:setup, or set ORAK_PAYER_SECRET");
   return Keypair.fromSecret(secret);
 }
-const vaultId = () => process.env.ORAK_ACCOUNT ?? st.vault?.contractId;
+/** The account `pnpm phone pay` opened for the Orak that is plugged in, and the test key that pays its fees. */
+const PHONE = path.join(DEMO_DIR, "phone.json");
+const phone = (): { account: string; payer: string } | undefined => {
+  if (signer?.kind !== "device" || !fs.existsSync(PHONE)) return;
+  const p = JSON.parse(fs.readFileSync(PHONE, "utf8"));
+  return p.address === signer.keys.address ? p : undefined;
+};
+const vaultId = () => process.env.ORAK_ACCOUNT ?? phone()?.account ?? st.vault?.contractId;
 
 function httpError(status: number, message: string) {
   return Object.assign(new Error(message), { status });
@@ -176,7 +183,7 @@ async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
       signer: sg && { kind: sg.kind, label: sg.label, address: sg.keys.address, pqFingerprint: sg.keys.pqFingerprint },
       account: vaultId() ?? null,
       treasury: st.treasury?.contractId ?? null,
-      payer: (process.env.ORAK_PAYER_SECRET ?? st.payer) ? payer().publicKey() : null,
+      payer: (process.env.ORAK_PAYER_SECRET ?? phone()?.payer ?? st.payer) ? payer().publicKey() : null,
     };
   }
   if (p === "/api/usb" && req.method === "POST") {

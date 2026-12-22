@@ -1,6 +1,6 @@
 // Demo 8: the cost table, built only from the recorded testnet transactions (demos/results/*.json) plus the gate's
-// measured QEMU numbers. Writes demos/results/8-cost.json and demos/results/COSTS.md. On-device timing is BLOCKED
-// (the board is not plugged in) and the table says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// measured QEMU numbers. Writes demos/results/8-cost.json and demos/results/COSTS.md. On-device timing comes from phone.json
+// (`pnpm phone`); until that exists it is BLOCKED and the table says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import path from "node:path";
 import { RESULTS, type DemoResult, type Step } from "./lib.js";
@@ -43,6 +43,10 @@ const QEMU_SIGN = (() => {
   return ms.sort((a, b) => a - b);
 })();
 
+const PHONE = path.join(RESULTS, "phone.json");
+const phone = fs.existsSync(PHONE) ? JSON.parse(fs.readFileSync(PHONE, "utf8")) : {};
+const measured = phone.sign && `p50 ${phone.sign.p50} ms, p99 ${phone.sign.p99} ms, max ${phone.sign.max} ms (${phone.sign.runs} signatures); ${phone.sign.stackUsed} bytes of stack; heap never under ${phone.sign.heapLowest} bytes`;
+
 const accepted = rows.filter((r) => r.status === "SUCCESS" && !/^(Plain|Friendbot)/.test(r.proof));
 const byProof = new Map<string, typeof rows>();
 for (const r of accepted) byProof.set(r.proof, [...(byProof.get(r.proof) ?? []), r]);
@@ -69,7 +73,7 @@ const out = {
     stackHighWaterBytes: 14_156,
   },
   qemuSignMsInDemos: QEMU_SIGN,
-  device: "BLOCKED: board not plugged in. On-device sign time, stack and heap are measured by firmware-spike/flash.sh",
+  device: phone.sign ?? "BLOCKED: board not plugged in. On-device sign time, stack and heap are measured by pnpm phone",
   rows,
 };
 fs.writeFileSync(path.join(RESULTS, "8-cost.json"), JSON.stringify(out, null, 2) + "\n");
@@ -91,7 +95,7 @@ const md = [
   `| Orak __check_auth (ed25519 + ML-DSA-65), native test host | 3,396,915 instructions | contract test \`cost\` |`,
   `| ML-DSA-65 sign on the ESP32 core, Espressif QEMU guest instructions (p50 / max of 50) | 14.7 M / 121 M | spikes/GATE.md |`,
   `| QEMU wall-clock sign time in these demos (ms, not device time) | ${QEMU_SIGN.length ? `${QEMU_SIGN[0]} - ${QEMU_SIGN[QEMU_SIGN.length - 1]}` : "-"} | demos/results |`,
-  `| Sign time, stack and heap on the physical Orak | **BLOCKED: board not plugged in** | firmware-spike/flash.sh |`,
+  `| Sign time, stack and heap on the physical Orak | ${measured ?? "**BLOCKED: board not plugged in**"} | \`pnpm phone\` |`,
   "",
   "## Every transaction",
   "",

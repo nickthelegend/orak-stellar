@@ -48,7 +48,10 @@
 #define PKB MLDSA_PUBLICKEYBYTES(LVL)
 #define SKB MLDSA_SECRETKEYBYTES(LVL)
 #define SIGB MLDSA_BYTES(LVL)
-#define RUNS 50
+#ifndef ORAK_GATE_RUNS
+#define ORAK_GATE_RUNS 50 /* the phone does 500 (demos/src/phone.ts), so its p99 is a real one */
+#endif
+#define RUNS ORAK_GATE_RUNS
 
 /* Filled by mldsa-native's FINISH hook (orak_mldsa_config.h): the 0-based
  * rejection-sampling attempt that produced the signature. */
@@ -181,7 +184,7 @@ static void sign_task(void *)
   }
   qsort(us, RUNS, sizeof us[0], cmp_u32);
   qsort(cyc, RUNS, sizeof cyc[0], cmp_u32);
-  Serial.printf("GATE sign_ms runs=%d min=%.1f p50=%.1f p90=%.1f p99=%.1f max=%.1f (p99 of 50 = max)\n",
+  Serial.printf("GATE sign_ms runs=%d min=%.1f p50=%.1f p90=%.1f p99=%.1f max=%.1f\n",
                 RUNS, us[0] / 1000.0, pct(us, RUNS, 50) / 1000.0, pct(us, RUNS, 90) / 1000.0,
                 pct(us, RUNS, 99) / 1000.0, us[RUNS - 1] / 1000.0);
   Serial.printf("GATE sign_cycles p50=%u p99=%u max=%u\n", (unsigned)pct(cyc, RUNS, 50),

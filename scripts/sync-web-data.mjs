@@ -13,6 +13,9 @@ const runs = fs.existsSync(res)
 for (const r of runs) for (const s of r.steps ?? []) delete s.tx?.returnValue;
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, JSON.stringify(runs, null, 1) + "\n");
+// what `pnpm phone` measured on the real phone; {} until there is one
+const phone = path.join(res, "phone.json");
+fs.writeFileSync(path.join(path.dirname(out), "phone.json"), fs.existsSync(phone) ? fs.readFileSync(phone) : "{}\n");
 const shots = path.join(repo, "demos/shots");
 const dst = path.join(repo, "apps/web/public/device");
 fs.mkdirSync(dst, { recursive: true });

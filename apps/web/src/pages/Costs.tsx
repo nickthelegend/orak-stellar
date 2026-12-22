@@ -1,9 +1,9 @@
 // What an approval costs on testnet, from the recorded transactions only: the figure, the scale it hangs on, and every
-// transaction behind it. On-device timing is BLOCKED and says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// transaction behind it. Signing on the phone is BLOCKED and says so, until it has been measured there. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useState } from "react";
 import { Page } from "../components/Shell";
 import { Icons } from "../components/kit";
-import { ALL_STEPS, TXS, fmtXlm, nameOf, stepName, type Run, type Step } from "../data";
+import { ALL_STEPS, PHONE, TXS, fmtXlm, nameOf, stepName, type Run, type Step } from "../data";
 import "../orak/orak.css";
 import "./costs.css";
 
@@ -53,7 +53,7 @@ export default function Costs() {
           </table>
           <dl className="timing">
             <div><dt>Signing, in QEMU</dt><dd>{ms || "–"}<small> ms</small></dd></div>
-            <div><dt>Signing, on the phone</dt><dd className="blocked">BLOCKED</dd></div>
+            <div><dt>Signing, on the phone</dt>{PHONE.sign ? <dd title={`${PHONE.sign.p99} ms or less in 99 of 100, from ${PHONE.sign.runs} signatures`}>{Math.round(PHONE.sign.p50)}<small> ms</small></dd> : <dd className="blocked">BLOCKED</dd>}</div>
           </dl>
         </div>
       </section>

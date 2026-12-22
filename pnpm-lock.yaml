@@ -77,6 +77,9 @@ importers:
       '@noble/hashes':
         specifier: ^2.0.0
         version: 2.5.0
+      '@noble/post-quantum':
+        specifier: ^0.8.0
+        version: 0.8.0
       '@scure/bip39':
         specifier: ^2.0.0
         version: 2.5.0
