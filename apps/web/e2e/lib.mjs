@@ -5,6 +5,8 @@ import { xdr } from "@stellar/stellar-sdk";
 import { chromium } from "playwright-core";
 import qrcode from "qrcode-generator";
 
+/** A picture of the page. New backup words on the Orak's screen are covered: a picture can end up anywhere, and anybody with the words has the keys. */
+export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"]')], maskColor: "#0b0f0e" });
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
 export async function chrome(args = []) {
   const at = process.env.PLAYWRIGHT_CHROME;
