@@ -126,6 +126,13 @@ export function updateFlash(flash: string, image: Uint8Array = fs.readFileSync(Q
   return was;
 }
 
+/**
+ * The emulator's clock follows the instructions it has run (8 ns each) and not this computer's. Without it, a busy computer that leaves one of
+ * the two emulated cores waiting for 0.3 s looks to the firmware like a core that hangs, and the ESP32's own watchdog restarts it. That watchdog
+ * stays on, here and on the phone: this is a setting of the emulator only.
+ */
+const CLOCK = ["-icount", "shift=3"];
+
 export interface QemuOptions { fresh?: boolean; as?: boolean; once?: boolean; args?: string[] }
 function powerOn(name: string, port: number, opts: QemuOptions) {
   if (!fs.existsSync(QEMU_BIN)) setupRequired("Espressif QEMU: run firmware/tools/get-qemu.sh once to fetch it");
@@ -144,6 +151,7 @@ function powerOn(name: string, port: number, opts: QemuOptions) {
       "-nic", "none", "-display", "none", "-monitor", "none",
       "-serial", `tcp:127.0.0.1:${port},server=on,wait=off`,
       "-qmp", `unix:${sock},server=on,wait=off`,
+      ...CLOCK,
       ...(opts.once ? ["-no-reboot"] : []),
       ...(opts.args ?? []),
     ],

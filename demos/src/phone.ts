@@ -208,6 +208,8 @@ async function holding() {
     link = new OrakLink(await open(await port()));
     say("On the phone, if it asks: tap the tip of each arrow, then press each key it names.");
   }
+  // the chip says so on this same line when it crashes, or when its watchdog restarts it
+  link.transport.on("line", (l: string) => /Guru Meditation|^abort\(\)|Stack smashing/.test(l) && stop(`${qemu ? "QEMU" : "the phone"} restarted by itself: "${l.trim().slice(0, 140)}". Its keys are safe, but this must not happen: keep this line.`));
   const press = async (o: Record<string, unknown>) => {
     if (!qemu) return;
     await sleep(900);
