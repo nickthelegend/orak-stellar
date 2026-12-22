@@ -293,7 +293,9 @@ async function pin() {
   await wait(500);
   await shot("10-erased");
   nothing("erased");
-  check(!flash().includes("OVK1"), "nor any trace of the vault's record");
+  const stored = flash();
+  stored.fill(0, FLASH.app, FLASH.keys); // the app itself has those four letters in it
+  check(!stored.includes("OVK1"), "nor any trace of the vault's record");
 }
 
 try {
