@@ -9,9 +9,11 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited.
 
 ## Try it in 60 seconds
 
-You need Node 22 and pnpm 10. No keys, wallet, board or other toolchain.
+You need [Node 22](https://nodejs.org) and git. No keys, wallet, phone, Rust or other toolchain.
 
 ```sh
+npm install -g pnpm@10
+git clone https://github.com/nickthelegend/orak-stellar && cd orak-stellar
 pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops everything
 ```
 
@@ -62,25 +64,30 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 | **Your account, live from testnet** | **Landing page: the Orak in it works** |
 | ![Account overview with balance, signers and rules](docs/media/account.jpg) | ![Landing: a hacked laptop can't move your money](docs/media/landing.jpg) |
 
-## What existed before, and what was built for this event
+## Built during the hackathon
 
-Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first commit here is from December 17.
+Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first commit here is from December 17, and `git log` has a date for every line below.
 
-**Before the event** (from our own earlier projects, copied in, and marked in the files):
+**Ours, from before December 14.** Copied in, and marked in the files:
 
-- The phone itself: the case, its ESP32 board with a 3.5" touch screen, and its 12 keys
-- From Orak Solana (our signer for Solana, started November 24): BIP39 and SHA-2 code, the ed25519 port, the screen's driver, the keypad driver
-- The Orak shell (November 28): how every Orak looks on its screen, with its Geist fonts. One fix to it was made during this event, on December 22:
-  sliding off the hold button cancels the hold
-- mldsa-native (FIPS 204), somebody else's library, is a pinned submodule
+- The phone: its case, its ESP32 board with a 3.5" touch screen, and its 12 keys
+- From Orak Solana, our signer for Solana (first commit November 24): BIP39 and SHA-2, the screen's driver, the keypad's driver, and the PIN pad's layout
+- The Orak shell (November 28): how every Orak looks on its screen. One fix to it was made in this event: sliding off the hold button cancels the hold
 
-**Built for this event:**
+**Not ours:**
 
-- The Stellar account contract: two signatures, daily limit, agent allowance, 2 of 3, timed key swap
-- On the Orak: reading Stellar's authorization bytes, the review screens, post-quantum signing with ML-DSA-65, and turning the keypad's scans into
-  signing and rejecting
-- That firmware running in a browser, the 3D model of the phone, the SDK, the local bridge and the whole web app
-- The testnet demos and their transactions, and every test
+- [mldsa-native](third_party), the post-quantum signature on the phone, a pinned submodule; Southern Storm's ed25519 for Arduino
+  ([src/ed25519](firmware/orak_stellar/src/ed25519)); LVGL, LovyanGFX and the ESP32 Arduino core
+- Stellar's soroban-sdk and stellar-sdk, the noble and scure crypto libraries, React, three.js, and the Geist, Tektur, Fustat and Nova Mono fonts
+- The pictures on the site were made with ChatGPT ([docs/ART.md](docs/ART.md))
+
+**New, for Stellar:**
+
+| When | What |
+|---|---|
+| December 17 | The account contract: two signatures, daily limit, agent allowance, 2 of 3, timed key swap. The signing app on the Orak: it reads Stellar's authorization bytes and signs with ed25519 and ML-DSA-65. The SDK, the local bridge, the first web app, and the demos on testnet |
+| December 18 and 19 | The web app's design, and setup steps that work from a fresh clone |
+| December 22 | That firmware running in a browser, so anybody can try it. The 3D phone. The keypad as signing keys, the 24 words typed on it, and the PIN. Fee bumps and top-ups for the week storage was dear. The script for the real phone |
 
 ## What's real, and what's not
 
@@ -150,7 +157,8 @@ pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 min
 
 | For | You also need |
 |---|---|
-| `pnpm test:contract`, `pnpm build:contract` | Rust with `wasm32v1-none` (1.94.0 on macOS arm64 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
+| `pnpm verify` | nothing: Node and the internet |
+| `pnpm test:contract`, `pnpm build:contract` | [Rust](https://rustup.rs) with `wasm32v1-none` (1.94.0 on macOS arm64 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
 | `pnpm test:firmware` | a C/C++ compiler with ASan, and `git submodule update --init` for mldsa-native |
 | `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
