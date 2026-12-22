@@ -59,11 +59,23 @@ static void draw_boot(void) {
 
 static void draw_nokeys(void) {
   ui_status();
-  if (oa_trouble()) {
-    ou_empty_state(110, NULL, "Orak's memory doesn't answer",
-                   WHERE == UI_ON_WEB ? "This browser doesn't let the page keep anything, so it can't hold keys."
-                                      : "Nothing was changed. This update went on without its new flash layout: put all of it on, with pnpm phone flash.");
-    return;
+  switch (oa_trouble()) { /* it isn't sure that there are none: then it says so, and offers no new ones */
+    case KV_FINE: break;
+    case KV_HIDDEN:
+      ou_empty_state(110, NULL, "Orak can't read its settings", "An older wallet may still be there, so nothing was changed. Start it again. If it stays like this, see the update guide.");
+      return;
+    case OA_SHUT:
+      ou_empty_state(110, NULL, "Orak can't open its keys", "They are still there, and nothing was changed. Start it again.");
+      return;
+    case KV_DAMAGED:
+      ou_empty_state(110, NULL, "The keys here are damaged", "Nothing was changed. Your 24 backup words bring the account back.");
+      ou_key_button(16, 412, 288, "I have my 24 words", false, true, '#');
+      return;
+    default:
+      ou_empty_state(110, NULL, "Orak's memory doesn't answer",
+                     WHERE == UI_ON_WEB ? "This browser doesn't let the page keep anything, so it can't hold keys."
+                                        : "Nothing was changed. This update went on without its new flash layout: put all of it on, with pnpm phone flash.");
+      return;
   }
   ou_empty_state(110, NULL, "No keys on this Orak",
                  "Restore from your 24 backup words, or make new ones from the laptop app. The words never leave this "

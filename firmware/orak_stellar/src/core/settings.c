@@ -1,0 +1,125 @@
+/* See settings.h. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+ *
+ * A page is 4 KB: a header of 32 bytes (state, number, version, CRC), 2 bits for each entry (3 free, 2 written, 0 erased), and 126
+ * entries of 32 bytes: namespace, type, how many entries it spans, chunk, CRC, key[16], data[8]. A namespace is an entry of its own,
+ * in namespace 0, whose value is its number. A blob is its data (0x42: size, CRC, then the bytes in the entries after it) and its
+ * index (0x48: size, how many chunks, the first one's number). Text (0x21) is written like a blob's data. */
+#include "settings.h"
+#include "vault.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define PAGE 4096
+#define ENTRIES 126
+#define BLOB 0x42
+#define INDEX 0x48
+#define TEXT 0x21
+enum { ERASED = 0, WRITTEN = 2, FREE = 3 }; /* and 1 on the way from free to erased */
+
+static uint32_t u32(const uint8_t *b) { return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24; }
+static uint32_t crc(uint32_t c, const uint8_t *b, size_t n) { /* CRC-32, as the ESP32's ROM has it: from here on over these */
+  for (c = ~c; n--; b++)
+    for (int k = (c ^= *b, 0); k < 8; k++) c = c & 1 ? c >> 1 ^ 0xedb88320u : c >> 1;
+  return ~c;
+}
+static int state(const uint8_t *page, int i) { return page[32 + i / 4] >> i % 4 * 2 & 3; }
+static const uint8_t *entry(const uint8_t *page, int i) { return page + 64 + i * 32; }
+static bool all(const uint8_t *b, size_t n, uint8_t v) {
+  while (n--)
+    if (*b++ != v) return false;
+  return true;
+}
+/* The item that starts at entry i, and in *n how many entries it takes. */
+enum { NOTHING, WHOLE, GONE /* removed, or a power cut stopped its write or its removal */, UNFINISHED /* that write: only free entries can follow */, DAMAGED };
+static int item(const uint8_t *page, int i, int *n) {
+  const uint8_t *e = entry(page, i);
+  int st = state(page, i), what = WHOLE;
+  *n = 1;
+  if (st == FREE) return NOTHING;
+  size_t size = e[24] | (size_t)e[25] << 8;
+  bool ok = crc(crc(0xffffffff, e, 4), e + 8, 24) == u32(e + 4) && e[2] && i + e[2] <= ENTRIES;
+  if (st != WRITTEN) { /* what follows is its own, whatever its state says, if the checksum of the bytes is still right */
+    if (ok && (e[1] == BLOB || e[1] == TEXT) && size <= (size_t)(e[2] - 1) * 32 && crc(0xffffffff, e + 32, size) == u32(e + 28)) *n = e[2];
+    return GONE;
+  }
+  if (!ok) return DAMAGED;
+  *n = e[2];
+  for (int k = 1; k < *n; k++)
+    if (state(page, i + k) == FREE) return UNFINISHED;
+    else if (state(page, i + k) != WRITTEN) what = GONE;
+  return what;
+}
+typedef struct { uint32_t is[8]; } spaces; /* numbers of namespaces. Ours has two if NVS lost sight of the first */
+static void add(spaces *s, int n) { s->is[n / 32] |= 1u << n % 32; }
+static bool in(const spaces *s, int n) { return s->is[n / 32] >> n % 32 & 1; }
+static bool ours(const uint8_t *e, const spaces *mine, const char *name) { return in(mine, e[0]) && !strncmp((const char *)e + 8, name, 16); }
+
+/* A page that is in use and in order, or never was used. A header that a power cut stopped has nothing after it. */
+static bool in_order(const uint8_t *page, bool *used) {
+  uint32_t s = u32(page);
+  *used = false;
+  if (all(page + 32, PAGE - 32, 0xff)) return true;
+  if ((s != 0xfffffffe && s != 0xfffffffc && s != 0xfffffff8) || page[8] < 0xfe || crc(0xffffffff, page + 4, 24) != u32(page + 28)) return false;
+  *used = true;
+  bool rest = false;
+  for (int i = 0, n; i < ENTRIES; i += n) {
+    int what = item(page, i, &n);
+    if (what == DAMAGED || (rest && what != NOTHING)) return false;
+    if (what == NOTHING || what == UNFINISHED) rest = true;
+  }
+  return true;
+}
+
+int st_look(const st_port *p, const char *space, const char *name) {
+  uint8_t *page = malloc(PAGE);
+  spaces mine = {{0}}, known = {{1}};
+  bool sure = page != NULL, used;
+  uint8_t data = 0, index = 0; /* which of a blob's two versions are there: NVS writes the other one beside it before it removes one */
+  for (int pass = 0; page && pass < 2; pass++) /* first the number of our namespace, then what is in it */
+    for (uint32_t at = 0; at < p->size; at += PAGE) {
+      if (!p->read(at, page, PAGE) || !in_order(page, &used)) sure = false;
+      else
+        for (int i = 0, n; used && i < ENTRIES; i += n) {
+          const uint8_t *e = entry(page, i);
+          if (item(page, i, &n) != WHOLE) continue;
+          if (!pass) {
+            if (e[0] || e[1] != 1) continue;
+            add(&known, e[24]);
+            if (!strncmp((const char *)e + 8, space, 16)) add(&mine, e[24]);
+          } else if (!in(&known, e[0])) sure = false; /* whose is this? Its namespace has lost its name */
+          else if (ours(e, &mine, name)) {
+            size_t size = e[24] | (size_t)e[25] << 8;
+            if (e[1] == INDEX) index |= e[29] & 0x80 ? 2 : 1;
+            else if (e[1] == BLOB && size <= (size_t)(n - 1) * 32 && crc(0xffffffff, e + 32, size) == u32(e + 28)) data |= e[3] & 0x80 ? 2 : 1;
+            else sure = false;
+          }
+        }
+    }
+  if (page) kv_zero(page, PAGE);
+  free(page);
+  /* one half alone is a write that was cut short, or damage: it can't be told */
+  return data & index ? ST_THERE : sure && !(data | index) ? ST_NONE : ST_UNSURE;
+}
+
+bool st_clear(const st_port *p, const char *space, const char *name) {
+  static const uint8_t zero[32];
+  uint8_t *page = malloc(PAGE);
+  spaces mine = {{0}};
+  bool ok = page != NULL;
+  for (int pass = 0; ok && pass < 2; pass++)
+    for (uint32_t at = 0; ok && at < p->size; at += PAGE) {
+      ok = p->read(at, page, PAGE);
+      for (int i = 0; ok && i < ENTRIES; i++) { /* also in a page that isn't in order */
+        const uint8_t *e = entry(page, i);
+        int st = state(page, i);
+        if (st == FREE) continue;
+        if (!pass) {
+          if (st == WRITTEN && !e[0] && e[1] == 1 && !strncmp((const char *)e + 8, space, 16)) add(&mine, e[24]);
+        } else if (e[1] == BLOB && ours(e, &mine, name))
+          for (int k = 1; ok && k < e[2] && i + k < ENTRIES; k++) ok = p->write(at + 64 + (uint32_t)(i + k) * 32, zero, 32);
+      }
+    }
+  if (page) kv_zero(page, PAGE);
+  free(page);
+  return ok;
+}

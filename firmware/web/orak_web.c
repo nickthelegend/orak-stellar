@@ -57,7 +57,7 @@ static void hal_rng(uint8_t *b, size_t n) { js_random(b, (uint32_t)n); }
 static bool v_read(uint32_t at, void *to, size_t n) { return js_flash_read(at, to, (uint32_t)n) == 1; }
 static bool v_write(uint32_t at, const void *from, size_t n) { return js_flash_write(at, from, (uint32_t)n) == 1; }
 static bool v_erase(uint32_t at) { return js_flash_erase(at) == 1; }
-static bool v_old(kv_keys *k) {
+static int v_old(kv_keys *k) {
   k->kind = OA_KEYS_WORDS, k->n = 32;
   return js_flash_old(k->b) == 1;
 }

@@ -14,9 +14,10 @@ case "$kind" in qemu) q=1 mode=dio;; device) q=0 mode=qio;; *) echo "usage: buil
 "$here/install-lv-conf.sh"
 bp="$here/../build/$kind"
 export ARDUINO_BUILD_CACHE_PATH="$here/../build/cache"
-flags="-DORAK_QEMU=$q -DORAK_MLDSA_LEVEL=65"
+flags="-DORAK_QEMU=$q -DORAK_MLDSA_LEVEL=65 -DORAK_NVS_WRAPPED"
 arduino-cli compile --fqbn "esp32:esp32:esp32:PartitionScheme=huge_app,FlashMode=$mode" --build-path "$bp" \
   --build-property "compiler.c.extra_flags=$flags" \
   --build-property "compiler.cpp.extra_flags=$flags" \
+  --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=nvs_flash_init" \
   --jobs 2 "$fw" 2>&1 | grep -v '^$'
 ls -l "$bp/orak_stellar.ino.merged.bin"
