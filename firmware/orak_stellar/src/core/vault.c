@@ -27,6 +27,8 @@ typedef char record_fits[sizeof(record) <= 0x100 ? 1 : -1];
 #define MARK_CLEAN 0x104 /* nothing is left where older firmware kept its keys */
 #define LOG 0x200
 #define SLOTS ((KV_SECTOR - LOG) / 8)
+#define BLOCK 32 /* slots read at a time: each read stops both cores of the ESP32 for a moment */
+typedef char whole_blocks[SLOTS % BLOCK ? -1 : 1];
 #define SPARE (KV_TRIES + 2) /* fewer free slots than this, and the record moves to the other sector */
 #define NO 0xffffffffu
 
@@ -88,12 +90,16 @@ static void read_log(void) {
   for (int k = 0; k < 5; k++) { /* until it reads the same twice: this number can start a wipe */
     WRONG = R.wrong;
     NEXT_SLOT = 0;
-    for (int i = 0; i < SLOTS; i++) {
-      uint32_t s[2] = {0, NO}; /* unreadable counts as tried */
-      P->read(base(AT) + LOG + (uint32_t)i * 8, s, 8);
-      if (s[0] == NO) continue;
-      NEXT_SLOT = i + 1;
-      WRONG = s[1] == 0 ? 0 : WRONG + 1;
+    for (int i = 0; i < SLOTS; i += BLOCK) {
+      uint32_t b[BLOCK][2], at = base(AT) + LOG + (uint32_t)i * 8;
+      bool all = P->read(at, b, sizeof b);
+      for (int j = 0; j < BLOCK; j++) {
+        uint32_t *s = b[j];
+        if (!all && !P->read(at + (uint32_t)j * 8, s, 8)) s[0] = 0, s[1] = NO; /* unreadable counts as tried */
+        if (s[0] == NO) continue;
+        NEXT_SLOT = i + j + 1;
+        WRONG = s[1] == 0 ? 0 : WRONG + 1;
+      }
     }
     if (WRONG == was && NEXT_SLOT == next) return;
     was = WRONG, next = NEXT_SLOT;

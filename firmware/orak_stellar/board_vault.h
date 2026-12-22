@@ -35,7 +35,7 @@ static uint32_t v_now(void) { return millis(); }
 /* A crash dump from older firmware can hold a piece of a key. This one has no partition to write any. */
 static bool v_tidy(void) {
   const esp_partition_t *p = part(2, "olddump");
-  uint32_t b[64];
+  static uint32_t b[256];
   for (uint32_t at = 0; p && at < p->size; at += KV_SECTOR) {
     bool blank = true;
     for (uint32_t i = 0; blank && i < KV_SECTOR; i += sizeof b) {

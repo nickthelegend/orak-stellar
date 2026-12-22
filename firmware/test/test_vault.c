@@ -33,6 +33,7 @@ static uint32_t rnd(void) {
 static bool DEAF; /* it says yes and writes nothing */
 static int NOISE; /* this many reads come back with a wrong bit */
 static int NOISE_AT = -1, SKIP; /* or only the read after this many */
+static long HOLE = -1; /* no read that touches this byte works */
 static bool dies(void) { return CUT_AT >= 0 && STEP++ == CUT_AT; }
 static long GUESSES;
 static bool FROM_FLASH; /* the last guess was at a record that is in the flash, not at one about to be written */
@@ -48,6 +49,7 @@ static void guess(const uint8_t *pw, size_t pn, const uint8_t *salt, size_t sn, 
 
 static bool f_read(uint32_t at, void *to, size_t n) {
   if (at + n > SIZE) abort();
+  if (HOLE >= (long)at && HOLE < (long)(at + n)) return false;
   memcpy(to, F + at, n);
   if ((NOISE && NOISE--) || (NOISE_AT >= 0 && NOISE_AT-- == 0)) ((uint8_t *)to)[rnd() % n] ^= (uint8_t)(1 << rnd() % 8);
   return true;
@@ -569,12 +571,26 @@ int main(void) {
     }
   with_pin(PIN_A);
   for (int i = 1; i < KV_TRIES; i++) kv_try("000000", &e);
-  for (SKIP = 0; SKIP < SLOTS + 20; SKIP++) { /* one wrong bit in any of the reads that count the tries: nine are not ten */
-    NOISE_AT = SKIP;
+  for (SKIP = 0; SKIP < 2000; SKIP++) { /* one wrong bit in any of the reads that count the tries: nine are not ten */
+    NOISE_AT = SKIP % (2 * SLOTS / BLOCK + 20);
     start();
     CHECK(kv_tries_left() == 1 && kv_has_keys(), "read %d: %d tries left", SKIP, kv_tries_left());
   }
   NOISE_AT = -1;
+  printf("ok   %s\n", DOING);
+
+  DOING = "a part of the log that can't be read";
+  for (int slot = 0; slot < SLOTS; slot += 37) { /* that slot counts as a try, and its neighbours don't */
+    with_pin(PIN_A);
+    kv_try("000000", &e);
+    HOLE = (F[0] == 0xff ? KV_SECTOR : 0) + LOG + slot * 8;
+    start();
+    CHECK(kv_tries_left() == KV_TRIES - (slot ? 2 : 1), "slot %d: %d tries left", slot, kv_tries_left());
+    HOLE = -1;
+    start();
+    /* near the end it looks full and moves to the other sector, with the try it counted */
+    CHECK(kv_tries_left() == KV_TRIES - (slot > SLOTS - SPARE ? 2 : 1) && unlock(PIN_A), "slot %d: and none is lost", slot);
+  }
   printf("ok   %s\n", DOING);
 
   /* the tenth wrong try, when something left a dump since the start */
