@@ -20,6 +20,8 @@ export const heroShut: PoseFor = (w, h) => {
 // /try: standing open beside the form, its keypad turned to your hand; on a phone it waits under the form
 export const besideForm: PoseFor = (w, h) =>
   narrow(w) ? { fold: 56, rx: -46, ry: 0, rz: 0, s: Math.min(w / 94, 5.4), x: w / 2, y: 476 + 125 * Math.min(w / 94, 5.4) } : { fold: 26, rx: -16, ry: -15, rz: 5, s: Math.min((h - 52) / 262, w / 330), x: w * ASIDE, y: 24 + Math.min((h - 52) / 262, w / 330) * 126 };
+/** The same, further down on a phone, while the form has something extra to say. */
+export const underNotice: PoseFor = (w, h) => (narrow(w) ? { ...besideForm(w, h), y: besideForm(w, h).y + 84 } : besideForm(w, h));
 export const toRead: PoseFor = (w, h) => {
   const s = narrow(w) ? Math.min(w / 94, 5.4) : Math.min((h - 24) / 209, w / 270), top = narrow(w) ? 204 : 22;
   return { fold: 56, rx: -46, ry: 0, rz: 0, s, x: narrow(w) ? w / 2 : w * ASIDE, y: top + 125 * s };

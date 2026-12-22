@@ -12,7 +12,7 @@ import type { SoftDevice } from "../orak/engine";
 import { KeyGlyph, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
-import { attackRead, besideForm, putDown, sharedShut, toRead, underAttack } from "../orak/poses";
+import { attackRead, besideForm, putDown, sharedShut, toRead, underAttack, underNotice } from "../orak/poses";
 import { SharedHead, SharedList, blocked, useShared } from "../orak/Shared";
 import { NARROW, OnChain, lightOf, useMedia, useWaiting } from "../orak/Stage";
 import {
@@ -376,7 +376,7 @@ export default function Try() {
   // how it stands: up to be read, down when it is done, folded while an attacker works without it
   const run = o.run;
   const between = open && view === "attack";
-  const up = between ? !!run && ["swap", "lie"].includes(run.kind) && (working(o) ? run.phase !== "asking" : false) : waiting || (!!run && ["signed", "sent"].includes(run.phase));
+  const up = between ? !!run && ["swap", "lie"].includes(run.kind) && (working(o) ? run.phase !== "asking" : false) : !(narrow && o.feeAsk) && (waiting || (!!run && ["signed", "sent"].includes(run.phase)));
   const shut = between ? !up : view === "send" && run?.phase === "landed";
   useEffect(() => {
     if (narrow && up) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -399,7 +399,7 @@ export default function Try() {
           dev={none ? null : dev}
           picture={none ? shared.picture : undefined}
           shut={none ? !shared.picture : shut}
-          open={between ? attackRead : up || (none && narrow) ? toRead : besideForm}
+          open={between ? attackRead : up || (none && narrow) ? toRead : o.feeAsk || run?.phase === "error" || draft.err ? underNotice : besideForm}
           closed={between ? underAttack : none ? sharedShut : putDown}
           ground={between ? "#0b231d" : "#e4e9e3"}
           light={lightOf(run, waiting)}
