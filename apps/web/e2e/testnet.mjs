@@ -3,7 +3,7 @@
 //   open an account with the software Orak, pay, five attacks, a passkey, a cancelled and a finished key swap, the old
 //   Orak refused, the new one paying, and a send from the account app.
 //   pnpm start                      (in one terminal)
-//   pnpm test:browser:testnet       (in another; about two and a half minutes, a minute of it the timelock)
+//   pnpm test:browser:testnet       (in another; about three and a half minutes, a minute of it the timelock)
 // --record writes demos/results/9-browser-orak.json and the Orak's screens for `pnpm verify` and the site.
 // The passkey comes from Chrome's virtual authenticator. Every hash is checked on Horizon before it counts.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.

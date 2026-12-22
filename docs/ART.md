@@ -5,14 +5,15 @@ plugged in yet (BLOCKED, see the README); the web app labels each render as a re
 cast-aluminium frames on the site are a different thing: they are the firmware's real 320x480 frame buffers, captured
 from Espressif QEMU during the testnet runs (`demos/shots`), and are labelled "Espressif QEMU, not the device".
 
-Made for UI redo 2 (Dec 2026) with the image model behind Codex (`gpt-6.2-astra`), one consistent material set: cool grey
+Art generated with ChatGPT. The eight scenes from `orak-front` to `cost-scale` were made on Dec 22 2026 in ChatGPT, with `device.webp` as the
+reference for the Orak's design. The rest were made for UI redo 2 (Dec 2026) with the image model behind Codex (`gpt-6.2-astra`), one consistent material set: cool grey
 bead-blasted cast aluminium `#c9cfca`, deep green solder mask `#0b231d` with polished copper tracks `#b8693a`, black
 glass. Cutouts were trimmed and converted to WebP; the hero is cropped from its 1536x1024 original. `og.jpg` is an HTML
 composition of the hero render with the site's own type (Tektur, Fustat). `favicon.svg` is drawn by hand.
 
 | File | Used on | What |
 |---|---|---|
-| `hero.webp` | landing hero, og.jpg | the Orak with a copper-braided USB-C cable and a bare board, on a mineral sweep |
+| `hero.webp` | og.jpg (the landing hero until Dec 22) | the Orak with a copper-braided USB-C cable and a bare board, on a mineral sweep |
 | `device.webp` | Device page head | the Orak alone, three-quarter view |
 | `exploded.webp` | landing device section | the layers: glass, display, ESP32 board, battery, back shell |
 | `plug.webp` | connect page, closing card, send page | the Orak with the cable looped |
@@ -24,7 +25,17 @@ composition of the hero render with the site's own type (Tektur, Fustat). `favic
 | `laptop.webp` | landing comparison head | a laptop whose screen shows a broken key |
 | `bridge.webp` | app pages when the bridge is offline | a USB bridge block |
 | `empty.webp` | empty states | an empty tray with a copper rim |
+| `orak-front.webp` | the browser Orak, everywhere it is drawn | the case, straight on; the live screen is drawn over its glass |
+| `hero-bench.webp` | landing hero | the empty desk dock the Orak stands in |
+| `board-field.webp` | `/try`, `/try/attack`, `/try/rotate` | the dark board behind the signing stage |
+| `attack-scene.webp` | landing, attack band | a copper hook from a laptop, bent flat against the Orak |
+| `rotate-scene.webp` | landing, lost-Orak band | a cracked Orak, an hourglass and a new one |
+| `account-face.webp` | account card | copper tracks converging on a two-keyhole hub |
+| `two-locks.webp` | signing stage | a ledger block with two keys in it |
+| `cost-scale.webp` | costs head | a level scale: a circuit slab against one copper disc |
 | `/apple-touch-icon.png` | home-screen icon | a solder-mask tile with one copper track and via |
+
+Kept but not on a page since Dec 22: `bridge`, `costs`, `laptop`, `proof`, `rejected`, `sent`.
 
 ## Prompts
 
@@ -359,4 +370,62 @@ transparent. A cast aluminium USB-C port block, its port facing the viewer, surr
 
 ```text
 transparent. One copper-braided USB-C cable lying in a loose, irregular, open S-curve (do not shape it into any digit, letter or symbol), both ends free; one aluminium USB-C plug end lifted slightly, pointing at nothing. Means "page not found": a cable with nothing to plug into.
+```
+
+## The eight scenes of Dec 22 2026
+
+Each prompt below was sent with this style line, and with the description of the Orak where it appears.
+
+```text
+Premium studio 3D product render for an engineer's hardware catalogue, original industrial design, calm and precise. Soft cool daylight from the upper left, crisp chamfers, realistic material reflections, gentle contact shadows. One material set only: cool light grey bead-blasted cast aluminium (#c9cfca), glossy deep green solder mask (#0b231d to #12302a) with fine polished copper tracks, pads and vias (#b8693a), matte black glass for dark screens. No gold, blue, purple, neon or glow. No text, letters, numbers, logos, brands, people, hands or watermark.
+
+The Orak: a palm-size portrait hardware signer about the proportions of a 3.5-inch phone, thick 14 mm body, softly rounded cast-aluminium case, narrow chamfered metal bezel around one large inset completely blank black-glass screen. No front controls. A copper-rimmed USB-C port centred on the top edge, one small round copper button on the right side.
+```
+
+### orak-front.png
+
+```text
+1024x1536, transparent. The Orak alone, seen EXACTLY straight on from the front (orthographic, zero tilt, zero rotation, perfectly symmetrical and vertical), filling about 90% of the height. The screen is one flat pure black (#000000) sharp rectangle with square inner corners, no reflection, no gloss, no highlight on it, and its proportions are exactly 2 wide to 3 tall. The chamfered bezel is even on all four sides (about 6% of the width) with a slightly deeper chin at the bottom. The copper button just shows on the right edge, the copper USB-C rim just shows on the top edge. The web app draws the live screen exactly over the black rectangle.
+```
+
+### hero-bench.png
+
+```text
+1536x1024, full. Landing hero backdrop. Pale mineral grey-green studio sweep (#e4e9e3, exactly that colour at all four edges). The LEFT 50% is completely empty. In the right half an empty low cast-aluminium desk dock stands at 72% of the width with a shallow slot in its top (nothing in it: the app places the Orak there), a copper-braided USB-C cable runs from the dock in one relaxed curve off the right edge, and a large bare deep green circuit board with polished copper tracks leans behind the dock like a stage wall. Long soft floor shadow to the right.
+```
+
+### board-field.png
+
+```text
+1536x1024, full. Full-bleed backdrop for the signing stage: a macro top-down view of a glossy deep green solder-mask circuit board (#0b231d at all four edges), very dark and calm. Fine copper tracks and vias only near the outer left and right thirds, running inwards and stopping. The middle third is plain dark solder mask, empty. Low contrast, so white text is readable everywhere.
+```
+
+### attack-scene.png
+
+```text
+1536x1024, full. Header band for the "attack it yourself" page. Dark deep green studio (#0b231d at all four edges). LEFT 45% empty and dark. At the right an open cast-aluminium laptop with a black screen, and out of the screen comes a big polished copper fish hook on a thin copper wire, reaching for a small stack of plain aluminium discs. Between the hook and the discs stands the Orak like a shield, the tip of the hook bent flat against it.
+```
+
+### rotate-scene.png
+
+```text
+1536x1024, full. Header band for the "replace a lost Orak" page. Pale mineral sweep (#e4e9e3 at all four edges). LEFT 45% empty. At the right two Oraks side by side: the back one lies flat, its screen dusty and cracked, the front one stands upright and new. Between them a heavy cast-aluminium hourglass with copper caps, half run through with fine copper dust.
+```
+
+### account-face.png
+
+```text
+1536x1024, full. The whole face of the account card: a glossy deep green solder-mask surface (#0b231d at all four edges) seen at a low angle, dozens of parallel copper tracks sweeping from the lower left and all converging at the right into one round cast-aluminium vault hub with two copper keyholes side by side. LEFT 50% dark and calm for a big number.
+```
+
+### two-locks.png
+
+```text
+1024x1024, transparent. The "both signatures landed" moment: one thick rounded cast-aluminium ledger block, slightly turned, with two polished copper keys pushed fully in side by side: the left key has a plain round bow, the right key has a square lattice bow (a 5 by 5 grid). Fine copper seams on the block. Whole object inside the canvas.
+```
+
+### cost-scale.png
+
+```text
+1536x1024, full. Header band for the costs page. Pale mineral sweep (#e4e9e3 at all four edges). LEFT 45% empty. At the right a large precise cast-aluminium balance scale: on the lower, heavier-looking left pan a big thick deep green circuit slab with a copper lattice, on the right pan one tiny plain copper disc, and yet the beam is level.
 ```

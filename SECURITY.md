@@ -17,6 +17,18 @@ Orak Stellar is unaudited hackathon software. **Testnet only.**
 - **Limits on chain, not in the app.** The passkey daily limit and the agent's allowlist and caps are enforced in
   `__check_auth`; they apply only to SAC `transfer` calls, never to settings.
 
+## The browser Orak is not a safe place for keys
+
+The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, for trying the product on testnet.
+
+- Its 24 words, and the key that pays its fees, are kept in the browser's `localStorage`. Any script running on the page could
+  read them. The "Steal the ed25519 key" attack on `/try/attack` really does read the key from there.
+- So it shows the account's rules (one stolen key is not enough) and the Orak's review screen. It does **not** show protection
+  from a hacked laptop, because it runs on the laptop. Only a separate device gives that.
+- The page is served with a Content-Security-Policy: its own scripts only, and connections only to Stellar's testnet RPC, Horizon and
+  friendbot. "Start over" deletes the keys.
+- Accounts it opens are testnet only. The network id is part of what both keys sign.
+
 ## Limits and honest caveats
 
 - **PQ covers settlement authorization only.** Stellar transaction envelopes and the fee-paying G-account are still
@@ -34,6 +46,8 @@ Orak Stellar is unaudited hackathon software. **Testnet only.**
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can
   cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot.
-- **The bridge** listens on 127.0.0.1 only and refuses cross-origin requests from other sites. It holds the fee payer
+- **The bridge** listens on 127.0.0.1 only (the Docker file publishes it on 127.0.0.1 too) and refuses cross-origin requests from other sites. It holds the fee payer
   key (testnet) but no key that can authorize the account.
-- **The device is BLOCKED.** No signature has yet come from the physical board; everything ran in Espressif QEMU.
+- **Sliding off the button.** Moving the finger off "Hold to sign" used to finish the hold. It now cancels it (`ui.c`), and a
+  test covers it.
+- **The device is BLOCKED.** No signature has yet come from the physical board; everything ran in Espressif QEMU or a browser.

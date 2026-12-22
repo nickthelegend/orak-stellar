@@ -1,32 +1,40 @@
 # For judges
 
-## One command
+## The product, in three minutes
 
 ```sh
-pnpm install && pnpm verify
+pnpm install
+pnpm start        # prints http://localhost:7457
 ```
 
-`pnpm verify` reads all 31 recorded testnet transactions in `demos/results/*.json` and fetches each one from Horizon
-testnet. It checks that every transaction recorded as landed is `successful: true` and every transaction recorded as
-refused failed on chain. No keys, no accounts, about a minute. Expected last line: `31 transactions match Horizon, 0 do not.`
+Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an account on testnet, and hold to sign a payment. Then
+**Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
+Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen.
+
+## The chain, in one command
+
+```sh
+pnpm verify
+```
+
+It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 33 recorded as landed are
+`successful: true` and the 12 recorded as refused failed on chain. No keys, about a minute. Expected last line:
+`45 transactions match Horizon, 0 do not.`
 
 ## What to look at, in order
 
-1. **Demo 1, hacked laptop.** Two refusals on chain: the Orak's real ed25519 key alone
-   (`Error(Contract, #1) PqSignatureMissing`), and the same key with a made-up ML-DSA-65 signature. Then the Orak's
-   hybrid approval lands. Links in the README table.
-2. **Demo 2, address swap.** `demos/shots/2-swapped-review.png`: the Orak's own screen shows the attacker's address in
-   red and offers only Reject. No transaction exists for that one, by design.
-3. **The contract:** `contracts/orak-account/src/lib.rs`, `__check_auth`. 26 tests: `pnpm test:contract`.
-4. **The firmware:** `firmware/orak_stellar/src/core/stellar.c` (the XDR reader) and `src/app/oa.c` (keys, the signing job).
-   `pnpm test:firmware` runs that C code on the host against independent implementations.
-5. **The web app:** `pnpm web:build && pnpm bridge`, open http://127.0.0.1:7457. Without an Orak on USB it says
-   "Plug in your Orak" and the bridge refuses to sign. `pnpm bridge:qemu` (after `pnpm demo:setup`)
-   lets you approve with the firmware in Espressif QEMU; the screen and every label say it is QEMU.
+1. **The contract:** `contracts/orak-account/src/lib.rs`, `verify_oraks` and `__check_auth`. 26 tests: `pnpm test:contract`.
+2. **What the Orak does before it signs:** `firmware/orak_stellar/src/core/stellar.c` reads the authorization bytes, and
+   `src/app/oa.c` compares them with what the laptop claimed and runs the signing job. `pnpm test:firmware` checks that C
+   code against independent implementations, as a native build and as the browser build.
+3. **Demo 9, the browser story:** `demos/results/9-browser-orak.json`, made by `pnpm test:browser:testnet`. Demos 1 to 7 are the same
+   firmware as an ESP32 image in Espressif QEMU.
+4. **An address swap:** `demos/shots/9-browser-wont-sign.png`. The Orak shows the attacker's address in red and offers only
+   Reject. There is no transaction for that one, by design.
 
 ## What is not done
 
-- **The physical board is BLOCKED** (not plugged in): no flashing, no on-device sign time, no physical hold yet.
-  Every Orak signature came from the same firmware in Espressif QEMU, and is labelled that way.
-- Restoring words is typed on the laptop and sent over USB, not on the Orak's screen.
-- Testnet only, unaudited.
+- **The physical board is BLOCKED** (none has been plugged in): no flashing, no measured sign time, no physical hold.
+- The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
+- Restoring an Orak from its words is typed on the laptop and sent over USB, not on the Orak's screen.
+- The Docker files are untested. Testnet only, unaudited.
