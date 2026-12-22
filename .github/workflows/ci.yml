@@ -1,0 +1,73 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    name: Account contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo test --locked -p orak-account
+      - name: Compile for Soroban
+        run: cargo build --locked --release --target wasm32v1-none -p orak-account
+
+  device:
+    name: Orak firmware logic, on the host and as WebAssembly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: pnpm install --frozen-lockfile
+      - name: Host build (ASan, UBSan) and the committed browser Orak
+        run: pnpm test:firmware
+      - name: Rebuild the browser Orak from source
+        run: firmware/web/build.sh "$RUNNER_TEMP/orak.wasm"
+      - name: The same tests on the fresh build
+        run: ORAK_WASM="$RUNNER_TEMP/orak.wasm" pnpm --filter orak-stellar-sdk test
+
+  web:
+    name: Types, web build, pages in Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: The one start command, and every page in Chrome
+        run: |
+          pnpm start > start.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:7457/ && break; sleep 1; done
+          cat start.log
+          pnpm test:browser
