@@ -2,9 +2,8 @@
 // one animation loop. It is for trying Orak without the board. Its keys sit in this browser, so they are NOT hardware
 // protected; every place that shows it says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { motionValue, type MotionValue } from "motion/react";
-import { OrakLink, PANEL, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type Keys, type ScreenName } from "orak-stellar-sdk/browser";
+import { OrakLink, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type Keys, type ScreenName } from "orak-stellar-sdk/browser";
 
-export { PANEL };
 export const HOLD_SCREENS: ScreenName[] = ["review", "words", "restore"];
 const DONE_SCREENS: ScreenName[] = ["signed", "rejected", "refused"];
 
@@ -46,7 +45,7 @@ export class SoftDevice {
   screen: ScreenName;
   private paints = new Set<Paint>();
   private subs = new Set<() => void>();
-  private pressed = false;
+  private finger?: { x: number; y: number };
 
   private constructor(readonly orak: SoftwareOrak, readonly link: OrakLink) {
     this.screen = orak.screen();
@@ -101,28 +100,20 @@ export class SoftDevice {
     p(this.orak.frame());
     return () => void this.paints.delete(p);
   }
-  touch(x: number, y: number, down: boolean) {
-    if (!down && !this.pressed) return;
-    this.pressed = down;
-    this.orak.touch(x, y, down);
+  /** A finger on the glass; without a place, it lifts. */
+  touch(at?: { x: number; y: number }) {
+    if (!at && !this.finger) return;
+    const { x, y } = at ?? this.finger!;
+    this.finger = at;
+    this.orak.touch(x, y, !!at);
   }
-  private last = PANEL.hold;
-  /** A finger on one of the Orak's buttons, from the keyboard or from a page button. */
-  press(at: { x: number; y: number }) {
-    this.last = { ...at };
-    this.touch(at.x, at.y, true);
+  /** One of the phone's 12 keys, straight to the firmware. False when it means nothing on the screen it shows. */
+  key(k: string, down: boolean): boolean {
+    return this.orak.key(k, down);
   }
-  release() {
-    this.touch(this.last.x, this.last.y, false);
-  }
-  async tap(at: { x: number; y: number }) {
-    this.press(at);
-    await new Promise((r) => setTimeout(r, 90));
-    this.release();
-  }
-  /** Leaves a Signed / Rejected / Won't-sign screen, as a tap on Done does. */
-  async dismiss() {
-    if (DONE_SCREENS.includes(this.screen)) await this.tap(PANEL.done);
+  /** Leaves a Signed / Rejected / Won't-sign screen. */
+  dismiss() {
+    if (DONE_SCREENS.includes(this.screen)) this.key("*", true);
   }
   /** The Orak makes 24 words and shows them; resolves once the person has held "I wrote them". */
   async makeKeys(): Promise<Keys> {

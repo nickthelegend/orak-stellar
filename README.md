@@ -60,7 +60,8 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap | **Real**, on testnet, 26 contract tests |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
-| The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py)), with the firmware's live picture on its screen. The Stellar firmware has not run on the real phone. It also can't read the phone's keypad yet: the site turns `#` and `*` into touches on the firmware's own buttons |
+| The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py)), with the firmware's live picture on its screen. The keys go straight to the firmware: `#` holds, `*` goes back or rejects. The Stellar firmware has not run on the real phone |
+| The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
 | The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but no board has been plugged in: no flashing, no measured sign time, no physical hold |
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
@@ -106,7 +107,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 30 tests of the firmware logic: this computer's build and the browser build
+pnpm test:firmware           # 34 tests of the firmware logic and 20 of the keypad: this computer's build and the browser build
 pnpm test:browser            # 12 pages at 2 sizes in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 ```

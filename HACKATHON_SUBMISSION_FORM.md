@@ -32,7 +32,7 @@ That browser Orak is software and is labelled so.
 ## How it was built
 
 soroban-sdk 30 contract (26 tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang (30 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
+Orak v3 look), also compiled to WebAssembly with clang (34 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
 
 ## Honest status
 

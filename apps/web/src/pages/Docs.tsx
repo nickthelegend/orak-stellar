@@ -32,7 +32,7 @@ const QUESTIONS: [string, string][] = [
   ["Does the laptop ever see my words?", "New words are made on the Orak and shown only on its screen; no message sends them out. Restoring is different in this version: the words go in over USB from the laptop (the demos restore virtual Oraks that way). Typing them on the Orak itself is not built yet."],
   ["Is the Orak in the browser safe to use?", "It’s for trying, not for keeping. It runs the real firmware, but its keys sit in this browser’s storage, where malware could read them. The hardware exists so that they don’t."],
   ["What did the board run?", "Nothing yet: it isn’t plugged in. The firmware is built for it. The recorded signatures came from the same code in Espressif QEMU, and the Orak on this site is that code compiled for the browser. Both say so on their screens."],
-  ["Do the keypad’s keys work?", "On this site, yes: # holds the button the Orak is showing, * rejects, and the digits type an amount or pick an attack. The site passes them to the firmware as touches. The firmware itself only knows * so far; reading the phone’s own keypad is not built yet."],
+  ["Do the keypad’s keys work?", "On this site, yes: # holds the button the Orak is showing, * rejects, and the digits type an amount or pick an attack. The keys go straight to the firmware. Its code for the phone’s own keypad is built and tested on a computer, not yet on the phone."],
   ["What does a passkey do here?", "Small payments under the daily limit, and starting a key swap that only lands after the timelock. Your Orak can cancel that swap."],
 ];
 /** The first landed and the first refused transaction of a recorded run. */

@@ -4,7 +4,7 @@
 // everything still works. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { animate, useReducedMotion } from "motion/react";
-import { HOLD_SCREENS, PANEL, type SoftDevice } from "../engine";
+import type { SoftDevice } from "../engine";
 import { KEYS, KEY_AT, SCREEN_AT, asStill, lies, onto, project, projectStill, stillBox, type Key, type PoseFor, type V3 } from "./pose";
 import { Rig, type Light } from "./rig";
 import "./phone.css";
@@ -43,7 +43,7 @@ export interface PhoneProps {
   ground?: string;
   /** what the request on its review screen says */
   describe?: string;
-  /** a digit, or `*` or `#` when the phone isn't waiting for them: from its keypad or the computer's keyboard */
+  /** a key the firmware had no use for: from the phone's keypad or the computer's keyboard */
   onDigit?: (d: string) => void;
   onOpen?: () => void;
   /** the model is on screen, or never will be */
@@ -80,7 +80,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
       for (const f of paints.current) f();
     });
   }, [dev]);
-  useEffect(() => () => dev?.release(), [dev]);
+  useEffect(() => () => (dev?.touch(), void dev?.key("#", false)), [dev]);
   const settled = useRef(onSettled);
   settled.current = onSettled;
   useEffect(() => void (mode !== "loading" && settled.current?.()), [mode]);
@@ -154,19 +154,15 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
     return () => removeEventListener("pointermove", move);
   }, [rig, calm, live, touching]);
 
-  // the keys. `#` holds the button the firmware is showing, `*` is Reject; digits belong to the page
+  // the keys go to the firmware; what it has no use for (or can't hear, folded shut) is the page's
   const now = useRef({ dev, shut, onDigit, calm });
   now.current = { dev, shut, onDigit, calm };
   const key = useCallback(
     (k: Key, down: boolean) => {
       const { dev, shut, onDigit, calm } = now.current;
       if (!shut || !down) rig.press(k, down, calm);
-      if (k === "#") {
-        if (!down) dev?.release();
-        else if (dev && !shut && HOLD_SCREENS.includes(dev.screen)) dev.press(PANEL.hold);
-        else onDigit?.(k);
-      } else if (down && k === "*" && dev && HOLD_SCREENS.includes(dev.screen)) void (shut || dev.tap(PANEL.reject));
-      else if (down) onDigit?.(k);
+      const heard = !(shut && down) && dev?.key(k, down);
+      if (down && !heard) onDigit?.(k);
     },
     [rig],
   );
@@ -191,7 +187,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
   const spot = (e: React.PointerEvent) => ({ x: Math.max(0, Math.min(319, e.nativeEvent.offsetX)), y: Math.max(0, Math.min(479, e.nativeEvent.offsetY)) });
   const lift = () => {
     setTouching(false);
-    dev?.release();
+    dev?.touch();
   };
   return (
     <div ref={box} className={`phone ${mode} ${className}`} data-shut={shut || undefined}>
@@ -214,22 +210,19 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
           if (!dev || !e.isPrimary || e.button) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           setTouching(true);
-          dev.press(spot(e));
+          dev.touch(spot(e));
         }}
-        onPointerMove={(e) => touching && dev?.press(spot(e))}
+        onPointerMove={(e) => touching && dev?.touch(spot(e))}
         onPointerUp={lift}
         onPointerCancel={lift}
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
-          if (!dev || (e.key !== " " && e.key !== "Enter" && e.key !== "Escape")) return;
+          if (e.key !== " " && e.key !== "Enter" && e.key !== "Escape") return;
           e.preventDefault();
-          if (e.repeat) return;
-          if (e.key === "Escape") return void (HOLD_SCREENS.includes(dev.screen) && dev.tap(PANEL.reject));
-          if (HOLD_SCREENS.includes(dev.screen)) dev.press(PANEL.hold);
-          else void dev.dismiss();
+          if (!e.repeat) dev?.key(e.key === "Escape" ? "*" : "#", true);
         }}
-        onKeyUp={(e) => (e.key === " " || e.key === "Enter") && dev?.release()}
-        onBlur={() => dev?.release()}
+        onKeyUp={(e) => (e.key === " " || e.key === "Enter") && dev?.key("#", false)}
+        onBlur={() => (dev?.touch(), dev?.key("#", false))}
       />
       <div role="group" aria-label="Keypad">
         {KEYS.map((k) => (
@@ -239,7 +232,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
             type="button"
             className="phone-key"
             tabIndex={-1}
-            aria-label={k === "#" ? "Hash: hold to sign" : k === "*" ? "Star: reject" : k}
+            aria-label={k === "#" ? "Hash: hold to sign" : k === "*" ? "Star: back, or reject" : k}
             onPointerDown={(e) => {
               if (e.button) return;
               e.currentTarget.setPointerCapture(e.pointerId);
