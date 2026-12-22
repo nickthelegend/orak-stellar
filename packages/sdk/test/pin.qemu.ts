@@ -2,7 +2,9 @@
 // plug pulled again and again, a crash with the opened keys in memory, and the wipe. After each step the whole 4 MB flash is
 // searched for the keys and the words.
 //   pnpm test:pin:qemu     after firmware/tools/get-qemu.sh and firmware/tools/build.sh qemu
-//   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update; without it that part is skipped, and says so
+//   pnpm test:pin:qemu set locked   only those parts, of: update, set, locked, crash, ten. Each passes or fails on its own; the last three
+//                          start from the phone that `set` locked, and only if it has the same firmware
+//   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update. Without it that part can't run, and the test fails
 //   SHOTS=<folder>         keeps its screens
 // The words are SEP-0005's published test phrase. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import crypto from "node:crypto";
@@ -95,10 +97,20 @@ const unlock = async () => {
   return up;
 };
 const keep = (b: Buffer) => fs.writeFileSync(FILE, b);
+/** The phone as `set` leaves it: the test's words, its PIN on, no try open. The parts after it start from here. */
+const LOCKED = path.join(QEMU_STATE, `${NAME}-locked.bin`);
+const lockedPhone = () => {
+  const b = fs.existsSync(LOCKED) ? fs.readFileSync(LOCKED) : undefined, [, now] = firmwareOf(fs.readFileSync(QEMU_IMAGE));
+  if (!b?.subarray(now.at, now.at + now.bytes.length).equals(now.bytes)) throw new Error("FAIL: no locked phone with this firmware yet. Run the part `set` first");
+  keep(b);
+  if (!record()?.pin || record()!.open) throw new Error("FAIL: that phone isn't locked, or has tries open");
+};
 
+/** A part that couldn't run. The others still do, but then the test as a whole has not passed. */
+let missing: string | undefined;
 async function update() {
   const old = process.env.OLD_IMAGE;
-  if (!old) return console.log("--   an update from before the vault: skipped, OLD_IMAGE isn't set");
+  if (!old) return void (missing = "an update from before the vault: OLD_IMAGE isn't set");
   console.log("\nAn Orak with keys, on the old firmware and the old partition table:");
   fs.copyFileSync(old, FILE);
   await start();
@@ -182,7 +194,7 @@ async function update() {
   check(gone.every(([, , i]) => i % 4096 >= 32 && i % 4096 < 64) && within(then, ent, FLASH.nvs, FLASH.nvsEnd), `with keys and a PIN of its own on it, that wallet still has every byte it had (${gone.length} bytes of NVS's own bookkeeping changed)`);
 }
 
-async function pin() {
+async function set() {
   console.log("\nA new Orak, its words typed on it, and a PIN:");
   await start({ fresh: true });
   await on("no_keys");
@@ -201,9 +213,9 @@ async function pin() {
   await type(PIN.slice(3));
   await wait(300);
   const open = flash(); // two sectors, still without a PIN
-  const set = says("pin"), t0 = Date.now();
+  const done = says("pin"), t0 = Date.now();
   await type(PIN);
-  check((await set).pin === true, `the PIN is set, ${Date.now() - t0} ms after its last digits`);
+  check((await done).pin === true, `the PIN is set, ${Date.now() - t0} ms after its last digits`);
   const takes = Date.now() - t0;
   await shot("5-on");
   const r = record()!;
@@ -228,10 +240,13 @@ async function pin() {
     if ((await q.link.keys()).address !== KEYS.address) throw new Error(`FAIL: keys lost by a cut ${ms} ms into setting a PIN`);
   }
   check(kept > 0 && was > 0, `the plug pulled while it was being set: ${kept} times no PIN yet, ${was} times the PIN was on, and the same keys each time`);
-
-  console.log("\nLocked:");
   await q.cut();
-  keep(locked);
+  fs.writeFileSync(LOCKED, locked);
+}
+
+async function locked() {
+  console.log("\nLocked:");
+  lockedPhone();
   await start();
   check((await q.link.screen(SLOW)) === "pin" && q.link.hello!.locked === true && !q.link.hello!.address, "it starts locked and names no address");
   await shot("6-locked");
@@ -280,11 +295,13 @@ async function pin() {
   await wait(500);
   check(record()!.open === 0, "and only then the tries start again");
   await shot("8-menu-of-home");
+}
 
+async function crash() {
   console.log("\nA crash while the opened keys are on a task's stack:");
-  await q.cut();
+  lockedPhone();
   const normal = flash();
-  const crash = async () => {
+  const now = async () => {
     const n = q.link.log.length, says = () => q.link.log.slice(n).some((l) => l.line.includes("abort() was called"));
     q.link.send({ t: "crash" });
     await wait(300);
@@ -300,14 +317,14 @@ async function pin() {
   crypto.createHash("md5").update(table.subarray(0x8000, md5)).digest().copy(table, md5 + 16);
   keep(table);
   await start({ once: true });
-  await crash();
+  await now();
   await Promise.race([q.ended, wait(120_000)]);
   const dumped = found().filter((f) => Number(f.split(" at ")[1]) >= FLASH.dump);
   check(dumped.length > 0, `with a crash-dump partition the dump holds ${dumped.join(", ")}`);
   const dirty = flash();
   keep(normal);
   await start();
-  await crash();
+  await now();
   await q.link.getHello(SLOW); // it restarts by itself
   await goOn();
   nothing("with this firmware's own partition table, after the same crash");
@@ -319,11 +336,12 @@ async function pin() {
   await start();
   await on("pin");
   nothing("one start of this firmware later");
-  await unlock();
+  check((await unlock()).address === KEYS.address, "and the PIN still opens the same keys");
+}
 
+async function ten() {
   console.log("\nTen wrong ones:");
-  await q.cut();
-  keep(locked);
+  lockedPhone();
   await start();
   for (let i = 0; i < 9; i++) {
     await enter("111111");
@@ -366,11 +384,17 @@ async function pin() {
   check(!stored.includes("OVK1"), "nor any trace of the vault's record");
 }
 
+const PARTS = { update, set, locked, crash, ten }, asked = process.argv.slice(2) as (keyof typeof PARTS)[];
 try {
+  const wrong = asked.find((x) => !(x in PARTS));
+  if (wrong) throw new Error(`There is no part called ${wrong}. There are: ${Object.keys(PARTS).join(", ")}`);
   fs.mkdirSync(QEMU_STATE, { recursive: true });
-  await update();
-  await pin();
-  console.log("\nPASS in Espressif QEMU. That says nothing about the phone.");
+  for (const name of asked.length ? asked : (Object.keys(PARTS) as (keyof typeof PARTS)[])) {
+    await PARTS[name]();
+    await q?.cut();
+  }
+  if (missing) throw new Error(`NOT PASSED: ${missing}`);
+  console.log(`\nPASS in Espressif QEMU${asked.length ? `, only: ${asked.join(", ")}` : ""}. That says nothing about the phone.`);
 } finally {
   await q?.stop();
 }
