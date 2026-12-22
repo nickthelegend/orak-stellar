@@ -36,7 +36,7 @@ for (const f of files) {
     const pass = got === st.tx.status;
     pass ? ok++ : bad++;
     if (!pass) fails.push(`${run.id}: ${st.what} (${st.tx.hash}) recorded ${st.tx.status}, Horizon says ${got}`);
-    const who = /QEMU/.test(st.signer) ? "Orak in Espressif QEMU" : /physical Orak/.test(st.signer) ? "Orak device" : st.signer.split(" (")[0];
+    const who = /QEMU/.test(st.signer) ? "Orak in Espressif QEMU" : /WebAssembly/.test(st.signer) ? "Orak in a browser" : /physical Orak/.test(st.signer) ? "Orak device" : st.signer.split(" (")[0];
     console.log(`  ${pass ? "ok   " : "FAIL "} ${want ? "landed " : "refused"} ${st.tx.hash.slice(0, 12)}…  ${st.what}  [${who}]`);
   }
 }

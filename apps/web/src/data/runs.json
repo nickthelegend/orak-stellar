@@ -1037,5 +1037,357 @@
    }
   ],
   "passed": true
+ },
+ {
+  "id": "9-browser-orak",
+  "title": "An Orak in the browser: open, pay, attack, replace",
+  "ranAt": "2026-12-22T01:12:09.548Z",
+  "network": "testnet",
+  "account": "CAEVNKE527EBJXDVLT75RAVTCYIDBIRHVLHZU5VY4YNCV43X3PLDVB4A",
+  "seconds": 204,
+  "steps": [
+   {
+    "what": "Opened your account, with this Orak as its only signer",
+    "signer": "Fee payer (G-account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "64b3b3a45e6993b4e5a9df1f5cf657b40437eb60fb451b8766beb9e6282f2d2b",
+     "status": "SUCCESS",
+     "ledger": 6375615,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/64b3b3a45e6993b4e5a9df1f5cf657b40437eb60fb451b8766beb9e6282f2d2b",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/64b3b3a45e6993b4e5a9df1f5cf657b40437eb60fb451b8766beb9e6282f2d2b",
+     "instructions": 1266998,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375615,
+      "createdAt": "2026-12-22T01:08:52Z",
+      "feeCharged": "37275956",
+      "operationCount": 1
+     },
+     "feeCharged": "37275956"
+    }
+   },
+   {
+    "what": "friendbot funds it with 10,000 test XLM",
+    "signer": "Friendbot (G-account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "a4bb0a7d86b5782f9b1de1e37c86b75f755b1087904c00d220ad76236c2e10f6",
+     "status": "SUCCESS",
+     "ledger": 6375615,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/a4bb0a7d86b5782f9b1de1e37c86b75f755b1087904c00d220ad76236c2e10f6",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/a4bb0a7d86b5782f9b1de1e37c86b75f755b1087904c00d220ad76236c2e10f6",
+     "instructions": 245621,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375615,
+      "createdAt": "2026-12-22T01:08:52Z",
+      "feeCharged": "881600",
+      "operationCount": 1
+     },
+     "feeCharged": "881600"
+    }
+   },
+   {
+    "what": "Send 25 XLM to Alice",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7",
+     "status": "SUCCESS",
+     "ledger": 6375617,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7",
+     "instructions": 4554895,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375617,
+      "createdAt": "2026-12-22T01:09:02Z",
+      "feeCharged": "18357",
+      "operationCount": 1
+     },
+     "feeCharged": "18357"
+    },
+    "screenshots": [
+     "demos/shots/9-browser-review.png",
+     "demos/shots/9-browser-signed.png"
+    ]
+   },
+   {
+    "what": "Malware swaps Alice's address for its own",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "refused",
+    "simulation": {
+     "ok": false,
+     "error": "the Orak would not sign"
+    },
+    "screenshots": [
+     "demos/shots/9-browser-wont-sign.png"
+    ]
+   },
+   {
+    "what": "The attacker signs 5,000 XLM with your real ed25519 key",
+    "signer": "Attacker script (this page)",
+    "expected": "refused",
+    "tx": {
+     "hash": "5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5",
+     "status": "FAILED",
+     "ledger": 6375620,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5",
+     "instructions": 13146803,
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6375620,
+      "createdAt": "2026-12-22T01:09:17Z",
+      "feeCharged": "23440",
+      "operationCount": 1
+     },
+     "feeCharged": "23440"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "the account said PqSignatureMissing"
+    }
+   },
+   {
+    "what": "The attacker adds a made-up ML-DSA-65 signature",
+    "signer": "Attacker script (this page)",
+    "expected": "refused",
+    "tx": {
+     "hash": "6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b",
+     "status": "FAILED",
+     "ledger": 6375622,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b",
+     "instructions": 13146803,
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6375622,
+      "createdAt": "2026-12-22T01:09:27Z",
+      "feeCharged": "30667",
+      "operationCount": 1
+     },
+     "feeCharged": "30667"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "the network's own signature check failed"
+    }
+   },
+   {
+    "what": "The attacker reuses your last approval for 5,000 XLM",
+    "signer": "Attacker script (this page)",
+    "expected": "refused",
+    "tx": {
+     "hash": "5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12",
+     "status": "FAILED",
+     "ledger": 6375624,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12",
+     "instructions": 13146803,
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6375624,
+      "createdAt": "2026-12-22T01:09:37Z",
+      "feeCharged": "30667",
+      "operationCount": 1
+     },
+     "feeCharged": "30667"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "the network's own signature check failed"
+    }
+   },
+   {
+    "what": "Malware pays itself and tells the Orak so",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "refused",
+    "simulation": {
+     "ok": false,
+     "error": "rejected on the Orak"
+    }
+   },
+   {
+    "what": "Set a recovery passkey",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "89a8e36d3ccb621efeceada98c4e1e56f7d0ecce7d50349a3a9a74caab4ed908",
+     "status": "SUCCESS",
+     "ledger": 6375627,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/89a8e36d3ccb621efeceada98c4e1e56f7d0ecce7d50349a3a9a74caab4ed908",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/89a8e36d3ccb621efeceada98c4e1e56f7d0ecce7d50349a3a9a74caab4ed908",
+     "instructions": 4944935,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375627,
+      "createdAt": "2026-12-22T01:09:52Z",
+      "feeCharged": "1140340",
+      "operationCount": 1
+     },
+     "feeCharged": "1140340"
+    },
+    "screenshots": [
+     "demos/shots/9-browser-passkey.png"
+    ]
+   },
+   {
+    "what": "Ask for the key swap, with the passkey",
+    "signer": "Passkey (WebAuthn, Chrome virtual authenticator)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "8b3ea3f390c9c180eac1f3a2d86cdccb7a7c72f89e9d0f222e12ade6a1ef6d00",
+     "status": "SUCCESS",
+     "ledger": 6375629,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/8b3ea3f390c9c180eac1f3a2d86cdccb7a7c72f89e9d0f222e12ade6a1ef6d00",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/8b3ea3f390c9c180eac1f3a2d86cdccb7a7c72f89e9d0f222e12ade6a1ef6d00",
+     "instructions": 5040880,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375629,
+      "createdAt": "2026-12-22T01:10:02Z",
+      "feeCharged": "35431849",
+      "operationCount": 1
+     },
+     "feeCharged": "35431849"
+    }
+   },
+   {
+    "what": "Cancel the key swap",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6",
+     "status": "SUCCESS",
+     "ledger": 6375631,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6",
+     "instructions": 5086214,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375631,
+      "createdAt": "2026-12-22T01:10:12Z",
+      "feeCharged": "16345",
+      "operationCount": 1
+     },
+     "feeCharged": "16345"
+    },
+    "screenshots": [
+     "demos/shots/9-browser-cancel.png"
+    ]
+   },
+   {
+    "what": "Ask for the key swap, with the passkey",
+    "signer": "Passkey (WebAuthn, Chrome virtual authenticator)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "948c98e43c979b2a8e644cceb9295ee93d9269407b3c0a1518af4e7835d589e8",
+     "status": "SUCCESS",
+     "ledger": 6375633,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/948c98e43c979b2a8e644cceb9295ee93d9269407b3c0a1518af4e7835d589e8",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/948c98e43c979b2a8e644cceb9295ee93d9269407b3c0a1518af4e7835d589e8",
+     "instructions": 5058789,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375633,
+      "createdAt": "2026-12-22T01:10:22Z",
+      "feeCharged": "33308380",
+      "operationCount": 1
+     },
+     "feeCharged": "33308380"
+    }
+   },
+   {
+    "what": "The new Orak took the old one's place",
+    "signer": "Fee payer (G-account)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d",
+     "status": "SUCCESS",
+     "ledger": 6375646,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d",
+     "instructions": 916875,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375646,
+      "createdAt": "2026-12-22T01:11:27Z",
+      "feeCharged": "4380",
+      "operationCount": 1
+     },
+     "feeCharged": "4380"
+    }
+   },
+   {
+    "what": "The old Orak tries to send 5 XLM",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device), the replaced one",
+    "expected": "refused",
+    "tx": {
+     "hash": "56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537",
+     "status": "FAILED",
+     "ledger": 6375649,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537",
+     "instructions": 13157518,
+     "horizonChecked": {
+      "successful": false,
+      "ledger": 6375649,
+      "createdAt": "2026-12-22T01:11:42Z",
+      "feeCharged": "30670",
+      "operationCount": 1
+     },
+     "feeCharged": "30670"
+    },
+    "simulation": {
+     "ok": false,
+     "error": "the network's own signature check failed"
+    }
+   },
+   {
+    "what": "Send 5 XLM to Alice",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "694a2543d56ce04e7626d303a4085ff8950eabd869ab0b5e37249f7588110d35",
+     "status": "SUCCESS",
+     "ledger": 6375651,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/694a2543d56ce04e7626d303a4085ff8950eabd869ab0b5e37249f7588110d35",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/694a2543d56ce04e7626d303a4085ff8950eabd869ab0b5e37249f7588110d35",
+     "instructions": 4575150,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375651,
+      "createdAt": "2026-12-22T01:11:52Z",
+      "feeCharged": "18363",
+      "operationCount": 1
+     },
+     "feeCharged": "18363"
+    }
+   },
+   {
+    "what": "Send 10 XLM to Alice",
+    "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)",
+    "expected": "accepted",
+    "tx": {
+     "hash": "b62fbee452fe51c415a91bae366d88f5780532c46a6b5d07f4e8539a2fe788ff",
+     "status": "SUCCESS",
+     "ledger": 6375653,
+     "explorer": "https://stellar.expert/explorer/testnet/tx/b62fbee452fe51c415a91bae366d88f5780532c46a6b5d07f4e8539a2fe788ff",
+     "horizon": "https://horizon-testnet.stellar.org/transactions/b62fbee452fe51c415a91bae366d88f5780532c46a6b5d07f4e8539a2fe788ff",
+     "instructions": 4575150,
+     "horizonChecked": {
+      "successful": true,
+      "ledger": 6375653,
+      "createdAt": "2026-12-22T01:12:02Z",
+      "feeCharged": "18363",
+      "operationCount": 1
+     },
+     "feeCharged": "18363"
+    }
+   }
+  ],
+  "passed": true
  }
 ]

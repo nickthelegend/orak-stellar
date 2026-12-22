@@ -25,13 +25,13 @@ export interface Step {
 export interface Run { id: string; title: string; ranAt: string; network: string; account?: string; steps: Step[]; passed: boolean }
 
 export const RUNS = (runsJson as unknown as Run[]).filter((r) => Array.isArray(r.steps));
-export const DEMOS = RUNS.filter((r) => /^[1-7]-/.test(r.id));
+export const DEMOS = RUNS.filter((r) => /^[1-79]-/.test(r.id)); // 8 is the cost table, made from the others
 export const SETUP = RUNS.find((r) => r.id === "0-setup");
 export const ALL_STEPS = RUNS.flatMap((r) => r.steps.map((s) => ({ ...s, run: r })));
 export const TXS = ALL_STEPS.filter((s) => s.tx);
-export const isOrak = (s: Step) => /QEMU|physical Orak/.test(s.signer);
+export const isOrak = (s: Step) => /QEMU|WebAssembly|physical Orak/.test(s.signer);
 export const signerKind = (s: Step) =>
-  /QEMU/.test(s.signer) ? "Espressif QEMU" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
+  /QEMU/.test(s.signer) ? "Espressif QEMU" : /WebAssembly/.test(s.signer) ? "Orak in a browser" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
 
 export const STATS = {
   txs: TXS.length,
@@ -50,6 +50,8 @@ export const shotUrl = (p: string) => "/device/" + p.split("/").pop();
 export function reason(error: string): string {
   const name = error.match(/Contract, #\d+\)\s*(\w+)/)?.[1];
   if (name) return `The account refused: ${name}`;
-  if (/Crypto|Auth/.test(error)) return "The network’s own signature check failed";
+  const said = error.match(/^the account said (\w+)/)?.[1];
+  if (said) return `The account refused: ${said}`;
+  if (/Crypto|Auth|signature check failed/.test(error)) return "The network’s own signature check failed";
   return error.split("|")[0].slice(0, 140);
 }

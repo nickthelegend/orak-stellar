@@ -7,11 +7,12 @@ import { TXS, fmtXlm, shortHash, type Step } from "../data";
 import "./landing.css";
 
 function proofOf(s: Step) {
-  if (/passkey/i.test(s.signer)) return /propos/i.test(s.what) ? "Passkey proposes a key swap (new storage entry, rent)" : "Passkey (P-256 WebAuthn)";
+  if (/passkey/i.test(s.signer)) return /propos|key swap/i.test(s.what) ? "Passkey proposes a key swap (new storage entry, rent)" : "Passkey (P-256 WebAuthn)";
   if (/agent/i.test(s.signer)) return "Agent key (ed25519 allowance)";
-  if (/QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks (2 × ed25519 + ML-DSA-65)" : "Orak (ed25519 + ML-DSA-65)";
+  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap/i.test(s.what)) return "Orak changing the account’s settings";
+  if (/WebAssembly|QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks (2 × ed25519 + ML-DSA-65)" : "Orak (ed25519 + ML-DSA-65)";
   if (/attacker/i.test(s.signer)) return "Attacker (refused)";
-  return "Plain G-account transaction";
+  return /friendbot/i.test(s.signer) ? "Friendbot" : "Plain G-account transaction";
 }
 /** A small 3D render per kind of approver (renders, not the device). */
 const ART_OF: Record<string, string> = {
@@ -20,14 +21,15 @@ const ART_OF: Record<string, string> = {
   "Agent key (ed25519 allowance)": "/art/agent-puck.webp",
   "Orak (ed25519 + ML-DSA-65)": "/art/step-two-keys.webp",
   "Two Oraks (2 × ed25519 + ML-DSA-65)": "/art/multisig.webp",
+  "Orak changing the account’s settings": "/art/step-check.webp",
 };
 const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
 
 export default function Costs() {
   const rows = TXS.map((s) => ({ s, proof: proofOf(s), ins: s.tx!.instructions ?? 0, fee: Number(s.tx!.horizonChecked?.feeCharged ?? s.tx!.feeCharged ?? 0) / 1e7 }));
   const groups = new Map<string, typeof rows>();
-  for (const r of rows) if (r.s.tx!.status === "SUCCESS" && r.proof !== "Plain G-account transaction") groups.set(r.proof, [...(groups.get(r.proof) ?? []), r]);
-  const order = ["Passkey (P-256 WebAuthn)", "Passkey proposes a key swap (new storage entry, rent)", "Agent key (ed25519 allowance)", "Orak (ed25519 + ML-DSA-65)", "Two Oraks (2 × ed25519 + ML-DSA-65)"];
+  for (const r of rows) if (r.s.tx!.status === "SUCCESS" && !/^(Plain|Friendbot)/.test(r.proof)) groups.set(r.proof, [...(groups.get(r.proof) ?? []), r]);
+  const order = ["Passkey (P-256 WebAuthn)", "Passkey proposes a key swap (new storage entry, rent)", "Agent key (ed25519 allowance)", "Orak (ed25519 + ML-DSA-65)", "Orak changing the account’s settings", "Two Oraks (2 × ed25519 + ML-DSA-65)"];
   const summary = order.filter((k) => groups.has(k)).map((k) => ({ k, rs: groups.get(k)! }));
   const qemuMs = TXS.flatMap((s) => (Array.isArray(s.device) ? s.device : []).map((d: any) => d.qemuSignMs as number)).filter(Boolean);
   const orakRow = ((rs) => rs && { fee: med(rs.map((r) => r.fee)), ins: med(rs.map((r) => r.ins)) })(groups.get("Orak (ed25519 + ML-DSA-65)"));

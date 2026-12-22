@@ -66,7 +66,7 @@ export default function Landing() {
           <Reveal className="proof-lead">
             <h2>It already said no, {STATS.refusedOnChain} times, on chain.</h2>
             <p className="lede">
-              Seven recorded demos on Stellar testnet. The attacks were sent on purpose, so you can open each one and watch it fail.
+              {DEMOS.length === 8 ? "Eight" : DEMOS.length} recorded demos on Stellar testnet. The attacks were sent on purpose, so you can open each one and watch it fail.
             </p>
             <div className="proof-figs">
               <ProofStat value={<CountUp value={STATS.txs} format={whole} />} label="transactions, each checked on Horizon" />
@@ -82,16 +82,16 @@ export default function Landing() {
             <div className="state center"><img src="/art/empty.webp" alt="" width={120} height={120} /><h3>No runs recorded yet</h3><p className="muted">Run <code>pnpm demo</code> to put the seven demos on testnet.</p></div>
           ) : (
             <Reveal className="runs">
-              {DEMOS.map((r) => {
+              {DEMOS.map((r, i) => {
                 const txs = r.steps.filter((s) => s.tx);
                 const refused = txs.filter((s) => s.tx!.status === "FAILED").length;
                 const last = txs[txs.length - 1]?.tx;
                 const body = (
                   <>
-                    <span className="run-n">{r.id.split("-")[0]}</span>
+                    <span className="run-n">{i + 1}</span>
                     <span className="run-t">
                       <b>{r.title}</b>
-                      <small>{txs.length} transaction{txs.length === 1 ? "" : "s"}{refused ? `, ${refused} refused` : ""}. {r.steps.some((s) => /QEMU/.test(s.signer)) ? "Orak firmware in QEMU" : "Software keys"}</small>
+                      <small>{txs.length} transaction{txs.length === 1 ? "" : "s"}{refused ? `, ${refused} refused` : ""}. {r.steps.some((s) => /WebAssembly/.test(s.signer)) ? "Orak firmware in a browser" : r.steps.some((s) => /QEMU/.test(s.signer)) ? "Orak firmware in QEMU" : "Software keys"}</small>
                     </span>
                     <span className={"pill " + (r.passed ? "ok" : "bad")}>{r.passed ? "passed" : "failed"}</span>
                     {last ? Icons.ext : <span />}

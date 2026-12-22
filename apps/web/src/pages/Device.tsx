@@ -15,8 +15,8 @@ export default function Device() {
           <Reveal className="sec-head">
             <h1 className="h-page">Every screen, as it ran.</h1>
             <p className="lede">
-              These are the firmware’s own pixels, captured in Espressif QEMU while it signed on testnet. No board has run it yet:
-              the HW-951 (320 × 480) is BLOCKED until one is plugged in.
+              These are the firmware’s own pixels while it signed on testnet: in Espressif QEMU, and in a browser for the last set.
+              No board has run it yet. The HW-951 (320 × 480) is BLOCKED until one is plugged in.
             </p>
             <Link to="/try" className="btn primary has-disc" style={{ justifySelf: "start" }}>Use one now, in your browser <span className="btn-disc">{Icons.arrow}</span></Link>
           </Reveal>
@@ -36,7 +36,7 @@ export default function Device() {
                 <div className="shots">
                   {shots.map((s, i) => (
                     <Reveal key={s.p} delay={(i % 4) * 60}>
-                      <DeviceScreen plain src={shotUrl(s.p)} alt={`Orak screen, recorded in QEMU: ${s.what}`} caption={s.what} />
+                      <DeviceScreen plain src={shotUrl(s.p)} alt={`Orak screen: ${s.what}`} caption={s.what} />
                     </Reveal>
                   ))}
                 </div>

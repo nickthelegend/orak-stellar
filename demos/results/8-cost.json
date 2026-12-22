@@ -1,15 +1,22 @@
 {
   "id": "8-cost",
   "title": "Cost table: what each kind of approval costs on testnet",
-  "ranAt": "2026-12-17T17:21:39.671Z",
+  "ranAt": "2026-12-22T01:13:10.395Z",
   "network": "testnet",
   "summary": [
     {
+      "proof": "Orak changing the account's settings",
+      "txs": 4,
+      "medianInstructions": 5086214,
+      "medianFeeXlm": 0.114034,
+      "example": "01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a"
+    },
+    {
       "proof": "Orak (ed25519 + ML-DSA-65)",
-      "txs": 9,
+      "txs": 10,
       "medianInstructions": 4603948,
       "medianFeeXlm": 0.0018294,
-      "example": "01a8205e23646466fdff5029cd2beddabdb519b54c8c92fa378c80105a6a361a"
+      "example": "8d1a882549a1eddfa60647f0b737d81b812c0e3b359f460c33ceca39622728c5"
     },
     {
       "proof": "Passkey (P-256 WebAuthn)",
@@ -27,9 +34,9 @@
     },
     {
       "proof": "Passkey proposes a key swap (new storage entry, rent)",
-      "txs": 2,
+      "txs": 4,
       "medianInstructions": 5058476,
-      "medianFeeXlm": 2.1385234,
+      "medianFeeXlm": 3.330838,
       "example": "bd754826849ea399c7f5f3a8c6b5d499069b71a8daff5654795a335ed8992c3a"
     },
     {
@@ -99,7 +106,7 @@
       "signer": "fee payer (G account)"
     },
     {
-      "proof": "Orak (ed25519 + ML-DSA-65)",
+      "proof": "Orak changing the account's settings",
       "what": "set the agent allowance (5 XLM a payment, 12 a day, merchant only)",
       "demo": "0-setup",
       "status": "SUCCESS",
@@ -299,7 +306,7 @@
       "signer": "software P-256 passkey"
     },
     {
-      "proof": "Orak (ed25519 + ML-DSA-65)",
+      "proof": "Orak changing the account's settings",
       "what": "the owner's Orak cancels the rotation",
       "demo": "5-restore-rotate",
       "status": "SUCCESS",
@@ -377,6 +384,146 @@
       "feeXlm": 0.0018294,
       "hash": "c4ef739bdf80eef738337c08713c48959a18559a6c34f0746b7aa82f72c3299c",
       "signer": "Orak Stellar firmware in Espressif QEMU (not the device)"
+    },
+    {
+      "proof": "Plain G-account tx",
+      "what": "Opened your account, with this Orak as its only signer",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 1266998,
+      "feeXlm": 3.7275956,
+      "hash": "64b3b3a45e6993b4e5a9df1f5cf657b40437eb60fb451b8766beb9e6282f2d2b",
+      "signer": "Fee payer (G-account)"
+    },
+    {
+      "proof": "Friendbot",
+      "what": "friendbot funds it with 10,000 test XLM",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 245621,
+      "feeXlm": 0.08816,
+      "hash": "a4bb0a7d86b5782f9b1de1e37c86b75f755b1087904c00d220ad76236c2e10f6",
+      "signer": "Friendbot (G-account)"
+    },
+    {
+      "proof": "Orak (ed25519 + ML-DSA-65)",
+      "what": "Send 25 XLM to Alice",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 4554895,
+      "feeXlm": 0.0018357,
+      "hash": "2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7",
+      "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)"
+    },
+    {
+      "proof": "Attacker (ed25519 only / forged)",
+      "what": "The attacker signs 5,000 XLM with your real ed25519 key",
+      "demo": "9-browser-orak",
+      "status": "FAILED",
+      "instructions": 13146803,
+      "feeXlm": 0.002344,
+      "hash": "5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5",
+      "signer": "Attacker script (this page)"
+    },
+    {
+      "proof": "Attacker (ed25519 only / forged)",
+      "what": "The attacker adds a made-up ML-DSA-65 signature",
+      "demo": "9-browser-orak",
+      "status": "FAILED",
+      "instructions": 13146803,
+      "feeXlm": 0.0030667,
+      "hash": "6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b",
+      "signer": "Attacker script (this page)"
+    },
+    {
+      "proof": "Attacker (ed25519 only / forged)",
+      "what": "The attacker reuses your last approval for 5,000 XLM",
+      "demo": "9-browser-orak",
+      "status": "FAILED",
+      "instructions": 13146803,
+      "feeXlm": 0.0030667,
+      "hash": "5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12",
+      "signer": "Attacker script (this page)"
+    },
+    {
+      "proof": "Orak changing the account's settings",
+      "what": "Set a recovery passkey",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 4944935,
+      "feeXlm": 0.114034,
+      "hash": "89a8e36d3ccb621efeceada98c4e1e56f7d0ecce7d50349a3a9a74caab4ed908",
+      "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)"
+    },
+    {
+      "proof": "Passkey proposes a key swap (new storage entry, rent)",
+      "what": "Ask for the key swap, with the passkey",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 5040880,
+      "feeXlm": 3.5431849,
+      "hash": "8b3ea3f390c9c180eac1f3a2d86cdccb7a7c72f89e9d0f222e12ade6a1ef6d00",
+      "signer": "Passkey (WebAuthn, Chrome virtual authenticator)"
+    },
+    {
+      "proof": "Orak changing the account's settings",
+      "what": "Cancel the key swap",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 5086214,
+      "feeXlm": 0.0016345,
+      "hash": "d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6",
+      "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)"
+    },
+    {
+      "proof": "Passkey proposes a key swap (new storage entry, rent)",
+      "what": "Ask for the key swap, with the passkey",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 5058789,
+      "feeXlm": 3.330838,
+      "hash": "948c98e43c979b2a8e644cceb9295ee93d9269407b3c0a1518af4e7835d589e8",
+      "signer": "Passkey (WebAuthn, Chrome virtual authenticator)"
+    },
+    {
+      "proof": "Plain G-account tx",
+      "what": "The new Orak took the old one's place",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 916875,
+      "feeXlm": 0.000438,
+      "hash": "7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d",
+      "signer": "Fee payer (G-account)"
+    },
+    {
+      "proof": "Orak (ed25519 + ML-DSA-65)",
+      "what": "The old Orak tries to send 5 XLM",
+      "demo": "9-browser-orak",
+      "status": "FAILED",
+      "instructions": 13157518,
+      "feeXlm": 0.003067,
+      "hash": "56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537",
+      "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device), the replaced one"
+    },
+    {
+      "proof": "Orak (ed25519 + ML-DSA-65)",
+      "what": "Send 5 XLM to Alice",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 4575150,
+      "feeXlm": 0.0018363,
+      "hash": "694a2543d56ce04e7626d303a4085ff8950eabd869ab0b5e37249f7588110d35",
+      "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)"
+    },
+    {
+      "proof": "Orak (ed25519 + ML-DSA-65)",
+      "what": "Send 10 XLM to Alice",
+      "demo": "9-browser-orak",
+      "status": "SUCCESS",
+      "instructions": 4575150,
+      "feeXlm": 0.0018363,
+      "hash": "b62fbee452fe51c415a91bae366d88f5780532c46a6b5d07f4e8539a2fe788ff",
+      "signer": "Orak Stellar firmware in a browser (WebAssembly, not the device)"
     }
   ]
 }

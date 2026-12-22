@@ -25,7 +25,7 @@ function Skel({ rows = 3 }: { rows?: number }) {
 
 /** What the recorded testnet runs show for the demo vault. Real hashes, labelled as recorded. */
 function Recorded() {
-  const landed = ALL_STEPS.filter((s) => s.tx?.status === "SUCCESS" && /QEMU/.test(s.signer));
+  const landed = ALL_STEPS.filter((s) => s.tx?.status === "SUCCESS" && isOrak(s));
   const refused = ALL_STEPS.filter((s) => s.tx?.status === "FAILED");
   const latest = [...landed.slice(-2), ...refused.slice(-1)];
   return (
@@ -36,7 +36,7 @@ function Recorded() {
       </div>
       <div className="rec-stats">
         <div className="cell"><span className="cell-l">Transactions</span><span className="big"><CountUp value={STATS.txs} format={whole} /></span></div>
-        <div className="cell"><span className="cell-l">Signed by the QEMU Orak</span><span className="big"><CountUp value={STATS.orakApprovals} format={whole} /></span></div>
+        <div className="cell"><span className="cell-l">Signed by an Orak, none on a board yet</span><span className="big"><CountUp value={STATS.orakApprovals} format={whole} /></span></div>
         <div className="cell"><span className="cell-l">Refused on chain</span><span className="big down"><CountUp value={STATS.refusedOnChain} format={whole} /></span></div>
       </div>
       <div className="grid" style={{ gap: 10 }}>
