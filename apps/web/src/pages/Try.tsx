@@ -66,7 +66,7 @@ function Balance({ o }: { o: State }) {
 // ------------------------------------------------------------------ what the network charges
 /** Seen before anyone makes an account. Storage is paid for up front, so this is the one big fee here. */
 function OpenCost({ o }: { o: State }) {
-  return o.openCost ? <p className="hint">Opening costs {feeXlm(o.openCost)} test XLM. The faucet pays.</p> : null;
+  return o.openCost ? <p className="hint">The faucet pays the {feeXlm(o.openCost)} test XLM.</p> : null;
 }
 function FeeRose({ a }: { a: FeeAsk }) {
   return (

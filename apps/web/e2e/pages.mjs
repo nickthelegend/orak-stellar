@@ -161,7 +161,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await noWrites(429_080_000_000)(ctx);
   const p = await ctx.newPage(), at = `${width} opening at 42,909 XLM`;
   await p.goto(BASE + "/try");
-  await p.getByText("Opening costs 42,909 test XLM. The faucet pays.").waitFor({ timeout: 45_000 }).then(() => p.getByRole("button", { name: /Make my keys/ }).click({ trial: true, timeout: 5000 })).then(() => console.log(`ok    ${at}: said first, and it can be pressed`), (e) => fail(`${at}: ${e.message.split("\n")[0]}`));
+  await p.getByText("The faucet pays the 42,909 test XLM.").waitFor({ timeout: 45_000 }).then(() => p.getByRole("button", { name: /Make my keys/ }).click({ trial: true, timeout: 5000 })).then(() => console.log(`ok    ${at}: said first, and it can be pressed`), (e) => fail(`${at}: ${e.message.split("\n")[0]}`));
   await ctx.unrouteAll({ behavior: "ignoreErrors" });
   await ctx.close();
 }
@@ -189,7 +189,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   const p = await ctx.newPage(), at = `${width} the 24 words, typed on the Orak`, shot = (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/words-${n}-${width}.png` });
   try {
     await p.goto(BASE + "/try");
-    await p.getByText(/Opening costs/).waitFor({ timeout: 45_000 });
+    await p.getByText(/The faucet pays the/).waitFor({ timeout: 45_000 });
     await p.waitForTimeout(1500);
     await shot("first");
     // the first presses are on the phone's keys, or on its screen where a small page has no room for them
