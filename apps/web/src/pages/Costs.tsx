@@ -1,5 +1,6 @@
 // The cost table: what each kind of approval costs on testnet, from the recorded transactions only, plus the gate's
 // measured numbers. On-device timing is BLOCKED and says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { useState } from "react";
 import { Page, Reveal } from "../components/Shell";
 import { CostTable, Icons, ProofStat } from "../components/kit";
 import { TXS, fmtXlm, shortHash, type Step } from "../data";
@@ -29,26 +30,27 @@ export default function Costs() {
   const order = ["Passkey (P-256 WebAuthn)", "Passkey proposes a key swap (new storage entry, rent)", "Agent key (ed25519 allowance)", "Orak (ed25519 + ML-DSA-65)", "Two Oraks (2 × ed25519 + ML-DSA-65)"];
   const summary = order.filter((k) => groups.has(k)).map((k) => ({ k, rs: groups.get(k)! }));
   const qemuMs = TXS.flatMap((s) => (Array.isArray(s.device) ? s.device : []).map((d: any) => d.qemuSignMs as number)).filter(Boolean);
+  const orakRow = ((rs) => rs && { fee: med(rs.map((r) => r.fee)), ins: med(rs.map((r) => r.ins)) })(groups.get("Orak (ed25519 + ML-DSA-65)"));
+  const [all, setAll] = useState(false);
   return (
     <Page>
-      <section className="page-head">
-        <div className="wrap page-head-grid">
-          <Reveal className="sec-head" >
-            <h1 className="h-page">What a post-quantum approval costs.</h1>
-            <p className="lede">Demo 8. Medians over the recorded testnet transactions. Instructions are the CPU budget each transaction declared after simulation; fees are what Horizon says was charged, rent included.</p>
+      <section className="cost-hero">
+        <div className="wrap">
+          <Reveal className="cost-copy">
+            <h1>A post-quantum approval costs {orakRow ? orakRow.fee.toFixed(4) : "–"} XLM.</h1>
+            <p className="lede">
+              It uses {orakRow ? (orakRow.ins / 1e6).toFixed(1) : "–"}% of what one Stellar transaction may compute. These are medians
+              over the recorded testnet transactions, with fees as Horizon charged them.
+            </p>
           </Reveal>
-          <figure className="page-head-art">
-            <img className="float" src="/art/costs.webp" alt="A 3D render of an aluminium balance scale weighing a small board against a coin" width={150} height={150} />
-            <figcaption><span className="fig-tag">FIG. C</span> 3D render</figcaption>
-          </figure>
         </div>
       </section>
       <section style={{ paddingTop: 0 }}>
         <div className="wrap">
           <div className="cost-stats">
-            <ProofStat value={<>2.77<small>M</small></>} label="instructions for one ML-DSA-65 verify in Wasm" sub="of a 100 M per-tx budget" />
-            <ProofStat value={<>{qemuMs.length ? med(qemuMs) : "-"}<small>ms</small></>} label="median sign time in Espressif QEMU" sub="QEMU wall clock, not the device" />
-            <ProofStat value={<span className="blocked-v">BLOCKED</span>} label="sign time on the ESP32" sub="board not plugged in; estimate 60 to 125 ms p50" />
+            <ProofStat value={<>2.77<small>M</small></>} label="instructions to check one ML-DSA-65 signature" sub="of 100M a transaction may use" />
+            <ProofStat value={<>{qemuMs.length ? med(qemuMs) : "-"}<small>ms</small></>} label="median time to sign, in Espressif QEMU" sub="QEMU’s clock, not the board’s" />
+            <ProofStat value={<span className="blocked-v">BLOCKED</span>} label="time to sign on the ESP32" sub="no board plugged in; estimate 60 to 125 ms" />
           </div>
           <Reveal className="card">
             <CostTable
@@ -63,13 +65,12 @@ export default function Costs() {
               }))}
             />
           </Reveal>
-          <p className="faint render-note">Row art is 3D renders, not photos of the device.</p>
-          <h2 style={{ fontSize: 30, margin: "64px 0 20px" }}>Every transaction</h2>
+          <h2 style={{ fontSize: 40, margin: "80px 0 24px" }}>Every transaction</h2>
           <div className="card scroll-x">
             <table className="table">
               <thead><tr><th>What</th><th>Result</th><th className="num">Instructions</th><th className="num">Fee (XLM)</th><th>Tx</th></tr></thead>
               <tbody>
-                {rows.map(({ s, proof, ins, fee }) => (
+                {(all ? rows : rows.slice(0, 10)).map(({ s, proof, ins, fee }) => (
                   <tr key={s.tx!.hash}>
                     <td>{s.what}<span className="sub">{s.run.id}, {proof}</span></td>
                     <td><span className={"pill " + (s.tx!.status === "SUCCESS" ? "ok" : "bad")}>{s.tx!.status === "SUCCESS" ? "landed" : "refused"}</span></td>
@@ -81,7 +82,8 @@ export default function Costs() {
               </tbody>
             </table>
           </div>
-          <p className="faint" style={{ marginTop: 18, fontSize: 14 }}>
+          {!all && rows.length > 10 && <button className="btn" style={{ marginTop: 18 }} onClick={() => setAll(true)}>Show all {rows.length}</button>}
+          <p className="faint" style={{ marginTop: 18 }}>
             Deploy fees include the contract’s rent for its storage TTL. Refused transactions still pay their fee: the network ran __check_auth and said no.
           </p>
         </div>

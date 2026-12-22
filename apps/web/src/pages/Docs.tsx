@@ -9,6 +9,7 @@ const TOC: [string, string][] = [
   ["verify", "Verify it yourself"],
   ["account", "The account contract"],
   ["keys", "Keys and backup words"],
+  ["software", "The Orak in your browser"],
   ["bridge", "The bridge"],
   ["security", "Security notes"],
   ["blocked", "What is BLOCKED"],
@@ -30,23 +31,26 @@ export default function Docs() {
             </div>
             <figure className="page-head-art">
               <img className="float" src="/art/docs-head.webp" alt="A 3D render of a book whose pages are solder-mask boards with copper traces" width={130} height={130} />
-              <figcaption><span className="fig-tag">FIG. D</span> 3D renders</figcaption>
             </figure>
           </div>
 
           <h2 id="run" className="h2-art"><img src="/art/docs-run.webp" alt="" width={44} height={44} loading="lazy" />Run it</h2>
+          <pre className="code-block">{`pnpm install
+pnpm start                    # this site on http://localhost:7457. Ctrl-C stops everything`}</pre>
+          <p>That is all it takes to open an account, pay, attack it and replace its Orak on testnet. No keys, no wallet, no toolchain.</p>
+          <p>To build and test everything else:</p>
           <pre className="code-block">{`git submodule update --init  # mldsa-native (or clone with --recurse-submodules)
-pnpm install
-pnpm test:contract            # 26 contract tests (native host)
-pnpm test:firmware            # firmware core on the host + SDK tests
+pnpm test:contract            # contract tests (native host)
+pnpm test:firmware            # firmware core on the host, SDK and browser Orak tests
 pnpm build:contract           # the account Wasm the demos deploy
 pnpm build:firmware           # QEMU image (arduino-cli, ESP32 core 3.3.10)
+pnpm build:wasm               # the browser Orak (clang with a wasm32 target)
 firmware/tools/get-qemu.sh    # Espressif QEMU, once
 pnpm demo:setup               # testnet accounts, contracts, virtual Oraks
 pnpm demo                     # demos 1-7 on testnet, results in demos/results
-pnpm web:build && pnpm bridge # this app on http://127.0.0.1:7457, USB Orak only
-pnpm bridge:qemu              # or the firmware in Espressif QEMU, labelled`}</pre>
-          <p>Without an Orak on USB, <code>pnpm bridge</code> answers every signing request with <b>409 Plug in your Orak</b>. Nothing else signs in its place.</p>
+pnpm bridge                   # the site with a USB Orak
+pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled`}</pre>
+          <p>Without an Orak on USB, the bridge answers every signing request with <b>409 Plug in your Orak</b>. Nothing else signs in its place.</p>
 
           <h2 id="verify" className="h2-art"><img src="/art/docs-verify.webp" alt="" width={44} height={44} loading="lazy" />Verify it yourself</h2>
           <pre className="code-block">{`pnpm verify`}</pre>
@@ -59,13 +63,21 @@ pnpm bridge:qemu              # or the firmware in Espressif QEMU, labelled`}</p
             <li><b>Passkey:</b> a WebAuthn secp256r1 signature, only for SAC transfers that keep today’s passkey spend under the daily limit, and for proposing a key swap.</li>
             <li><b>Agent:</b> ed25519 over <code>"orak-agent/v1" ‖ payload</code>, only for SAC transfers to allowlisted addresses within per-payment and per-day caps.</li>
           </ul>
-          <p>Every other call on the account (config, agent, cancelling a swap) needs the Orak. Refusals come back as account errors: <code>PqSignatureMissing</code>, <code>BelowThreshold</code>, <code>OverDailyLimit</code>, <code>AgentNotAllowed</code>, <code>AgentOverCap</code>, <code>TimelockActive</code> and others.</p>
+          <p>Every other call on the account (config, agent, cancelling a swap) needs the Orak. Refusals come back as account errors: <code>PqSignatureMissing</code>, <code>BelowThreshold</code>, <code>OverDailyLimit</code>, <code>NotAllowlisted</code>, <code>OverAgentCap</code>, <code>TimelockActive</code> and others.</p>
 
           <h2 id="keys">Keys and backup words</h2>
           <p>24 BIP39 words → BIP39 seed. ed25519 is SEP-0005 (SLIP-0010, m/44′/148′/0′), so the same words give the same G-address in any SEP-5 wallet. The ML-DSA-65 seed is <code>HMAC-SHA512("Orak ML-DSA-65 seed v1", seed)[0..32]</code>, fed to FIPS 204 key generation. Demo 5 restores a fresh Orak from the words and signs with the same keys.</p>
 
+          <h2 id="software">The Orak in your browser</h2>
+          <p><a href="/try">Try an Orak</a> runs the Orak’s own C and C++ (screens, 24 words, transaction decoding, ed25519, ML-DSA-65) compiled to WebAssembly. The page around it plays the laptop: it builds each payment, asks, and submits what comes back.</p>
+          <ul>
+            <li><b>It is not hardware.</b> Its keys sit in this browser’s storage. Malware on this computer, or this page, could read them. The attack page does exactly that to show what the second signature is for.</li>
+            <li><b>It is not an emulator either.</b> There is no ESP32 in it: no PIN chip, no flash, no board timing. For that there is Espressif QEMU, and then the board.</li>
+            <li><b>The account is real.</b> A new contract on testnet, paid for by a throwaway key that friendbot funds. “Start over” forgets the keys, and nobody can sign for that account again.</li>
+          </ul>
+
           <h2 id="bridge">The bridge</h2>
-          <p><code>packages/bridge</code> listens on 127.0.0.1 only and refuses requests from other web origins. It builds the payment, asks the Orak, verifies both signatures itself, submits, and waits for the result. Endpoints: <code>/api/status</code>, <code>/api/account</code>, <code>/api/activity</code>, <code>/api/send</code>, <code>/api/pending</code>, <code>/api/results</code>; the QEMU-only <code>/api/screen.png</code> and <code>/api/qemu/hold</code> exist because a virtual Orak has no finger.</p>
+          <p><code>packages/bridge</code> listens on 127.0.0.1 only and refuses requests from other web origins. It builds the payment, asks the Orak, verifies both signatures itself, submits, and waits for the result. Endpoints: <code>/api/status</code>, <code>/api/usb</code>, <code>/api/account</code>, <code>/api/activity</code>, <code>/api/send</code>, <code>/api/pending</code>, <code>/api/results</code>; the QEMU-only <code>/api/screen.png</code> and <code>/api/qemu/hold</code> exist because a virtual Orak has no finger.</p>
 
           <h2 id="security" className="h2-art"><img src="/art/docs-security.webp" alt="" width={44} height={44} loading="lazy" />Security notes</h2>
           <ul>
@@ -77,7 +89,7 @@ pnpm bridge:qemu              # or the firmware in Espressif QEMU, labelled`}</p
           </ul>
 
           <h2 id="blocked" className="h2-art"><img src="/art/docs-blocked.webp" alt="" width={44} height={44} loading="lazy" />What is BLOCKED</h2>
-          <p>The physical board is not plugged in. Flashing, on-device sign time, stack and heap, and a physical hold-to-sign wait for it (<code>firmware-spike/flash.sh</code>). Every Orak signature so far came from the same firmware in Espressif QEMU and is labelled that way in the records, on the virtual screen and on this site.</p>
+          <p>The physical board is not plugged in. Flashing, on-device sign time, stack and heap, and a physical hold-to-sign wait for it (<code>firmware-spike/flash.sh</code>). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
         </article>
       </div>
     </Page>
