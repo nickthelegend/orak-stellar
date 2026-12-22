@@ -4,7 +4,7 @@
 //   pnpm test:pin:qemu     after firmware/tools/get-qemu.sh and firmware/tools/build.sh qemu
 //   pnpm test:pin:qemu set locked   only those parts, of: update, set, locked, crash, ten. Each passes or fails on its own; the last three
 //                          start from the phone that `set` locked, and only if it has the same firmware
-//   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update; without it that part is skipped, and says so
+//   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update. Without it that part can't run, and the test fails
 //   SHOTS=<folder>         keeps its screens
 // The words are SEP-0005's published test phrase. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import crypto from "node:crypto";
@@ -106,9 +106,11 @@ const lockedPhone = () => {
   if (!record()?.pin || record()!.open) throw new Error("FAIL: that phone isn't locked, or has tries open");
 };
 
+/** A part that couldn't run. The others still do, but then the test as a whole has not passed. */
+let missing: string | undefined;
 async function update() {
   const old = process.env.OLD_IMAGE;
-  if (!old) return console.log("--   an update from before the vault: skipped, OLD_IMAGE isn't set");
+  if (!old) return void (missing = "an update from before the vault: OLD_IMAGE isn't set");
   console.log("\nAn Orak with keys, on the old firmware and the old partition table:");
   fs.copyFileSync(old, FILE);
   await start();
@@ -391,6 +393,7 @@ try {
     await PARTS[name]();
     await q?.cut();
   }
+  if (missing) throw new Error(`NOT PASSED: ${missing}`);
   console.log(`\nPASS in Espressif QEMU${asked.length ? `, only: ${asked.join(", ")}` : ""}. That says nothing about the phone.`);
 } finally {
   await q?.stop();
