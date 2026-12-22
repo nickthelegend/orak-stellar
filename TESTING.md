@@ -94,7 +94,8 @@ by three others, or an expander that stops answering lets go of `#`; a damaged m
 ## Fresh clone, one command (Dec 22 2026)
 
 `git clone` into an empty folder, then only `pnpm start`, with an empty package cache: 200 packages downloaded, the web app built, all 12 routes and
-both WebAssembly files served after 20 seconds (12 with a cache). The app it built is the same, file for file, as the one the page checks ran on.
+both WebAssembly files served after 20 seconds (12 with a cache). That was commit `0a8e407`, and the app it built was the same, file for file, as the
+working copy's. The page checks above ran later, on the working copy.
 
 ## Fresh-clone run (Dec 19 2026)
 
