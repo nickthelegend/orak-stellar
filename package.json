@@ -22,6 +22,7 @@
     "test:browser": "pnpm --filter orak-stellar-web test:pages",
     "test:browser:testnet": "pnpm --filter orak-stellar-web test:testnet",
     "bridge": "pnpm --filter orak-stellar-bridge start",
+    "extend:storage": "pnpm --filter orak-stellar-demos exec tsx src/extend-storage.ts",
     "verify": "node scripts/verify.mjs",
     "bridge:qemu": "pnpm --filter orak-stellar-bridge qemu",
     "demo:setup": "pnpm --filter orak-stellar-demos run setup",
