@@ -15,27 +15,27 @@ composition of the hero render with the site's own type (Tektur, Fustat). `favic
 |---|---|---|
 | `hero.webp` | og.jpg (the landing hero until Dec 22) | the Orak with a copper-braided USB-C cable and a bare board, on a mineral sweep |
 | `device.webp` | Device page head | the Orak alone, three-quarter view |
-| `exploded.webp` | landing device section | the layers: glass, display, ESP32 board, battery, back shell |
 | `plug.webp` | connect page, closing card, send page | the Orak with the cable looped |
 | `qemu.webp` | connect page when the QEMU Orak is connected | a frosted-glass ghost of the Orak: the virtual copy |
-| `limit.webp` | landing rules: daily limit | a tray of discs with a copper stop |
-| `agent.webp` | landing rules: agent allowance | a robot puck on a short copper tether to the Orak |
 | `multisig.webp` | landing rules: 2-of-3 treasury | three Oraks |
 | `recovery.webp` | landing rules: lost Orak | a 24-pit backup plate and a copper key |
-| `laptop.webp` | landing comparison head | a laptop whose screen shows a broken key |
+| `laptop.webp` | landing, the route of a payment | a laptop whose screen shows a broken key |
 | `bridge.webp` | app pages when the bridge is offline | a USB bridge block |
 | `empty.webp` | empty states | an empty tray with a copper rim |
-| `orak-front.webp` | the browser Orak, everywhere it is drawn | the case, straight on; the live screen is drawn over its glass |
-| `hero-bench.webp` | landing hero | the empty desk dock the Orak stands in |
-| `board-field.webp` | `/try`, `/try/attack`, `/try/rotate` | the dark board behind the signing stage |
-| `attack-scene.webp` | landing, attack band | a copper hook from a laptop, bent flat against the Orak |
-| `rotate-scene.webp` | landing, lost-Orak band | a cracked Orak, an hourglass and a new one |
+| `board-field.webp` | landing hero | the dark board behind the phone |
 | `account-face.webp` | account card | copper tracks converging on a two-keyhole hub |
-| `two-locks.webp` | signing stage | a ledger block with two keys in it |
+| `two-locks.webp` | not on a page | a ledger block with two keys in it |
 | `cost-scale.webp` | costs head | a level scale: a circuit slab against one copper disc |
+| `step-check.webp`, `step-ledger.webp` | landing, the route of a payment | two copper keys in a lock block; a stack of plates |
+| `agent-puck.webp`, `signer-passkey.webp` | landing, who may spend what; account signers | the agent's key; a passkey |
+| `/orak/phone-*.webp` | landing, and wherever the live phone is loading | the flip phone's own 3D model, drawn by `apps/web/tools/phone-stills.mjs`; not ChatGPT |
 | `/apple-touch-icon.png` | home-screen icon | a solder-mask tile with one copper track and via |
 
-Kept but not on a page since Dec 22: `bridge`, `costs`, `laptop`, `proof`, `rejected`, `sent`.
+Kept but not on a page: `bridge`, `costs`, `hero`, `limit`, `proof`, `rejected`, `sent`, `two-locks`, `step-build`, `step-decode`, `step-hold`.
+
+The Orak itself is no longer generated art. It is a 3D model of the real flip phone (`model/build.py`), drawn live in the page
+with the firmware's own picture on its screen. The renders that showed it as a silver slab (`orak-front`, `hero-bench`,
+`attack-scene`, `rotate-scene`, `exploded`, `agent`) were removed on Dec 22 2026; their prompts stay below as a record.
 
 ## Prompts
 
