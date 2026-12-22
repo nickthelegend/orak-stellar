@@ -152,6 +152,8 @@ try {
     await p.waitForTimeout(600);
     const [tile, strip] = [await p.locator(".side-acct.on").boundingBox(), await p.locator(".side-accts").boundingBox()];
     must(tile.x >= strip.x - 1 && tile.x + tile.width <= strip.x + strip.width + 1, "the chosen account is in view on a phone");
+    const least = await p.evaluate(() => Math.min(...[...document.querySelectorAll(".phone-key")].map((k) => k.getBoundingClientRect().height)));
+    must(least >= 43.5, `on a phone the smallest key is ${least.toFixed(1)} px high`);
     await apart("treasury-none");
     for (const n of [2, 3]) {
       await button(`Make Orak ${n}`).click();
@@ -203,6 +205,7 @@ try {
     await p.goto(BASE + "/app");
     await p.getByRole("radio", { name: /Treasury/ }).click();
     await p.getByText("2 of 3 sign").waitFor({ timeout: 30_000 });
+    await p.locator(".moved li").first().waitFor({ timeout: 30_000 });
     await snap("overview-treasury");
   }
 } catch (e) {
