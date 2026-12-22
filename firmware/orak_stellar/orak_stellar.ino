@@ -9,9 +9,9 @@
  * edition), then the task is deleted and the secret key wiped.
  *
  * Two builds (firmware/tools/build.sh):
- *   ORAK_QEMU=0  the HW-951: ST7796 panel + XPT2046 touch (LovyanGFX), keys in NVS.
+ *   ORAK_QEMU=0  the HW-951: ST7796 panel + XPT2046 touch (LovyanGFX), the 3x4 keypad on a PCF8574, keys in NVS.
  *   ORAK_QEMU=1  Espressif QEMU (not the device): draws to QEMU's virtual RGB panel (esp_rgb, 0x21000000), and a
- *                {"t":"touch",...} line from the serial port stands in for a finger on the panel. Every screen says
+ *                {"t":"touch",...} or {"t":"key",...} line from the serial port stands in for a finger. Every screen says
  *                "QEMU - not the device" and every reply carries "signer":"qemu".
  */
 #include <Arduino.h>
@@ -24,6 +24,7 @@
 #include "freertos/task.h"
 extern "C" {
 #include "src/app/oa.h"
+#include "src/app/pad.h"
 #include "src/app/ui.h"
 }
 
@@ -69,6 +70,27 @@ static long jnum(const char *line, const char *key) {
   const char *p = strstr(line, key);
   return p ? strtol(p + strlen(key), NULL, 10) : -1;
 }
+/* a key from the serial port: {"t":"key","k":"#","ms":1300}. It joins the two wires the phone's own keypad joins (rows
+ * P1 P6 P5 P3, columns P2 P0 P4, as learned on the HW-951), so the scan's debounce and map run here too. */
+static const uint8_t WIRES[GK_KP_KEYS] = {1 * 8 + 2, 0 * 8 + 1, 1 * 8 + 4, 2 * 8 + 6, 0 * 8 + 6, 4 * 8 + 6,
+                                          2 * 8 + 5, 0 * 8 + 5, 4 * 8 + 5, 2 * 8 + 3, 0 * 8 + 3, 3 * 8 + 4};
+static uint64_t K_LINKS;
+static uint32_t K_UNTIL;
+static struct {
+  bool there() { return true; }
+  uint64_t links() { return (int32_t)(K_UNTIL - millis()) > 0 ? K_LINKS : 0; }
+} pad;
+static bool qemu_key(const char *line) {
+  const char *k = strstr(line, "\"k\":\"");
+  if (!strstr(line, "\"t\":\"key\"") || !k) return false;
+  const char *at = k[5] ? (const char *)memchr(GK_KP_CHARS, k[5], GK_KP_KEYS) : NULL;
+  if (!at) return false;
+  long ms = jnum(line, "\"ms\":");
+  K_LINKS = 1ull << WIRES[at - GK_KP_CHARS];
+  K_UNTIL = millis() + (uint32_t)(ms > 0 ? ms : 80);
+  Serial.printf("{\"t\":\"keyed\",\"k\":\"%c\",\"ms\":%ld,\"note\":\"QEMU: injected over serial\"}\n", *at, ms > 0 ? ms : 80);
+  return true;
+}
 static bool qemu_touch(const char *line) {
   if (!strstr(line, "\"t\":\"touch\"")) return false;
   long x = jnum(line, "\"x\":"), y = jnum(line, "\"y\":"), ms = jnum(line, "\"ms\":");
@@ -82,7 +104,9 @@ static bool qemu_touch(const char *line) {
 }
 #else
 #include "board_display.h"
+#include "board_keypad.h"
 static GorakDisplay tft;
+static Keypad pad;
 static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
   int w = a->x2 - a->x1 + 1, h = a->y2 - a->y1 + 1;
   tft.pushImage(a->x1, a->y1, w, h, (uint16_t *)px);
@@ -195,6 +219,16 @@ void setup() {
   Serial.printf("{\"t\":\"boot\",\"fw\":\"orak-stellar " OA_FW_VERSION "\",\"signer\":\"%s\",\"heap\":%u}\n",
                 HAL.signer, (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT));
   oa_init(&HAL);
+#if ORAK_QEMU
+  pad_init(WIRES, false, nullptr);
+#else
+  if (uint8_t at = pad.begin()) {
+    uint8_t map[GK_KP_KEYS];
+    bool saved = prefs.isKey("kpmap") && prefs.getBytes("kpmap", map, sizeof map) == sizeof map;
+    Serial.printf("{\"t\":\"keypad\",\"at\":\"PCF8574 0x%02X\",\"learned\":%s}\n", at, saved ? "true" : "false");
+    pad_init(saved ? map : nullptr, pad.links() != 0, [](const uint8_t *m) { prefs.putBytes("kpmap", m, GK_KP_KEYS); });
+  }
+#endif
 }
 
 void loop() {
@@ -204,7 +238,7 @@ void loop() {
       if (LINE_N && !LINE_LONG) {
         LINE[LINE_N] = 0;
 #if ORAK_QEMU
-        if (!qemu_touch(LINE))
+        if (!qemu_touch(LINE) && !qemu_key(LINE))
 #endif
           oa_line(LINE);
       } else if (LINE_LONG) {
@@ -219,6 +253,7 @@ void loop() {
     }
   }
   oa_poll();
+  if (pad.there() && pad_due(millis())) pad_scan(pad.links(), millis());
   ui_tick();
   lv_timer_handler();
   static uint32_t last_hwm;

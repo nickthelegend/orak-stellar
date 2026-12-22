@@ -1,5 +1,5 @@
 // The HW-951 panel and touch for Orak Stellar: the ST7796 320x480 SPI panel and the XPT2046 resistive touch on its bus,
-// through LovyanGFX. Copied from Orak Solana's board.h (same author, MIT), keypad parts left out; pins measured on the
+// through LovyanGFX. Copied from Orak Solana's board.h (same author, MIT), the keypad is in board_keypad.h; pins measured on the
 // HW-951 by Orak's bring-up (Nov 25 2026). Not compiled into the QEMU build (ORAK_QEMU), which draws to QEMU's
 // virtual RGB panel instead. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 #pragma once
@@ -151,5 +151,3 @@ class GorakDisplay : public lgfx::LGFX_Device {
     setPanel(&panel_);
   }
 };
-
-// keypad index: 0..8 = keys 1..9, 9 = '*', 10 = '0', 11 = '#'

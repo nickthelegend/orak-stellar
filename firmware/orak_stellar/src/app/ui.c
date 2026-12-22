@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 #include "ui.h"
 #include "oa.h"
+#include "pad.h"
 #include "../ui/orak_ui.h"
 #include <stdio.h>
 #include <string.h>
@@ -12,9 +13,11 @@ static int WHERE;
 #define SOFT (WHERE != UI_ON_DEVICE)
 static const char *NOT_DEVICE(void) { return WHERE == UI_ON_WEB ? "Web - not the device" : "QEMU - not the device"; }
 static uint32_t SHOWN_AT;
+static bool KEY_HOLD; /* the keypad's # is what is holding the button */
 
 static void clear(void) {
   ou_hold_reset();
+  KEY_HOLD = false;
   lv_obj_clean(OU_ROOT);
   lv_obj_set_style_bg_color(OU_ROOT, lv_color_hex(C_BG), 0);
   lv_obj_set_style_bg_opa(OU_ROOT, LV_OPA_COVER, 0);
@@ -34,13 +37,6 @@ static void address_block(lv_obj_t *p, const char *s, int x, int y, uint32_t col
     lv_obj_t *l = ou_text_at(p, &gk_mono_14, color, line, x, y + i * 20);
     lv_obj_set_style_text_letter_space(l, 2, 0);
   }
-}
-
-/* The shell's hold button, cancelled when the finger slides off it. LVGL locks a press to the object it began on, so
- * without this a finger that slid away still signed after 1.2 s. (Set here: src/ui is a byte-for-byte copy.) */
-static void hold_button(const char *label) {
-  ou_hold_button(120, 412, 184, label, NULL);
-  lv_obj_remove_flag(lv_obj_get_parent(OU_HOLD_ARC), LV_OBJ_FLAG_PRESS_LOCK);
 }
 
 static void reject_click(lv_event_t *e) {
@@ -139,7 +135,7 @@ static void draw_review(void) {
     ou_fact(y, "From", from, C_TEXT);
   }
   ou_button(16, 412, 96, "Reject", false, true, reject_click);
-  hold_button("Hold to sign");
+  ou_hold_button(120, 412, 184, "Hold to sign", NULL);
 }
 
 static void draw_signing(void) {
@@ -196,7 +192,7 @@ static void draw_restore(void) {
   ou_text_at(c, &gk_sans_28, C_GOLD, fp[0] ? fp : "making...", 18, 36);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Same words, same keys: check the fingerprint against your account.", 16, 336), 288);
   ou_button(16, 412, 96, "Cancel", false, true, reject_click);
-  hold_button("Hold to restore");
+  ou_hold_button(120, 412, 184, "Hold to restore", NULL);
 }
 
 static void draw_words(void) {
@@ -213,12 +209,52 @@ static void draw_words(void) {
   ou_text_at(c, &gk_sans_20, C_GOLD, fp[0] ? fp : "making...", 18, 34);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "The words never leave this screen. Keep them offline.", 16, 352), 288);
   ou_button(16, 412, 96, "Cancel", false, true, reject_click);
-  hold_button("I wrote them");
+  ou_hold_button(120, 412, 184, "I wrote them", NULL);
 }
 
+/* Which wires are which key: asked once, one key at a time (Orak Solana's Keypad setup). */
+static void draw_keypad(const gk_kp_learn *l) {
+  status();
+  ou_eyebrow(OU_ROOT, "KEYPAD SETUP", 16, 44);
+  int n = 0;
+  for (int k = 0; k < GK_KP_KEYS; k++) n += l->map[k] != GK_KP_NONE;
+  if (l->phase == GK_KPL_DONE) {
+    char body[96];
+    if (n) snprintf(body, sizeof body, "%d of %d keys. To do it again, hold a key while Orak starts.", n, GK_KP_KEYS);
+    else snprintf(body, sizeof body, "No keys were pressed. Touch still does everything.");
+    ou_empty_state(110, NULL, n ? "Keypad ready" : "No keypad", body);
+    ou_key_button(16, 412, 288, "Done", true, true, '*');
+    return;
+  }
+  lv_obj_t *q = ou_text(OU_ROOT, &gk_sans_20, C_TEXT, "Press this key on the keypad");
+  lv_obj_align(q, LV_ALIGN_TOP_MID, 0, 82);
+  lv_obj_t *card = ou_box(OU_ROOT, 94, 128, 132, 132, C_SURF, 28);
+  ou_border(card, C_GOLD, 2);
+  const char key[2] = {GK_KP_CHARS[l->idx], 0};
+  lv_obj_center(ou_text(card, &gk_display_44, C_GOLD, key));
+  for (int i = 0; i < GK_KP_KEYS; i++) { /* twelve dots: learned, skipped, this one, still to come */
+    bool got = i < l->idx && l->map[i] != GK_KP_NONE, skipped = i < l->idx && !got;
+    lv_obj_t *d = ou_box(OU_ROOT, 56 + i * 18, 300, 10, 10, got ? C_GOLD : skipped ? C_DIM : NONE, 5);
+    if (!got && !skipped) ou_border(d, i == l->idx ? C_GOLD : C_LINE, 1);
+  }
+  char msg[64] = "No key on the keypad? Skip it.";
+  bool bad = l->same_as >= 0 || l->several;
+  if (l->same_as >= 0) snprintf(msg, sizeof msg, "That is the same as key %c. Try again.", GK_KP_CHARS[l->same_as]);
+  else if (l->several) snprintf(msg, sizeof msg, "One key at a time");
+  lv_obj_t *m = ou_text(OU_ROOT, &gk_sans_14, bad ? C_DOWN : C_MUTED, msg);
+  lv_obj_align(m, LV_ALIGN_TOP_MID, 0, 334);
+  ou_key_button(16, 412, 96, "Later", false, true, '*');
+  ou_key_button(120, 412, 184, "Skip this key", true, true, '#');
+}
+
+void ui_redraw(void) { ui_show(oa_screen()); }
 void ui_show(int s) {
   clear();
   SHOWN_AT = lv_tick_get();
+  if (pad_learning()) { /* a request waits behind the setup: nothing on this screen can sign it */
+    draw_keypad(pad_learning());
+    return;
+  }
   switch (s) {
     case OA_SCR_BOOT: draw_boot(); break;
     case OA_SCR_NOKEYS: draw_nokeys(); break;
@@ -234,11 +270,34 @@ void ui_show(int s) {
   }
 }
 
-static void on_key(char k) {
-  if (k == '*') { /* the round back button */
-    if (oa_screen() == OA_SCR_REVIEW || oa_screen() == OA_SCR_RESTORE || oa_screen() == OA_SCR_WORDS) oa_reject();
-    else oa_dismiss();
+static bool back(void) {
+  switch (oa_screen()) {
+    case OA_SCR_REVIEW: case OA_SCR_RESTORE: case OA_SCR_WORDS: oa_reject(); return true;
+    case OA_SCR_SIGNED: case OA_SCR_REJECTED: case OA_SCR_REFUSED: oa_dismiss(); return true;
+    default: return false;
   }
+}
+/* taps on the shell's own buttons: the round back button, and the keypad setup's */
+static void on_key(char k) {
+  if (!pad_learning()) (void)(k == '*' && back());
+  else if (k == '#') pad_skip();
+  else pad_leave();
+}
+bool ui_key(char k, bool down) {
+  if (pad_learning()) return true;
+  if (k == '*') return down && back();
+  if (k != '#') return false;
+  lv_obj_t *button = OU_HOLD_ARC ? lv_obj_get_parent(OU_HOLD_ARC) : NULL;
+  if (!down) {
+    if (!KEY_HOLD) return false;
+    KEY_HOLD = false;
+    if (button) lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);
+    return true;
+  }
+  if (!button) return oa_screen() != OA_SCR_REVIEW && back(); /* Done; never a way past WON'T SIGN */
+  KEY_HOLD = true;
+  lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+  return true;
 }
 
 void ui_init(int where) {

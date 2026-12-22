@@ -1,7 +1,7 @@
 /* The browser Orak: the firmware's own device logic (src/app/oa.c, src/core, mldsa-native) and its own screens
  * (src/app/ui.c, the Orak shell, LVGL) compiled to WebAssembly. This file is only the board glue, the part that
  * orak_stellar.ino is on the ESP32: a frame buffer instead of the panel, a pointer instead of the touch controller, the
- * page's storage instead of flash and crypto.getRandomValues instead of the RNG.
+ * page's buttons instead of the keypad's wires, the page's storage instead of flash and crypto.getRandomValues instead of the RNG.
  *
  * It is SOFTWARE: the keys sit in the page's memory and storage, so any code in the page could read them. Every screen
  * says "Web - not the device" and every reply says "signer":"software". Testnet play money only.
@@ -118,6 +118,8 @@ EXPORT(touch) void touch(int x, int y, int down) {
   TY = y;
   TDOWN = down;
 }
+/* one of the phone's 12 keys, down or up. 0: it means nothing on this screen, so the page may use it */
+EXPORT(key) int key(int k, int down) { return ui_key((char)k, down != 0); }
 EXPORT(screen) int screen(void) { return oa_screen(); }
 /* how much of the 1.2 s hold is done, 0..1000 */
 EXPORT(hold) int hold(void) {

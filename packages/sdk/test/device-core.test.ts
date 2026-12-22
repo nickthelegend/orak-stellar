@@ -319,6 +319,69 @@ describe("the software Orak's hands", () => {
     expect(link.log.some((l) => l.line.includes('"signed"'))).toBe(false);
   });
 
+  it("a finger that slides off and comes back must lift before it can hold again", async () => {
+    const { o, press, run, link } = await fresh();
+    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)));
+    run(200);
+    for (const [x, y, ms] of [[PANEL.hold.x, PANEL.hold.y, 600], [PANEL.hold.x, 300, 100], [PANEL.hold.x, PANEL.hold.y, 1600]]) {
+      o.touch(x, y, true);
+      run(ms);
+    }
+    expect(o.hold()).toBe(0);
+    expect(o.screen()).toBe("review");
+    o.touch(PANEL.hold.x, PANEL.hold.y, false);
+    press(PANEL.hold, PANEL.holdMs);
+    expect(o.screen()).toBe("signed");
+  });
+
+  it("# on the keypad holds the button: 1.2 s signs, letting go early doesn't", async () => {
+    const { o, run, link } = await fresh();
+    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)));
+    run(200);
+    expect(o.key("#", true)).toBe(true);
+    run(900);
+    expect(o.hold()).toBeGreaterThan(0.6);
+    expect(o.key("#", false)).toBe(true);
+    run(900);
+    expect(o.hold()).toBe(0);
+    expect(o.screen()).toBe("review");
+    o.key("#", true);
+    run(PANEL.holdMs + 400);
+    expect(o.screen()).toBe("signed");
+    o.key("#", false);
+    run(100);
+    expect(o.screen()).toBe("signed"); // the hold that signed doesn't also press Done
+    expect(o.key("#", true)).toBe(true);
+    o.key("#", false);
+    expect(o.screen()).toBe("home");
+  });
+
+  it("a # that was already down when the request arrived signs nothing", async () => {
+    const { o, run, link } = await fresh();
+    expect(o.key("#", true)).toBe(false); // nothing to hold on the home screen
+    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)));
+    run(3000);
+    expect(o.hold()).toBe(0);
+    expect(o.screen()).toBe("review");
+  });
+
+  it("* rejects, the digits mean nothing to it, and # can't get past WON'T SIGN", async () => {
+    const { o, run, link } = await fresh();
+    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)));
+    run(200);
+    for (const d of "0123456789") expect(o.key(d, true) || o.key(d, false)).toBe(false);
+    expect(o.key("*", true)).toBe(true);
+    expect(o.screen()).toBe("rejected");
+    run(200);
+    expect(o.key("*", true)).toBe(true);
+    expect(o.screen()).toBe("home");
+    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)), { to: ACCOUNT, amount: "0.0000001", asset: "XLM", label: "Alice" });
+    run(200);
+    expect(o.key("#", true)).toBe(false);
+    run(3000);
+    expect(o.screen()).toBe("review");
+  });
+
   it("a second request can't replace the one on the screen", async () => {
     const { link } = await fresh();
     await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)));

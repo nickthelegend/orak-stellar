@@ -28,6 +28,7 @@ interface Exports {
   rx_cap(): number;
   line(n: number): void;
   touch(x: number, y: number, down: number): void;
+  key(k: number, down: number): number;
   screen(): number;
   hold(): number;
   job_ms(): number;
@@ -89,6 +90,10 @@ export class SoftwareOrak extends Emitter implements Transport {
   }
   touch(x: number, y: number, down: boolean) {
     this.x.touch(Math.round(x), Math.round(y), down ? 1 : 0);
+  }
+  /** One of the phone's 12 keys (0-9, `*`, `#`), down or up. False when it means nothing on this screen. */
+  key(k: string, down: boolean): boolean {
+    return this.x.key(k.charCodeAt(0), down ? 1 : 0) === 1;
   }
   screen(): ScreenName {
     return SCREENS[this.x.screen()];

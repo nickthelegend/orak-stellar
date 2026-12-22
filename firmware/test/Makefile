@@ -1,5 +1,5 @@
 # Host build of Orak Stellar's device logic (firmware/orak_stellar/src/app + src/core + mldsa-native) for the tests.
-#   make -C firmware/test            -> build/orak-host
+#   make -C firmware/test            -> build/orak-host, and the keypad's own tests (make keypad)
 # Runs firmware/tools/sync-mldsa.sh first when vendor/mldsa is missing (needs the mldsa-native submodule). Copyright (c) 2026 Nivesh Gajengi. MIT License.
 FW = ../orak_stellar
 B = build
@@ -11,6 +11,14 @@ CXX_SRC = $(FW)/src/core/ed.cpp $(FW)/src/ed25519/Ed25519.cpp $(FW)/src/ed25519/
 SAN = -fsanitize=address,undefined
 CFLAGS = -O1 -g -Wall -Wno-unused-function $(SAN) -DORAK_MLDSA_LEVEL=65
 
+all: $(B)/orak-host keypad
+
+keypad: $(B)/keypad-test
+	@$(B)/keypad-test
+$(B)/keypad-test: test_keypad.c $(FW)/src/app/keypad.c $(FW)/src/app/pad.c $(wildcard $(FW)/src/app/*.h)
+	mkdir -p $(B)
+	$(CC) -O1 -g -Wall -Wextra $(SAN) -std=gnu11 -o $@ $(filter %.c,$^)
+
 $(B)/orak-host: $(C_SRC) $(CXX_SRC) $(wildcard $(FW)/src/app/*.h $(FW)/src/core/*.h) $(FW)/orak_mldsa_config.h
 	@test -f $(FW)/vendor/mldsa/mldsa_native.c || ../tools/sync-mldsa.sh
 	mkdir -p $(B)/c $(B)/cxx
@@ -20,4 +28,4 @@ $(B)/orak-host: $(C_SRC) $(CXX_SRC) $(wildcard $(FW)/src/app/*.h $(FW)/src/core/
 
 clean:
 	rm -rf $(B)
-.PHONY: clean
+.PHONY: all keypad clean

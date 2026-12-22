@@ -639,6 +639,22 @@ void ou_section(lv_obj_t *list, int *y, const char *s) {
 }
 
 /* ------------------------------------------------------------------ hold to sign */
+/* LVGL locks a press to the object it began on and says nothing when the finger slides off it, so the button looks for
+ * itself. The slack is for a resistive panel's wander; it is no wider than the gap to the button beside it. */
+#define HOLD_SLACK 8
+static bool slid_off(lv_obj_t *b) {
+  lv_point_t p;
+  lv_area_t a;
+  lv_indev_get_point(lv_indev_active(), &p);
+  lv_obj_get_coords(b, &a);
+  return p.x < a.x1 - HOLD_SLACK || p.x > a.x2 + HOLD_SLACK || p.y < a.y1 - HOLD_SLACK || p.y > a.y2 + HOLD_SLACK;
+}
+static void hold_cancel(lv_event_t *e) {
+  if (!OU_HOLDING) return;
+  OU_HOLDING = false;
+  if (OU_HOLD_ARC) lv_arc_set_value(OU_HOLD_ARC, 0);
+  if (OU_HOLD_LABEL) lv_label_set_text(OU_HOLD_LABEL, (const char *)lv_event_get_user_data(e));
+}
 static void hold_event(lv_event_t *e) {
   lv_event_code_t c = lv_event_get_code(e);
   if (c == LV_EVENT_PRESSED) {
@@ -648,10 +664,10 @@ static void hold_event(lv_event_t *e) {
     OU_HOLD_TICKS = 0;
     if (OU_HOLD_LABEL) lv_label_set_text(OU_HOLD_LABEL, "Keep holding…");
   } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
-    if (!OU_HOLDING) return;
-    OU_HOLDING = false;
-    if (OU_HOLD_ARC) lv_arc_set_value(OU_HOLD_ARC, 0);
-    if (OU_HOLD_LABEL) lv_label_set_text(OU_HOLD_LABEL, (const char *)lv_event_get_user_data(e));
+    hold_cancel(e);
+  } else if (c == LV_EVENT_PRESSING && slid_off(lv_event_get_current_target(e))) {
+    lv_indev_wait_release(lv_indev_active()); /* nothing more from this finger until it lifts, even if it comes back */
+    hold_cancel(e);
   }
 }
 void ou_hold_button(int x, int y, int w, const char *label, bool (*gate)(void)) {
