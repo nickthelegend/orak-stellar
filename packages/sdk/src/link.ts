@@ -52,6 +52,8 @@ export class TcpTransport extends EventEmitter implements Transport {
   write(line: string) {
     if (!this.sock) throw new Error("QEMU serial not open");
     this.sock.write(line + "\n");
+    // about one long line in thirty, QEMU's UART keeps the end of it until more bytes come; the firmware skips empty lines
+    setTimeout(() => this.sock?.writable && this.sock.write("\n"), 150);
   }
   async close() {
     this.sock?.destroy();
