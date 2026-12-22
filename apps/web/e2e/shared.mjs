@@ -54,6 +54,20 @@ const snap = async (name) => {
     if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
   }
 };
+/** A heading and the phone keep apart: the lid is wider than its screen by about a seventh on each side. */
+const apart = async (name) => {
+  for (const [width, height] of [[1366, 768], [1440, 900]]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(1300);
+    const by = await p.evaluate(() => {
+      const words = document.createRange(), glass = document.querySelector(".orak-glass").getBoundingClientRect();
+      words.selectNodeContents(document.querySelector(".h-app"));
+      const w = words.getBoundingClientRect(), side = glass.width / 7;
+      return Math.round(Math.max(glass.left - side - w.right, glass.top - 2 * side - w.bottom));
+    });
+    must(by > 0, `${name} at ${width}: ${by} px between the heading and the phone`);
+  }
+};
 const onOrak = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `orak-${name}.png`), await screen(p));
 const txs = [];
 const last = async (kind, result, why) => {
@@ -83,6 +97,7 @@ try {
     await button("Ask the Orak").waitFor();
     await p.waitForFunction(() => !document.querySelector(".slip .btn.primary")?.disabled, null, { timeout: 30_000 });
     await snap("allow-form");
+    await apart("allow-form");
     await button("Ask the Orak").click();
     await shows(/Set the agent allowance, only to G/);
     await onOrak("allow");
@@ -102,6 +117,8 @@ try {
       await last("agent", result === "Paid" ? "landed" : "refused", result === "Paid" ? undefined : /OverAgentCap/);
     };
     await agentPays("5", "Paid");
+    await p.waitForFunction(() => document.querySelector(".side-acct.on small")?.textContent === "9,995 XLM", null, { timeout: 8000 }); // sooner than its usual 20 s
+    must(true, "the balance at the top follows the payment");
     await button("Again").click();
     await agentPays("6", "Over its limit"); // more than one payment may be
     await snap("allow-over");
@@ -131,6 +148,7 @@ try {
     await p.getByRole("radio", { name: /Treasury/ }).click();
     await p.getByText(/Opening costs/).waitFor({ timeout: 30_000 });
     await snap("treasury-none");
+    await apart("treasury-none");
     for (const n of [2, 3]) {
       await button(`Make Orak ${n}`).click();
       await shows(/24 words/);

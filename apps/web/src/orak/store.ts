@@ -54,6 +54,7 @@ import {
   type TxRecord,
 } from "orak-stellar-sdk/browser";
 import { RUNS } from "../data";
+import { MOVED } from "../live";
 import { SoftDevice, browserFlash, forgetDevice, hasDevice } from "./engine";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
 
@@ -358,6 +359,7 @@ function finish(a: { kind: string; title: string; by?: string }, out: InvokeOutc
     setRun({ phase: "landed", tx, instructions: out.simulation.instructions });
     log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "landed", tx });
     void refresh();
+    dispatchEvent(new Event(MOVED));
     return out.tx;
   }
   setRun({ phase: "refused", tx, error: out.simulation.error });
