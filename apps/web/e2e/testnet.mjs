@@ -237,18 +237,19 @@ try {
 
   // the whole way at phone width
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
+  const small = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `${name}.png`), Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64")); // p.screenshot() would go back to the wide page
   await p.goto(BASE + "/try");
   await button(/Ask the Orak/).click();
   await showing("Send 25 XLM");
   await settle();
   await hold();
   await text(/Network fee [\d.]+ XLM/);
-  await snap("fee-after-signing-390");
+  await small("fee-after-signing-390");
   await heading(/^Landed$/);
   await expect("pay", "landed");
   await feePaid();
   await settle(2500);
-  await snap("fee-paid-390");
+  await small("fee-paid-390");
 } catch (e) {
   failed = e.message.split("\n")[0];
   await p.screenshot({ path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
