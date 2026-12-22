@@ -31,6 +31,23 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   the browser Orak, whose keys are test keys, and nothing on a real Orak, whose keys never reach the page. "Start over" deletes the keys.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
 
+## Faults found in our own firmware (Dec 23 2026)
+
+A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and found one more. No phone ever ran this
+firmware, so nobody was affected.
+
+- **A resting finger could sign.** *What was wrong:* a finger that already lay on an empty place at the bottom of the home screen signed a payment that
+  arrived under it, after 1.2 seconds and without a new press. The screen drew "Hold to sign" under the finger and took it for a hold. *Now:*
+  what was down before the question came counts for nothing until it has been lifted. *Guarded by* `packages/sdk/test/holds.test.ts`, which rests
+  a finger on 24 places of the screen, and holds `#`, before a payment arrives.
+- **A wallet could be overlooked.** *What was wrong:* when a part of the memory couldn't be read, the Orak took itself for a new one and offered new
+  keys, which would have erased the old ones. One wrong bit was enough. *Now:* it says what is wrong, opens nothing, makes no keys and erases nothing; it
+  looks before ESP-IDF starts its settings store, which erases what it can't read. Damaged keys are only replaced by 24 words that a person types.
+  *Guarded by* `firmware/test/test_settings.c` (every single bit of a real wallet's page wrong in turn), `test_vault.c`,
+  `packages/sdk/test/unsure.test.ts`, and the part `unread` of `pin.qemu.ts` on the ESP32 image.
+- **Del during a hold.** *In Orak Solana* it removed the button that was being held, and the phone crashed when the hold ended. *Here* it didn't: a hold ends
+  with its button. *Guarded by* `holds.test.ts`: Del, a digit, `*`, `#`, a request from the laptop and letting go, during every hold there is.
+
 ## Limits and honest caveats
 
 - **PQ covers settlement authorization only.** Stellar transaction envelopes and the fee-paying G-account are still
@@ -67,8 +84,6 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   starts it looks at the older firmware's settings itself, byte by byte, because ESP-IDF erases what it can't read as it starts them. If it
   can't tell whether a wallet is there, or the vault's record is damaged, or its count of tries can't be read, it says so, opens nothing,
   makes no new keys and erases nothing. Damaged keys are only replaced by 24 words that a person types.
-- **A hold counts only on what was on the screen when it began.** A finger or a key that was down before the question came signs nothing until it
-  has been lifted, and a hold ends when its button goes: by Del, a digit, or a request from the laptop.
 - **No flash encryption and no secure boot.** Both would close that gap, and both burn eFuses in the chip, which can never be undone. This
   firmware and its scripts never do that.
 - **Crash dumps.** The Arduino core's usual layout has a partition where a crash writes the memory of every task, and an opened key can be

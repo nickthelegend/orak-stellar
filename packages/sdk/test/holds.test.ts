@@ -199,4 +199,38 @@ describe.each(GRIPS)("held by %s", (grip) => {
     expect(b.flash().every((x) => x === 0xff)).toBe(true);
     alive(b);
   });
+
+  it.each(["new_keys", "restored"] as const)("%s: whatever comes in the middle, it is kept once after a whole hold, or not at all", async (kept) => {
+    const begin = async () => {
+      const a = await orak(kept === "new_keys" ? free : undefined);
+      if (kept === "new_keys") a.o.write(JSON.stringify({ t: "new_keys" }));
+      else a.type("#" + typeAll(SEP5_24));
+      a.run(300);
+      expect(a.o.screen()).toBe(kept === "new_keys" ? "words" : "restore");
+      const was = Buffer.from(a.flash());
+      a.down(grip);
+      a.run(RING / 2);
+      return { a, was };
+    };
+    const during: [string, (a: Orak) => void][] = [
+      ...[..."0123456789*"].map((k): [string, (a: Orak) => void] => [k, (a) => a.key(k)]),
+      [`and ${other}`, (a) => (a.down(other), a.run(60), a.up(other))],
+      ...REQUESTS.map((r): [string, (a: Orak) => void] => [r, (a) => a.o.write(r)]),
+      ["letting go", (a) => a.up(grip)],
+    ];
+    for (const [what, happens] of during) {
+      const { a, was } = await begin();
+      happens(a);
+      a.run(RING / 2 - 200); // the first hold isn't whole yet
+      expect(a.count(kept), what).toBe(0);
+      expect(Buffer.compare(a.flash(), was), what).toBe(0);
+      a.run(3 * RING);
+      a.up(grip);
+      a.run(200);
+      expect(a.count(kept), what).toBeLessThanOrEqual(what === "*" || what === "letting go" ? 0 : 1);
+      if (!a.count(kept)) expect(Buffer.compare(a.flash(), was), what).toBe(0);
+      expect(a.count("signed"), what).toBe(0);
+      alive(a);
+    }
+  });
 });

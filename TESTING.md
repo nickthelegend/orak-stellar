@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 161 passed | 61 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 12 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| Firmware logic + SDK | `pnpm test:firmware` | 165 passed | 61 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 667,530 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 125,043 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones | settings.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use and power cuts |
@@ -233,9 +233,9 @@ after the keys opened, the old PIN being dead after a change, no PIN before the 
 
 ### Holds (Dec 23 2026)
 
-`packages/sdk/test/holds.test.ts` starts every hold there is (to sign, to check a PIN on the last tries, to take new keys, to erase) with a finger and with `#`,
-and ends it halfway: with Del, a digit, `*`, `#`, a request from the laptop, and by letting go. Nothing is signed, checked or erased, and the Orak goes on
-working. **It found a real fault:** a finger that already rested on an empty place at the bottom of the home screen signed a payment that arrived under it, after
+`packages/sdk/test/holds.test.ts` starts every hold there is (to sign, to check a PIN on the last tries, the tenth of which erases, to keep new keys, to restore) with a finger
+and with `#`, and disturbs it halfway: with Del, each digit, `*`, `#`, each request from the laptop, and by letting go. Nothing is signed, checked, kept or erased
+without a whole hold of its own, never twice, and the Orak goes on working. **It found a real fault:** a finger that already rested on an empty place at the bottom of the home screen signed a payment that arrived under it, after
 1.2 seconds and without a new press. Now what was down before the question came counts for nothing until it is lifted.
 
 ### Keys that can't be read (Dec 23 2026)
