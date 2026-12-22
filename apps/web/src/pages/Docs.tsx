@@ -3,7 +3,6 @@ import { Page } from "../components/Shell";
 import { CompareTable, Icons } from "../components/kit";
 import { RUNS, STATS } from "../data";
 import "./docs.css";
-import "./landing.css";
 
 const TOC: [string, string][] = [
   ["run", "Run it"],
@@ -60,14 +59,13 @@ export default function Docs() {
           <div className="docs-head">
             <div>
               <h1 className="h-page">Orak Stellar docs</h1>
-              <p className="lede">A Soroban smart account that needs ed25519 and ML-DSA-65 from a hardware signer, the signer’s firmware, a local bridge and this app. Testnet only.</p>
             </div>
             <figure className="page-head-art">
               <img className="float" src="/art/docs-head.webp" alt="A 3D render of a book whose pages are solder-mask boards with copper traces" width={130} height={130} />
             </figure>
           </div>
 
-          <h2 id="run" className="h2-art"><img src="/art/docs-run.webp" alt="" width={44} height={44} loading="lazy" />Run it</h2>
+          <h2 id="run">Run it</h2>
           <pre className="code-block">{`pnpm install
 pnpm start                    # this site on http://localhost:7457. Ctrl-C stops everything`}</pre>
           <p>That is all it takes to open an account, pay, attack it and replace its Orak on testnet. No keys, no wallet, no toolchain.</p>
@@ -85,7 +83,7 @@ pnpm bridge                   # the site with a USB Orak
 pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled`}</pre>
           <p>Without an Orak on USB, the bridge answers every signing request with <b>409 Plug in your Orak</b>. Nothing else signs in its place.</p>
 
-          <h2 id="verify" className="h2-art"><img src="/art/docs-verify.webp" alt="" width={44} height={44} loading="lazy" />Verify it yourself</h2>
+          <h2 id="verify">Verify it yourself</h2>
           <pre className="code-block">{`pnpm verify`}</pre>
           <p>One command: it reads every recorded transaction in <code>demos/results</code> ({STATS.txs} of them), fetches each from Horizon and checks that the ones that should have landed did and the refusals failed on chain. It needs no keys.</p>
 
@@ -136,7 +134,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
             <li><b>The 3D phone on this site</b> is a model made from photos of the real one (<code>model/build.py</code>), with the firmware’s live picture on its screen.</li>
           </ul>
 
-          <h2 id="security" className="h2-art"><img src="/art/docs-security.webp" alt="" width={44} height={44} loading="lazy" />Security notes</h2>
+          <h2 id="security">Security notes</h2>
           <ul>
             <li>The Orak signs only what it decoded: it parses the Soroban authorization preimage itself and refuses if the laptop’s claim differs (demo 2).</li>
             <li>Post-quantum protection covers settlement authorization (this account). The fee-paying G-account and Stellar’s transaction envelope are still ed25519.</li>
@@ -145,7 +143,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
             <li>Unaudited hackathon code. Testnet only.</li>
           </ul>
 
-          <h2 id="blocked" className="h2-art"><img src="/art/docs-blocked.webp" alt="" width={44} height={44} loading="lazy" />What is BLOCKED</h2>
+          <h2 id="blocked">What is BLOCKED</h2>
           <p>The physical board is not plugged in. Flashing, on-device sign time, stack and heap, and a physical hold-to-sign wait for it (<code>firmware-spike/flash.sh</code>). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
 
           <h2 id="questions">Questions</h2>

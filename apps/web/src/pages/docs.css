@@ -24,3 +24,8 @@
   .toc-h { display: none; }
   .docs-toc a { white-space: nowrap; padding: 0 12px; }
 }
+
+.docs-head { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 24px; align-items: center; }
+.page-head-art { margin: 0; }
+.page-head-art img { width: 200px; height: auto; }
+@media (max-width: 720px) { .docs-head { grid-template-columns: 1fr; } .page-head-art { display: none; } }
