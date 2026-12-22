@@ -43,6 +43,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 
 | Claim | On testnet | Code |
 |---|---|---|
+| An agent pays a real service that isn't ours, Stellar's own [x402 demo](https://stellar.org/x402-demo), and only the contract stops it | paid [`4d90b536…`](https://stellar.expert/explorer/testnet/tx/4d90b536407d5ab8fef5f4e7881b851a372967fb7d5208a79438c5aeb0ce26b7) and [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7), the third [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed: `OverAgentCap` | [`x402.ts`](packages/agent/src/x402.ts), which has no limit in it; [`lib.rs:445`](contracts/orak-account/src/lib.rs#L445-L457), which has |
 | A payment needs both signatures, ed25519 and ML-DSA-65 | [`2d5a69a5…`](https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7) landed | [`lib.rs:361`](contracts/orak-account/src/lib.rs#L361-L368) |
 | Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:352`](contracts/orak-account/src/lib.rs#L352-L354) |
 | A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:367`](contracts/orak-account/src/lib.rs#L367) |
@@ -104,6 +105,8 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
 | A shop's payment link (SEP-7) | **Real**: open, paste or scan a `web+stellar:pay` link. The shop's signature is checked against its own domain, and the Orak shows the address, the amount and the memo it signs. A shop that wants USDC is paid with XLM through Soroswap, in two approvals. Paid live on testnet; the shop's web site was a stand-in, because no real shop's was at hand. Links that need a written memo, a callback or another token are refused, with the reason |
+| An agent that pays over x402 | **Real**, on testnet: it bought pages from Stellar's own x402 demo service in USDC, with its own key, from an allowance set on the browser Orak. Its key is software, by design: all it can spend is the allowance. The Orak can't know that an address belongs to stellar.org, so that name is the laptop's word |
+| Claude choosing what the agent does | **Built, not run live yet.** It needs `ANTHROPIC_API_KEY`; without it the page says "Setup required" and offers the same tools as a script, labelled as one. That script is what has run |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
 | Docker files | **Tested in CI**, on every push: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
@@ -124,6 +127,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | `firmware/web` | The same firmware logic built as WebAssembly, for the browser Orak |
 | `firmware/test` | The same logic built for this computer (ASan, UBSan), for tests |
 | `packages/sdk` | Talks to an Orak (USB, QEMU, host, browser), builds and checks Soroban approvals |
+| `packages/agent` | The agent: its tools, the loop around Claude, and x402 payments from an Orak account |
 | `packages/bridge` | The local server: the web app, and an Orak on USB when you ask it to look |
 | `apps/web` | The web app, and its browser tests in `e2e` |
 | `demos` | The testnet demos, their recorded results and the Orak's screens |
@@ -155,6 +159,8 @@ pnpm test:pin:qemu           # its PIN there: power cuts, an update, and a crash
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
+pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
+pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_API_KEY, at most 8 calls. --script: no AI, no key
 ```
 
 | For | You also need |

@@ -11,6 +11,10 @@
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 27 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
 | Every page in Chrome | `pnpm test:browser` | 124 passed: 72 page checks, 24 with testnet cut off, 6 without WebGL, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 12 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
+| An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
+| The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
+| The same, with Claude choosing | `pnpm test:agent:testnet` | **Not run yet** | needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
+| The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
@@ -208,6 +212,26 @@ real; its web site, which would hold its key, is a stand-in in the test. Account
 |---|---|
 | 2.6184067 XLM swapped for 1.5 USDC on Soroswap, held on the Orak | [`14132f66…`](https://stellar.expert/explorer/testnet/tx/14132f660161b9e3cc7c5018af745924c0187b9724907afcd23a69f1ce3da63a) |
 | 1.5 USDC to the shop, order 1042, held on the Orak | [`809abf51…`](https://stellar.expert/explorer/testnet/tx/809abf51f88fa7fceed04f14e1167c594de88a8598d0f8600cf39f8f2eac8b56) |
+
+## An agent that pays over x402 (Dec 22 2026)
+
+The service is [Stellar's own x402 demo](https://stellar.org/x402-demo): its page costs 0.01 USDC, and its facilitator settles the payment and pays the network fee.
+The payer is an Orak account, a contract, with an allowance of 0.01 USDC a payment and 0.025 a day to that service's address, approved on the browser Orak.
+
+| | `test:x402:testnet` | `test:agent:testnet --script` |
+|---|---|---|
+| Account | `CAWTX4J7VAFRDXIRA6RXTT7FCJGSHS5LSTXAWBUZYMKI2HWU4H57F63X` | `CATP3ENAPPXQ6BII6KNB3G6BBXRDC6J2KJSKUGZL33T37Y6BX6TATPEF` |
+| XLM swapped for 0.1 USDC | [`dd6c516c…`](https://stellar.expert/explorer/testnet/tx/dd6c516c568aae6dff1db9a4a448abb10816af9e9247b9cf33779eca0b303ef5) | [`d41ab80f…`](https://stellar.expert/explorer/testnet/tx/d41ab80fc06527841414fd7f0ef3547e57b8a7d3cba9121548965b0e5deea244) |
+| The allowance | [`d5a9d712…`](https://stellar.expert/explorer/testnet/tx/d5a9d712f876f5fe43fd699259bd8f2f407c0d8750c313c705bd63768b8df8fb) | [`4efd7502…`](https://stellar.expert/explorer/testnet/tx/4efd7502ed44ecbe72cc111447ab417d278f844eec396f7bde3ece15fbe45a57) |
+| The first 0.0000001 USDC, 0.11 XLM in fees, paid by us | [`a709f15a…`](https://stellar.expert/explorer/testnet/tx/a709f15a831b37f1b03377dc0cdb31d294cf7ac71581d6891f5eb739bfef68f5) | [`123b4b52…`](https://stellar.expert/explorer/testnet/tx/123b4b52347506659a681169be37e0e386cc2191d92213cb6576c53bb36a80d9) |
+| Page 1, fee paid by the service's side | [`4d90b536…`](https://stellar.expert/explorer/testnet/tx/4d90b536407d5ab8fef5f4e7881b851a372967fb7d5208a79438c5aeb0ce26b7) | [`34a00c89…`](https://stellar.expert/explorer/testnet/tx/34a00c890a18e49854a1e17cda0d40720952e1d220feb8aa81052ed45b9dbc55) |
+| Page 2 | [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7) | [`c5abaf55…`](https://stellar.expert/explorer/testnet/tx/c5abaf5558502865308398b9a14c6c826bbbbe402b5177a464f751732df256cf) |
+| Page 3: refused before it reached the service, then sent anyway | [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed, `OverAgentCap` | [`6596a7b1…`](https://stellar.expert/explorer/testnet/tx/6596a7b1796b84dd4e342b17eb33a2483802b0dfcd7b1528b8896df11b391bf1) failed, `OverAgentCap` |
+
+That tiny first payment is there because an account's first agent payment writes a new record. Its fee is over the 0.005 XLM the facilitator accepts
+(`fee_exceeds_maximum`), so the client makes that payment itself, once. Later ones cost 0.0013 XLM.
+
+Claude choosing the calls has not been run yet, so there is nothing here that says it has.
 
 ## The PIN (Dec 22 2026)
 

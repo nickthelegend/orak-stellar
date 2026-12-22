@@ -36,6 +36,9 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 5. **A shop's payment link:** `packages/sdk/src/sep7.ts`, then paste one on `/app/send`. The live run is in
    [TESTING.md](TESTING.md#a-shops-payment-link-dec-22-2026), with its transactions.
 
+6. **An agent with an allowance:** `packages/agent/src/x402.ts` pays, and nothing in `packages/agent` checks a limit; `__check_auth` does.
+   The live run against Stellar's own x402 service is in [TESTING.md](TESTING.md#an-agent-that-pays-over-x402-dec-22-2026). On the page: `/app/allowance`, then `/app/agent`.
+
 ## What is not done
 
 - **The physical board is BLOCKED** (none has been plugged in): no flashing, no measured sign time, no physical hold.
@@ -45,4 +48,5 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 - The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
 - Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
 - Payment links were paid live, but the shop in that run was ours: its account is real, its web site a stand-in.
+- Claude choosing the agent's calls is built and hasn't run live yet. What ran is a script with the same tools, and it says so.
 - Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.

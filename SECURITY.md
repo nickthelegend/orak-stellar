@@ -31,6 +31,18 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   the browser Orak, whose keys are test keys, and nothing on a real Orak, whose keys never reach the page. "Start over" deletes the keys.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
 
+## The agent
+
+- **Its limit is in the account's contract and nowhere else.** `packages/agent` never compares a price with the allowance. A page, a prompt or a bug that
+  makes the agent pay more, or pay somebody else, gets a refusal from `__check_auth`. What it can lose is one day's cap a day, to the addresses you allowed.
+- **Its key is software**, in the browser's storage, like the browser Orak's. It can't raise its cap, change settings or move other tokens. Turning it off takes the Orak.
+- **What a paid page says goes to Claude as text.** It may try to give orders. Claude is told not to follow them, which is no guarantee; the allowance is.
+- **The bridge** asks Claude and opens pages, because a browser can't. The API key stays in the bridge. It answers pages on this computer only, opens only the sites in
+  `ORAK_AGENT_SITES` (stellar.org unless you change it), and asks Claude at most `ORAK_AGENT_CALLS` times (40) before it has to be started again. The agent's key never goes to it: it passes on one signed payment.
+- **The very first payment an agent makes writes a new record in the account.** That costs about 0.11 XLM in fees, more than a service agrees to pay, so our own client
+  makes a payment of 0.0000001 first and pays that fee itself. It counts towards the day's cap. If the account's storage ever has to be extended in the middle of a payment, the same happens again.
+- If a payment was sent and the answer got lost, the agent can't tell whether it was paid. It could pay again, up to the cap.
+
 ## Limits and honest caveats
 
 - **PQ covers settlement authorization only.** Stellar transaction envelopes and the fee-paying G-account are still
