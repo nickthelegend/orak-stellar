@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test:testnet": "node e2e/testnet.mjs",
     "test:pages": "node e2e/pages.mjs",
-    "test:shared": "node e2e/shared.mjs"
+    "test:shared": "node e2e/shared.mjs",
+    "test:agent": "node e2e/agent.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fustat": "^5.3.1",

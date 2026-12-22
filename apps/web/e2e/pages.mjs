@@ -14,7 +14,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { BASE, camera, chrome, cutOff, finger, reachable } from "./lib.mjs";
 
 await reachable();
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/costs", "/device", "/docs", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/costs", "/device", "/docs", "/no-such-page"];
 const b = await chrome();
 let bad = 0;
 const fail = (m) => {
