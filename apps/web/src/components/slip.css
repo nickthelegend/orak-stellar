@@ -1,0 +1,25 @@
+/* The transfer slip. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+.slip { width: min(100%, 440px); display: grid; grid-template-columns: minmax(0, 1fr); background: var(--surface); padding: 40px 36px 52px; filter: drop-shadow(0 18px 26px rgba(11, 35, 29, 0.13)); border-radius: 22px 22px 0 0; position: relative; }
+.slip::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 11px; background: radial-gradient(circle at 11px 0, var(--surface) 10.5px, transparent 11px) 0 0 / 22px 11px repeat-x; }
+.slip-amount { display: flex; align-items: baseline; gap: 12px; padding-bottom: 26px; }
+.slip-amount input { flex: 1; min-width: 0; border: 0; padding: 0; background: none; outline: none; color: var(--ink); font: 480 calc(112px * var(--fit, 1))/1 var(--display); height: 112px; letter-spacing: -0.05em; caret-color: var(--copper); }
+.slip-amount input::placeholder { color: var(--line-2); }
+.slip-amount:focus-within { box-shadow: inset 0 -2px 0 var(--copper); }
+.slip-amount b { font: 480 28px/1 var(--display); color: var(--ink-3); }
+.slip-to { display: flex; align-items: center; gap: 16px; min-height: 76px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.slip-to > span:first-child { font-size: 17px; color: var(--ink-3); }
+.slip-to input { flex: 1; min-width: 0; min-height: 48px; border: 0; background: none; outline: none; color: var(--ink); font: 400 16px/1 var(--mono); text-overflow: ellipsis; }
+.slip-to:focus-within { box-shadow: inset 0 -2px 0 var(--copper); }
+.slip-who { flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 16px 0 6px; border: 1px solid var(--line-2); border-radius: 999px; background: none; color: var(--ink); font: 600 17px/1 var(--sans); cursor: pointer; margin-left: auto; }
+.slip-who[disabled] { cursor: default; opacity: 1; }
+.slip-who i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--deck); color: var(--on-deck); font: 500 16px/1 var(--display); }
+.slip-who svg { width: 12px; color: var(--ink-3); }
+.slip .note-err { margin: 18px 0 0; }
+.slip-end { padding-top: 30px; min-height: 90px; display: grid; }
+.slip-end .btn { justify-content: center; }
+.slip-out { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.slip-out b { font: 480 32px/1.1 var(--display); letter-spacing: -0.02em; }
+.slip-out.ok b { color: var(--up); }
+.slip-out.bad b { color: var(--down); }
+.slip-out .btn { flex-basis: 100%; }
+@media (max-width: 560px) { .slip { padding: 26px 22px 34px; } .slip-amount input { font-size: calc(84px * var(--fit, 1)); height: 84px; } }
