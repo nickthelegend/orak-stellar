@@ -157,12 +157,11 @@ try {
   await expect("pay", "landed");
 
   await p.goto(BASE + "/app/send");
-  await button(/Use Alice/).click();
-  await button(/Ask the Orak/).click();
-  await button(/Now hold on the Orak/).waitFor({ timeout: 30_000 });
+  await button(/Ask the Orak/).click(); // the slip starts with 10 XLM to Alice
+  await button(/Hold on the Orak/).waitFor({ timeout: 30_000 });
   await settle();
   await hold();
-  await text(/10 XLM landed/);
+  await text(/^Landed$/);
   await expect("pay", "landed");
 } catch (e) {
   failed = e.message.split("\n")[0];
