@@ -73,15 +73,29 @@ const sign = orakSigner([{ slot: 0, link: a.link, keys: a.keys, waitMs: 60_000, 
 await once("Ask for a key swap, held to sign on the Orak", payer, async () =>
   (await invokeAuthorized(s, { payer, account, contract: account, fn: "propose_rotation", args: [u32(0), orakVal(b.keys)], sign, fee: { show: () => {}, ask: async (x) => (console.log(`      asked first: ${x.toFixed(2)} XLM`), true) } })).tx);
 
-// ---- a page key that can't pay for it
-const poor = Keypair.random();
-await friendbot(poor.publicKey());
-const give = new TransactionBuilder(await s.getAccount(poor.publicKey()), { fee: "10000", networkPassphrase: TESTNET.passphrase }).addOperation(Operation.payment({ destination: payer.publicKey(), asset: Asset.native(), amount: "9900" })).setTimeout(60).build();
+// ---- a page key that can't pay for it: it gets more test XLM by itself, then opens the account
+const poor = Keypair.random(), who = poor.publicKey(), stop = { show: () => {}, ask: async () => true };
+await friendbot(who);
+const give = new TransactionBuilder(await s.getAccount(who), { fee: "10000", networkPassphrase: TESTNET.passphrase }).addOperation(Operation.payment({ destination: payer.publicKey(), asset: Asset.native(), amount: "9900" })).setTimeout(60).build();
 give.sign(poor);
 await horizonCheck((await send(give)).hash);
-const before = await seq(poor);
 sent.length = 0;
-const no = await deployContract(s, poor, wasmHash, rules, crypto.getRandomValues(new Uint8Array(32)), { show: () => {}, ask: async () => true }).then(() => null, (e) => e);
-console.log(`\nOpen an account with 100 XLM in hand\n      "${no?.message}"`);
-check(no instanceof FeeTooHighError && !sent.length && (await seq(poor)) === before, "stopped before anything was sent");
+let said = 0;
+console.log(`\nOpen an account with ${xlm(await spendable(s, who))} XLM in hand`);
+const saved = await deployContract(s, poor, wasmHash, rules, crypto.getRandomValues(new Uint8Array(32)), { ...stop, topUp: (now) => void (now && said++) });
+const merges = sent.filter((t) => hashesOf(t)[0] !== saved.tx.hash).map((t) => hashesOf(t)[0]);
+for (const m of merges) console.log(`      ${m}  topped up by a merge`);
+console.log(`      ${saved.tx.hash}  ${saved.tx.status}, ${xlm(saved.tx.feeCharged!)} XLM charged`);
+check(saved.tx.status === "SUCCESS" && merges.length === 1 && said === 1 && (await horizonCheck(merges[0])).successful, "one top-up, then the account opened");
+
+// ---- the same at 4,000 XLM per KB: testnet's own reply, with its price scaled up
+const sim = s.simulateTransaction.bind(s), k = 42_908 / cost, before = await seq(poor);
+s.simulateTransaction = (async (t: Parameters<typeof sim>[0]) => {
+  const q = await sim(t);
+  return "minResourceFee" in q ? { ...q, minResourceFee: String(Math.round(Number(q.minResourceFee) * k)) } : q;
+}) as typeof s.simulateTransaction;
+sent.length = 0;
+const no = await deployContract(s, poor, wasmHash, rules, crypto.getRandomValues(new Uint8Array(32)), stop).then(() => null, (e) => e);
+console.log(`\nOpen a second one, with storage at 4,000 XLM per KB\n      "${no?.message}"`);
+check(no instanceof FeeTooHighError && !sent.length && (await seq(poor)) === before, "stopped before anything was sent, or asked of the faucet");
 process.exit();

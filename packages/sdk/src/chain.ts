@@ -18,22 +18,23 @@ import {
 import { toB64, toHex } from "./bytes.js";
 import { FEE_LIMIT, SentError, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
+import { EACH, MOST, topUp, topUpsUsed } from "./top-up.js";
 
 export const server = () => new rpc.Server(TESTNET.rpc);
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 // ------------------------------------------------------------------ fees
 const XLM = 10_000_000, INCLUSION = 10_000;
-/** What the faucet gives a new account, less the 1 XLM it has to keep. */
-const FAUCET = 9_999;
+/** What the faucet gives a new account, less the 1 XLM it has to keep; and what one top-up adds. */
+const FAUCET = 9_999, TOP_UP = Number(EACH) / XLM;
 /** The price of storage moves with every ledger, so what a transaction lands on can cost more than what was simulated.
- *  This much is offered on top, and the network gives back what it doesn't use. */
-const MARGIN = 10 * XLM;
+ *  This much is offered on top (stroops in, stroops out), and the network gives back what it doesn't use. */
+const margin = (cost: number) => Math.max(10 * XLM, Math.ceil(cost * 0.02));
 
-/** The fee fits no transaction this payer can pay for. */
+/** The payer can't bring this much together, not even with every top-up it may still have. */
 export class FeeTooHighError extends Error {
-  constructor(readonly xlm: number, readonly has: number) {
-    super(`Testnet is too dear now: ${Math.ceil(xlm).toLocaleString("en-US")} XLM, we have ${Math.floor(has).toLocaleString("en-US")}.`);
+  constructor(readonly xlm: number, readonly most: number) {
+    super(`Testnet is too dear now: ${Math.ceil(xlm).toLocaleString("en-US")} XLM. We can get ${Math.floor(most).toLocaleString("en-US")}.`);
   }
 }
 /** What the network asks for a simulated transaction, in XLM. */
@@ -45,6 +46,8 @@ export interface FeeWatch {
   show(xlm: number): void;
   /** "It costs this much now. Send anyway?" Without it, a cost that rose stops the transaction. */
   ask?(xlm: number, was?: number): Promise<boolean>;
+  /** true while the payer is getting more test XLM from the faucet (see top-up.ts) */
+  topUp?(now: boolean): void;
 }
 /** A fee may end up this much over the one shown before somebody has to be asked. */
 const DRIFT = 1.25;
@@ -58,21 +61,35 @@ export class FeeRoseError extends Error {
   }
 }
 
-/** What the payer has for a fee, in XLM. Throws when that isn't enough; small fees aren't worth asking the network about. */
-async function purse(s: rpc.Server, payer: Keypair, sim: rpc.Api.SimulateTransactionSuccessResponse) {
-  const cost = costOf(sim);
-  if (cost <= UNSEEN) return Infinity;
-  const has = Number(await spendable(s, payer.publicKey())) / XLM;
-  if (cost > has) throw new FeeTooHighError(cost, has);
-  return has;
+/** How much a payer with `has` is missing for a fee, in XLM: nothing, or enough for the fee and its margin. Throws when that is more
+ *  than it can still get after `used` top-ups. */
+export function missing(cost: number, has: number, used: number): number {
+  if (cost <= has) return 0;
+  const most = has + Math.max(0, MOST - used) * TOP_UP;
+  if (cost > most) throw new FeeTooHighError(cost, most);
+  return Math.min(cost + margin(cost * XLM) / XLM, most) - has;
+}
+/** What the payer has for a fee, and what it is missing. */
+async function purse(s: rpc.Server, payer: Keypair, cost: number) {
+  const who = payer.publicKey(), has = Number(await spendable(s, who)) / XLM;
+  return { has, short: cost > has ? missing(cost, has, await topUpsUsed(who, TESTNET.horizon)) : 0 };
+}
+/** Gets the payer the test XLM it is missing. */
+async function fill(s: rpc.Server, payer: Keypair, short: number, fee?: FeeWatch) {
+  fee?.topUp?.(true);
+  try {
+    await topUp(s, payer.publicKey(), BigInt(Math.floor(short * XLM)), { horizon: TESTNET.horizon });
+  } finally {
+    fee?.topUp?.(false);
+  }
 }
 
-/** The simulated transaction with its fee, plus the margin, signed. Never more than the payer has, and never more than
+/** The simulated transaction with its fee, plus the margin (`spare` times over), signed. Never more than the payer has, and never more than
  *  somebody who was shown a fee has agreed to: what isn't offered can't be charged. A fee that fits a normal transaction
  *  stays in one; see fee-bump.ts for the rest. */
-export function withFee(payer: Keypair, tx: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse, { margin = MARGIN, shown = Infinity, has = Infinity } = {}): Payable {
+export function withFee(payer: Keypair, tx: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse, { spare = 1, shown = Infinity, has = Infinity } = {}): Payable {
   const least = Number(sim.minResourceFee), most = Math.min(has * XLM, shown * DRIFT * XLM, least + INCLUSION > FEE_LIMIT ? Infinity : FEE_LIMIT) - INCLUSION;
-  return payWith(payer, tx, sim, Math.max(least, Math.min(least + margin, Math.floor(most))));
+  return payWith(payer, tx, sim, Math.max(least, Math.min(least + spare * margin(least), Math.floor(most))));
 }
 /** The network's own words for a storage price that rose past the fee on offer. */
 export const ranShort = (result: unknown) => /insufficient_?refundable_?fee/i.test(JSON.stringify(result, (_k, v) => (typeof v === "bigint" ? String(v) : v)) ?? "");
@@ -176,17 +193,20 @@ async function land(s: rpc.Server, payer: Keypair, op: xdr.Operation, tx: Transa
     sim = r;
   };
   for (let retried = false; ; retried = true) {
-    let has = await purse(s, payer, sim);
-    while (fee && mustAsk(costOf(sim), shown)) {
-      const now = costOf(sim);
-      if (!(await fee.ask?.(now, shown))) throw new FeeRoseError(now, shown);
-      shown = now;
-      await again(); // they may have taken their time
-      has = await purse(s, payer, sim);
+    let has: number;
+    for (;;) {
+      const now = costOf(sim), p = await purse(s, payer, now);
+      has = p.has;
+      if (fee && mustAsk(now, shown)) {
+        if (!(await fee.ask?.(now, shown))) throw new FeeRoseError(now, shown);
+        shown = now;
+      } else if (p.short) await fill(s, payer, p.short, fee);
+      else break;
+      await again(); // either took its time, and the price moves with every ledger
     }
     shown ??= fee && costOf(sim);
     fee?.show(costOf(sim));
-    const ready = withFee(payer, tx, sim, { margin: retried ? 3 * MARGIN : MARGIN, shown, has });
+    const ready = withFee(payer, tx, sim, { spare: retried ? 3 : 1, shown, has });
     const rec = await sendAndWait(s, ready, Number(sim.transactionData.build().resources.instructions), onSent);
     if (!rec.ranShort || retried) return rec;
     await again();
@@ -232,6 +252,21 @@ function credentialNonce(e: xdr.SorobanAuthorizationEntry): bigint {
   return a.nonce;
 }
 
+/** Stops what this payer could never pay for, before anybody signs. The network's fee is far too high at that point: it prices the
+ *  approval's one-time number at the longest life storage can have (180 days), as its expiry isn't known yet. An approval that
+ *  stores nothing else (turning off an agent) shows how much of it that is. */
+async function inReach(s: rpc.Server, o: Pick<InvokeOptions, "payer" | "account">, unsigned: number) {
+  if (unsigned <= Number(await spendable(s, o.payer.publicKey())) / XLM) return;
+  const sim = await s.simulateTransaction(await build(s, o.payer, Operation.invokeContractFunction({ contract: o.account, function: "set_agent", args: [xdr.ScVal.scvVoid()] })));
+  if (!rpc.Api.isSimulationError(sim)) await purse(s, o.payer, unsigned - costOf(sim));
+}
+
+/** The same, for a call nobody has asked for yet, so a page can say it before it offers the button. Throws FeeTooHighError. */
+export async function canPay(s: rpc.Server, o: Pick<InvokeOptions, "payer" | "account" | "contract" | "fn" | "args">) {
+  const sim = await s.simulateTransaction(await build(s, o.payer, Operation.invokeContractFunction({ contract: o.contract, function: o.fn, args: o.args })));
+  if (!rpc.Api.isSimulationError(sim)) await inReach(s, o, costOf(sim));
+}
+
 async function signEntries(s: rpc.Server, o: InvokeOptions, entries: xdr.SorobanAuthorizationEntry[]) {
   const latest = await s.getLatestLedger();
   const validUntil = latest.sequence + 120;
@@ -268,9 +303,7 @@ export async function invokeAuthorized(s: rpc.Server, o: InvokeOptions): Promise
   const tx1 = await build(s, o.payer, Operation.invokeContractFunction({ contract: o.contract, function: o.fn, args: o.args }));
   const sim1 = await s.simulateTransaction(tx1);
   if (rpc.Api.isSimulationError(sim1)) throw new Error(`recording simulation failed: ${sim1.error}`);
-  // Before the signature this fee is only good for stopping what nobody could pay for. It is far too high for an approval: the
-  // network prices the approval's one-time number at the longest life storage can have (180 days), as its expiry isn't known yet.
-  if (costOf(sim1) * XLM > FEE_LIMIT) await purse(s, o.payer, sim1);
+  await inReach(s, o, costOf(sim1));
   const { signed, requests } = await signEntries(s, o, sim1.result!.auth);
   const op = Operation.invokeHostFunction({ func: hostFn(o), auth: signed });
   const tx2 = await build(s, o.payer, op);
@@ -350,7 +383,10 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   const cpu = Number(res.instructions) + 12_000_000;
   const readBytes = Number(res.diskReadBytes) + 40_000;
   const writeBytes = Number(res.writeBytes) + 4_000;
-  const resourceFee = Math.min(Number(built.resourceFee) * 4 + 3_000_000, FEE_LIMIT / 2 - INCLUSION);
+  // A refused transaction stores nothing, so it is only charged for running: about 0.003 XLM, whatever storage costs.
+  const resourceFee = XLM;
+  const { short } = await purse(s, o.payer, (resourceFee + INCLUSION) / XLM);
+  if (short) await fill(s, o.payer, short, o.fee);
   const sorobanData = new SorobanDataBuilder(built)
     .setReadOnly(ro)
     .setReadWrite(rw)
@@ -421,7 +457,7 @@ export function contractIdFor(deployer: string, salt: Uint8Array): string {
 }
 
 /** What opening a contract would cost right now, in XLM: a simulation for the all-zero address, so nobody has to exist yet.
- *  Throws when that is more than the faucet gives. */
+ *  Throws when that is more than a new payer can get, top-ups included. */
 export async function deployCost(s: rpc.Server, wasmHash: Uint8Array, constructorArgs: xdr.ScVal[]): Promise<number> {
   const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: String(INCLUSION), networkPassphrase: TESTNET.passphrase })
     .addOperation(Operation.createCustomContract({ address: new Address(NOBODY), wasmHash, constructorArgs, salt: new Uint8Array(32) }))
@@ -429,7 +465,7 @@ export async function deployCost(s: rpc.Server, wasmHash: Uint8Array, constructo
     .build();
   const sim = await s.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
-  if (costOf(sim) > FAUCET) throw new FeeTooHighError(costOf(sim), FAUCET);
+  missing(costOf(sim), FAUCET, 0);
   return costOf(sim);
 }
 

@@ -28,8 +28,10 @@ describe("network fees", () => {
     for (const other of [-1, -2, -3, -4]) expect(ranShort(failed(other))).toBe(false); // malformed, trapped, over budget, archived
     expect(ranShort(undefined)).toBe(false);
   });
-  it("offers a flat 10 XLM on top of the simulation", () => {
+  it("offers 10 XLM on top of the simulation, or 2% when that is more", () => {
     expect(Number(withFee(payer, tx(), sim(29_000)).fee)).toBe(29_000 + 100_000_000 + 10_000);
+    expect(Number(withFee(payer, tx(), sim(400_000_000_000)).fee)).toBe(408_000_000_000 + 10_000);
+    expect(Number(withFee(payer, tx(), sim(400_000_000_000), { spare: 3 }).fee)).toBe(424_000_000_000 + 10_000); // the one retry
   });
   it("asks again when a fee is more than 25% over the one shown", () => {
     expect(mustAsk(124.9, 100)).toBe(false);
@@ -79,7 +81,7 @@ describe("fees past 429 XLM", () => {
     expect(Number(withFee(payer, tx(), sim(6_000_000_000), { has: 603 }).fee)).toBe(603 * 1e7);
   });
   it("says so plainly when the payer can't cover it", () => {
-    expect(new FeeTooHighError(12_000.4, 9_999).message).toBe("Testnet is too dear now: 12,001 XLM, we have 9,999.");
+    expect(new FeeTooHighError(60_000.4, 49_995).message).toBe("Testnet is too dear now: 60,001 XLM. We can get 49,995.");
   });
   it("reads the network's 'insufficient refundable fee' inside a fee bump too", () => {
     const at = (code: number) => {
