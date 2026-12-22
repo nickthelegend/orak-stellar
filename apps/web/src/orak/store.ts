@@ -29,6 +29,7 @@ import {
   orakSigner,
   proofOrak,
   server,
+  stepsFor,
   submitRefused,
   submitSimple,
   toB64,
@@ -71,7 +72,10 @@ export interface Run {
   title: string;
   phase: Phase;
   amount?: string;
+  asset?: string;
   to?: string;
+  /** a swap comes first: which approval this is, of how many */
+  of?: [number, number];
   /** the halves of the approval that were attached: true = genuine, false = missing or forged */
   halves?: { ed: boolean; pq: boolean };
   review?: Review;
@@ -282,7 +286,7 @@ export async function open() {
 }
 
 // ------------------------------------------------------------------ asking the Orak
-interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: SoftDevice; claim?: Claim; amount?: string; to?: string; expectRefusal?: boolean; keep?: boolean }
+interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: SoftDevice; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean }
 
 const askFee: NonNullable<FeeWatch["ask"]> = (xlm, was) =>
   new Promise((done) => set({ feeAsk: { xlm, was, answer: (yes) => (set({ feeAsk: undefined }), done(yes)) } }));
@@ -293,7 +297,7 @@ const busy = () => !!state.run && ["asking", "review", "signed", "sent"].include
 async function ask(a: Ask): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
   if (a.device.locked) throw new Error("Type your PIN on the Orak first.");
-  set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, to: a.to } });
+  set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of } });
   await a.device.dismiss();
   const sign: AuthSigner = orakSigner([
     {
@@ -342,8 +346,22 @@ const transfer = (to: string, amount: string) => ({
   to,
 });
 
-export const pay = (to: string, amount: string, label?: string) =>
-  ask({ kind: "pay", title: `Send ${amount} XLM${label ? ` to ${label}` : ""}`, device: state.device!, claim: { to, amount, label }, keep: true, ...transfer(to, amount) });
+/** A payment. A shop that wants USDC from an account without any takes a swap first, so two approvals. */
+export async function pay(to: string, amount: string, label?: string, asset: "XLM" | "USDC" = "XLM"): Promise<TxRecord | null> {
+  if (busy()) throw new Error("the Orak is busy with another request");
+  const steps = await stepsFor(s, saved!.account!, to, amount, asset, label);
+  let tx: TxRecord | null = null;
+  for (const [i, x] of steps.entries()) {
+    tx = await ask({ ...x, device: state.device!, keep: x.kind === "pay" && asset === "XLM", of: steps.length > 1 ? [i + 1, steps.length] : undefined });
+    if (!tx) return null;
+  }
+  return tx;
+}
+/** What a payment in USDC takes from this account in XLM. Nothing, when it has the USDC. */
+export async function price(to: string, amount: string, asset: "XLM" | "USDC"): Promise<number | undefined> {
+  const [first] = await stepsFor(s, saved!.account!, to, amount, asset);
+  return first.kind === "swap" ? Number(first.amount) : undefined;
+}
 
 export const clearRun = () => !busy() && set({ run: null });
 

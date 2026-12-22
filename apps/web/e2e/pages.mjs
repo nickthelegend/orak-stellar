@@ -3,11 +3,15 @@
 // to press under 44 px.
 // Then the landing page's live Orak: a short hold signs nothing, a full hold gives two signatures that verify.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
+// Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { Keypair } from "@stellar/stellar-sdk";
-import { BASE, chrome, cutOff, finger, reachable } from "./lib.mjs";
+import { BASE, camera, chrome, cutOff, finger, reachable } from "./lib.mjs";
 
 await reachable();
 const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/costs", "/device", "/docs", "/no-such-page"];
@@ -269,6 +273,77 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await ctx.unrouteAll({ behavior: "ignoreErrors" });
   await ctx.close();
 }
+// A shop's payment link (SEP-0007): pasted, opened, and shown to the camera. The Orak shows what is in it; nothing is sent
+const SHOP = Keypair.random(), PAYEE = JSON.parse(fs.readFileSync(new URL("../../../demos/results/2-address-swap.json", import.meta.url))).steps[1].device[0].review.to; // Alice, on testnet; the shop's domain is a stand-in, below
+const link = (rest) => `web+stellar:pay?destination=${PAYEE}&network_passphrase=${encodeURIComponent("Test SDF Network ; September 2015")}&${rest}`;
+const signedBy = (k, uri) => {
+  const u = `${uri}&origin_domain=shop.example`, head = Buffer.alloc(36);
+  head[35] = 4;
+  return `${u}&signature=${encodeURIComponent(k.sign(Buffer.concat([head, Buffer.from("stellar.sep.7 - URI Scheme" + u)])).toString("base64"))}`;
+};
+const COFFEE = signedBy(SHOP, link("amount=2.5&memo=1042&memo_type=MEMO_ID&msg=Two%20coffees"));
+fs.writeFileSync(path.join(os.tmpdir(), "orak-code.y4m"), camera(COFFEE));
+const c = await chrome(["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${path.join(os.tmpdir(), "orak-code.y4m")}`]);
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  const ctx = await c.newContext({ viewport: { width, height } });
+  await noWrites(400_000_000)(ctx);
+  let key = SHOP.publicKey();
+  await ctx.route("https://shop.example/**", (r) => r.fulfill({ contentType: "text/plain", headers: { "access-control-allow-origin": "*" }, body: `URI_REQUEST_SIGNING_KEY="${key}"\n` }));
+  await ctx.addInitScript((v) => localStorage.getItem("orak.soft.account.v1") || localStorage.setItem("orak.soft.account.v1", v), JSON.stringify({ v: 1, payer: Keypair.random().secret(), current: "a", account: ACCOUNT, log: [{ kind: "open", what: "Opened your account", by: "fee payer", result: "landed", at: 1 }] }));
+  const p = await ctx.newPage(), at = `${width} a shop's link`, shot = async (n) => process.env.SHOTS && (await p.waitForTimeout(900), await p.screenshot({ path: `${process.env.SHOTS}/link-${n}-${width}.png` }));
+  const to = () => p.getByRole("textbox", { name: "To", exact: true }), sees = (text) => p.getByText(text, { exact: true }).first().waitFor({ timeout: 15_000 });
+  const forget = () => p.getByRole("button", { name: "Forget this payment link" }).click();
+  try {
+    await p.goto(BASE + "/try");
+    await p.getByLabel(/no keys yet/).first().waitFor({ timeout: 15_000 });
+    for (const k of "#" + PHRASE) await p.keyboard.press(k, { delay: 20 });
+    await p.getByLabel(/restore keys/).first().waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(800);
+    await finger(p).hold();
+    await p.getByLabel(/home, waiting/).first().waitFor({ timeout: 30_000 });
+    // opened as a link, signed by a shop it hasn't paid before
+    await p.goto(`${BASE}/app/send#${COFFEE}`);
+    await sees("shop.example");
+    await sees("Two coffees");
+    await sees("1042");
+    await sees("Never before");
+    if (new URL(p.url()).hash) throw new Error("the link stayed in the address bar");
+    await shot("signed");
+    await p.getByRole("button", { name: "Ask the Orak" }).click();
+    await p.waitForFunction(() => /Send 2\.5 XLM/.test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), null, { timeout: 45_000 });
+    await shot("asked");
+    await finger(p).reject();
+    await sees("Nothing signed");
+    await p.getByRole("button", { name: "Send another" }).click();
+    // pasted, and signed by nobody
+    await to().fill(link("amount=7"));
+    await sees("Nobody signed it");
+    await shot("unsigned");
+    await forget();
+    // a shop whose key isn't the one it was, and a link somebody changed
+    await p.evaluate(() => localStorage.setItem("orak.shops.v1", JSON.stringify({ "shop.example": "GA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJVSGZ" })));
+    await to().fill(COFFEE);
+    await sees("Changed since last time");
+    await shot("new-key");
+    await forget();
+    for (const [what, text, says] of [["an amount changed after it was signed", COFFEE.replace("amount=2.5", "amount=9.5"), /shop\.example didn’t make this link/], ["a written memo", link("amount=1&memo=table%204"), /can only send a number/], ["another network's link", link("amount=1").replace("Test%20SDF%20Network%20%3B%20September%202015", "Public%20Global%20Stellar%20Network%20%3B%20September%202015"), /another Stellar network/]]) {
+      await to().fill(text);
+      await p.getByRole("alert").filter({ hasText: says }).waitFor({ timeout: 10_000 }).catch(async () => { throw new Error(`${what}: it says "${await p.getByRole("alert").first().textContent().catch(() => "nothing")}"`); });
+      await to().fill("");
+    }
+    // the same code, held up to the camera
+    await p.getByRole("button", { name: "Scan a payment code" }).click();
+    await sees("Two coffees");
+    await p.getByRole("dialog").waitFor({ state: "detached", timeout: 5000 });
+    console.log(`ok    ${at}: opened, pasted and scanned; the Orak shows the real amount, and changed or odd ones are refused`);
+  } catch (e) {
+    await shot("failed");
+    fail(`${at}: ${e.message.split("\n")[0]}`);
+  }
+  await ctx.unrouteAll({ behavior: "ignoreErrors" });
+  await ctx.close();
+}
+await c.close();
 await t.close();
 console.log(bad ? `\n${bad} problem${bad === 1 ? "" : "s"}` : "\nall pages pass");
 process.exit(bad ? 1 : 0);

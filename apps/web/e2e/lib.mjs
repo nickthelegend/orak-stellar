@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { xdr } from "@stellar/stellar-sdk";
 import { chromium } from "playwright-core";
+import qrcode from "qrcode-generator";
 
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
 export async function chrome(args = []) {
@@ -68,4 +69,15 @@ export const screen = (page) =>
 export function budget(envelope) {
   const e = xdr.TransactionEnvelope.fromXdr(envelope, "base64"), ext = (e.v1 ?? e.feeBump?.tx?.innerTx?.v1)?.tx?.ext;
   return ext?.sorobanData && Number(ext.sorobanData.resources.instructions);
+}
+/** A few frames of a QR code, as the video file Chrome can show as a camera (640 x 480, Y4M). */
+export function camera(text) {
+  const code = qrcode(0, "M"), W = 640, H = 480;
+  code.addData(text);
+  code.make();
+  const n = code.getModuleCount(), px = Math.floor(400 / n), x0 = (W - n * px) >> 1, y0 = (H - n * px) >> 1;
+  const luma = Buffer.alloc(W * H, 235), at = (x, y) => x >= 0 && y >= 0 && x < n && y < n && code.isDark(y, x);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(Math.floor((x - x0) / px), Math.floor((y - y0) / px))) luma[y * W + x] = 16;
+  const frame = Buffer.concat([Buffer.from("FRAME\n"), luma, Buffer.alloc((W * H) / 2, 128)]);
+  return Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F10:1 Ip A1:1 C420jpeg\n`), ...Array(10).fill(frame)]);
 }

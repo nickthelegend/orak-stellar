@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import {
   OrakError,
   PANEL,
@@ -18,12 +18,12 @@ import {
   TESTNET,
   accountActivity,
   accountInfo,
-  addr,
   findOrak,
-  i128,
   invokeAuthorized,
   orakSigner,
   server as rpcServer,
+  stepsFor,
+  units,
   type Keys,
   type OrakLink,
   type Review,
@@ -90,6 +90,8 @@ interface Pending {
   signer?: string;
   /** network fee in XLM, simulated once the Orak has signed; the laptop's fee payer pays it */
   cost?: number;
+  /** a swap comes first: which approval this is, of how many */
+  of?: [number, number];
   at: number;
 }
 let pending: Pending | null = null;
@@ -116,15 +118,14 @@ const big = (v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 const jsonSafe = (o: unknown) => JSON.parse(JSON.stringify(o, (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? Buffer.from(v).toString("hex") : v)));
 
 // ------------------------------------------------------------------ signing a send
-async function send(body: { to?: string; amount?: string; label?: string }) {
+/** A payment, and a swap before it when a shop wants USDC and the account has none: one approval each, held on the Orak. */
+async function send(body: { to?: string; amount?: string; label?: string; asset?: string }) {
   const id = vaultId();
   if (!id) throw httpError(503, "Setup required: no Orak account. Run the demo setup or set ORAK_ACCOUNT");
-  const to = String(body.to ?? "");
-  if (!/^[GC][A-Z2-7]{55}$/.test(to)) throw httpError(400, "destination must be a G… or C… address");
-  const amt = String(body.amount ?? "");
-  if (!/^\d+(\.\d{1,7})?$/.test(amt) || Number(amt) <= 0) throw httpError(400, "amount must be a positive XLM amount");
-  const [w, f = ""] = amt.split(".");
-  const stroops = BigInt(w) * 10_000_000n + BigInt((f + "0000000").slice(0, 7));
+  const to = String(body.to ?? ""), amount = String(body.amount ?? ""), asset = body.asset ?? "XLM";
+  if (!StrKey.isValidEd25519PublicKey(to) && !StrKey.isValidMed25519PublicKey(to) && !StrKey.isValidContract(to)) throw httpError(400, "destination must be a G…, M… or C… address");
+  if (!/^\d{1,12}(\.\d{1,7})?$/.test(amount) || units(amount) <= 0n) throw httpError(400, "the amount must be a positive number");
+  if (asset !== "XLM" && asset !== "USDC") throw httpError(400, "the Orak knows XLM and USDC");
   if (pending && !["done", "rejected", "error"].includes(pending.stage)) throw httpError(409, "the Orak is busy with another approval");
   const sg = await getSigner();
   if (!sg) throw httpError(409, "Plug in your Orak");
@@ -132,35 +133,39 @@ async function send(body: { to?: string; amount?: string; label?: string }) {
   pending = p;
   (async () => {
     try {
-      const out = await invokeAuthorized(s, {
-        payer: payer(),
-        account: id,
-        contract: TESTNET.xlmSac,
-        fn: "transfer",
-        args: [addr(id), addr(to), i128(stroops)],
-        sign: orakSigner([
-          {
-            slot: 0,
-            link: sg.link,
-            keys: sg.keys,
-            claim: { to, amount: amt, label: body.label },
-            qemuAction: "manual", // QEMU: the person holds the web app's button, the bridge injects that finger
-            onReview: async (r) => {
-              p.stage = "review";
-              p.review = r;
+      const steps = await stepsFor(s, id, to, amount, asset, body.label);
+      for (const [i, step] of steps.entries()) {
+        Object.assign(p, { stage: "asking", review: undefined, cost: undefined, of: steps.length > 1 ? [i + 1, steps.length] : undefined });
+        const out = await invokeAuthorized(s, {
+          payer: payer(),
+          account: id,
+          contract: step.contract,
+          fn: step.fn,
+          args: step.args,
+          sign: orakSigner([
+            {
+              slot: 0,
+              link: sg.link,
+              keys: sg.keys,
+              claim: step.claim,
+              qemuAction: "manual", // QEMU: the person holds the web app's button, the bridge injects that finger
+              onReview: async (r) => {
+                p.stage = "review";
+                p.review = r;
+              },
+            },
+          ]),
+          fee: {
+            show: (xlm) => {
+              p.stage = "submitting";
+              p.cost = xlm;
             },
           },
-        ]),
-        fee: {
-          show: (xlm) => {
-            p.stage = "submitting";
-            p.cost = xlm;
-          },
-        },
-      });
-      p.stage = "submitting";
-      if (!out.tx) throw new Error(`the account refused it: ${out.simulation.error}`);
-      p.tx = jsonSafe(out.tx);
+        });
+        p.stage = "submitting";
+        if (!out.tx) throw new Error(`the account refused it: ${out.simulation.error}`);
+        p.tx = jsonSafe(out.tx);
+      }
       p.stage = "done";
     } catch (e) {
       p.stage = e instanceof OrakError && e.kind === "rejected" ? "rejected" : "error";

@@ -8,6 +8,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill, ViewFade } from "../components/motion";
 import { TopBar } from "../components/Shell";
+import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
 import { Fee, HoldButton, Icons, Mark } from "../components/kit";
 import { RUNS, STATS, SCREENS, ended, fmtXlm, isOrak, nameOf, reason, shortAddr, shotUrl, signerKind, stepName } from "../data";
@@ -118,6 +119,10 @@ function Send({ mine }: { mine: boolean }) {
   const [amount, setAmount] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const link = usePayLink(), asked = link.asked;
+  useEffect(() => {
+    if (asked) setTo(asked.to), setAmount(asked.req.amount ?? "");
+  }, [asked]);
   const nav = useNavigate();
   const signer = st.state === "ok" ? st.data.signer : null;
   if (!signer && mine) return <Suspense fallback={<div className="sending" aria-busy="true" />}><SoftSend /></Suspense>;
@@ -125,7 +130,8 @@ function Send({ mine }: { mine: boolean }) {
     setErr(null);
     setBusy(true);
     try {
-      await api<Pending>("/api/send", { method: "POST", body: JSON.stringify({ to, amount }) });
+      await api<Pending>("/api/send", { method: "POST", body: JSON.stringify({ to, amount, asset: asked?.asset, label: asked?.shop?.domain }) });
+      if (asked) void remember(asked);
       nav("/app/approvals");
     } catch (x) {
       setErr((x as Error).message);
@@ -139,7 +145,7 @@ function Send({ mine }: { mine: boolean }) {
       <Phone className={"sending-orak soft-edge" + (signer ? "" : " none")} dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
       <div className="sending-slip">
         {signer ? (
-          <Slip to={to} amount={amount} onTo={setTo} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} onSubmit={submit} busy={busy} label={busy ? "Asking the Orak" : "Ask the Orak"} error={err} />
+          <Slip to={to} amount={amount} onTo={setTo} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} asked={asked} onLink={link.open} onForget={() => (link.clear(), setTo(""), setAmount(""))} onSubmit={submit} busy={busy} ready={!link.reading} label={link.reading ? "Reading the link" : busy ? "Asking the Orak" : "Ask the Orak"} error={link.error ?? err} />
         ) : (
           <div className="sending-none">
             <h2>Sending takes an Orak.</h2>
