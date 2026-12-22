@@ -196,8 +196,10 @@ export class OrakLink extends Emitter {
     return (await p).screen;
   }
 
-  async restore(words: string): Promise<void> {
-    this.send({ t: "restore", words });
+  /** Asks for the 24 backup words, typed on the Orak itself. It answers "restored" once the person has held to confirm. Only the
+   *  QEMU and test builds take words from here, for their test keys; a real Orak refuses them. */
+  async restore(words?: string): Promise<void> {
+    this.send(words === undefined ? { t: "restore" } : { t: "restore", words });
   }
 
   close() {

@@ -1,46 +1,24 @@
 // The device logic (firmware/orak_stellar/src/app + src/core) in both of its builds that run here, against independent
 // implementations: "host" is firmware/test's native build under ASan/UBSan, "wasm" is the software Orak the site serves
-// (firmware/web), driven by a finger on its real screens. They are checked with @scure/bip39 + a SLIP-0010 written here + @noble/post-quantum for the keys, stellar-sdk's XDR for
-// the preimages, noble for every signature. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// (firmware/web), driven by a finger on its real screens. They are checked with backup-words.ts for the keys, stellar-sdk's
+// XDR for the preimages, noble for every signature. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
-import { hmac } from "@noble/hashes/hmac.js";
-import { sha256, sha512 } from "@noble/hashes/sha2.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { mnemonicToSeedSync } from "@scure/bip39";
 import { Address, Keypair, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, TESTNET, ed25519FromEntropy, memoryFlash, verifyOrak, orak as orakScVal } from "../src/index.js";
+import { SEP5_24, SEP5_24_ACCOUNT0, independentKeys, matches, presses, typeAll } from "./backup-words.js";
 
 const HOST = path.join(REPO, "firmware/test/build/orak-host");
-// Public test vectors only (BIP39's all-"abandon" phrase and SEP-0005's published 24-word phrase).
+// A public test vector: BIP39's all-"abandon" phrase.
 const ABANDON = [...Array(23).fill("abandon"), "art"].join(" ");
-const SEP5_24 =
-  "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
-const SEP5_24_ACCOUNT0 = "GC3MMSXBWHL6CPOAVERSJITX7BH76YU252WGLUOM5CJX3E7UCYZBTPJQ";
 
 const enc = new TextEncoder();
-function slip10(seed: Uint8Array, path: number[]) {
-  let I = hmac(sha512, enc.encode("ed25519 seed"), seed);
-  for (const i of path) {
-    const data = new Uint8Array(37);
-    data.set(I.slice(0, 32), 1);
-    new DataView(data.buffer).setUint32(33, (i | 0x80000000) >>> 0);
-    I = hmac(sha512, I.slice(32), data);
-  }
-  return I.slice(0, 32);
-}
-function independentKeys(words: string) {
-  const seed = mnemonicToSeedSync(words);
-  const edSecret = slip10(seed, [44, 148, 0]);
-  const xi = hmac(sha512, enc.encode("Orak ML-DSA-65 seed v1"), seed).slice(0, 32);
-  const pq = ml_dsa65.keygen(xi);
-  return { address: Keypair.fromRawEd25519Seed(Buffer.from(edSecret)).publicKey(), edSecret, pq };
-}
-
 const WASM = process.env.ORAK_WASM ?? path.join(REPO, "apps/web/public/orak/orak.wasm");
 let links: OrakLink[] = [];
 
@@ -65,15 +43,19 @@ async function wasmOrak(flash = memoryFlash()) {
   return { o, run, press };
 }
 
-interface Hands { link: OrakLink; approve(): void; reject(wide?: boolean): void; det(): void }
+interface Hands { link: OrakLink; approve(): void; reject(wide?: boolean): void; det(): void; key(k: string): void; enter(): void; tap?(at: { x: number; y: number }): void }
 async function blank(build: string): Promise<Hands> {
   if (build === "wasm") {
-    const { o, press } = await wasmOrak();
+    const { o, run, press } = await wasmOrak();
     const link = new OrakLink(o);
     links.push(link);
     await link.getHello(5000);
+    const key = (k: string) => (o.key(k, true), o.key(k, false), run(32));
     return {
       link,
+      key,
+      enter: () => key("#"), // "I have my 24 words"
+      tap: (at) => press(at, 60),
       approve: () => press(PANEL.hold, PANEL.holdMs),
       reject: (wide) => press(wide ? PANEL.rejectWide : PANEL.reject, 120),
       det: () => o.deterministic(true),
@@ -84,12 +66,15 @@ async function blank(build: string): Promise<Hands> {
   const link = new OrakLink(t);
   links.push(link);
   await link.getHello(5000);
-  return { link, approve: () => t.write("!approve"), reject: () => t.write("!reject"), det: () => t.write("!det") };
+  return { link, key: (k) => t.write(`!k ${k}`), enter: () => t.write("!enter"), approve: () => t.write("!approve"), reject: () => t.write("!reject"), det: () => t.write("!det") };
 }
 async function deviceOf(build: string, words = ABANDON) {
   const h = await blank(build);
   const done = h.link.wait((m) => m.t === "restored", 20000, "restore");
-  await h.link.restore(words);
+  if (build === "wasm") { // it takes no words from the page, so they are typed
+    h.enter();
+    for (const k of typeAll(words)) h.key(k);
+  } else await h.link.restore(words);
   h.approve();
   await done;
   return { ...h, keys: await h.link.keys() };
@@ -162,12 +147,78 @@ describe("keys from the backup words", () => {
     expect(a.keys.address).toBe(b.keys.address);
   });
 
-  it("refuses words with a bad checksum", async () => {
-    const { link } = await blank(build);
-    const p = link.wait((m) => m.t === "error", 5000, "error");
-    await link.restore([...Array(24).fill("abandon")].join(" "));
-    expect((await p).error).toMatch(/checksum/);
+  const said = (link: OrakLink) => link.log.map((l) => l.line).join("\n");
+  const confirm = async (h: Hands) => {
+    const done = h.link.wait((m) => m.t === "restored", 20000, "restored");
+    expect(await h.link.screen()).toBe("restore");
+    h.approve();
+    expect(Object.keys(await done).sort()).toEqual(["address", "pq_fp", "t"]);
+    return h.link.keys();
+  };
+
+  it("takes its 24 words on its own twelve keys, and none of them reaches the laptop", async () => {
+    const h = await blank(build), ind = independentKeys(SEP5_24);
+    h.enter();
+    for (const k of typeAll(SEP5_24)) h.key(k);
+    const keys = await confirm(h);
+    expect(keys.address).toBe(ind.address);
+    expect(Buffer.from(keys.pq).equals(Buffer.from(ind.pq.publicKey))).toBe(true);
+    for (const w of SEP5_24.split(" ")) expect(said(h.link)).not.toMatch(new RegExp(`\\b${w}\\b`));
   });
+
+  it("finds a wrong word by its number, and restores once it is right", async () => {
+    const h = await blank(build), words = SEP5_24.split(" ");
+    h.enter();
+    for (const k of typeAll(words.map((w, i) => (i === 6 ? "zoo" : w)).join(" "))) h.key(k);
+    expect(await h.link.screen()).toBe("entry"); // the 24 don't add up, so nothing is offered
+    for (const k of "07" + presses(words[6])) h.key(k);
+    expect((await confirm(h)).address).toBe(independentKeys(SEP5_24).address);
+  });
+
+  it("lets the laptop ask for the words, and nothing else while they are typed", async () => {
+    const h = await blank(build);
+    await h.link.restore();
+    expect(await h.link.screen()).toBe("entry");
+    for (const k of "2273#") h.key(k);
+    for (const t of ["restore", "new_keys"]) {
+      const busy = h.link.wait((m) => m.t === "error", 5000, "busy");
+      h.link.send({ t });
+      expect((await busy).error).toMatch(/^busy/);
+    }
+    await expect(h.link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n), true))).rejects.toThrow(/^busy/);
+    const left = h.link.wait((m) => m.t === "error", 5000, "cancelled");
+    for (const k of "**") h.key(k); // back to the first word, then out
+    expect((await left).error).toBe("cancelled on the device");
+    expect(await h.link.screen()).toBe("no_keys");
+  });
+
+  if (build === "wasm") {
+    it("takes no words from the laptop", async () => {
+      const { link } = await blank(build);
+      const no = link.wait((m) => m.t === "error", 5000, "error");
+      await link.restore(SEP5_24);
+      expect((await no).error).toMatch(/type the words on the Orak/);
+      expect(await link.screen()).toBe("no_keys");
+    });
+
+    it("takes them from a finger too, on the keys and the words on its screen", async () => {
+      const h = await blank(build);
+      h.tap!({ x: 160, y: 437 }); // "I have my 24 words"
+      for (const word of SEP5_24.split(" ")) {
+        const typed = presses(word).replace(/[0#]/g, ""), at = matches(typed).indexOf(word);
+        for (const d of typed) h.tap!({ x: 62 + ((+d - 1) % 3) * 98, y: 275 + Math.floor((+d - 1) / 3) * 56 });
+        h.tap!({ x: 86 + (at % 2) * 147, y: 142 + Math.floor(at / 2) * 46 });
+      }
+      expect((await confirm(h)).address).toBe(independentKeys(SEP5_24).address);
+    });
+  } else {
+    it("the test builds still take test words over the link, if they add up", async () => {
+      const { link } = await blank(build);
+      const p = link.wait((m) => m.t === "error", 5000, "error");
+      await link.restore([...Array(24).fill("abandon")].join(" "));
+      expect((await p).error).toMatch(/checksum/);
+    });
+  }
 
   it("new words never leave the device", async () => {
     const { link, approve } = await blank(build);

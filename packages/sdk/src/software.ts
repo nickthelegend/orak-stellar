@@ -6,7 +6,7 @@ import { Emitter, type Transport } from "./protocol.js";
 
 export const PANEL_W = 320;
 export const PANEL_H = 480;
-export const SCREENS = ["boot", "home", "review", "signing", "signed", "rejected", "refused", "restore", "words", "no_keys"] as const;
+export const SCREENS = ["boot", "home", "review", "signing", "signed", "rejected", "refused", "restore", "words", "no_keys", "entry"] as const;
 export type ScreenName = (typeof SCREENS)[number];
 
 /** Where the 32 bytes of entropy live: the page's storage stands in for the ESP32's flash. */

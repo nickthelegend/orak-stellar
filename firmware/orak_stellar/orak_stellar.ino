@@ -185,7 +185,8 @@ static void hal_screen(int s) { ui_show(s); }
 
 static const oa_hal HAL = {hal_send, hal_rng, hal_load, hal_save, hal_big_job, hal_now, hal_screen,
                            ORAK_QEMU ? "qemu" : "device",
-                           ORAK_QEMU ? "Espressif QEMU esp32 (not the device)" : "HW-951 ESP32-WROOM-32"};
+                           ORAK_QEMU ? "Espressif QEMU esp32 (not the device)" : "HW-951 ESP32-WROOM-32",
+                           ORAK_QEMU}; /* only a QEMU build takes words from the laptop, for its test keys */
 
 /* ------------------------------------------------------------------ setup / loop */
 static char LINE[OA_LINE_MAX];

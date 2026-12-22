@@ -2,6 +2,7 @@
  * line protocol on stdin/stdout. FOR TESTS ONLY: it reports signer "host-test", and the SDK refuses to submit anything
  * a host-test signer signed. Lines starting with '!' stand for taps on the screen:
  *   !approve   the hold completed      !reject   Reject tapped      !dismiss   back home
+ *   !enter     "I have my 24 words"   !k 2       one of the phone's keys, while words are typed
  *   !det       deterministic ML-DSA (rnd = 0), for byte-for-byte vectors
  * Flash: the file named by ORAK_HOST_FLASH holds the 32 bytes of entropy (absent = an empty device).
  * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
@@ -49,7 +50,7 @@ static uint32_t now(void) {
 static void screen(int s) { fprintf(stderr, "[screen %d]\n", s); }
 
 int main(void) {
-  static const oa_hal hal = {send, rng, load, save, job, now, screen, "host-test", "Mac host harness (not a device)"};
+  static const oa_hal hal = {send, rng, load, save, job, now, screen, "host-test", "Mac host harness (not a device)", true};
   oa_init(&hal);
   oa_poll();
   static char line[OA_LINE_MAX];
@@ -58,6 +59,8 @@ int main(void) {
     if (!strcmp(line, "!approve")) oa_approve();
     else if (!strcmp(line, "!reject")) oa_reject();
     else if (!strcmp(line, "!dismiss")) oa_dismiss();
+    else if (!strcmp(line, "!enter")) oa_enter_words();
+    else if (!strncmp(line, "!k ", 3)) oa_entry_key(line[3]);
     else if (!strcmp(line, "!det")) oa_set_deterministic(true);
     else oa_line(line);
     oa_poll();

@@ -70,7 +70,7 @@ static bool hal_big_job(void (*fn)(void *), void *arg) {
 }
 
 static const oa_hal HAL = {hal_send, hal_rng, hal_load, hal_save, hal_big_job, hal_now, hal_screen,
-                           "software", "WebAssembly in a browser (not the device)"};
+                           "software", "WebAssembly in a browser (not the device)", false};
 
 EXPORT(boot) void boot(void) {
   lv_init();

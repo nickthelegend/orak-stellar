@@ -33,6 +33,7 @@ static char C_ADDR[72], C_FP[12];
 static uint16_t WORDS[24];
 static bool SHOW_WORDS;
 static bool CAND_IS_NEW;
+static wi_state IN; /* the words being typed */
 
 /* ---- the request on screen */
 static char REQ_ID[40];
@@ -287,10 +288,15 @@ static void refuse(const char *why) {
   set_screen(OA_SCR_REFUSED);
 }
 
+/* a person is in the middle of something here: nothing the laptop sends may change the screen under their finger */
+static bool busy(void) {
+  return SCREEN == OA_SCR_REVIEW || SCREEN == OA_SCR_SIGNING || SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS || SCREEN == OA_SCR_ENTRY;
+}
+
 static void handle_sign(const char *line) {
   static char b64[OA_MAX_PREIMAGE * 4 / 3 + 8];
   if (!jget(line, "id", REQ_ID, sizeof REQ_ID)) snprintf(REQ_ID, sizeof REQ_ID, "r");
-  if (SCREEN == OA_SCR_REVIEW || SCREEN == OA_SCR_SIGNING || SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS) {
+  if (busy()) {
     send_error(REQ_ID, "busy: another request is on the screen");
     return;
   }
@@ -386,7 +392,55 @@ static void begin_candidate(bool is_new) {
   set_screen(is_new ? OA_SCR_WORDS : OA_SCR_RESTORE);
 }
 
+/* ---- typing the 24 words here */
+bool oa_enter_words(void) {
+  if (busy() || SCREEN == OA_SCR_BOOT) return false;
+  wi_start(&IN);
+  set_screen(OA_SCR_ENTRY);
+  return true;
+}
+static void entry_did(int what) {
+  if (what == WI_LEAVE) {
+    wi_wipe(&IN);
+    H->send("{\"t\":\"error\",\"error\":\"cancelled on the device\"}");
+    set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
+    return;
+  }
+  if (what == WI_FULL) {
+    if (bip39_to_entropy(IN.word, WI_WORDS, C_ENT) == 32) {
+      wi_wipe(&IN);
+      SHOW_WORDS = false;
+      begin_candidate(false);
+      return;
+    }
+    memset(C_ENT, 0, 32);
+    wi_wrong(&IN);
+  }
+  if (what != WI_NOTHING && H->screen) H->screen(SCREEN);
+}
+void oa_entry_key(char k) {
+  if (SCREEN == OA_SCR_ENTRY) entry_did(wi_key(&IN, k));
+}
+void oa_entry_take(int i) {
+  if (SCREEN == OA_SCR_ENTRY) entry_did(wi_take(&IN, i));
+}
+void oa_entry_edit(int i) {
+  if (SCREEN == OA_SCR_ENTRY) entry_did(wi_edit(&IN, i));
+}
+
 static void handle_restore(const char *line) {
+  if (busy()) {
+    send_error("", "busy: another request is on the screen");
+    return;
+  }
+  if (!strstr(line, "\"words\"")) {
+    if (!oa_enter_words()) send_error("", "busy: still starting");
+    return;
+  }
+  if (!H->words_from_laptop) {
+    send_error("", "type the words on the Orak: it takes none from the laptop");
+    return;
+  }
   char *words = (char *)malloc(400);
   if (!words) {
     send_error("", "out of memory");
@@ -404,6 +458,10 @@ static void handle_restore(const char *line) {
 }
 
 static void handle_new_keys(void) {
+  if (busy()) {
+    send_error("", "busy: another request is on the screen");
+    return;
+  }
   H->rng(C_ENT, 32);
   bip39_from_entropy(C_ENT, 32, WORDS);
   SHOW_WORDS = true;
@@ -420,7 +478,7 @@ void oa_line(const char *line) {
   else if (!strcmp(t, "new_keys")) handle_new_keys();
   else if (!strcmp(t, "screen")) {
     static const char *NAMES[] = {"boot", "home", "review", "signing", "signed", "rejected", "refused", "restore",
-                                  "words", "no_keys"};
+                                  "words", "no_keys", "entry"};
     snprintf(OUT, sizeof OUT, "{\"t\":\"screen\",\"screen\":\"%s\"}", NAMES[SCREEN]);
     H->send(OUT);
   } else if (!strcmp(t, "touch")) {
@@ -550,5 +608,6 @@ const char *oa_refusal(void) { return REFUSAL; }
 uint32_t oa_last_sign_ms(void) { return SIGN_MS; }
 int oa_last_attempts(void) { return ATTEMPTS; }
 const char *oa_words(int i) { return SHOW_WORDS && i >= 0 && i < 24 ? bip39_word(WORDS[i]) : ""; }
+const wi_state *oa_entry(void) { return SCREEN == OA_SCR_ENTRY ? &IN : NULL; }
 const char *oa_signer(void) { return H ? H->signer : ""; }
 void oa_set_deterministic(bool on) { DETERMINISTIC = on; }

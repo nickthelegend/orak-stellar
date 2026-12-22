@@ -4,6 +4,7 @@
 #include "ui.h"
 #include "oa.h"
 #include "pad.h"
+#include "../core/bip39.h"
 #include "../ui/orak_ui.h"
 #include <stdio.h>
 #include <string.h>
@@ -59,6 +60,91 @@ static void draw_nokeys(void) {
   ou_empty_state(110, NULL, "No keys on this Orak",
                  "Restore from your 24 backup words, or make new ones from the laptop app. The words never leave this "
                  "screen.");
+  ou_key_button(16, 412, 288, "I have my 24 words", false, true, '#');
+}
+
+/* ---- typing the 24 backup words: the phone's own keys, drawn again for a finger */
+#define ENTRY_TAKE 'a' /* what a tap on match i sends */
+#define ENTRY_EDIT 'A' /* what a tap on word i of the list sends */
+static lv_obj_t *entry_box(int x, int y, int w, int h, uint32_t bg, int radius, char key) {
+  lv_obj_t *b = ou_box(OU_ROOT, x, y, w, h, bg, radius);
+  if (!key) return b;
+  lv_obj_set_style_bg_color(b, lv_color_hex(C_SURF3), LV_STATE_PRESSED);
+  lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(b, ou_key_click, LV_EVENT_CLICKED, (void *)(intptr_t)key);
+  return b;
+}
+static void draw_entry_pad(bool can_take) {
+  static const char K[12] = {'1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'};
+  static const char *const SAYS[12] = {"", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz", LV_SYMBOL_BACKSPACE, "Next", "OK"};
+  for (int i = 0; i < 12; i++) {
+    int x = 16 + i % 3 * 98, y = OU_PAD_TOP + i / 3 * 56;
+    if (K[i] == '#') {
+      ou_key_button(x, y, 92, SAYS[i], can_take, can_take, '#');
+      continue;
+    }
+    lv_obj_t *k = entry_box(x, y, 92, 50, K[i] == '1' ? C_SURF : C_SURF2, 16, K[i] == '1' ? 0 : K[i]);
+    char d[2] = {K[i], 0};
+    if (K[i] != '*') ou_text_at(k, &gk_mono_12, C_DIM, d, 10, 6);
+    lv_obj_center(ou_text(k, K[i] == '*' ? &lv_font_montserrat_20 : &gk_sans_20, K[i] == '*' || K[i] == '0' ? C_MUTED : C_TEXT, SAYS[i]));
+  }
+}
+/* the marked match: the letters already typed, then the rest of it dimmer */
+static void draw_entry_word(const char *word, int typed) {
+  const lv_font_t *f = lv_text_get_width(word, strlen(word), &gk_display_44, 0) <= 288 ? &gk_display_44 : &gk_sans_28;
+  char head[12];
+  snprintf(head, sizeof head, "%.*s", typed, word);
+  int y = 62 + (lv_font_get_line_height(&gk_display_44) - lv_font_get_line_height(f)) / 2;
+  ou_text_at(OU_ROOT, f, C_GOLD, head, 16, y);
+  ou_text_at(OU_ROOT, f, C_MUTED, word + typed, 16 + lv_text_get_width(head, strlen(head), f, 0), y);
+}
+static void draw_entry(void) {
+  const wi_state *w = oa_entry();
+  char s[32];
+  status();
+  if (!w) return;
+  if (w->list) { /* the words are in and don't add up */
+    ou_eyebrow(OU_ROOT, "CHECK YOUR WORDS", 16, 44);
+    if (w->tens >= 0) snprintf(s, sizeof s, "%d_", w->tens), ou_text_right(OU_ROOT, &gk_mono_14, C_GOLD, s, 16, 42);
+    ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "One of these is wrong", 16, 62);
+    ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Tap it, or type its number.", 16, 90);
+    for (int i = 0; i < WI_WORDS; i++) {
+      lv_obj_t *c = entry_box(16 + i / 8 * 98, 116 + i % 8 * 36, 92, 32, C_SURF2, 10, (char)(ENTRY_EDIT + i));
+      snprintf(s, sizeof s, "%d", i + 1);
+      ou_text_at(c, &gk_mono_12, C_DIM, s, 6, 9);
+      ou_clip(ou_text_at(c, &gk_sans_14, C_TEXT, bip39_word(w->word[i]), 24, 7), 66);
+    }
+    ou_key_button(16, 412, 288, "Cancel", false, true, '*');
+    return;
+  }
+  snprintf(s, sizeof s, "WORD %d OF %d", w->at + 1, WI_WORDS);
+  ou_eyebrow(OU_ROOT, s, 16, 44);
+  int typed = (int)strlen(w->code);
+  if (w->miss) snprintf(s, sizeof s, "No such word");
+  else snprintf(s, sizeof s, w->matches == 1 ? "1 word" : "%d words", w->matches);
+  if (w->miss || typed) ou_text_right(OU_ROOT, &gk_mono_12, w->miss ? C_DOWN : C_MUTED, s, 16, 44);
+  if (typed) {
+    draw_entry_word(bip39_word(wi_match(w, w->pick)), typed);
+    int from = w->pick / WI_SHOW * WI_SHOW;
+    for (int i = from; i < from + WI_SHOW && i < w->matches; i++) {
+      bool on = i == w->pick;
+      lv_obj_t *c = entry_box(16 + (i - from) % 2 * 147, 122 + (i - from) / 2 * 46, 141, 40, on ? C_GOLD_DIM : C_SURF2, 20, (char)(ENTRY_TAKE + i - from));
+      if (on) ou_border(c, C_GOLD, 1);
+      lv_obj_center(ou_text(c, &gk_sans_16, on ? C_GOLD : C_TEXT, bip39_word(wi_match(w, i))));
+    }
+  } else {
+    ou_text_at(OU_ROOT, &gk_sans_28, C_TEXT, "Type the word", 16, 70);
+    ou_text_at(OU_ROOT, &gk_sans_16, C_MUTED, "One press for each letter.", 16, 110);
+  }
+  ou_meter(OU_ROOT, 16, 226, 288, w->at / (double)WI_WORDS);
+  draw_entry_pad(typed > 0);
+}
+static void entry_key(char k) {
+  const wi_state *w = oa_entry();
+  if (!w) return;
+  if (k >= ENTRY_TAKE) oa_entry_take(w->pick / WI_SHOW * WI_SHOW + k - ENTRY_TAKE);
+  else if (k >= ENTRY_EDIT) oa_entry_edit(k - ENTRY_EDIT);
+  else oa_entry_key(k);
 }
 
 static void draw_home(void) {
@@ -183,14 +269,15 @@ static void draw_refused(void) {
 static void draw_restore(void) {
   status();
   ou_eyebrow(OU_ROOT, "RESTORE FROM WORDS", 16, 44);
-  ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "These words open this account", 16, 66), 288);
+  ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "Use these keys?", 16, 68);
   lv_obj_t *h = ou_hero(OU_ROOT, 16, 104, 288, 120);
   address_block(h, oa_address(), 18, 14, C_TEXT);
   lv_obj_t *c = ou_card(OU_ROOT, 16, 238, 288, 84);
   ou_text_at(c, &gk_sans_14, C_MUTED, "ML-DSA-65 key", 18, 14);
   const char *fp = oa_pq_fingerprint();
   ou_text_at(c, &gk_sans_28, C_GOLD, fp[0] ? fp : "making...", 18, 36);
-  ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Same words, same keys: check the fingerprint against your account.", 16, 336), 288);
+  if (oa_has_keys()) ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_DOWN, "They replace the keys that are on this Orak now.", 16, 336), 288);
+  else ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Same words, same keys: check the fingerprint against your account.", 16, 336), 288);
   ou_button(16, 412, 96, "Cancel", false, true, reject_click);
   ou_hold_button(120, 412, 184, "Hold to restore", NULL);
 }
@@ -266,6 +353,7 @@ void ui_show(int s) {
     case OA_SCR_REFUSED: draw_refused(); break;
     case OA_SCR_RESTORE: draw_restore(); break;
     case OA_SCR_WORDS: draw_words(); break;
+    case OA_SCR_ENTRY: draw_entry(); break;
     default: draw_home(); break;
   }
 }
@@ -277,14 +365,23 @@ static bool back(void) {
     default: return false;
   }
 }
-/* taps on the shell's own buttons: the round back button, and the keypad setup's */
+/* taps on the shell's own buttons: the round back button, the keypad setup's, and the words' */
 static void on_key(char k) {
-  if (!pad_learning()) (void)(k == '*' && back());
+  if (!pad_learning()) {
+    if (oa_screen() == OA_SCR_ENTRY) entry_key(k);
+    else if (oa_screen() == OA_SCR_NOKEYS && k == '#') oa_enter_words();
+    else if (k == '*') back();
+  }
   else if (k == '#') pad_skip();
   else pad_leave();
 }
 bool ui_key(char k, bool down) {
   if (pad_learning()) return true;
+  if (oa_screen() == OA_SCR_ENTRY) { /* all twelve keys are the word's: none of them reaches the page */
+    if (down) entry_key(k);
+    return true;
+  }
+  if (k == '#' && down && oa_screen() == OA_SCR_NOKEYS) return oa_enter_words();
   if (k == '*') return down && back();
   if (k != '#') return false;
   lv_obj_t *button = OU_HOLD_ARC ? lv_obj_get_parent(OU_HOLD_ARC) : NULL;

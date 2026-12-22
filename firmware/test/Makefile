@@ -1,9 +1,9 @@
 # Host build of Orak Stellar's device logic (firmware/orak_stellar/src/app + src/core + mldsa-native) for the tests.
-#   make -C firmware/test            -> build/orak-host, and the keypad's own tests (make keypad)
+#   make -C firmware/test            -> build/orak-host, and the keypad's and the word entry's own tests (make keypad words)
 # Runs firmware/tools/sync-mldsa.sh first when vendor/mldsa is missing (needs the mldsa-native submodule). Copyright (c) 2026 Nivesh Gajengi. MIT License.
 FW = ../orak_stellar
 B = build
-C_SRC = $(FW)/src/app/oa.c $(FW)/src/core/stellar.c $(FW)/src/core/keys.c $(FW)/src/core/bip39.c $(FW)/src/core/hash.c \
+C_SRC = $(FW)/src/app/oa.c $(FW)/src/app/words_in.c $(FW)/src/core/stellar.c $(FW)/src/core/keys.c $(FW)/src/core/bip39.c $(FW)/src/core/hash.c \
         $(FW)/mldsa_unit.c host.c
 CXX_SRC = $(FW)/src/core/ed.cpp $(FW)/src/ed25519/Ed25519.cpp $(FW)/src/ed25519/Curve25519.cpp \
           $(FW)/src/ed25519/BigNumberUtil.cpp $(FW)/src/ed25519/SHA512.cpp $(FW)/src/ed25519/Hash.cpp \
@@ -11,11 +11,17 @@ CXX_SRC = $(FW)/src/core/ed.cpp $(FW)/src/ed25519/Ed25519.cpp $(FW)/src/ed25519/
 SAN = -fsanitize=address,undefined
 CFLAGS = -O1 -g -Wall -Wno-unused-function $(SAN) -DORAK_MLDSA_LEVEL=65
 
-all: $(B)/orak-host keypad
+all: $(B)/orak-host keypad words
 
 keypad: $(B)/keypad-test
 	@$(B)/keypad-test
 $(B)/keypad-test: test_keypad.c $(FW)/src/app/keypad.c $(FW)/src/app/pad.c $(wildcard $(FW)/src/app/*.h)
+	mkdir -p $(B)
+	$(CC) -O1 -g -Wall -Wextra $(SAN) -std=gnu11 -o $@ $(filter %.c,$^)
+
+words: $(B)/words-test
+	@$(B)/words-test
+$(B)/words-test: test_words_in.c $(FW)/src/app/words_in.c $(FW)/src/core/bip39.c $(FW)/src/core/hash.c $(FW)/src/app/words_in.h
 	mkdir -p $(B)
 	$(CC) -O1 -g -Wall -Wextra $(SAN) -std=gnu11 -o $@ $(filter %.c,$^)
 
@@ -28,4 +34,4 @@ $(B)/orak-host: $(C_SRC) $(CXX_SRC) $(wildcard $(FW)/src/app/*.h $(FW)/src/core/
 
 clean:
 	rm -rf $(B)
-.PHONY: all keypad clean
+.PHONY: all keypad words clean

@@ -54,7 +54,7 @@ while IFS= read -r f; do
   n=$((n + 1))
 done < <(find "$lvgl/src" -name '*.c' ! -path '*/drivers/*' ! -path '*/libs/thorvg/*' ! -path '*/draw/nxp/*' ! -path '*/draw/renesas/*' \
   ! -path '*/draw/sdl/*' ! -path '*/draw/vg_lite/*' ! -path '*/draw/opengles/*' ! -path '*/libs/freetype/*' ! -path '*/libs/ffmpeg/*' | LC_ALL=C sort)
-for f in src/app/oa.c src/app/ui.c src/app/pad.c src/app/keypad.c src/core/stellar.c src/core/keys.c src/core/bip39.c src/core/hash.c src/ui/orak_ui.c mldsa_unit.c \
+for f in src/app/oa.c src/app/words_in.c src/app/ui.c src/app/pad.c src/app/keypad.c src/core/stellar.c src/core/keys.c src/core/bip39.c src/core/hash.c src/ui/orak_ui.c mldsa_unit.c \
   src/fonts/gk_mono_12.c src/fonts/gk_mono_14.c src/fonts/gk_sans_14.c src/fonts/gk_sans_16.c src/fonts/gk_sans_20.c \
   src/fonts/gk_sans_28.c src/fonts/gk_display_44.c; do
   o="$obj/fw/$(echo "$f" | tr '/' '_').o"; rm -f "$o"
