@@ -4,6 +4,7 @@ export * from "./bytes.js";
 export * from "./network.js";
 export * from "./scval.js";
 export * from "./protocol.js";
+export * from "./fee-bump.js";
 export * from "./chain.js";
 export * from "./signers.js";
 export * from "./software.js";

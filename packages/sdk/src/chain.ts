@@ -16,6 +16,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { toB64, toHex } from "./bytes.js";
+import { FEE_LIMIT, SentError, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
 
 export const server = () => new rpc.Server(TESTNET.rpc);
@@ -23,23 +24,20 @@ const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 // ------------------------------------------------------------------ fees
 const XLM = 10_000_000, INCLUSION = 10_000;
-/** A transaction's whole fee is a 32-bit count of stroops, so the network takes 429.4967295 XLM at most. */
-export const FEE_LIMIT = 4_294_967_295;
+/** What the faucet gives a new account, less the 1 XLM it has to keep. */
+const FAUCET = 9_999;
 /** The price of storage moves with every ledger, so what a transaction lands on can cost more than what was simulated.
  *  This much is offered on top, and the network gives back what it doesn't use. */
 const MARGIN = 10 * XLM;
 
+/** The fee fits no transaction this payer can pay for. */
 export class FeeTooHighError extends Error {
-  constructor(readonly xlm: number) {
-    super(`Testnet is too dear now: ${Math.ceil(xlm)} XLM, limit ${Math.floor(FEE_LIMIT / XLM)}.`);
+  constructor(readonly xlm: number, readonly has: number) {
+    super(`Testnet is too dear now: ${Math.ceil(xlm).toLocaleString("en-US")} XLM, we have ${Math.floor(has).toLocaleString("en-US")}.`);
   }
 }
-/** What the network asks for a simulated transaction, in XLM. Throws when no transaction could offer that much. */
-function costOf(sim: rpc.Api.SimulateTransactionSuccessResponse): number {
-  const fee = Number(sim.minResourceFee) + INCLUSION;
-  if (fee > FEE_LIMIT) throw new FeeTooHighError(fee / XLM);
-  return fee / XLM;
-}
+/** What the network asks for a simulated transaction, in XLM. */
+const costOf = (sim: rpc.Api.SimulateTransactionSuccessResponse) => (Number(sim.minResourceFee) + INCLUSION) / XLM;
 /** Shows a person what a transaction costs, and asks again when that stops being true. */
 export interface FeeWatch {
   /** the cost they have already seen, in XLM */
@@ -60,13 +58,21 @@ export class FeeRoseError extends Error {
   }
 }
 
-/** The simulated transaction with its fee, plus the margin. Never over the limit, and never more than somebody who was
- *  shown a fee has agreed to: what isn't offered can't be charged. */
-export function withFee(tx: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse, margin = MARGIN, shown?: number): Transaction {
-  costOf(sim);
-  const most = Math.min(FEE_LIMIT, shown === undefined ? FEE_LIMIT : Math.floor(shown * DRIFT * XLM)) - INCLUSION;
-  sim.transactionData.setResourceFee(Math.max(Number(sim.minResourceFee), Math.min(Number(sim.minResourceFee) + margin, most)));
-  return rpc.assembleTransaction(tx, sim).build();
+/** What the payer has for a fee, in XLM. Throws when that isn't enough; small fees aren't worth asking the network about. */
+async function purse(s: rpc.Server, payer: Keypair, sim: rpc.Api.SimulateTransactionSuccessResponse) {
+  const cost = costOf(sim);
+  if (cost <= UNSEEN) return Infinity;
+  const has = Number(await spendable(s, payer.publicKey())) / XLM;
+  if (cost > has) throw new FeeTooHighError(cost, has);
+  return has;
+}
+
+/** The simulated transaction with its fee, plus the margin, signed. Never more than the payer has, and never more than
+ *  somebody who was shown a fee has agreed to: what isn't offered can't be charged. A fee that fits a normal transaction
+ *  stays in one; see fee-bump.ts for the rest. */
+export function withFee(payer: Keypair, tx: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse, { margin = MARGIN, shown = Infinity, has = Infinity } = {}): Payable {
+  const least = Number(sim.minResourceFee), most = Math.min(has * XLM, shown * DRIFT * XLM, least + INCLUSION > FEE_LIMIT ? Infinity : FEE_LIMIT) - INCLUSION;
+  return payWith(payer, tx, sim, Math.max(least, Math.min(least + margin, Math.floor(most))));
 }
 /** The network's own words for a storage price that rose past the fee on offer. */
 export const ranShort = (result: unknown) => /insufficient_?refundable_?fee/i.test(JSON.stringify(result, (_k, v) => (typeof v === "bigint" ? String(v) : v)) ?? "");
@@ -111,30 +117,12 @@ function hostFn(fnArgs: { contract: string; fn: string; args: xdr.ScVal[] }) {
   );
 }
 
-export async function waitFor(s: rpc.Server, h: string, timeoutMs = 90000): Promise<rpc.Api.GetTransactionResponse> {
-  const t0 = Date.now();
-  for (;;) {
-    const r = await s.getTransaction(h).catch(lost);
-    if ("latestLedger" in r && r.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) return r;
-    if (Date.now() - t0 > timeoutMs) throw new SentError(h, `not seen after ${timeoutMs} ms (${r.status})`);
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-}
-
 /** Horizon's own record of the transaction (successful flag, ledger, fee): the independent check. */
-/** The transaction may be on the ledger and nobody can say yet. Never "try again": that could pay twice. */
-export class SentError extends Error {
-  constructor(readonly hash: string, why: string) {
-    super("Testnet stopped answering. It may have gone through. Check before sending again.", { cause: why });
-  }
-}
-/** A lost connection while asking about something already sent is no answer, so it is asked again. */
-const lost = (e: unknown) => ({ ok: false as const, status: (e as Error)?.message ?? String(e) });
-
 export async function horizonCheck(h: string, timeoutMs = 60000): Promise<NonNullable<TxRecord["horizonChecked"]>> {
   const t0 = Date.now();
   for (;;) {
-    const r = await fetch(horizonTxUrl(h)).catch(lost);
+    // a lost connection while asking about something already sent is no answer, so it is asked again
+    const r = await fetch(horizonTxUrl(h)).catch((e) => ({ ok: false as const, status: (e as Error)?.message ?? String(e) }));
     if (r.ok) {
       const j: any = await r.json();
       return {
@@ -150,28 +138,8 @@ export async function horizonCheck(h: string, timeoutMs = 60000): Promise<NonNul
   }
 }
 
-async function sendAndWait(s: rpc.Server, tx: Transaction, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
-  // If the reply is lost, the network may still have it. The same signed transaction can only land once, so it is offered again.
-  // After that only the ledger knows: the answer to the second offer is about the second offer.
-  const id = toHex(tx.hash());
-  let sent: rpc.Api.SendTransactionResponse | undefined, unsure = false;
-  for (let i = 0; !sent; i++) {
-    try {
-      sent = await s.sendTransaction(tx);
-    } catch (e) {
-      if (i === 4) throw new SentError(id, (e as Error)?.message ?? String(e));
-      unsure = true;
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-  }
-  if (!unsure && (sent.status === "ERROR" || sent.status === "TRY_AGAIN_LATER")) // DUPLICATE: it already has this very transaction
-    throw new Error(
-      `sendTransaction ${sent.status}: ${(sent.errorResult as any)?.result?.type ?? ""} ${
-        (sent as any).diagnosticEvents?.map((e: any) => JSON.stringify(e.toXdrObject?.() ?? e, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? toHex(v) : v))).join(" ; ") ?? ""
-      }`,
-    );
-  onSent?.(id);
-  const got = await waitFor(s, id);
+async function sendAndWait(s: rpc.Server, tx: Payable, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
+  const { hash: id, got } = await sendOnce(s, tx, onSent);
   const rec: TxRecord = {
     hash: id,
     status: got.status === rpc.Api.GetTransactionStatus.SUCCESS ? "SUCCESS" : "FAILED",
@@ -208,16 +176,17 @@ async function land(s: rpc.Server, payer: Keypair, op: xdr.Operation, tx: Transa
     sim = r;
   };
   for (let retried = false; ; retried = true) {
+    let has = await purse(s, payer, sim);
     while (fee && mustAsk(costOf(sim), shown)) {
       const now = costOf(sim);
       if (!(await fee.ask?.(now, shown))) throw new FeeRoseError(now, shown);
       shown = now;
       await again(); // they may have taken their time
+      has = await purse(s, payer, sim);
     }
     shown ??= fee && costOf(sim);
     fee?.show(costOf(sim));
-    const ready = withFee(tx, sim, retried ? 3 * MARGIN : MARGIN, shown);
-    ready.sign(payer);
+    const ready = withFee(payer, tx, sim, { margin: retried ? 3 * MARGIN : MARGIN, shown, has });
     const rec = await sendAndWait(s, ready, Number(sim.transactionData.build().resources.instructions), onSent);
     if (!rec.ranShort || retried) return rec;
     await again();
@@ -299,9 +268,9 @@ export async function invokeAuthorized(s: rpc.Server, o: InvokeOptions): Promise
   const tx1 = await build(s, o.payer, Operation.invokeContractFunction({ contract: o.contract, function: o.fn, args: o.args }));
   const sim1 = await s.simulateTransaction(tx1);
   if (rpc.Api.isSimulationError(sim1)) throw new Error(`recording simulation failed: ${sim1.error}`);
-  // Before the signature the only use for this fee is the limit. It is far too high for an approval: the network prices the
-  // approval's one-time number at the longest life storage can have (180 days) because its expiry isn't known yet.
-  costOf(sim1);
+  // Before the signature this fee is only good for stopping what nobody could pay for. It is far too high for an approval: the
+  // network prices the approval's one-time number at the longest life storage can have (180 days), as its expiry isn't known yet.
+  if (costOf(sim1) * XLM > FEE_LIMIT) await purse(s, o.payer, sim1);
   const { signed, requests } = await signEntries(s, o, sim1.result!.auth);
   const op = Operation.invokeHostFunction({ func: hostFn(o), auth: signed });
   const tx2 = await build(s, o.payer, op);
@@ -451,7 +420,8 @@ export function contractIdFor(deployer: string, salt: Uint8Array): string {
   return StrKey.encodeContract(hash(preimage.toXdr() as any) as any);
 }
 
-/** What opening a contract would cost right now, in XLM: a simulation for the all-zero address, so nobody has to exist yet. */
+/** What opening a contract would cost right now, in XLM: a simulation for the all-zero address, so nobody has to exist yet.
+ *  Throws when that is more than the faucet gives. */
 export async function deployCost(s: rpc.Server, wasmHash: Uint8Array, constructorArgs: xdr.ScVal[]): Promise<number> {
   const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: String(INCLUSION), networkPassphrase: TESTNET.passphrase })
     .addOperation(Operation.createCustomContract({ address: new Address(NOBODY), wasmHash, constructorArgs, salt: new Uint8Array(32) }))
@@ -459,6 +429,7 @@ export async function deployCost(s: rpc.Server, wasmHash: Uint8Array, constructo
     .build();
   const sim = await s.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
+  if (costOf(sim) > FAUCET) throw new FeeTooHighError(costOf(sim), FAUCET);
   return costOf(sim);
 }
 
