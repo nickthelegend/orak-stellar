@@ -1,0 +1,13 @@
+.git
+.demo
+.env
+**/node_modules
+**/dist
+**/target
+**/._*
+firmware/build
+firmware/test/build
+firmware/orak_stellar/vendor
+third_party
+spikes
+firmware-spike

@@ -1,0 +1,7 @@
+services:
+  orak:
+    build: .
+    image: orak-stellar
+    init: true # Ctrl-C stops it at once
+    ports:
+      - "127.0.0.1:7457:7457" # this computer only
