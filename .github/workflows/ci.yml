@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.94.0 # the version the deployed contract was built with
         with:
           targets: wasm32v1-none
       - uses: actions/cache@v4
@@ -25,7 +25,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          key: cargo-1.94.0-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo test --locked -p orak-account
       - name: Stellar CLI, the official release with its checksum pinned
         run: |
@@ -34,10 +34,10 @@ jobs:
           echo "3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b  $RUNNER_TEMP/$f" | sha256sum -c
           mkdir "$RUNNER_TEMP/stellar" && tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/stellar"
           echo "$RUNNER_TEMP/stellar" >> "$GITHUB_PATH"
-      - name: Build the contract's Wasm
+      - name: The source builds to the exact Wasm that is live on testnet
         run: |
           stellar contract build --manifest-path contracts/orak-account/Cargo.toml
-          sha256sum target/wasm32v1-none/release/*.wasm
+          echo "09e85ed08c0c444c666b409d3b13290777cdb3741ac5b2a871066e043fd0967c  target/wasm32v1-none/release/orak_account.wasm" | sha256sum -c
 
   device:
     name: Orak firmware logic, on the host and as WebAssembly
