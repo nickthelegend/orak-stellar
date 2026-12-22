@@ -1,0 +1,106 @@
+# What a judge does: clone main from GitHub on a clean machine and follow only the README. Nothing is cached and nothing is
+# there but what the README asks for: Node 22 and git. No phone, no keys. By hand, or on a clone/ branch. It sends no
+# transactions. The times are in the run's summary.
+name: fresh clone
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["clone/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fresh-clone-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  readme:
+    name: Clone, start, verify
+    runs-on: ubuntu-latest
+    container: node:22-bookworm # no pnpm, no Rust, no browser
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Let git read the repository while it is private
+        run: |
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          cat > /usr/local/bin/timed <<'EOF'
+          #!/bin/bash
+          what="$1"; shift; s=$(date +%s)
+          "$@"; code=$?
+          echo "| $what | $(( $(date +%s) - s )) s | $([ $code = 0 ] && echo ok || echo "failed ($code)") |" >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+          EOF
+          chmod +x /usr/local/bin/timed
+          printf '| Step | Time | |\n|---|---:|---|\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Get pnpm
+        run: timed "npm install -g pnpm@10" npm install -g pnpm@10
+      - name: git clone
+        run: |
+          timed "git clone" git clone https://github.com/nickthelegend/orak-stellar
+          git -C orak-stellar log -1 --oneline
+      - name: pnpm start, until the app answers
+        working-directory: orak-stellar
+        run: |
+          pnpm start > ../start.log 2>&1 &
+          up() { for i in $(seq 1 300); do curl -sf localhost:7457/ > /dev/null && return 0; sleep 1; done; return 1; }
+          export -f up
+          timed "pnpm start, the first time" bash -c up; ok=$?
+          cat ../start.log
+          exit $ok
+      - name: No warning on the way
+        run: "! grep -iE 'warn|ignored build' start.log"
+      - name: The pages open, and the browser Orak's firmware is there
+        run: |
+          for p in / /try /try/attack /app /device /costs /docs /start; do
+            curl -sf "localhost:7457$p" | grep -q "<title>" || { echo "FAIL $p"; exit 1; }
+            echo "ok $p"
+          done
+          curl -sf localhost:7457/orak/orak.wasm | head -c 4 | grep -qa asm && echo "ok orak.wasm"
+      - name: pnpm verify
+        working-directory: orak-stellar
+        run: timed "pnpm verify" pnpm verify
+      - name: Get Rust, for the contract's tests
+        run: |
+          timed "Rust, with rustup" bash -c "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: pnpm test:contract
+        working-directory: orak-stellar
+        run: timed "pnpm test:contract" pnpm test:contract
+  browser:
+    name: Clone, start, every page in Chrome
+    runs-on: ubuntu-latest # it has Chrome, as the README asks for this part
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Clone and start
+        run: |
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          npm install -g pnpm@10
+          git clone https://github.com/nickthelegend/orak-stellar && cd orak-stellar
+          pnpm start > ../start.log 2>&1 &
+          for i in $(seq 1 300); do curl -sf localhost:7457/ > /dev/null && exit 0; sleep 1; done
+          cat ../start.log; exit 1
+      - name: pnpm test:browser
+        working-directory: orak-stellar
+        run: pnpm test:browser
+        env:
+          SHOTS: ${{ github.workspace }}/shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fresh-clone-pages
+          path: shots
+          retention-days: 7
+          if-no-files-found: ignore
