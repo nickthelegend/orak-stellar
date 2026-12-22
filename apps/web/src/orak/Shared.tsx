@@ -1,4 +1,4 @@
-// When nobody can open an account (testnet's storage costs more than a transaction may carry, or testnet doesn't answer),
+// When nobody can open an account (testnet's storage costs more than the faucet gives, or testnet doesn't answer),
 // /try shows an account that exists: the shared demo vault, its balance read live, and what it really did, with the
 // Orak's own recorded screens. Nothing here signs: the vault's keys are not in this page or in the repository.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.

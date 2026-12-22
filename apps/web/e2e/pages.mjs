@@ -144,7 +144,7 @@ const vault = async (name, setup, says, { live, act } = {}) => {
     await ctx.close();
   }
 };
-await vault("opening over the fee limit", noWrites(5_120_000_000), /Testnet is too dear now: 513 XLM, limit 429/, { live: true });
+await vault("opening over what the faucet gives", noWrites(120_000_000_000), /Testnet is too dear now: 12,001 XLM, we have 9,999/, { live: true });
 await vault("testnet cut off", offline, /Testnet didn’t answer/);
 await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
   live: true,
