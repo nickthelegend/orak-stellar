@@ -283,13 +283,16 @@ const signedBy = (k, uri) => {
 };
 const COFFEE = signedBy(SHOP, link("amount=2.5&memo=1042&memo_type=MEMO_ID&msg=Two%20coffees"));
 fs.writeFileSync(path.join(os.tmpdir(), "orak-code.y4m"), camera(COFFEE));
+const LINK_PAYER = Keypair.random(); // a throwaway fee key: testnet has to know it before the page can build a payment
+const gave = await fetch(`https://friendbot.stellar.org/?addr=${LINK_PAYER.publicKey()}`);
+if (!gave.ok) fail(`friendbot didn't fund the link checks' fee key: ${gave.status}`);
 const c = await chrome(["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${path.join(os.tmpdir(), "orak-code.y4m")}`]);
 for (const [width, height] of [[1440, 900], [390, 844]]) {
   const ctx = await c.newContext({ viewport: { width, height } });
   await noWrites(400_000_000)(ctx);
   let key = SHOP.publicKey();
   await ctx.route("https://shop.example/**", (r) => r.fulfill({ contentType: "text/plain", headers: { "access-control-allow-origin": "*" }, body: `URI_REQUEST_SIGNING_KEY="${key}"\n` }));
-  await ctx.addInitScript((v) => localStorage.getItem("orak.soft.account.v1") || localStorage.setItem("orak.soft.account.v1", v), JSON.stringify({ v: 1, payer: Keypair.random().secret(), current: "a", account: ACCOUNT, log: [{ kind: "open", what: "Opened your account", by: "fee payer", result: "landed", at: 1 }] }));
+  await ctx.addInitScript((v) => localStorage.getItem("orak.soft.account.v1") || localStorage.setItem("orak.soft.account.v1", v), JSON.stringify({ v: 1, payer: LINK_PAYER.secret(), current: "a", account: ACCOUNT, log: [{ kind: "open", what: "Opened your account", by: "fee payer", result: "landed", at: 1 }] }));
   const p = await ctx.newPage(), at = `${width} a shop's link`, shot = async (n) => process.env.SHOTS && (await p.waitForTimeout(900), await p.screenshot({ path: `${process.env.SHOTS}/link-${n}-${width}.png` }));
   const to = () => p.getByRole("textbox", { name: "To", exact: true }), sees = (text) => p.getByText(text, { exact: true }).first().waitFor({ timeout: 15_000 });
   const forget = () => p.getByRole("button", { name: "Forget this payment link" }).click();
