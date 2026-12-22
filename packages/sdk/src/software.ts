@@ -6,7 +6,7 @@ import { Emitter, type Transport } from "./protocol.js";
 
 export const PANEL_W = 320;
 export const PANEL_H = 480;
-export const SCREENS = ["boot", "home", "review", "signing", "signed", "rejected", "refused", "restore", "words", "no_keys", "entry", "pin", "pin_menu", "wiped"] as const;
+export const SCREENS = ["boot", "home", "review", "signing", "signed", "rejected", "refused", "restore", "words", "no_keys", "entry", "pin", "pin_menu", "wiped", "pin_power"] as const;
 export type ScreenName = (typeof SCREENS)[number];
 
 /** Where the keys live: the page's storage stands in for the two flash sectors of firmware/orak_stellar/src/core/vault.h. */
@@ -22,7 +22,7 @@ export const memoryFlash = (saved: Uint8Array | null = null): Flash => ({
 
 const SECTOR = 4096, SECTORS = 2, DAMAGED = "the saved Orak keys are damaged";
 /** The sectors without their blank ends, each after its length. */
-function packed(flash: Uint8Array): Uint8Array {
+export function packFlash(flash: Uint8Array): Uint8Array {
   const out: number[] = [];
   for (let at = 0; at < flash.length; at += SECTOR) {
     let n = SECTOR;
@@ -31,7 +31,7 @@ function packed(flash: Uint8Array): Uint8Array {
   }
   return Uint8Array.from(out);
 }
-function unpacked(saved: Uint8Array | null): Uint8Array {
+export function unpackFlash(saved: Uint8Array | null): Uint8Array {
   const flash = new Uint8Array(SECTOR * SECTORS).fill(0xff);
   if (!saved || saved.length === 32) return flash;
   let at = 0;
@@ -47,7 +47,7 @@ function unpacked(saved: Uint8Array | null): Uint8Array {
 /** What anybody who reads the storage gets: the 32 bytes the backup words stand for, or null when a PIN encrypts them. */
 export function readKeys(saved: Uint8Array | null): Uint8Array | null {
   if (!saved || saved.length === 32) return saved;
-  const flash = unpacked(saved), v = new DataView(flash.buffer);
+  const flash = unpackFlash(saved), v = new DataView(flash.buffer);
   const at = [0, SECTOR].filter((s) => v.getUint32(s, true) === 0x314b564f).sort((a, b) => v.getUint32(b + 4, true) - v.getUint32(a + 4, true))[0];
   return at === undefined || v.getUint32(at + 8, true) & 1 ? null : flash.slice(at + 56, at + 56 + flash[at + 21]);
 }
@@ -86,10 +86,10 @@ export class SoftwareOrak extends Emitter implements Transport {
     const now = o.now ?? (() => performance.now());
     const mem = (p: number, n: number) => new Uint8Array(x.memory.buffer, p, n);
     const early: string[] = [];
-    const old = o.flash.load(), flash = unpacked(old);
+    const old = o.flash.load(), flash = unpackFlash(old);
     const keep = () => {
       try {
-        o.flash.save(packed(flash));
+        o.flash.save(packFlash(flash));
         return 1;
       } catch {
         return 0; // a page that may not store anything: the vault says so

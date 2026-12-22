@@ -7,6 +7,25 @@
 | `test` | The same logic on this computer, with its tests |
 | `tools` | Builds the ESP32 images and fetches Espressif QEMU |
 
+## Using the PIN and the vault in another Orak
+
+Copy `src/core/vault.{c,h}` (the store) and `src/app/pin.{c,h}` (the steps) as they are: neither knows Stellar. Then give the vault a `kv_port`, as
+`board_vault.h` does for the board and `web/orak_web.c` for the browser. Four things are each edition's own:
+
+| What | In `vault.h` | Notes |
+|---|---|---|
+| Length byte | `kv_keys.n` | How many bytes the keys take, up to 96. Nothing assumes Stellar's 32 |
+| Kind byte | `kv_keys.kind` | What those bytes are, a number of your own. The PIN's check covers it, so it can't be changed in flash |
+| "May wipe" flag | `words_checked` in `kv_save()`, later `kv_mark_words()` | Only true once the person has typed words back from their own copy. Without it ten wrong tries never erase: from the fourth on they wait |
+| Old keys | `old_load`, `old_erase`; for keys with a PIN of their own also `old_locked`, `old_try`, then `kv_move_in()` in place of `kv_opened()` | Keys that earlier firmware kept elsewhere move in. The old copy is erased only after the new one has been opened again |
+
+And three that an owner sees, all in `pin.c` and `oa.c`: `kv_cut_short()` is true when the last try never got its answer; `kv_rehearse()` does the work of
+a try on nothing, before a PIN is taken after such a start or after a brown-out (`power_dropped` in `oa_hal`); and from `PIN_FEW` tries left each one
+takes a hold (`pin_held()`).
+
+`partitions.csv` gives the vault two sectors where the Arduino core's `huge_app` layout has room that nothing used, and no crash-dump partition. Check that
+your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vault.c`, `packages/sdk/test/pin.test.ts` and `pin.qemu.ts`.
+
 ## What is built, and how to get it back
 
 Nothing in these folders is in git, and all of it can be deleted. Each row brings one back.

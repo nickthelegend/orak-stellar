@@ -74,5 +74,5 @@ sha="$( (shasum -a 256 "$out" 2>/dev/null || sha256sum "$out") | cut -d' ' -f1)"
 echo "built $out ($(wc -c < "$out" | tr -d ' ') bytes, $n LVGL files, sha256 $sha)"
 if [ $# -eq 0 ]; then
   printf '{\n  "file": "orak.wasm",\n  "sha256": "%s",\n  "bytes": %s,\n  "compiler": "%s",\n  "lvgl": "9.2.2",\n  "mldsaNative": "%s",\n  "from": ["firmware/orak_stellar/src", "firmware/web"]\n}\n' \
-    "$sha" "$(wc -c < "$out" | tr -d ' ')" "$("$CC_WASM" --version | head -1)" "$(git -C "$repo/third_party/mldsa-native" rev-parse --short HEAD)" > "$out.json"
+    "$sha" "$(wc -c < "$out" | tr -d ' ')" "$("$CC_WASM" --version | head -1)" "$(git -C "$repo" rev-parse --short HEAD:third_party/mldsa-native)" > "$out.json"
 fi

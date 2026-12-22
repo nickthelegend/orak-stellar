@@ -39,6 +39,7 @@ static bool CAND_TYPED; /* every one of them, here */
 /* ---- the PIN */
 static bool LOCKED;     /* there are keys, and they are encrypted: nobody typed the PIN yet */
 static bool TROUBLE;    /* the flash doesn't answer */
+static bool SHAKY, DROPPED; /* no PIN before the power was tried out; and the chip says its voltage had fallen */
 static pin_entry PIN;
 static kv_keys HELD;    /* the keys, while the vault opens them or locks them anew */
 static int TRY;
@@ -59,7 +60,7 @@ static char MISMATCH_WHY[96];
 static char REFUSAL[96];
 
 /* ---- the big job */
-enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN, JOB_TRY, JOB_SET_PIN };
+enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN, JOB_TRY, JOB_SET_PIN, JOB_REHEARSE };
 static volatile int JOB;
 static volatile bool JOB_DONE;
 static int JOB_RC;
@@ -199,7 +200,7 @@ static void forget_candidate(void) {
   kv_zero(WORDS, sizeof WORDS);
   SHOW_WORDS = CAND = CAND_TYPED = false;
 }
-static int resting(void) { return LOCKED ? OA_SCR_PIN : HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS; }
+static int resting(void) { return LOCKED ? SHAKY ? OA_SCR_PIN_POWER : OA_SCR_PIN : HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS; }
 
 /* ------------------------------------------------------------------ the big job */
 static void job_keygen(uint8_t *pk_out, const uint8_t xi[32]) {
@@ -273,6 +274,7 @@ static void job_entry(void *arg) {
     case JOB_CAND_PK: job_keygen(C_PQ_PK, C_XI); break;
     case JOB_SIGN: job_sign(); break;
     case JOB_TRY: job_try(); break;
+    case JOB_REHEARSE: kv_rehearse(); break;
     case JOB_SET_PIN: job_set_pin(); break;
     default: break;
   }
@@ -581,7 +583,7 @@ void oa_line(const char *line) {
   else if (!strcmp(t, "lock")) oa_lock();
   else if (!strcmp(t, "screen")) {
     static const char *NAMES[] = {"boot", "home", "review", "signing", "signed", "rejected", "refused", "restore",
-                                  "words", "no_keys", "entry", "pin", "pin_menu", "wiped"};
+                                  "words", "no_keys", "entry", "pin", "pin_menu", "wiped", "pin_power"};
     snprintf(OUT, sizeof OUT, "{\"t\":\"screen\",\"screen\":\"%s\"}", NAMES[SCREEN]);
     H->send(OUT);
   } else if (!strcmp(t, "touch")) {
@@ -590,7 +592,15 @@ void oa_line(const char *line) {
 }
 
 /* ------------------------------------------------------------------ approve / reject */
+static void ask_vault(int did) { /* a whole PIN is in, or two that match */
+  if (!start_job(did == PIN_ASK ? JOB_TRY : JOB_SET_PIN)) pin_answer(&PIN, KV_FLASH);
+}
 void oa_approve(void) {
+  if (SCREEN == OA_SCR_PIN && pin_held(&PIN) == PIN_ASK) {
+    ask_vault(PIN_ASK);
+    redraw();
+    return;
+  }
   if (SCREEN == OA_SCR_REVIEW) {
     if (MISMATCH) return; /* only Reject is offered */
     if (!PQ_SIG) PQ_SIG = (uint8_t *)malloc(OA_MLDSA_SIG);
@@ -690,8 +700,16 @@ void oa_pin_key(char k) {
     pin_leave();
     return;
   }
-  if ((did == PIN_ASK || did == PIN_CHOSEN) && !start_job(did == PIN_ASK ? JOB_TRY : JOB_SET_PIN)) pin_answer(&PIN, KV_FLASH);
+  if (did == PIN_ASK || did == PIN_CHOSEN) ask_vault(did);
   if (did != PIN_NOTHING) redraw();
+}
+
+/* It went off during a check, or its voltage fell. Before the PIN can be typed it does the same work once on nothing: if the power
+ * can't take that, it goes off here, where it doesn't cost a try. */
+bool oa_power_dropped(void) { return DROPPED; }
+bool oa_power_trying(void) { return JOB == JOB_REHEARSE; }
+void oa_power_try(void) {
+  if (SCREEN == OA_SCR_PIN_POWER && start_job(JOB_REHEARSE)) redraw();
 }
 
 static void tried(void) { /* the vault has answered */
@@ -751,6 +769,10 @@ void oa_poll(void) {
   int kind = JOB;
   JOB = JOB_NONE;
   if (kind == JOB_TRY) tried();
+  else if (kind == JOB_REHEARSE) {
+    SHAKY = false;
+    set_screen(resting());
+  }
   else if (kind == JOB_SET_PIN) {
     if (JOB_RC) snprintf(NOTE, sizeof NOTE, "Orak's memory didn't answer. Nothing was changed.");
     else H->send("{\"t\":\"pin\",\"pin\":true}");
@@ -796,7 +818,9 @@ void oa_init(const oa_hal *hal) {
   if (kv_has_pin() && PQ_PK) {
     LOCKED = true;
     pin_start(&PIN, PIN_UNLOCK);
-    set_screen(OA_SCR_PIN);
+    DROPPED = H->power_dropped && H->power_dropped();
+    SHAKY = DROPPED || kv_cut_short();
+    set_screen(resting());
     return;
   }
   if (kv_read(&k) && k.kind == OA_KEYS_WORDS && k.n == 32) {

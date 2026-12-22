@@ -10,8 +10,8 @@ Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an accou
 **Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
 Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen.
 
-Opening an account can cost over 1,000 test XLM, as it did on December 22, 2026. The page shows the price first and the faucet pays it, more than
-once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
+Opening an account costs about 2.2 test XLM. It cost over 1,000 for part of December 22, 2026, when testnet's storage was full, and that can come back.
+The page shows the price first and the faucet pays it, more than once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
 
 ## The chain, in one command
 
@@ -38,5 +38,7 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 
 - **The physical board is BLOCKED** (none has been plugged in): no flashing, no measured sign time, no physical hold.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
-- The Orak has no PIN in this edition, and its flash isn't encrypted ([SECURITY.md](SECURITY.md)).
+- The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
+  computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.
+- Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
 - Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.

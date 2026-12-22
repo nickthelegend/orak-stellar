@@ -66,6 +66,22 @@ const type = async (keys: string) => {
     await up;
   }
 };
+/** Six digits, and with three tries left the hold that goes with them. */
+const enter = async (pin: string) => {
+  const left = 10 - record()!.open;
+  await type(pin);
+  if (left > 3) return;
+  const up = q.link.wait((m) => m.t === "key_up", SLOW, "the hold");
+  q.link.send({ t: "key", k: "#", ms: PANEL.holdMs });
+  await up;
+};
+/** It went off in the middle of a check: it says so, and does the work of one on nothing before it takes the next PIN. */
+const goOn = async () => {
+  const tries = record()!.open;
+  if (!(await on("pin_power"))) throw new Error("FAIL: it doesn't say that a check was cut short");
+  await type("#");
+  if (!(await on("pin")) || record()!.open !== tries) throw new Error("FAIL: trying out the power cost or gave back a try");
+};
 const says = (...t: string[]) => q.link.wait((m) => t.includes(m.t), 120_000, t.join(" or "));
 const holdUntil = async (screen: string, key: string) => {
   for (let i = 0; i < 8 && (await q.link.screen(SLOW)) === screen; i++) {
@@ -75,7 +91,7 @@ const holdUntil = async (screen: string, key: string) => {
 };
 const unlock = async () => {
   const up = says("unlocked");
-  await type(PIN);
+  await enter(PIN);
   return up;
 };
 const keep = (b: Buffer) => fs.writeFileSync(FILE, b);
@@ -122,10 +138,11 @@ async function update() {
   const to = await powerFor(NAME, PORT, SLOW, () => !isOld());
   const left = { before: 0, both: 0, after: 0 };
   let cuts = 0;
-  for (const ms of across(from - 250, to + 250, 8)) {
+  // eight by the clock, a start being faster or slower each time; two at the moment the new copy is there, and two at the moment the old one is gone
+  for (const [ms, done] of [...across(from * 0.4, to * 1.3, 8).map((ms) => [ms] as const), ...[isMoved, isMoved, () => !isOld(), () => !isOld()].map((d) => [SLOW, () => d()] as const)]) {
     updated();
     for (let i = 0; i < 2; i++) { // cut, and cut again while it puts things right
-      await powerFor(NAME, PORT, ms);
+      await powerFor(NAME, PORT, i && done ? from : ms, i ? undefined : done);
       if (!i) left[!isMoved() ? "before" : isOld() ? "both" : "after"]++;
       cuts++;
     }
@@ -224,16 +241,28 @@ async function pin() {
     await q.cut();
     if (record()!.open !== n) throw new Error(`FAIL: ${record()!.open} tries counted after ${n}`);
     await start();
+    if (n === 1) {
+      await on("pin_power");
+      await shot("6b-went-off");
+    }
+    await goOn();
   }
-  check(true, "a wrong PIN with the plug pulled before the answer counts, 4 times out of 4");
+  check(true, "a wrong PIN with the plug pulled before the answer counts, 4 times out of 4, and the next start says so");
   await type("000000");
   await wait(6000);
   await shot("7-wrong");
   // the right one, with the plug pulled while it is being checked: the count goes up like any other, and only an opened key clears it
-  let counted = 0, opened = 0;
+  let counted = 0, opened = 0, held = false;
   for (const ms of [60, 500, 1100]) {
     const tries = record()!.open;
-    await type(PIN);
+    if (tries === 7) {
+      await type(PIN);
+      await wait(4000);
+      check((held = record()!.open === 7), "with three tries left six digits alone check nothing");
+      await shot("7b-hold");
+      await type("*".repeat(6));
+    }
+    await enter(PIN);
     await wait(ms);
     await q.cut();
     const now = record()!.open;
@@ -242,7 +271,9 @@ async function pin() {
     else throw new Error(`FAIL: ${tries} tries became ${now}`);
     await start();
     if (!q.link.hello!.locked) throw new Error("FAIL: it started open");
+    if (now) await goOn();
   }
+  if (!held) throw new Error("FAIL: it never got down to three tries, so the hold wasn't checked");
   check(counted > 0, `the right one with the plug pulled while it is being checked: ${counted} times it counts as a try, ${opened} times it had already opened`);
   const t1 = Date.now();
   check((await unlock()).address === KEYS.address, `the right one opens the same keys, ${Date.now() - t1} ms from its first digit`);
@@ -254,9 +285,12 @@ async function pin() {
   await q.cut();
   const normal = flash();
   const crash = async () => {
+    const n = q.link.log.length, says = () => q.link.log.slice(n).some((l) => l.line.includes("abort() was called"));
     q.link.send({ t: "crash" });
     await wait(300);
     await type(PIN);
+    for (const t0 = Date.now(); !says() && Date.now() - t0 < 120_000; ) await wait(50); // the keys open first, and that takes a while
+    if (!says()) throw new Error("FAIL: it didn't crash");
   };
   // the partition table as the Arduino core has it, with room for a crash dump: proves that this search would find one
   const table = Buffer.from(normal), entry = table.indexOf("olddump\0", 0x8000) - 12;
@@ -274,8 +308,8 @@ async function pin() {
   keep(normal);
   await start();
   await crash();
-  await wait(1500);
-  await on("pin");
+  await q.link.getHello(SLOW); // it restarts by itself
+  await goOn();
   nothing("with this firmware's own partition table, after the same crash");
   check(flash().subarray(FLASH.dump).every((x) => x === 0xff), "no dump was written");
   await q.cut();
@@ -292,7 +326,7 @@ async function pin() {
   keep(locked);
   await start();
   for (let i = 0; i < 9; i++) {
-    await type("111111");
+    await enter("111111");
     for (const t0 = Date.now(); record()!.open < i + 1 && Date.now() - t0 < SLOW; ) await wait(50);
     await wait(2500);
   }
@@ -300,8 +334,8 @@ async function pin() {
   await q.cut();
   const last = flash();
   await start();
+  await enter("111111");
   const t2 = Date.now();
-  await type("111111");
   while (record() && Date.now() - t2 < SLOW) await wait(10);
   const wipe = Date.now() - t2;
   await q.cut();
@@ -309,7 +343,7 @@ async function pin() {
   for (const ms of across(20, wipe + 300, 6)) {
     keep(last);
     await start();
-    await type("111111");
+    await enter("111111");
     await wait(ms);
     await q.cut();
     await start();
@@ -322,7 +356,7 @@ async function pin() {
   keep(last);
   await start();
   const wiped = says("wiped");
-  await type("111111");
+  await enter("111111");
   await wiped;
   await wait(500);
   await shot("10-erased");

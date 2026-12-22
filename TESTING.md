@@ -3,12 +3,14 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 59 passed | 18 on the network fee, top-ups and storage prices (real XDR, no chain), 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
+| Firmware logic + SDK | `pnpm test:firmware` | 90 passed | 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native) and 24 on its PIN, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 628,917 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)) |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
-| Every page in Chrome | `pnpm test:browser` | 68 passed: 24 page checks, 24 with testnet cut off, 6 without WebGL, 6 for the shared vault, 8 on the phone | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
-| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `14670d7`: every step ended as it should, then the script's own check stopped, [see below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
+| The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 27 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
+| Every page in Chrome | `pnpm test:browser` | 122 passed: 72 page checks, 24 with testnet cut off, 6 without WebGL, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN | the built app from `pnpm start`: 12 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
+| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
@@ -18,7 +20,8 @@ phone itself is only tested on a computer that can draw it.
 
 CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
 checks, the web build and the page checks. A last job builds the Docker image with the README's
-command, checks that it runs as a normal user on this computer only, and runs the page checks against it. The testnet suites are run by hand: they
+command, checks that it runs as a normal user on this computer only, and runs the page checks against it. `.github/workflows/firmware.yml` builds the
+ESP32 images and runs the words, the PIN and the phone script's checks on them in Espressif QEMU. The testnet suites are run by hand: they
 depend on friendbot.
 
 No test that proves something on a chain uses a mocked client or a stub RPC. The page checks do break the network on purpose, to see what the app
@@ -50,6 +53,17 @@ rotation on the account shows the new key's fingerprint; bytes it can't read in 
 off the button, signs nothing, and a finger that slid off must lift before it can hold again. The keypad: `#` held for 1.2 s signs and a
 short press doesn't; a `#` already down when the request arrives signs nothing; `*` rejects; `#` can't get past WON'T SIGN; digits mean
 nothing to a request. Most tests run twice, on the native build and on the browser's WebAssembly.
+
+## The price of storage: what happened, and what is paid
+
+Testnet asks more for storage once it holds more than its target. On December 22, 2026 it did: 1 KB for 30 days cost 10 XLM at 10:08 UTC, 123 at
+15:23 and about 190 in the evening. At 18:40:07 UTC, in ledger 6,388,230, the network raised the target from 7 to 9 GB, and the same KB costs 0.20 XLM.
+**The high price is history, and it can come back** when testnet passes 9 GB. The next three sections are from those hours, and the app still does what they say.
+
+Everything Orak Stellar has on testnet is paid for 180 days, the longest the network allows: the contract's code, the four recorded accounts, and their
+XLM. An account's Oraks, passkey, limits and allowance are all inside its own entry. It runs to ledger 9,498,689, about June 20, 2027, and an account
+pays for itself again when it is used with under 60 days left. One transaction, 68.474 XLM from a throwaway faucet account:
+[`aec36888…`](https://stellar.expert/explorer/testnet/tx/aec368882fd49e31f4b4ec42bd5917b3ba6f7fa3c1b89bd57645c39b93153d43). `pnpm extend:storage` shows what is there and until when.
 
 ## When storage gets dearer (Dec 22 2026)
 
@@ -94,7 +108,7 @@ It costs about 3,400 test XLM a run at the price of December 22, 15:40 UTC. The 
 
 ## At 500, 1,500 and 4,000 XLM per KB
 
-One new KB for 30 days cost 10 XLM on testnet on December 22 at 10:08 UTC, and 123 at 15:23. Opening an account stores what 10.7 KB for 30 days
+Opening an account stores what 10.7 KB for 30 days
 costs, because the deployed contract pays for 120 days ahead; the app can't make that shorter. Friendbot gives a new wallet 10,000 test XLM.
 When a step needs more, the app has Friendbot fund a throwaway account that merges into the wallet
 ([`top-up.ts`](packages/sdk/src/top-up.ts)): one at a time, only as many as the step needs, four at most for one wallet, testnet only. The page
@@ -126,18 +140,31 @@ labelled as recorded and link to their transactions.
 
 ## The latest browser story (Dec 22 2026)
 
-Commit `14670d7`, from an empty browser, 192 s. Nine transactions landed, four were refused on chain and two attacks were stopped on the Orak, as
-they should be. Three were dear enough for a fee bump, paid for with "Pay it" on the page:
+**PASS** in 201 s on commit `da4ad36`, 19:35 UTC, in GitHub Actions, from an empty browser, after testnet's storage got cheap again. All 15 transactions match what Horizon
+says, four of them refused on chain as they should be, and two attacks were stopped on the Orak. Account
+[`CCCL4TK2…YHLBF`](https://stellar.expert/explorer/testnet/contract/CCCL4TK2A4NFFBIQ4DA3AWMVZM7X3GNKUJHZ2DK6AXAH7IR4NCAYHLBF):
 
-| | Charged | Transaction |
+| | XLM charged | Transaction |
 |---|---:|---|
-| Open an account | 652.6529886 XLM | [`b270d505…`](https://stellar.expert/explorer/testnet/tx/b270d5059e589faf3187afeed36fa32972757ed4b63e0ae2fa57767d9b8d7290) |
-| Ask for a key swap | 619.8569067 XLM | [`008b301b…`](https://stellar.expert/explorer/testnet/tx/008b301bb4af0fda26c7f872df1ac2bffd3804e669c02a80647086fb5011f8cb) |
-| Ask again, after cancelling | 582.6865627 XLM | [`c49bf2f3…`](https://stellar.expert/explorer/testnet/tx/c49bf2f37a1e598a925a63008dea1f50993f0e1482379085640c5e4bfce1e216) |
+| Open an account | 1.8979888 | [`ff7cc1f4…`](https://stellar.expert/explorer/testnet/tx/ff7cc1f4a4858e068abb5508ff59700d9528358fbee71cab3a1b2f2a47ab3cb7) |
+| Send 25 XLM to Alice, the first payment | 0.0018261 | [`e05eb979…`](https://stellar.expert/explorer/testnet/tx/e05eb9792969e7520b88042de17e4aded98801b8eaf6367601de4005d2de47bd) |
+| Today's key alone, stolen: **refused** | 0.0023440 | [`bbca339c…`](https://stellar.expert/explorer/testnet/tx/bbca339cd614a85ae05f344c7f4b99bd17df60f8453362f6fc2380652ccfef3a) |
+| A made-up quantum-safe signature: **refused** | 0.0030667 | [`b16ba5a6…`](https://stellar.expert/explorer/testnet/tx/b16ba5a6867b69b9f5e86aa5d6621be467581c68d1cb27cea393a824288c275b) |
+| The last approval used again: **refused** | 0.0030667 | [`52fed91c…`](https://stellar.expert/explorer/testnet/tx/52fed91c34d29cdb6f9e031f55e9e8e6adb70046c0e6bb8a2a121ead2f89f2d7) |
+| Set a recovery passkey | 0.0588007 | [`4e44d24c…`](https://stellar.expert/explorer/testnet/tx/4e44d24c44f804a8013fba1ee4f611dc5b3f27b081d7a1dcc9466b1825658401) |
+| Ask for a key swap | 1.8036089 | [`fe86e04a…`](https://stellar.expert/explorer/testnet/tx/fe86e04a5c081fe3818c550221a08a5f142cb8ff8514c2a54f0dfae5ea74e5e3) |
+| Cancel it with the old Orak | 0.0016249 | [`e9e9f6bd…`](https://stellar.expert/explorer/testnet/tx/e9e9f6bda919ab74f0b3d9328e870ccb809d336fc1febe20391d74bea2bb61f3) |
+| Top-up, after the test emptied the page's fee key | 0.0000100 | [`ccffd405…`](https://stellar.expert/explorer/testnet/tx/ccffd4050a62885b14bf7968a6cdee394a733efdb8176c7a2d6a38ac03dc780c) |
+| Ask again | 1.6955986 | [`2d5e4d6c…`](https://stellar.expert/explorer/testnet/tx/2d5e4d6c2ee07785ea965216f180829cb732bef440a8e0ad82bbd672f9b3d3f4) |
+| Finish the swap, a minute later | 0.0004380 | [`0e591e47…`](https://stellar.expert/explorer/testnet/tx/0e591e473e62ce12d5b195d81f382fa3222efd794139aba6e13b336cb6058311) |
+| The old Orak tries to pay: **refused** | 0.0030670 | [`bd7d7eef…`](https://stellar.expert/explorer/testnet/tx/bd7d7eeffa721455a544c1397dac63355fa41f3c3ba4f2533abe10ab82d4b6a6) |
+| The new Orak pays 5 XLM | 0.0018267 | [`26c57b33…`](https://stellar.expert/explorer/testnet/tx/26c57b334771734104e2e497996d1b8bdd30c03de55a3d4e7e4d453bf7bb7c0c) |
+| 10 XLM from the app | 0.0018267 | [`5fa42b98…`](https://stellar.expert/explorer/testnet/tx/5fa42b982fef4f97a8510acd5013c8b2b99f724861fe42238a75d178fdc11eb8) |
+| 25 XLM at phone width | 0.0018267 | [`49ce76f9…`](https://stellar.expert/explorer/testnet/tx/49ce76f929c7de2f61b44fa0142a663e36370f4aa87bebbe9de5b715e65ac8ad) |
 
-The run itself ended with an error, not a PASS. At the end the script reads each transaction back from Horizon, and it looked for the opening's
-instruction budget on the fee bump instead of on the transaction inside. That is fixed (`budget` in `apps/web/e2e/lib.mjs`), and the fixed reader
-matches all 13 transactions of this run. The whole story has not been run again since: it costs about 1,900 test XLM.
+**The same story when storage was dear**, on commit `f3d9748` at 16:44 UTC that day: PASS in 226 s, 15 transactions, four refused, one top-up. Opening cost
+1,354.5589631 XLM ([`8542f35c…`](https://stellar.expert/explorer/testnet/tx/8542f35c63d97bf85e7715eee8f8ad8163c623e6d58fecfc4273bf16f062e9b2)), the passkey 40.8493928 ([`084bed36…`](https://stellar.expert/explorer/testnet/tx/084bed36754d492fcb5a0d05134d806e07280f2be8819560c5f49187ff1189dc)), and asking for the swap
+1,286.4894543 ([`94c1f2b1…`](https://stellar.expert/explorer/testnet/tx/94c1f2b1fa549277593e670621d39eb96a332e1a8bc191f7275be4d85a925de8)) and, again, 1,209.34198 ([`c7ff4fe3…`](https://stellar.expert/explorer/testnet/tx/c7ff4fe3cd8a425321cc9f5fb04b158779a093c22d9e6ec1df58eb191e9b5233)). Each of those was shown and agreed to on the page first.
 
 ## When testnet can't be used (Dec 22 2026)
 
@@ -165,6 +192,47 @@ takes 3.3 presses on average before it can be taken, over the whole list of 2,04
 - **Where:** `device-core.test.ts` on both builds, with keys and with a finger; `pnpm test:browser` in Chrome at 1440 and 390, with writes
   to testnet blocked; `pnpm test:words:qemu` on the ESP32 image: 131 presses, one word typed wrong first. Not on the phone.
 
+## The PIN (Dec 22 2026)
+
+What it can and can't do is in [SECURITY.md](SECURITY.md). Three layers of tests, and none of them ran on the phone.
+
+**The store alone, `firmware/test/test_vault.c`.** The flash model does what NOR flash does: bits only go to 0, an erase takes a whole sector, and
+the power can go in the middle of either and leave any part of it done. Every operation is cut at every write and every erase, then started again:
+setting, changing and removing a PIN, a wrong try, a right one, the tenth, moving keys in from older firmware. After each cut the keys are the old ones or
+the new ones, never lost and never readable when they shouldn't be. Somebody who cuts the power whenever it helps them still gets ten tries. A
+flash that writes nothing, or reads wrong for a moment, never costs the keys.
+
+**The whole firmware, `packages/sdk/test/pin.test.ts`**, on the native build and the browser's: ten wrong tries across restarts, the tries starting again only
+after the keys opened, the old PIN being dead after a change, no PIN before the words were checked, locking after ten minutes.
+
+**The ESP32 image, `packages/sdk/test/pin.qemu.ts`**, in CI on every change to the firmware. After each step it searches all 4 MB of flash for the
+32 bytes behind the words, both private keys, and the words:
+
+- **Updating an Orak that has keys**, from the older firmware with its older partition table. The same keys afterwards, moved, with no copy left where they
+  were, and the plug pulled again and again during the first starts. With only half of the update written it opens nothing, makes nothing and changes no
+  stored byte. A wallet that another firmware keeps on the phone stays, byte for byte.
+- **The plug pulled at the worst moments.** How long each change takes is measured first, then the emulator is killed at moments from before it until after it.
+  In the run of Dec 22, 19:40 UTC: 24 times in the update's first starts (of the 12 first cuts, 6 fell before the keys had moved, 2 with both copies there, 4 after), 7 times
+  while a PIN was being saved, 4 times while a wrong one was checked, 3 times while the right one was, and 6 times during the wipe. The keys were the same each
+  time, or gone after the tenth wrong one. The count of tries went up by one or stayed; it never went back.
+- **A crash with the opened keys in memory.** With the Arduino core's usual partition table the dump holds them, and the search finds them there. With ours no
+  dump is written, and one an older firmware left is erased at the next start.
+- **Ten wrong tries**, the last with the plug pulled during it: no key, no word and no trace of the record is left.
+
+That emulator reads flash one byte off when it is read with four lines, the way the phone does it. So the images for it read with two; the phone's keep four.
+Before this was found, it looked as if QEMU forgot what the Orak had stored at each start.
+
+**Restarts by itself.** On a busy computer the emulated ESP32 sometimes restarted in the middle of a test: its interrupt watchdog had fired, which restarts
+the chip when a core serves no interrupt for 0.3 s. Read out of an emulator that was stopped at that moment: the second core stood at `waiti 0`, the instruction
+that waits for an interrupt, with interrupts allowed and two of them already waiting for it. The ESP32's processor has to take them there, so that was the
+emulator, which ran its clock on while it left that core out. Now its clock follows the instructions it runs (`-icount`, in `qemu.ts`): 220 first starts with the
+words put on, and no restart; before, two in about 120 on a busy Mac. That is a setting of the emulator: the watchdog is on in every image, as on the phone. **Whether the phone ever restarts by itself for another reason is not checked**; it is on
+[the list for that day](docs/PHONE-DAY.md#2-look-at-these), and the script watches for it. A restart at any moment is what the power cuts above test: the keys stay,
+a try that was being checked stays counted, and only an opened key clears the count.
+
+How long the PIN holds against a copy of the flash: `python3 firmware/test/guess.py <flash>` finds it, on all cores. Measured for a minute each on an Apple M4 with ten
+cores: 128,280 tries at 10,000 rounds, the least the firmware ever uses (2,138 a second, all million in 8 minutes), and 103,550 at 15,000 (1,723 a second, 10 minutes).
+
 ## The script for the real phone (Dec 22 2026)
 
 [`pnpm phone`](docs/PHONE-DAY.md) has not met the phone yet. Its steps were run against stand-ins:
@@ -174,7 +242,7 @@ takes 3.3 presses on average before it can be taken, over the whole list of 2,04
 | `save`, `flash`, `back` | the ESP32's boot loader in Espressif QEMU, with esptool 4.5.1 (the script uses the 5.x that comes with the ESP32 core; 5.x can't talk to a socket) | the copy, the new image and the restored flash are each byte for byte right; flashing without a copy is refused |
 | `check` | the firmware in Espressif QEMU | 3 signatures right, 1 rejected |
 | `pay` | the same, on live testnet | opened [`02be7f83…`](https://stellar.expert/explorer/testnet/tx/02be7f83c995f513a08740476ecd7a72fb721bf9f1fe3e066b8ddb553be9330d), paid [`5db7ce6a…`](https://stellar.expert/explorer/testnet/tx/5db7ce6aef221d9a7cad49e0036c3826600c7aaa2bb6cdb5726e5b29878d4209) |
-| `time` | TIMEROW | |
+| `time` | the timing image in Espressif QEMU, put on through its boot loader | 500 signatures, the last one checked. Its times are the emulator's, so the script says so and records nothing |
 
 ## Keypad tests (firmware/test/test_keypad.c)
 
@@ -208,9 +276,9 @@ Known limits of the recorded runs:
 
 - **Espressif QEMU or a browser, not the device.** The board is not plugged in; flashing, on-device sign time, stack and heap, and
   a physical hold are BLOCKED ([`pnpm phone`](docs/PHONE-DAY.md) does and measures them once it is).
-- QEMU does not keep the ESP32's NVS across restarts. Virtual Oraks are restored from their backup cards (gitignored)
-  on each boot, and the runner stops if a known Orak comes back with different keys. The first treasury
-  (`CDQ4K7XH…OOTJY`) was retired for this reason.
+- In those runs QEMU did not keep what the ESP32 had stored across restarts (its flash reads were off by a byte, [above](#the-pin-dec-22-2026)).
+  Virtual Oraks were restored from their backup cards (gitignored) on each boot, and the runner stops if a known Orak comes back with different
+  keys. The first treasury (`CDQ4K7XH…OOTJY`) was retired for this reason.
 - Demo 4's review screen capture predates the "QEMU - not the device" label on the review screen (its other screens and
   its records are labelled). The agent caps are per UTC day, so demo 4 is re-run the next day.
 - Refused transactions show the instruction budget the runner declared (about 13.2 M), not what the host used.

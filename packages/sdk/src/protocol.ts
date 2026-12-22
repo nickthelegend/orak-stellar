@@ -125,7 +125,7 @@ export class OrakLink extends Emitter {
         const i = this.waiters.indexOf(w);
         if (i >= 0) {
           this.waiters.splice(i, 1);
-          const crash = this.log.map((l) => l.line).filter((l) => l.includes("Guru Meditation")).at(-1); // the chip's own words
+          const crash = this.log.map((l) => l.line).filter((l) => /Guru Meditation|abort\(\) was called/.test(l)).at(-1); // the chip's own words
           reject(new OrakError(`Orak did not answer ${what} within ${ms} ms${crash ? `. It had restarted: ${crash.trim()}` : ""}`, "timeout"));
         }
       }, ms);

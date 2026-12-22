@@ -20,7 +20,22 @@ It does everything in order, waits for you, and says what to press. If it stops,
 | **Checks** the phone, with no network (5 min) | Tap the tip of each arrow, press each key it names, then hold or reject four times as it asks |
 | **Pays** 1 test XLM from a new testnet account (2 min) | Hold `#` once |
 
-It never writes to the phone before it has a full copy of what was there.
+It never writes to the phone before it has a full copy of what was there. Nobody runs it on the real phone before Nick says yes.
+
+### What happens to what the phone has stored
+
+| On the phone now | What the update does to it |
+|---|---|
+| Orak Solana, with a wallet | The wallet stays on the phone, every byte of it, and in the copy. Orak Stellar starts without keys beside it. `pnpm phone back` brings Orak Solana back as it was |
+| Orak Stellar from before the PIN, with keys | The same keys and address. At its first start they move to a new place in the flash, and the old copy is overwritten |
+| Orak Stellar with a PIN | Keys, PIN and setup stay |
+| A crash dump that any earlier firmware left | Erased at the first start: it can hold a piece of a key |
+| Something this script doesn't know, where the keys would go | It stops before writing anything, and says so |
+
+It writes the firmware only, never the places where a phone keeps its things. If the cable is pulled halfway, run the same command again.
+Tested on the ESP32 image in Espressif QEMU, with the power pulled again and again during the first starts ([TESTING.md](../TESTING.md#the-pin-dec-22-2026)).
+
+**Older firmware can't read the new place.** Put an Orak Stellar from before the PIN back on, and it shows no keys; type the 24 words.
 
 ## 2. Look at these
 
@@ -30,6 +45,9 @@ The script checks the signatures. Only you can see these:
 - A tap lands where your finger is.
 - Letting go of `#` early signs nothing.
 - The address on the phone's screen is the one in the terminal.
+- It never restarts by itself, also not while it sits there. **Not checked on the real phone yet.** The script watches the cable for it, stops, and
+  prints what the chip said. Leave it on for ten minutes with the lights on, then press a key: it should ask for the PIN if it has one, and otherwise
+  still be where it was.
 
 ## 3. The signing time
 
@@ -51,7 +69,7 @@ pnpm phone back
 ```
 
 The phone is then exactly as it was: Orak Solana, its wallet, its PIN. Its copy in `~/orak-backup` holds that wallet, sealed. Keep it
-private and never commit it.
+private and never commit it. This erases the keys Orak Stellar had, so write its 24 words down first if its test money matters.
 
 ## If something goes wrong
 
@@ -60,6 +78,10 @@ private and never commit it.
 | "Plug the phone into this computer" and it is plugged in | Try another cable. Many only charge |
 | "The phone didn't answer" | Hold BOOT, tap RST, let go of BOOT, run the command again |
 | "Nothing from the phone yet" or a dark screen | Press RST once |
+| "Orak's memory doesn't answer" on its screen | Its flash is half updated. Nothing is lost: `pnpm phone flash` again |
+| "It is locked" | Type the PIN on the phone. After ten wrong ones, the 24 words |
+| "The phone went off during a PIN check" or "Power dropped" | Another cable or port first, then press `#`. It tests its power before it takes the PIN |
+| "3 tries left" and nothing happens after six digits | Hold `#` until the ring is full, or `*` to take digits back |
 | Taps land in the wrong place | `pnpm phone flash`, then `pnpm phone check`: the setup starts again |
 | Anything else | `pnpm phone back`. The copy always works, even if the phone's own firmware doesn't start |
 

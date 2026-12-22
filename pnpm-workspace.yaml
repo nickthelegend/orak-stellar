@@ -2,3 +2,7 @@ packages:
   - packages/*
   - apps/*
   - demos
+# both work without their install scripts: pnpm needn't warn about it
+ignoredBuiltDependencies:
+  - "@serialport/bindings-cpp"
+  - esbuild

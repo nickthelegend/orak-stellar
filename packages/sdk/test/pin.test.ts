@@ -11,16 +11,18 @@ import { blank, deviceOf, type Hands } from "./hands.js";
 const ENT = mnemonicToEntropy(SEP5_24, wordlist), KEYS = independentKeys(SEP5_24), PIN = "271828", OTHER = "314159";
 const WORDS = SEP5_24.split(" ");
 const type = (h: Hands, digits: string) => { for (const k of digits) h.key(k); };
-/** Types a PIN and waits for what the Orak makes of it. */
-async function answer(h: Hands, digits: string, ...what: string[]) {
-  const said = h.link.wait((m) => what.includes(m.t), 20_000, what.join(" or "));
+/** Types a PIN and waits for what the Orak makes of it. With three tries `left` or fewer it takes a hold as well. */
+async function answer(h: Hands, digits: string, what: string, left = 10) {
+  const said = h.link.wait((m) => m.t === what, 20_000, what);
   type(h, digits);
+  if (left <= 3) h.hold();
   h.idle?.(100);
   return said;
 }
 /** Wrong ones are answered on its screen only. */
-async function wrong(h: Hands, digits = "000000") {
+async function wrong(h: Hands, left = 10, digits = "000000") {
   type(h, digits);
+  if (left <= 3) h.hold();
   h.idle?.(100);
   return h.link.screen();
 }
@@ -70,10 +72,10 @@ describe.each(["host", "wasm"])("the PIN, on the %s build", (build) => {
   it("ten wrong ones in a row erase the keys, however often it is unplugged; the words bring them back", async () => {
     let h = await (await withPin(build)).again();
     for (let i = 1; i < 10; i++) {
-      expect(await wrong(h, `00000${i % 10}`)).toBe("pin");
+      expect(await wrong(h, 11 - i, `00000${i}`)).toBe("pin");
       if (i % 2) h = await h.again();
     }
-    await answer(h, "000000", "wiped");
+    await answer(h, "000000", "wiped", 1);
     expect(await h.link.screen()).toBe("wiped");
     expect(Buffer.from(h.flash()).includes("OVK1")).toBe(false);
     expect(await h.link.getHello()).toMatchObject({ has_keys: false, pin: false, locked: false });
@@ -89,14 +91,14 @@ describe.each(["host", "wasm"])("the PIN, on the %s build", (build) => {
   it("the tries start again after the right one, and not before", async () => {
     let h = await (await withPin(build)).again();
     for (let round = 0; round < 2; round++) {
-      for (let i = 0; i < 9; i++) expect(await wrong(h)).toBe("pin");
-      await answer(h, PIN, "unlocked");
+      for (let i = 0; i < 9; i++) expect(await wrong(h, 10 - i)).toBe("pin");
+      await answer(h, PIN, "unlocked", 1);
       h.link.send({ t: "lock" });
       expect(await h.link.screen()).toBe("pin");
     }
     h = await h.again();
-    for (let i = 0; i < 9; i++) await wrong(h);
-    await answer(h, "000000", "wiped");
+    for (let i = 0; i < 9; i++) await wrong(h, 10 - i);
+    await answer(h, "000000", "wiped", 1);
   });
 
   it("changing it takes the old one, and the old one is dead afterwards", async () => {
@@ -108,7 +110,7 @@ describe.each(["host", "wasm"])("the PIN, on the %s build", (build) => {
     type(h, OTHER);
     await answer(h, OTHER, "pin");
     h = await h.again();
-    expect(await wrong(h, PIN)).toBe("pin");
+    expect(await wrong(h, 10, PIN)).toBe("pin");
     expect(await answer(h, OTHER, "unlocked")).toMatchObject({ address: KEYS.address });
   });
 
@@ -121,9 +123,56 @@ describe.each(["host", "wasm"])("the PIN, on the %s build", (build) => {
     expect(await h.link.getHello()).toMatchObject({ pin: false, locked: false, address: KEYS.address });
     h = await withPin(build);
     h.key("3");
-    for (let i = 0; i < 9; i++) await wrong(h);
-    await answer(h, "000000", "wiped");
+    for (let i = 0; i < 9; i++) await wrong(h, 10 - i);
+    await answer(h, "000000", "wiped", 1);
     expect(await refused(h, { t: "keys" })).toMatch(/^no keys/);
+  });
+
+  it("off in the middle of a check: it says so, and tries out its power before the next PIN", async () => {
+    let h = await (await withPin(build)).again();
+    expect(await h.link.screen()).toBe("pin"); // an ordinary start asks for the PIN at once
+    await wrong(h);
+    await wrong(h);
+    h = await h.cut();
+    expect(await h.link.screen()).toBe("pin_power");
+    const before = Buffer.from(h.flash());
+    type(h, PIN); // not taken yet
+    h.idle?.(100);
+    expect(await h.link.getHello()).toMatchObject({ has_keys: true, locked: true });
+    for (const t of ["keys", "new_keys", "restore", "sign"]) expect(await refused(h, { t })).toMatch(/^locked/);
+    expect(await h.link.screen()).toBe("pin_power");
+    h.key("#");
+    h.idle?.(100);
+    expect(await h.link.screen()).toBe("pin");
+    expect(Buffer.compare(h.flash(), before)).toBe(0); // trying out the power is no try, and gives none back either
+    for (let i = 2; i < 9; i++) expect(await wrong(h, 10 - i)).toBe("pin"); // the two from before still count
+    expect(await answer(h, PIN, "unlocked", 1)).toMatchObject({ address: KEYS.address });
+    h = await h.again();
+    expect(await h.link.screen()).toBe("pin");
+  });
+
+  it("with three tries left the six digits aren't enough: it takes a hold", async () => {
+    let h = await (await withPin(build)).again();
+    for (let i = 0; i < 7; i++) await wrong(h);
+    const before = Buffer.from(h.flash());
+    expect(await wrong(h)).toBe("pin"); // nobody held it
+    h.key("5"); // a seventh digit does nothing
+    if (build === "wasm") { // a tap on # is no hold
+      h.key("#");
+      h.idle!(2000);
+    }
+    expect(Buffer.compare(h.flash(), before)).toBe(0);
+    type(h, "******");
+    h.hold(); // nothing typed, nothing to check
+    h.idle?.(100);
+    expect(Buffer.compare(h.flash(), before)).toBe(0);
+    expect(await wrong(h, 3)).toBe("pin");
+    expect(Buffer.compare(h.flash(), before)).not.toBe(0);
+    h = await h.again();
+    expect(await answer(h, PIN, "unlocked", 2)).toMatchObject({ address: KEYS.address });
+    h.link.send({ t: "lock" });
+    expect(await h.link.screen()).toBe("pin");
+    expect(await answer(h, PIN, "unlocked")).toMatchObject({ address: KEYS.address }); // ten tries again: no hold
   });
 
   it("two that don't match set nothing, and backing out sets nothing", async () => {
@@ -188,6 +237,15 @@ describe("before the first PIN", () => {
     h.key("#");
     expect(await h.link.screen()).toBe("pin");
   });
+});
+
+it("its voltage had fallen: it tries out its power, also when no try was cut short", async () => {
+  let h = await withPin("host");
+  h = await h.again(true);
+  expect(await h.link.screen()).toBe("pin_power");
+  h.key("#");
+  expect(await h.link.screen()).toBe("pin");
+  expect(await answer(h, PIN, "unlocked")).toMatchObject({ address: KEYS.address });
 });
 
 it("with a PIN it locks itself after ten minutes with nobody there; without one it doesn't", async () => {
