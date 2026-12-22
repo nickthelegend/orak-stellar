@@ -30,6 +30,7 @@ static uint32_t rnd(void) {
   SEED ^= SEED << 13, SEED ^= SEED >> 17, SEED ^= SEED << 5;
   return SEED;
 }
+static bool DEAF; /* it says yes and writes nothing */
 static bool dies(void) { return CUT_AT >= 0 && STEP++ == CUT_AT; }
 static long GUESSES;
 static bool FROM_FLASH; /* the last guess was at a record that is in the flash, not at one about to be written */
@@ -51,6 +52,7 @@ static bool f_read(uint32_t at, void *to, size_t n) {
 static bool f_write(uint32_t at, const void *from, size_t n) {
   const uint8_t *b = from;
   if (at + n > SIZE) abort();
+  if (DEAF) return true;
   if (HOW) { /* a page is programmed all at once: any of its bits may have made it */
     for (int k = 0; k < 4; k++)
       if (dies()) {
@@ -536,6 +538,26 @@ int main(void) {
   memset(A_BOX, 0, sizeof A_BOX), memcpy(A_BOX, OLD + 1, 40), memcpy(A_BOX + 128, OLD + 105, 8);
   for (int i = 1; i < KV_TRIES; i++) kv_try("000000", &e);
   every_cut("the tenth wrong try on it, and the wipe", a_wrong_try, after_wipe, 24);
+
+  /* a flash that says it wrote and didn't: worn out, or held off on purpose. No try may be checked then */
+  with_pin(PIN_A);
+  DOING = "a flash that writes nothing";
+  DEAF = true;
+  long before = GUESSES;
+  for (int i = 0; i < 20; i++) CHECK(kv_try(i ? "000000" : PIN_A, &e) == KV_FLASH, "a try that wasn't counted gets no answer");
+  CHECK(GUESSES == before, "and isn't checked");
+  DEAF = false;
+  start();
+  CHECK(kv_tries_left() == KV_TRIES && unlock(PIN_A), "the keys are still there once it works again");
+  printf("ok   %s\n", DOING);
+
+  /* the tenth wrong try, when something left a dump since the start */
+  with_pin(PIN_A);
+  DOING = "a dump left before the wipe";
+  for (int i = 1; i < KV_TRIES; i++) kv_try("000000", &e);
+  memcpy(DUMP + 9, KEYS.b, 40);
+  CHECK(kv_try("000000", &e) == KV_WIPED && DUMP[9] == 0xff && DUMP[48] == 0xff, "the wipe clears it too, without waiting for the next start");
+  printf("ok   %s\n", DOING);
 
   without_words();
   printf("\n%s: %d checks\n", FAILED ? "FAIL" : "PASS", CHECKS);
