@@ -226,6 +226,9 @@ function readJson(req: http.IncomingMessage): Promise<any> {
   });
 }
 
+// the page may run only its own code and talk only to this bridge and to Stellar testnet (vercel.json sends the same)
+const CSP = (JSON.parse(fs.readFileSync(path.join(REPO, "vercel.json"), "utf8")).headers as any[]).flatMap((h) => h.headers).find((h) => h.key === "Content-Security-Policy").value;
+
 const srv = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
   // the bridge only answers its own page and a local dev server; a website elsewhere cannot drive the Orak
@@ -254,10 +257,11 @@ const srv = http.createServer(async (req, res) => {
     }
     let f = path.join(WEB, decodeURIComponent(url.pathname));
     if (!f.startsWith(WEB)) throw httpError(400, "bad path");
+    if (url.pathname.startsWith("/assets/") && !fs.existsSync(f)) throw httpError(404, "no such file");
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(WEB, "index.html");
     if (!fs.existsSync(f)) throw httpError(503, "Setup required: build the web app (pnpm --filter orak-stellar-web build)");
     const asset = url.pathname.startsWith("/assets/");
-    res.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "application/octet-stream", "cache-control": asset ? "public, max-age=31536000, immutable" : "no-cache" });
+    res.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "application/octet-stream", "cache-control": asset ? "public, max-age=31536000, immutable" : "no-cache", "content-security-policy": CSP, "x-content-type-options": "nosniff" });
     res.end(fs.readFileSync(f));
   } catch (e: any) {
     res.writeHead(e.status ?? 500, { "content-type": "application/json" });

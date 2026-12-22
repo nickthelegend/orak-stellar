@@ -22,10 +22,10 @@ const newest = (p) => {
   return fs.readdirSync(p).reduce((m, f) => (f.startsWith("._") || f === "node_modules" ? m : Math.max(m, newest(path.join(p, f)))), 0);
 };
 let child;
-const run = (args, env = {}) =>
+const run = (cmd, args, cwd = root) =>
   new Promise((done) => {
-    child = spawn("pnpm", args, { cwd: root, stdio: "inherit", env: { ...process.env, ...env }, shell: process.platform === "win32" });
-    child.on("error", (e) => die(`could not run pnpm: ${e.message}`));
+    child = spawn(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" && cmd === "pnpm" });
+    child.on("error", (e) => die(`could not run ${cmd}: ${e.message}`));
     child.on("exit", (code) => done(code ?? 0));
   });
 let stopping = false;
@@ -39,10 +39,11 @@ const built = path.join(root, "apps/web/dist/index.html");
 const age = fs.existsSync(built) ? fs.statSync(built).mtimeMs : 0;
 const sources = ["apps/web/src", "apps/web/public", "apps/web/index.html", "apps/web/package.json", "packages/sdk/src", "demos/results"];
 if (sources.some((s) => newest(path.join(root, s)) > age)) {
-  console.log("Building the web app (about 20 seconds, only when something changed)…");
-  if ((await run(["--silent", "--filter", "orak-stellar-web", "build"])) !== 0) stopping ? process.exit(0) : die("The web build failed; the reason is above.");
+  console.log("Building the web app (a few seconds, only when something changed)…");
+  if ((await run("pnpm", ["--silent", "--filter", "orak-stellar-web", "build"])) !== 0) stopping ? process.exit(0) : die("The web build failed; the reason is above.");
 }
 if (!stopping) {
-  const code = await run(["--silent", "--filter", "orak-stellar-bridge", "web"]);
+  // node itself, not a chain of wrappers, so a stop signal reaches the server
+  const code = await run(process.execPath, ["--import", "tsx", "src/server.ts", "--web"], path.join(root, "packages/bridge"));
   process.exit(stopping ? 0 : code);
 }
