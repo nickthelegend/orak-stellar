@@ -375,7 +375,7 @@ describe("the software Orak's hands", () => {
     run(200);
     expect(o.key("*", true)).toBe(true);
     expect(o.screen()).toBe("home");
-    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)), { to: ACCOUNT, amount: "0.0000001", asset: "XLM", label: "Alice" });
+    await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 1n)), { to: ACCOUNT, amount: "0.0000001", label: "Alice" });
     run(200);
     expect(o.key("#", true)).toBe(false);
     run(3000);
