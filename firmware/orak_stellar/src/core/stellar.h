@@ -79,7 +79,7 @@ const char *sx_network_name(const uint8_t id[32]); /* "Testnet", "Mainnet" or "U
 const char *sx_known_asset(const uint8_t network_id[32], const uint8_t contract[32]);
 
 /* ---- the review: what the screen shows */
-enum { SX_ACT_SEND = 0, SX_ACT_SETTING = 1, SX_ACT_ROTATE = 2, SX_ACT_CALL = 3, SX_ACT_CREATE = 4 };
+enum { SX_ACT_SEND = 0, SX_ACT_SETTING = 1, SX_ACT_ROTATE = 2, SX_ACT_CALL = 3, SX_ACT_CREATE = 4, SX_ACT_SWAP = 5 };
 typedef struct {
   int action;
   char title[40];        /* "Send 12.5 XLM", "Replace Orak key 0", "Call transfer" */
@@ -87,6 +87,10 @@ typedef struct {
   char asset[16];        /* "XLM", "USDC", or "C…" short of an unknown token */
   bool asset_known;
   char to[70];           /* the full destination StrKey */
+  char to_plain[70];     /* the same without the number that an M address carries */
+  char memo[24];         /* that number: the shop's memo. Empty when there is none */
+  char get[40];          /* a swap: at least this much comes back... */
+  char get_asset[16];    /* ...of this */
   char from[70];         /* the account the call moves money from */
   char account[70];      /* the authorizing account, when the preimage binds it (type 10), else empty */
   char contract[70];     /* the called contract */

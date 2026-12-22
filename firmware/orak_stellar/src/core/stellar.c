@@ -28,6 +28,11 @@ static const known_asset ASSETS[] = {
                     0x10, 0xc9, 0x8b, 0x6d, 0x21, 0xbe, 0x4f, 0xd3, 0xcb, 0x30, 0xcb, 0x68, 0x95, 0x3e, 0xf9, 0x77}, "XLM"},
 };
 
+/* Soroswap's router on testnet: CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD
+ * (https://github.com/soroswap/core/blob/main/public/testnet.contracts.json, Dec 22 2026). */
+static const uint8_t SOROSWAP_TESTNET[32] = {0x93, 0x41, 0xf7, 0xa0, 0x37, 0xad, 0xd3, 0x81, 0x1d, 0x5c, 0x6a, 0xd5, 0x00, 0x9d, 0xb0, 0xdf,
+                                             0xdb, 0x9b, 0x21, 0xa0, 0xe5, 0xdb, 0x36, 0x68, 0xa8, 0xe9, 0xf7, 0x6b, 0xdc, 0xa6, 0x72, 0x4f};
+
 const char *sx_network_name(const uint8_t id[32]) {
   if (!memcmp(id, SX_TESTNET_ID, 32)) return "Testnet";
   if (!memcmp(id, SX_PUBNET_ID, 32)) return "Mainnet";
@@ -290,6 +295,14 @@ static bool map_find(const sx_val *m, const char *key, sx_val *out) {
   return false;
 }
 
+/* A list's item, the same way. */
+static bool vec_at(const sx_val *v, uint32_t i, sx_val *out) {
+  if (v->type != SX_VEC || !v->present || i >= v->len) return false;
+  rd r = {v->data, (size_t)-1 / 2, 0, false, NULL, 0};
+  for (uint32_t k = 0; k <= i; k++) sc_val(&r, out, 1);
+  return !r.bad;
+}
+
 static void asset_preimage(rd *r) {
   uint32_t t = u32(r);
   if (t == 0) return;                      /* native */
@@ -415,6 +428,39 @@ static void fingerprint(const uint8_t *d, uint32_t n, char out[12]) {
   snprintf(out, 12, "#%02x%02x%02x%02x", h[0], h[1], h[2], h[3]);
 }
 
+static bool same_addr(const sx_addr *a, const sx_addr *b) { return a->kind == b->kind && a->mux_id == b->mux_id && !memcmp(a->key, b->key, 32); }
+
+/* swap_exact_tokens_for_tokens(in, at least this much out, [token, token], account, deadline) on Soroswap's router, and inside it the one
+ * payment it makes: exactly `in`, from the same account. Both tokens known. Anything else isn't read as a swap. */
+static bool read_swap(const sx_auth *a, sx_review *r) {
+  const sx_inv *iv = &a->inv[0], *pay = &a->inv[1];
+  const sx_val *A = iv->args, *B = pay->args;
+  sx_val in, out;
+  if (memcmp(a->network_id, SX_TESTNET_ID, 32) || iv->contract.kind != SX_ADDR_CONTRACT || memcmp(iv->contract.key, SOROSWAP_TESTNET, 32) ||
+      !sym_eq(iv->fn, "swap_exact_tokens_for_tokens") || iv->nargs != 5 || A[0].type != SX_I128 || A[1].type != SX_I128 ||
+      A[2].type != SX_VEC || A[2].len != 2 || A[3].type != SX_ADDRESS)
+    return false;
+  if (!vec_at(&A[2], 0, &in) || !vec_at(&A[2], 1, &out) || in.type != SX_ADDRESS || out.type != SX_ADDRESS) return false;
+  const char *from = in.addr.kind == SX_ADDR_CONTRACT ? sx_known_asset(a->network_id, in.addr.key) : NULL;
+  const char *to = out.addr.kind == SX_ADDR_CONTRACT ? sx_known_asset(a->network_id, out.addr.key) : NULL;
+  if (!from || !to || (a->has_address && !same_addr(&a->address, &A[3].addr))) return false;
+  if (a->ninv != 2 || pay->depth != 1 || !same_addr(&pay->contract, &in.addr) || !sym_eq(pay->fn, "transfer") || pay->nargs != 3 ||
+      B[0].type != SX_ADDRESS || !same_addr(&B[0].addr, &A[3].addr) || B[2].type != SX_I128 || B[2].hi != A[0].hi || B[2].lo != A[0].lo ||
+      A[0].hi >> 63 || A[1].hi >> 63)
+    return false;
+  r->action = SX_ACT_SWAP;
+  r->extra_calls = 0; /* that payment is the one on the screen */
+  r->asset_known = true;
+  snprintf(r->asset, sizeof r->asset, "%s", from);
+  sx_amount_str(A[0].hi, A[0].lo, r->amount, sizeof r->amount);
+  snprintf(r->get_asset, sizeof r->get_asset, "%s", to);
+  sx_amount_str(A[1].hi, A[1].lo, r->get, sizeof r->get);
+  sx_strkey(&A[3].addr, r->from);
+  snprintf(r->title, sizeof r->title, "Swap %s %s", r->amount, from);
+  snprintf(r->detail, sizeof r->detail, "For at least %s %s, on Soroswap.", r->get, to);
+  return true;
+}
+
 void sx_review_build(const sx_auth *a, sx_review *r) {
   memset(r, 0, sizeof *r);
   snprintf(r->network, sizeof r->network, "%s", sx_network_name(a->network_id));
@@ -447,11 +493,18 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
     else sx_short(&iv->contract, r->asset);
     sx_amount_str(A[2].hi, A[2].lo, r->amount, sizeof r->amount);
     sx_strkey(&A[1].addr, r->to);
+    sx_addr plain = A[1].addr;
+    if (plain.kind == SX_ADDR_MUXED || plain.mux_id) /* one address with a number in it: the shop shows the two apart */
+      snprintf(r->memo, sizeof r->memo, "%llu", (unsigned long long)plain.mux_id);
+    if (plain.kind == SX_ADDR_MUXED) plain.kind = SX_ADDR_ACCOUNT;
+    sx_strkey(&plain, r->to_plain);
     sx_strkey(&A[0].addr, r->from);
     snprintf(r->title, sizeof r->title, "Send %s %s", r->amount, code ? code : "tokens");
     if (!code) snprintf(r->detail, sizeof r->detail, "Unknown token: check the contract id");
     return;
   }
+
+  if (read_swap(a, r)) return;
 
   /* the Orak account's own settings */
   r->action = SX_ACT_SETTING;

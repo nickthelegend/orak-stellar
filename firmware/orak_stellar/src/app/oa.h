@@ -47,6 +47,7 @@ typedef struct {
   char to[72];
   char amount[40];
   char label[40];
+  char asset[16];
   bool present;
 } oa_claim;
 

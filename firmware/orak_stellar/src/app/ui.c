@@ -183,6 +183,21 @@ static void draw_home(void) {
   lv_obj_center(ou_text(ui_key_box(16, 430, 288, 40, C_SURF2, 20, HOME_PIN), &gk_sans_16, C_TEXT, oa_has_pin() ? "Lock, or change the PIN" : "Set a PIN"));
 }
 
+/* How much, and of what. The token's name never leaves the screen: a long amount sends it up to the heading's line. */
+static void amount_row(int y, const char *what, const char *amount, const char *asset, uint32_t color, uint32_t asset_color) {
+  ou_eyebrow(OU_ROOT, what, 16, y);
+  lv_obj_t *m = ou_money(OU_ROOT, amount, 16, y + 16, color);
+  lv_obj_update_layout(m);
+  int w = lv_obj_get_width(m);
+  if (w > 288) {
+    lv_obj_delete(m);
+    ou_text_at(OU_ROOT, &gk_sans_20, color, amount, 16, y + 32);
+  }
+  lv_obj_t *a = ou_text_at(OU_ROOT, &gk_sans_20, asset_color, asset, 16 + w + 8, y + 40);
+  lv_obj_update_layout(a);
+  if (16 + w + 8 + lv_obj_get_width(a) > 304) lv_obj_set_pos(a, 304 - lv_obj_get_width(a), y - 6);
+}
+
 static void draw_review(void) {
   const sx_review *r = oa_review();
   const oa_claim *c = oa_claim_now();
@@ -198,17 +213,20 @@ static void draw_review(void) {
   lv_obj_set_pos(v, 16, 82);
   int y = 112;
   if (r->action == SX_ACT_SEND) {
-    ou_eyebrow(OU_ROOT, "YOU SEND", 16, y);
-    lv_obj_t *m = ou_money(OU_ROOT, r->amount, 16, y + 16, bad ? C_DOWN : C_TEXT);
-    lv_obj_update_layout(m);
-    ou_text_at(OU_ROOT, &gk_sans_20, r->asset_known ? C_GOLD : C_DOWN, r->asset,
-               16 + lv_obj_get_width(m) + 8, y + 40);
+    amount_row(y, "YOU SEND", r->amount, r->asset, bad ? C_DOWN : C_TEXT, r->asset_known ? C_GOLD : C_DOWN);
     y += 76;
     ou_eyebrow(OU_ROOT, "TO", 16, y);
     lv_obj_t *card = ou_card(OU_ROOT, 16, y + 18, 288, 92);
     if (bad) ou_border(card, C_DOWN, 2);
-    address_block(card, r->to, 16, 8, bad ? C_DOWN : C_TEXT);
+    address_block(card, r->to_plain, 16, 8, bad ? C_DOWN : C_TEXT);
     y += 118;
+  } else if (r->action == SX_ACT_SWAP) {
+    amount_row(y, "YOU PAY", r->amount, r->asset, C_TEXT, C_GOLD);
+    y += 76;
+    amount_row(y, "YOU GET AT LEAST", r->get, r->get_asset, C_TEXT, C_GOLD);
+    y += 84;
+    ou_fact(y, "Swapped by", "Soroswap", C_TEXT);
+    y += 28;
   } else {
     ou_eyebrow(OU_ROOT, r->action == SX_ACT_CALL ? "CONTRACT CALL" : "ACCOUNT CHANGE", 16, y);
     ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, r->title, 16, y + 18), 288);
@@ -230,7 +248,11 @@ static void draw_review(void) {
     ou_text_at(OU_ROOT, &gk_sans_14, C_DOWN, x, 16, y);
     y += 22;
   }
-  if (r->action == SX_ACT_SEND && r->from[0]) {
+  if (r->memo[0]) {
+    ou_fact(y, "Memo", r->memo, C_TEXT);
+    y += 28;
+  }
+  if (r->from[0]) {
     char from[16];
     snprintf(from, sizeof from, "%.4s...%.4s", r->from, r->from + strlen(r->from) - 4);
     ou_fact(y, "From", from, C_TEXT);

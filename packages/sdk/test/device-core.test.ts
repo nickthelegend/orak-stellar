@@ -10,6 +10,8 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, orak as orakScVal } from "../src/index.js";
+import { USDC, swapCall, tokenId } from "../src/swap.js";
+import { payTo, parsePay } from "../src/sep7.js";
 import { ABANDON, WASM, blank, deviceOf, enc, links, wasmOrak, type Hands } from "./hands.js";
 import { SEP5_24, SEP5_24_ACCOUNT0, independentKeys, matches, presses, typeAll } from "./backup-words.js";
 
@@ -224,6 +226,52 @@ describe("signing a Soroban authorization", () => {
     const { review } = await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 10n, other)));
     expect(review.title).toBe("Send 0.000001 tokens");
     expect(review.asset).toMatch(/^CAEQ…/);
+  });
+
+  it("shows a shop's memo apart from its address, and holds the laptop to the token it named", async () => {
+    const { link, reject } = await device();
+    const uri = `web+stellar:pay?destination=${A_TO}&amount=1.5&asset_code=USDC&asset_issuer=${USDC.issuer}&memo=1042&memo_type=MEMO_ID&network_passphrase=${encodeURIComponent(TESTNET.passphrase)}`;
+    const { to } = payTo(parsePay(uri)), pre = preimage(transferInvocation(ACCOUNT, to, 15_000_000n, tokenId(USDC)));
+    const a = await link.request(pre, { to, amount: "1.5", asset: "USDC" });
+    expect(a.review).toMatchObject({ title: "Send 1.5 USDC", memo: "1042", to, mismatch: false });
+    const out = expect(link.outcome(a.id, 4000)).rejects.toThrow();
+    reject();
+    await out;
+    expect((await link.request(pre, { to, amount: "1.5", asset: "XLM" })).review.mismatch).toBe(true);
+  });
+
+  describe("a swap on Soroswap", () => {
+    const [xlm, usdc] = [XLM, tokenId(USDC)], PAIR = StrKey.encodeContract(Buffer.alloc(32, 5));
+    const fn = (c: string, name: string, args: xdr.ScVal[], sub: xdr.SorobanAuthorizedInvocation[] = []) =>
+      new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: new Address(c).toScAddress(), functionName: name, args })),
+        subInvocations: sub,
+      });
+    const swap = (o: { account?: string; router?: string; name?: string; pays?: bigint; path?: string[]; from?: string; token?: string; more?: boolean } = {}) => {
+      const [a, b] = o.path ?? [xlm, usdc], call = swapCall(o.account ?? ACCOUNT, a, b, 26_000_000n, 15_000_000n);
+      const pay = transferInvocation(o.from ?? ACCOUNT, PAIR, o.pays ?? 26_000_000n, o.token ?? a);
+      return preimage(fn(o.router ?? call.contract, o.name ?? call.fn, call.args, o.more ? [pay, transferInvocation(ACCOUNT, A_TO, 1n)] : [pay]));
+    };
+    it("is read in full: what goes, and the least that comes back", async () => {
+      const { link } = await device();
+      expect((await link.request(swap())).review).toMatchObject({ title: "Swap 2.6 XLM", amount: "2.6", asset: "XLM", to: "", mismatch: false });
+    });
+    it.each([
+      ["another router", { router: StrKey.encodeContract(Buffer.alloc(32, 6)) }],
+      ["another function", { name: "swap_tokens_for_exact_tokens" }],
+      ["more leaving than it says", { pays: 26_000_001n }],
+      ["another token leaving", { token: usdc }],
+      ["a second payment inside", { more: true }],
+      ["the money going to another account", { account: PAIR }],
+      ["a token it doesn't know", { path: [xlm, PAIR] }],
+    ])("with %s it isn't", async (_, o) => {
+      const { link } = await device();
+      expect((await link.request(swap(o))).review.title).toMatch(/^Call swap_/);
+    });
+    it("a laptop that calls it a payment gets WON'T SIGN", async () => {
+      const { link } = await device();
+      expect((await link.request(swap(), { to: A_TO, amount: "2.6" })).review.mismatch).toBe(true);
+    });
   });
 
   it("reads the account's own settings: a key rotation shows the new key's fingerprint", async () => {

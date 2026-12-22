@@ -382,6 +382,7 @@ static void handle_sign(const char *line) {
   CLAIM.present = jget(line, "claim_to", CLAIM.to, sizeof CLAIM.to);
   jget(line, "claim_amount", CLAIM.amount, sizeof CLAIM.amount);
   jget(line, "claim_label", CLAIM.label, sizeof CLAIM.label);
+  jget(line, "claim_asset", CLAIM.asset, sizeof CLAIM.asset);
   MISMATCH = false;
   MISMATCH_WHY[0] = 0;
   if (CLAIM.present) {
@@ -395,13 +396,16 @@ static void handle_sign(const char *line) {
       MISMATCH = true;
       snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed %s, the bytes say %s.", CLAIM.amount,
                REVIEW.amount);
+    } else if (CLAIM.asset[0] && strcmp(CLAIM.asset, REVIEW.asset) != 0) {
+      MISMATCH = true;
+      snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed %s, the bytes say %s.", CLAIM.asset, REVIEW.asset);
     }
   }
   set_screen(OA_SCR_REVIEW);
   snprintf(OUT, sizeof OUT,
            "{\"t\":\"review\",\"id\":\"%s\",\"title\":\"%s\",\"to\":\"%s\",\"amount\":\"%s\",\"asset\":\"%s\","
-           "\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
-           REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.network, MISMATCH ? "true" : "false");
+           "\"memo\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
+           REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.network, MISMATCH ? "true" : "false");
   size_t o = strlen(OUT);
   hex(PAYLOAD, 32, OUT + o);
   strcat(OUT, "\"}");

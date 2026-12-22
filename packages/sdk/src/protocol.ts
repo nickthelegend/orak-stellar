@@ -55,6 +55,8 @@ export interface Review {
   to: string;
   amount: string;
   asset: string;
+  /** the number an M address carries: the shop's memo. "" without one */
+  memo?: string;
   network: string;
   mismatch: boolean;
   payload: string;
@@ -72,6 +74,8 @@ export interface Claim {
   to: string;
   amount?: string;
   label?: string;
+  /** the token's code: XLM, USDC */
+  asset?: string;
 }
 
 export class OrakError extends Error {
@@ -166,6 +170,7 @@ export class OrakLink extends Emitter {
       msg.claim_to = claim.to;
       if (claim.amount) msg.claim_amount = claim.amount;
       if (claim.label) msg.claim_label = claim.label;
+      if (claim.asset) msg.claim_asset = claim.asset;
     }
     this.send(msg);
     const m = await p;
