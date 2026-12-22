@@ -19,9 +19,18 @@ importers:
       '@fontsource/nova-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@noble/curves':
+        specifier: ^2.0.0
+        version: 2.5.0
+      '@stellar/stellar-sdk':
+        specifier: ^17.5.0
+        version: 17.5.0
       motion:
         specifier: ^12.43.0
         version: 12.43.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      orak-stellar-sdk:
+        specifier: workspace:*
+        version: link:../../packages/sdk
       react:
         specifier: ^19.2.0
         version: 19.3.1
@@ -1831,7 +1840,7 @@ snapshots:
   '@serialport/binding-mock@10.2.2':
     dependencies:
       '@serialport/bindings-interface': 1.2.2
-      debug: 4.4.0
+      debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 

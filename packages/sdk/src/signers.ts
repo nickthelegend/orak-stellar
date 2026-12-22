@@ -97,10 +97,12 @@ export function orakSigner(devices: OrakSignerOptions[]): AuthSigner {
   };
 }
 
+/** The classical half of an Orak approval, made with a stolen ed25519 secret. */
+export const ed25519Half = (payload: Uint8Array, edSecret: Uint8Array) => ed25519.sign(cat(utf8(ORAK_CONTEXT), payload), edSecret);
+
 /** The hacked-laptop attacker: it holds the ed25519 key and nothing else. */
 export function ed25519OnlySigner(slot: number, edSecret: Uint8Array): AuthSigner {
-  return async (req) =>
-    proofOrak([{ device: slot, ed: ed25519.sign(cat(utf8(ORAK_CONTEXT), req.payload), edSecret) }]);
+  return async (req) => proofOrak([{ device: slot, ed: ed25519Half(req.payload, edSecret) }]);
 }
 
 export function agentSigner(secret: Uint8Array): AuthSigner {

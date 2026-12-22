@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import AppPage from "./pages/AppPage";
@@ -11,6 +11,8 @@ import NotFound from "./pages/NotFound";
 import Start from "./pages/Start";
 import "./styles.css";
 import "./components/motion.css";
+// The browser Orak and the Stellar SDK load only on the pages that sign or read the chain.
+const Try = lazy(() => import("./pages/Try"));
 import { MotionRoot, RouteFade } from "./components/motion";
 
 /** Route changes fade with a small rise. Keyed by the first path segment, so the account app's own tabs stay mounted. */
@@ -20,6 +22,7 @@ function AppRoutes() {
     <RouteFade id={loc.pathname.split("/")[1]}>
       <Routes location={loc}>
         <Route path="/" element={<Landing />} />
+        <Route path="/try/*" element={<Suspense fallback={<div className="stage-wait" />}><Try /></Suspense>} />
         <Route path="/start" element={<Start />} />
         <Route path="/app/*" element={<AppPage />} />
         <Route path="/costs" element={<Costs />} />

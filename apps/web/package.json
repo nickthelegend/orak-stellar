@@ -13,7 +13,10 @@
     "@fontsource-variable/fustat": "^5.3.1",
     "@fontsource-variable/tektur": "^5.3.1",
     "@fontsource/nova-mono": "^5.3.1",
+    "@noble/curves": "^2.0.0",
+    "@stellar/stellar-sdk": "^17.5.0",
     "motion": "^12.43.0",
+    "orak-stellar-sdk": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.0"

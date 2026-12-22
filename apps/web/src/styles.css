@@ -36,7 +36,7 @@
   --mono: "Nova Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --r-card: 22px;
   --r-in: 16px;
-  --wrap: 1240px;
+  --wrap: 1360px;
   --pad: 32px;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 1px 2px rgba(11, 35, 29, 0.06), 0 24px 48px -34px rgba(11, 35, 29, 0.45);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -223,3 +223,6 @@ section { padding: 104px 0; }
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .h-page { font-size: clamp(38px, 4.6vw, 60px); }
+
+/* the signing stage's ground, while its code loads */
+.stage-wait { min-height: 100vh; background: var(--deck); }
