@@ -9,7 +9,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import path from "node:path";
-import { BASE, chrome, cutOff, finger, reachable, screen } from "./lib.mjs";
+import { BASE, chrome, cutOff, finger, picture, reachable, screen } from "./lib.mjs";
 
 await reachable();
 const brain = await fetch(`${BASE}/api/agent`).then((r) => r.json());
@@ -36,7 +36,7 @@ const snap = async (name) => {
     await p.waitForTimeout(1300);
     const cut = await p.evaluate(cutOff), wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (cut.length || wide > 0) cuts.push(`${name} at ${width}: ${cut.join(", ")}${wide > 0 ? ` scrolls sideways by ${wide}px` : ""}`);
-    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
+    if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
   }
 };
 const onOrak = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `orak-${name}.png`), await screen(p));
@@ -87,6 +87,8 @@ try {
   });
   must(seen.y === 0 && seen.whole, "the refused payment is in view, and the page didn't scroll by itself");
   must((await p.getByText("Paid 0.01 USDC", { exact: true }).count()) === 2, "the page shows two payments and one refusal");
+  const left = p.locator(".talk-left");
+  must((await left.locator("b").textContent()) === "0.0049" && (await left.getAttribute("title")) === "0.0049999 USDC", "0.0049 USDC left today, and the exact 0.0049999 in its title");
   const { log } = await saved(), info = await fetch(`${BASE}/api/account?id=${account}`).then((r) => r.json());
   must(info.agent.perPayment === 0.01 && info.agent.perDay === 0.025 && info.spentToday.agent === 0.0200001, "testnet has the allowance, and 0.0200001 USDC of it is spent");
   for (const x of log) if (x.tx) txs.push({ what: x.what, hash: x.tx.hash, landed: x.result === "landed" });
@@ -97,7 +99,7 @@ try {
   await snap("agent-approvals");
 } catch (e) {
   failed = e;
-  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "agent-failed.png"), fullPage: true });
+  if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, "agent-failed.png"), fullPage: true });
   if (errors.length) console.error(`the page said: ${[...new Set(errors)].join(" | ")}`);
 }
 for (const x of txs.reverse()) {

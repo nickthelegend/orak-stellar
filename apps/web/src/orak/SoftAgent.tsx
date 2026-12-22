@@ -6,7 +6,7 @@ import { txUrl } from "orak-stellar-sdk/browser";
 import type { Step } from "orak-stellar-agent";
 import { LOCAL, usePoll } from "../api";
 import { Icons, feeXlm } from "../components/kit";
-import { fmtXlm } from "../data";
+import { fmtLeft, fmtXlm } from "../data";
 import { clearTalk, give, runScript, useTalk, type Brain } from "./agent-run";
 import { Phone } from "./phone/Phone";
 import { inBox, setDown } from "./poses";
@@ -61,7 +61,7 @@ export default function SoftAgent() {
         ) : (
           <section className="slip talk" aria-busy={t.busy}>
             <header>
-              <Link to="/app/allowance" className="talk-left">{left === undefined || left === null ? <i className="skeleton" /> : <b>{fmtXlm(left)}</b>} <span>{a?.asset} left today</span></Link>
+              <Link to="/app/allowance" className="talk-left" title={left ? `${fmtXlm(left)} ${a?.asset}` : undefined}>{left === undefined || left === null ? <i className="skeleton" /> : <b>{fmtLeft(left)}</b>} <span>{a?.asset} left today</span></Link>
               {(t.by ?? (ai ? "claude" : undefined)) && <span className="soft-chip">{(t.by ?? "claude") === "script" ? "Script, no AI" : "Claude Haiku 5.5"}</span>}
             </header>
             {t.lines.length > 0 && (
