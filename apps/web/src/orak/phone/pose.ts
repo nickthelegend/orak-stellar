@@ -37,10 +37,11 @@ export function project(p: Pose, h: number, w: number, at: V3, half: "top" | "bo
  *  stand in while the model loads and where there is no WebGL (tools/phone-stills.mjs). */
 export const STILL = { w: 840, h: 1500, s: 6, open: { x: 420, y: 790, fold: 56, rx: -46, ry: 0, rz: 0 }, shut: { x: 440, y: 360, fold: SHUT, rx: -24, ry: -20, rz: -12 } };
 const still = (p: Pose) => STILL[p.fold > 110 ? "shut" : "open"];
-/** The nearest pose a still can show: the page's place and size, the still's angles. */
+/** The nearest pose a still can show: the page's place and size, the still's angles. The open still leans back further than
+ *  some poses, so it is never smaller than what keeps a 44 px key under a finger. */
 export const asStill = (p: Pose, shut: boolean): Pose => {
-  const { fold, rx, ry, rz } = STILL[shut ? "shut" : "open"];
-  return { ...p, fold, rx, ry, rz };
+  const { fold, rx, ry, rz } = STILL[shut ? "shut" : "open"], s = shut ? p.s : Math.max(p.s, 3.75);
+  return { ...p, fold, rx, ry, rz, s, y: s > p.s ? Math.max(p.y, 125 * s + 8) : p.y };
 };
 export const stillBox = (p: Pose) => {
   const k = p.s / STILL.s, at = still(p);
