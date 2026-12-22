@@ -201,7 +201,7 @@ async function unread() {
   console.log("\nAn update onto settings that can't be read:");
   const file = path.join(QEMU_STATE, "old.bin");
   if (!fs.existsSync(file)) throw new Error("FAIL: no old Orak yet. Run the part `update` first");
-  const old = fs.readFileSync(file), page = old.indexOf("orak-xlm\0", FLASH.nvs) & ~4095, ent = SECRETS["the 32 bytes the words stand for"];
+  const old = fs.readFileSync(file), page = old.indexOf("orak-xlm\0", FLASH.nvs) & ~4095;
   const at = old.indexOf("ent\0", page + 32) - 8, stored = (b: Buffer) => Buffer.concat([b.subarray(FLASH.nvs, FLASH.nvsEnd), b.subarray(FLASH.keys)]);
   if (page < FLASH.nvs || page >= FLASH.nvsEnd || at < page) throw new Error("FAIL: that old Orak has no wallet in its settings");
   const phone = () => {
