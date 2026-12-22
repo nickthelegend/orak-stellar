@@ -160,7 +160,7 @@
   .moved .on-chain { grid-column: 3; grid-row: 2; margin-right: -14px; }
   .at-send .h-app { margin-bottom: 18px; }
   .sending { grid-template-columns: minmax(0, 1fr); gap: 34px; min-height: 0; justify-items: center; }
-  .sending-orak { width: 100%; height: 960px; margin-top: 0; order: 2; scroll-margin-top: 64px; }
+  .sending-orak { width: 100%; height: 960px; margin-top: 0; order: 2; scroll-margin-top: 94px; }
   .sending-orak.none { height: 660px; }
   .sending-none { justify-items: stretch; }
   .sending-none .btn { justify-content: center; }

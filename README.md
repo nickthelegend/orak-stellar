@@ -103,6 +103,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | How it connects | **USB only.** This edition has no Wi-Fi and no Bluetooth |
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
+| A shop's payment link (SEP-7) | **Real**: open, paste or scan a `web+stellar:pay` link. The shop's signature is checked against its own domain, and the Orak shows the address, the amount and the memo it signs. A shop that wants USDC is paid with XLM through Soroswap, in two approvals. Paid live on testnet; the shop's web site was a stand-in, because no real shop's was at hand. Links that need a written memo, a callback or another token are refused, with the reason |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
 | Docker files | **Tested in CI**, on every push: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
@@ -148,11 +149,12 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 41 tests of the firmware logic, 24 of its PIN, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
+pnpm test:firmware           # 61 tests of the firmware logic, 24 of its PIN, 32 of payment links, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu           # its PIN there: power cuts, an update, and a crash whose flash is searched for the keys
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
+pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 ```
 
 | For | You also need |

@@ -1,7 +1,7 @@
 {
   "file": "orak.wasm",
-  "sha256": "f2c67fd3ceb1e754995ab0aea05880c983e20617924ce71c4e7b96f06a1f5f3f",
-  "bytes": 544944,
+  "sha256": "d317c15f50a7d936a8f350982e19abcd9394598f1a08ba895dd186531e92fefc",
+  "bytes": 544981,
   "compiler": "Homebrew clang version 20.1.8",
   "lvgl": "9.2.2",
   "mldsaNative": "dc29c50",
