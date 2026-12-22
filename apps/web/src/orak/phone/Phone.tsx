@@ -17,7 +17,8 @@ export const useScreen = (dev: SoftDevice | null) => useSyncExternalStore(dev?.s
 
 const SAYS: Record<string, string> = {
   boot: "starting", home: "home, waiting", review: "a request to review", signing: "signing", signed: "signed",
-  rejected: "rejected", refused: "won't sign", restore: "restore keys", words: "24 new backup words", no_keys: "no keys yet",
+  rejected: "rejected", refused: "won't sign", restore: "restore keys", words: "24 new backup words", no_keys: "no keys yet, and a button for your 24 words",
+  entry: "type your 24 words, on its keys",
 };
 let webgl: boolean | undefined;
 /** Asked once, and quietly: a browser without WebGL 2, or one that would draw it on the processor, gets the still. */

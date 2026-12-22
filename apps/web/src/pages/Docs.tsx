@@ -29,7 +29,7 @@ const QUESTIONS: [string, string][] = [
   ["Is this on mainnet?", "No. Orak Stellar is testnet only. The account contract, the firmware and the bridge are hackathon software, unaudited."],
   ["What are the two keys?", "Today’s key is ed25519, the kind Stellar uses now. The quantum-safe key is ML-DSA-65, the signature NIST standardised as FIPS 204. An Orak holds both, and the account asks for both."],
   ["Why isn’t today’s key enough?", "A large enough quantum computer could recover an ed25519 secret from its public key. The account then still refuses: it needs an ML-DSA-65 signature too, which Shor’s algorithm doesn’t break. Demo 1 shows the ed25519 key alone being refused on chain."],
-  ["Does the laptop ever see my words?", "New words are made on the Orak and shown only on its screen; no message sends them out. Restoring is different in this version: the words go in over USB from the laptop (the demos restore virtual Oraks that way). Typing them on the Orak itself is not built yet."],
+  ["Does the laptop ever see my words?", "New words are made on the Orak and shown only on its screen; no message sends them out. To restore, you type them on the Orak too, three or four presses a word. An Orak takes no words from a laptop."],
   ["Is the Orak in the browser safe to use?", "It’s for trying, not for keeping. It runs the real firmware, but its keys sit in this browser’s storage, where malware could read them. The hardware exists so that they don’t."],
   ["What did the board run?", "Nothing yet: it isn’t plugged in. The firmware is built for it. The recorded signatures came from the same code in Espressif QEMU, and the Orak on this site is that code compiled for the browser. Both say so on their screens."],
   ["Do the keypad’s keys work?", "On this site, yes: # holds the button the Orak is showing, * rejects, and the digits type an amount or pick an attack. The keys go straight to the firmware. Its code for the phone’s own keypad is built and tested on a computer, not yet on the phone."],
@@ -120,6 +120,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
 
           <h2 id="keys">Keys and backup words</h2>
           <p>24 BIP39 words → BIP39 seed. ed25519 is SEP-0005 (SLIP-0010, m/44′/148′/0′), so the same words give the same G-address in any SEP-5 wallet. The ML-DSA-65 seed is <code>HMAC-SHA512("Orak ML-DSA-65 seed v1", seed)[0..32]</code>, fed to FIPS 204 key generation. Demo 5 restores a fresh Orak from the words and signs with the same keys.</p>
+          <p>To restore, press <b>I have my 24 words</b> on an Orak without keys and type them with its 12 keys: one press per letter, <code>0</code> for the next match, <code>#</code> to take it. If the 24 don’t add up, the Orak lists them and you pick the wrong one.</p>
 
           <h2 id="software">The Orak in your browser</h2>
           <p><a href="/try">Try an Orak</a> runs the Orak’s own C and C++ (screens, 24 words, transaction decoding, ed25519, ML-DSA-65) compiled to WebAssembly. The page around it plays the laptop: it builds each payment, asks, and submits what comes back.</p>
@@ -150,7 +151,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
           </ul>
 
           <h2 id="blocked">What is BLOCKED</h2>
-          <p>The physical board is not plugged in. Flashing, on-device sign time, stack and heap, and a physical hold-to-sign wait for it (<code>firmware-spike/flash.sh</code>). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
+          <p>The physical board is not plugged in. Flashing, on-device sign time, stack and heap, and a physical hold-to-sign wait for it (<code>pnpm phone</code> does them all). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
 
           <h2 id="questions">Questions</h2>
           {QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}

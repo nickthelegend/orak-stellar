@@ -174,6 +174,7 @@ export function boot() {
       saved = raw ? JSON.parse(raw) : null;
       const device = await SoftDevice.start(browserFlash(saved?.current ?? "a"));
       const other = saved?.previous && hasDevice(saved.previous) ? await SoftDevice.start(browserFlash(saved.previous)) : null;
+      device.onRestored = restored;
       set({ ready: true, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, log: saved?.log ?? [], bootError: undefined });
       if (saved?.account) void refresh();
       else void priceOpening();
@@ -209,9 +210,15 @@ export function startOver() {
 let funding: Promise<string | undefined> | undefined;
 const payer = () => Keypair.fromSecret(saved!.payer);
 
+const begin = () => {
+  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: "a", log: [] });
+};
+/** Keys typed on the Orak as 24 words, instead of made there. An account of theirs that this browser knows stays as it is. */
+const restored = () => (saved?.account ? undefined : open());
+
 /** Step one: the Orak makes its keys (you hold "I wrote them") while friendbot funds this page's fee payer. */
 export async function makeKeys() {
-  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: "a", log: [] });
+  begin();
   funding = friendbot(payer().publicKey());
   funding.catch(() => {}); // reported when open() awaits it
   await state.device!.makeKeys();
@@ -239,8 +246,9 @@ export async function priceOpening() {
 /** Step two: deploy the account contract with this Orak as its only signer, and fund it. Safe to run again. */
 export async function open() {
   const keys = state.device?.keys;
-  if (!keys || !saved) return;
-  const txs: Opening["txs"] = { ...saved.opened };
+  if (!keys) return;
+  begin();
+  const txs: Opening["txs"] = { ...saved!.opened };
   const at = (step: Opening["step"], error?: string) => set({ opening: { step, txs: { ...txs }, error } });
   let step: OpenStep = "payer";
   try {
@@ -404,6 +412,7 @@ export async function newOrak() {
   save({ previous: undefined, otherIs: "new" });
   forgetDevice(name);
   const other = await SoftDevice.start(browserFlash(name));
+  other.onRestored = () => (save({ previous: name }), set({}));
   set({ other, otherIs: "new", run: null });
   await other.makeKeys();
   save({ previous: name });

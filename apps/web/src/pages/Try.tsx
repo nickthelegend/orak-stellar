@@ -93,6 +93,14 @@ function OpenAccount({ o }: { o: State }) {
         <Cue k="#">Hold</Cue>
       </div>
     );
+  if (screen === "entry" || screen === "restore")
+    return (
+      <div className="ask">
+        <h1>{screen === "entry" ? "Type your 24 words." : "Use these keys?"}</h1>
+        <p className="hint">{screen === "entry" ? "Test words only. This Orak is software." : "Then your account opens."}</p>
+        {screen === "restore" && <Cue k="#">Hold</Cue>}
+      </div>
+    );
   if (o.device?.keys || op) {
     const now = op ? OPEN.findIndex(([k]) => k === op.step) : 0;
     return (
@@ -279,7 +287,7 @@ function RotatePanel({ o, keys, children }: { o: State; keys: [KeyLook, KeyLook]
   const oldRefused = swapped && o.log.some((l) => l.kind === "old" && l.at > finished);
   const step = swapped ? 4 : rot ? 3 : o.other?.keys && otherScreen !== "words" ? 2 : o.passkey || skip || o.other ? 1 : 0;
   const left = rot ? Math.max(0, Math.ceil(rot.eta - now)) : 0;
-  const words = otherScreen === "words";
+  const words = otherScreen === "words", typing = otherScreen === "entry" || otherScreen === "restore";
 
   let head: string, body: ReactNode = null;
   if (r?.phase === "review") (head = `${r.review?.title ?? r.title}?`), (body = <><Pair keys={keys} /><Cue k="#">Hold</Cue></>);
@@ -288,8 +296,8 @@ function RotatePanel({ o, keys, children }: { o: State; keys: [KeyLook, KeyLook]
     head = "Add a way back.";
     body = <>{passkeysWork() ? <Go onClick={() => act(addPasskey)}>Add a passkey</Go> : <Err>Passkeys need https or localhost.</Err>}<button className="quiet" onClick={() => setSkip(true)}>Skip</button></>;
   } else if (step === 1) {
-    head = words ? "It made its own keys." : "Unbox a new Orak.";
-    body = words ? <Cue k="#">Hold</Cue> : <Go onClick={() => act(newOrak)}>Start the new Orak</Go>;
+    head = words ? "It made its own keys." : typing ? "It is taking your words." : "Unbox a new Orak.";
+    body = words || otherScreen === "restore" ? <Cue k="#">Hold</Cue> : typing ? null : <Go onClick={() => act(newOrak)}>Start the new Orak</Go>;
   } else if (step === 2) {
     head = "Ask to switch.";
     body = <>{o.passkey && <Go onClick={() => act(() => proposeSwap("passkey"))}>Use my passkey</Go>}{o.passkey ? <button className="btn big" onClick={() => act(() => proposeSwap("orak"))}>Use the old Orak</button> : <Go onClick={() => act(() => proposeSwap("orak"))}>Use the old Orak</Go>}</>;

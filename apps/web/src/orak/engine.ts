@@ -4,7 +4,8 @@
 import { motionValue, type MotionValue } from "motion/react";
 import { OrakLink, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type Keys, type ScreenName } from "orak-stellar-sdk/browser";
 
-export const HOLD_SCREENS: ScreenName[] = ["review", "words", "restore"];
+/** The screens with something for the person to read or type: the phone stands up for them. */
+export const READ_SCREENS: ScreenName[] = ["review", "words", "restore", "entry"];
 const DONE_SCREENS: ScreenName[] = ["signed", "rejected", "refused"];
 
 let module: Promise<WebAssembly.Module> | undefined;
@@ -43,12 +44,23 @@ export class SoftDevice {
   readonly hold: MotionValue<number> = motionValue(0);
   keys: Keys | null = null;
   screen: ScreenName;
+  /** The person typed their 24 words on the Orak and held to confirm, without this page having asked for anything. */
+  onRestored?: () => unknown;
+  private asked = false;
   private paints = new Set<Paint>();
   private subs = new Set<() => void>();
   private finger?: { x: number; y: number };
 
   private constructor(readonly orak: SoftwareOrak, readonly link: OrakLink) {
     this.screen = orak.screen();
+    link.on("message", (m: { t: string }) => {
+      if (m.t !== "restored" || this.asked) return;
+      void link.keys().then((k) => {
+        this.keys = k;
+        this.onRestored?.();
+        for (const f of this.subs) f();
+      });
+    });
   }
 
   static async start(flash: Flash): Promise<SoftDevice> {
@@ -118,8 +130,9 @@ export class SoftDevice {
   /** The Orak makes 24 words and shows them; resolves once the person has held "I wrote them". */
   async makeKeys(): Promise<Keys> {
     const answer = this.link.wait((m) => m.t === "new_keys" || m.t === "restored" || m.t === "error", 30 * 60_000, "new keys");
+    this.asked = true;
     this.link.send({ t: "new_keys" });
-    const m = await answer;
+    const m = await answer.finally(() => (this.asked = false));
     if (m.t === "error") throw new Error(m.error === "cancelled on the device" ? "Cancelled on the Orak" : m.error);
     this.keys = await this.link.keys();
     for (const f of this.subs) f();

@@ -170,6 +170,38 @@ await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
     await finger(p).hold();
   },
 });
+// 24 words typed on the Orak: SEP-0005's published test phrase, as digits on its keys (packages/sdk/test/backup-words.ts works them out)
+const PHRASE = "2360#48700#5800#3450#2840#94700#74250#32200#46780#77700#3900#7587#8480#28840#2272#228#3378000#7542#33700#72820#2626#2336#3769#2388#", STANDS_FOR = "FQ3546sQ8/jxQo1yOmU5Zi4YHsh4E1U5bOxfws4I12A=";
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  const ctx = await t.newContext({ viewport: { width, height } });
+  await noWrites(400_000_000)(ctx);
+  const p = await ctx.newPage(), at = `${width} the 24 words, typed on the Orak`, shot = (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/words-${n}-${width}.png` });
+  try {
+    await p.goto(BASE + "/try");
+    await p.getByText(/Opening costs/).waitFor({ timeout: 45_000 });
+    await p.waitForTimeout(1500);
+    await shot("first");
+    await p.getByRole("button", { name: /^Hash/ }).click(); // "I have my 24 words"
+    await p.getByRole("heading", { name: "Type your 24 words." }).waitFor({ timeout: 5000 });
+    for (const [i, k] of [...PHRASE].entries()) {
+      if (i < 12) await p.getByRole("button", { name: k === "#" ? /^Hash/ : k, exact: true }).click(); // on the phone's keys, then on this computer's
+      else await p.keyboard.press(k, { delay: 20 });
+      if (i === 8) await p.waitForTimeout(900), await shot("typing");
+    }
+    await p.getByRole("heading", { name: "Use these keys?" }).waitFor({ timeout: 10_000 });
+    await p.waitForTimeout(1500);
+    await shot("ready");
+    if (await p.evaluate(() => localStorage.getItem("orak.soft.a.v1"))) throw new Error("it kept keys before the hold");
+    await finger(p).hold();
+    await p.waitForFunction((want) => localStorage.getItem("orak.soft.a.v1") === want, STANDS_FOR, { timeout: 30_000 });
+    await p.getByText("Shared demo vault").first().waitFor({ timeout: 45_000 }); // it went on to open an account, and this test blocks that
+    console.log(`ok    ${at}: the keys are the ones they stand for`);
+  } catch (e) {
+    fail(`${at}: ${e.message.split("\n")[0]}`);
+  }
+  await ctx.unrouteAll({ behavior: "ignoreErrors" });
+  await ctx.close();
+}
 await t.close();
 console.log(bad ? `\n${bad} problem${bad === 1 ? "" : "s"}` : "\nall pages pass");
 process.exit(bad ? 1 : 0);
