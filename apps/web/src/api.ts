@@ -22,7 +22,7 @@ export interface Status {
 export interface Pending {
   id: string;
   stage: "asking" | "review" | "submitting" | "done" | "rejected" | "error";
-  review?: { id: string; title: string; to: string; amount: string; asset: string; network: string; mismatch: boolean; payload: string };
+  review?: { id: string; title: string; to: string; amount: string; asset: string; /** an allowance: the most in a day */ day?: string; network: string; mismatch: boolean; payload: string };
   tx?: { hash: string; status: string; explorer: string; ledger?: number; feeCharged?: string; instructions?: number };
   error?: string;
   signer?: string;

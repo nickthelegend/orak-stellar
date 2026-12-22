@@ -8,18 +8,25 @@ import { fmtXlm } from "../data";
 import { Phone } from "./phone/Phone";
 import { inBox } from "./poses";
 import { Cost, OnChain, lightOf, useWaiting } from "./Stage";
-import { ALICE, boot, clearRun, pay, price, useOrak, why } from "./store";
+import { ALICE, boot, clearRun, oraks, pay, price, useOrak, why } from "./store";
 
 const SAY: Record<string, string> = { asking: "Building it", review: "Hold on the Orak", signed: "Sending", sent: "Sending" };
 
-export default function SoftSend() {
+/** `team`: from the treasury, where any two of three Oraks hold, one after the other. */
+export default function SoftSend({ team }: { team?: boolean }) {
   const o = useOrak();
+  const held = oraks(), have = [0, 1, 2].filter((i) => held[i]?.keys);
+  const [picked, setPicked] = useState<number[]>([]);
+  const two = [...(picked.length === 2 ? picked : have.slice(0, 2))].sort();
+  const info = team ? o.treasuryInfo : o.info;
   const [to, setTo] = useState(ALICE);
   const [amount, setAmount] = useState("10");
   const [err, setErr] = useState<string | null>(null);
   const link = usePayLink(), asked = link.asked;
   const [swap, setSwap] = useState<number>();
-  const waiting = useWaiting(o.device);
+  const front = team ? held[o.run?.on ?? two[0] ?? 0] : o.device;
+  const waiting = useWaiting(front);
+  const shut = team ? two.some((i) => held[i]?.locked) : !!o.device?.locked;
   useEffect(() => {
     void boot();
     return () => void clearRun();
@@ -35,15 +42,15 @@ export default function SoftSend() {
     let on = true;
     setSwap(undefined);
     setErr(null);
-    if (asked?.asset === "USDC" && o.account && Number(amount) > 0) price(asked.to, amount, "USDC").then((x) => on && setSwap(x), (x) => on && setErr((x as Error).message));
+    if (asked?.asset === "USDC" && o.account && Number(amount) > 0) price(asked.to, amount, "USDC", team ? o.treasury : undefined).then((x) => on && setSwap(x), (x) => on && setErr((x as Error).message));
     return () => void (on = false);
-  }, [asked, amount, o.account]);
+  }, [asked, amount, o.account, o.treasury, team]);
   const forget = () => (link.clear(), setTo(""), setAmount(""));
   const r = o.run;
   const busy = !!r && ["asking", "review", "signed", "sent"].includes(r.phase);
   const submit = () => {
     setErr(null);
-    pay(to, amount, asked?.shop?.domain ?? (to === ALICE ? "Alice" : undefined), asked?.asset)
+    pay(to, amount, asked?.shop?.domain ?? (to === ALICE ? "Alice" : undefined), asked?.asset, team ? two : undefined)
       .then((tx) => void (tx && asked && remember(asked)))
       .catch((x) => setErr((x as Error).message));
   };
@@ -57,25 +64,31 @@ export default function SoftSend() {
     : undefined;
   return (
     <div className="sending on-bone">
-      <Phone className="sending-orak soft-edge" dev={o.device} open={inBox} closed={inBox} ground="#e4e9e3" light={lightOf(r, waiting)} describe={r?.review ? `${r.review.title} to ${r.review.to}` : undefined} />
+      <Phone className="sending-orak soft-edge" dev={front} chip={team ? `Orak ${held.indexOf(front) + 1}, software` : undefined} open={inBox} closed={inBox} ground="#e4e9e3" light={lightOf(r, waiting)} describe={r?.review ? `${r.review.title} to ${r.review.to}` : undefined} />
       <div className="sending-slip">
         <Slip
           to={to}
           amount={amount}
           onTo={(t) => (link.error && link.clear(), setTo(t))}
           onAmount={setAmount}
+          signs={team && (
+            <div className="slip-to" role="group" aria-label="Which two sign">
+              <span>Signed by</span>
+              <span className="slip-two">{held.map((d, i) => <button key={i} type="button" aria-pressed={two.includes(i)} aria-label={`Orak ${i + 1}`} disabled={busy || !!outcome || !d?.keys || two.includes(i)} onClick={() => setPicked([two[1], i])}>{i + 1}</button>)}</span>
+            </div>
+          )}
           friend={ALICE ? { name: "Alice", address: ALICE } : undefined}
           asked={asked && { ...asked, swap }}
           onLink={link.open}
           onForget={forget}
           onSubmit={submit}
           busy={busy}
-          ready={!!o.device?.keys && !o.device.locked && !link.reading && !(asked && err)}
-          label={o.device?.locked ? "Type your PIN on it" : !o.device?.keys ? "Starting the Orak" : link.reading ? "Reading the link" : busy ? (r!.of ? `${r!.of[0]} of 2. ` : "") + SAY[r!.phase] : swap ? "Swap, then pay" : "Ask the Orak"}
+          ready={(team ? two.length === 2 : !!o.device?.keys) && !shut && !link.reading && !(asked && err)}
+          label={shut ? "Type your PIN on it" : !front?.keys ? "Starting the Orak" : link.reading ? "Reading the link" : busy ? (r!.of ? `${r!.of[0]} of 2. ` : "") + (r!.phase === "review" && r!.on !== undefined ? `Hold on Orak ${r!.on + 1}` : SAY[r!.phase]) : swap ? "Swap, then pay" : team ? `Ask Oraks ${two.map((i) => i + 1).join(" and ")}` : "Ask the Orak"}
           error={link.error ?? err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           outcome={outcome}
         />
-        {o.toppingUp || r?.cost !== undefined || r?.tx?.fee !== undefined ? <Cost topping={o.toppingUp} xlm={r?.cost} paid={busy ? undefined : r?.tx?.fee} /> : o.info && <p className="sending-left">{fmtXlm(o.info.balanceXlm)} XLM to spend</p>}
+        {o.toppingUp || r?.cost !== undefined || r?.tx?.fee !== undefined ? <Cost topping={o.toppingUp} xlm={r?.cost} paid={busy ? undefined : r?.tx?.fee} /> : info && <p className="sending-left">{fmtXlm(info.balanceXlm)} XLM to spend</p>}
       </div>
     </div>
   );

@@ -12,6 +12,8 @@ import {
   TESTNET,
   accountInfo,
   addr,
+  agentSigner,
+  allowanceStep,
   bytes,
   canPay,
   contractIdFor,
@@ -24,6 +26,7 @@ import {
   fromB64,
   i128,
   invokeAuthorized,
+  noAllowanceStep,
   none,
   orak as orakVal,
   orakSigner,
@@ -33,6 +36,7 @@ import {
   submitRefused,
   submitSimple,
   toB64,
+  toHex,
   u32,
   u64,
   uploadWasm,
@@ -41,6 +45,7 @@ import {
   viewAs,
   txUrl,
   type AccountInfo,
+  type AllowanceAsk,
   type AuthSigner,
   type Claim,
   type FeeWatch,
@@ -76,6 +81,8 @@ export interface Run {
   to?: string;
   /** a swap comes first: which approval this is, of how many */
   of?: [number, number];
+  /** the Orak it is on now: 0 is yours, 1 and 2 are the treasury's others */
+  on?: number;
   /** the halves of the approval that were attached: true = genuine, false = missing or forged */
   halves?: { ed: boolean; pq: boolean };
   review?: Review;
@@ -95,6 +102,11 @@ interface Saved {
   previous?: string;
   otherIs?: "new" | "old";
   passkey?: SavedPasskey;
+  /** this browser's own agent: a throwaway ed25519 seed that can spend an allowance and nothing else */
+  agent?: string;
+  /** the account three Oraks share: any two of them pay from it. `first`: which of your Oraks is its number 1 */
+  treasury?: string;
+  first?: string;
   opened?: Opening["txs"];
   last?: { ed: string; pq: string; amount: string };
   log: LogRow[];
@@ -120,13 +132,21 @@ export interface State {
   toppingUp?: boolean;
   run: Run | null;
   passkey?: SavedPasskey;
+  /** the treasury, its other two Oraks, and what opening it costs (null: testnet didn't say) */
+  treasury?: string;
+  treasuryInfo: AccountInfo | null;
+  crew: [SoftDevice | null, SoftDevice | null];
+  teamCost?: number | null;
+  teamDear?: string;
   log: LogRow[];
 }
 
 const KEY = "orak.soft.account.v1";
+/** where the treasury's other two Oraks keep their keys */
+const CREW = ["t2", "t3"] as const;
 const s = server();
 let saved: Saved | null = null;
-let state: State = { ready: false, device: null, other: null, info: null, opening: null, run: null, log: [] };
+let state: State = { ready: false, device: null, other: null, info: null, opening: null, run: null, treasuryInfo: null, crew: [null, null], log: [] };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => {
   state = { ...state, ...p };
@@ -151,7 +171,7 @@ export const stroops = (x: string) => {
 
 const NAMES: Record<string, string> = {
   "1": "PqSignatureMissing", "2": "BelowThreshold", "3": "UnknownDevice", "4": "NeedsOrak", "5": "OverDailyLimit",
-  "8": "NoPasskey", "10": "BadWebAuthn", "13": "NoRotation", "14": "TimelockActive", "15": "RotationPending",
+  "6": "NotAllowlisted", "7": "OverAgentCap", "8": "NoPasskey", "9": "NoAgent", "10": "BadWebAuthn", "13": "NoRotation", "14": "TimelockActive", "15": "RotationPending",
 };
 /** The account's own reason, in one line. */
 export function why(error = ""): string {
@@ -180,7 +200,8 @@ export function boot() {
       const device = await SoftDevice.start(browserFlash(saved?.current ?? "a"));
       const other = saved?.previous && hasDevice(saved.previous) ? await SoftDevice.start(browserFlash(saved.previous)) : null;
       device.onRestored = restored;
-      set({ ready: true, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, log: saved?.log ?? [], bootError: undefined });
+      const crew = (await Promise.all(CREW.map((n) => (hasDevice(n) ? SoftDevice.start(browserFlash(n)) : null)))) as State["crew"];
+      set({ ready: true, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], bootError: undefined });
       if (saved?.account) void refresh();
       else void priceOpening();
     } catch (e) {
@@ -193,7 +214,8 @@ export function boot() {
 export async function refresh() {
   if (!saved?.account) return;
   try {
-    set({ info: await accountInfo(s, saved.account), infoError: undefined });
+    const [info, treasuryInfo] = await Promise.all([accountInfo(s, saved.account), saved.treasury ? accountInfo(s, saved.treasury) : null]);
+    set({ info, treasuryInfo, infoError: undefined });
   } catch (e) {
     set({ infoError: readable(e) });
   }
@@ -201,13 +223,14 @@ export async function refresh() {
 
 /** Forgets the throwaway keys and the account in this browser. The account stays on testnet; nobody can sign for it. */
 export function startOver() {
-  for (const n of new Set([saved?.current ?? "a", saved?.previous].filter(Boolean) as string[])) forgetDevice(n);
+  for (const n of new Set([saved?.current ?? "a", saved?.previous, ...CREW].filter(Boolean) as string[])) forgetDevice(n);
   localStorage.removeItem(KEY);
   state.device?.stop();
   state.other?.stop();
+  for (const d of state.crew) d?.stop();
   saved = null;
   booting = undefined;
-  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, log: [] });
+  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, treasury: undefined, treasuryInfo: null, crew: [null, null], teamCost: undefined, teamDear: undefined, log: [] });
   return boot();
 }
 
@@ -286,7 +309,9 @@ export async function open() {
 }
 
 // ------------------------------------------------------------------ asking the Orak
-interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: SoftDevice; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean }
+/** One Orak that must hold for a request, and its slot in the account. */
+interface Holder { slot: number; device: SoftDevice }
+interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: SoftDevice; /** the treasury asks these two, one after the other */ team?: Holder[]; account?: string; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean }
 
 const askFee: NonNullable<FeeWatch["ask"]> = (xlm, was) =>
   new Promise((done) => set({ feeAsk: { xlm, was, answer: (yes) => (set({ feeAsk: undefined }), done(yes)) } }));
@@ -296,26 +321,28 @@ const busy = () => !!state.run && ["asking", "review", "signed", "sent"].include
 
 async function ask(a: Ask): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
-  if (a.device.locked) throw new Error("Type your PIN on the Orak first.");
-  set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of } });
-  await a.device.dismiss();
-  const sign: AuthSigner = orakSigner([
-    {
-      slot: 0,
-      link: a.device.link,
-      keys: a.device.keys!,
+  const holders = a.team ?? [{ slot: 0, device: a.device }], account = a.account ?? saved!.account!;
+  if (holders.some((h) => h.device.locked)) throw new Error("Type your PIN on the Orak first.");
+  set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, on: a.team && holders[0].slot } });
+  for (const h of holders) await h.device.dismiss();
+  const sign: AuthSigner = orakSigner(
+    holders.map(({ slot, device }, i) => ({
+      slot,
+      link: device.link,
+      keys: device.keys!,
       claim: a.claim,
       waitMs: 9 * 60_000, // the authorization itself expires after about ten minutes
-      onReview: (review) => setRun({ phase: "review", review }),
+      onReview: (review) => setRun({ phase: "review", review, ...(a.team && { on: slot }) }),
       onSigned: (x) => {
+        if (i < holders.length - 1) return; // the next Orak's turn
         setRun({ phase: "signed", halves: { ed: true, pq: true }, signMs: x.signMs });
         if (a.keep) save({ last: { ed: toB64(x.ed), pq: toB64(x.pq), amount: a.amount ?? "" } });
       },
-    },
-  ]);
+    })),
+  );
   const go = a.expectRefusal ? submitRefused : invokeAuthorized;
   try {
-    const out = await go(s, { payer: payer(), account: saved!.account!, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
+    const out = await go(s, { payer: payer(), account, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
     return finish(a, out);
   } catch (e) {
     const stopped = e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused");
@@ -347,23 +374,106 @@ const transfer = (to: string, amount: string) => ({
 });
 
 /** A payment. A shop that wants USDC from an account without any takes a swap first, so two approvals. */
-export async function pay(to: string, amount: string, label?: string, asset: "XLM" | "USDC" = "XLM"): Promise<TxRecord | null> {
+export async function pay(to: string, amount: string, label?: string, asset: "XLM" | "USDC" = "XLM", two?: number[]): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
-  const steps = await stepsFor(s, saved!.account!, to, amount, asset, label);
+  const account = two ? saved!.treasury! : saved!.account!, team = two?.map((slot) => ({ slot, device: oraks()[slot]! }));
+  const steps = await stepsFor(s, account, to, amount, asset, label);
   let tx: TxRecord | null = null;
   for (const [i, x] of steps.entries()) {
-    tx = await ask({ ...x, device: state.device!, keep: x.kind === "pay" && asset === "XLM", of: steps.length > 1 ? [i + 1, steps.length] : undefined });
+    tx = await ask({ ...x, account, team, device: state.device!, by: two && `Oraks ${two.map((n) => n + 1).join(" and ")}`, keep: !two && x.kind === "pay" && asset === "XLM", of: steps.length > 1 ? [i + 1, steps.length] : undefined });
     if (!tx) return null;
   }
   return tx;
 }
 /** What a payment in USDC takes from this account in XLM. Nothing, when it has the USDC. */
-export async function price(to: string, amount: string, asset: "XLM" | "USDC"): Promise<number | undefined> {
-  const [first] = await stepsFor(s, saved!.account!, to, amount, asset);
+export async function price(to: string, amount: string, asset: "XLM" | "USDC", from = saved!.account!): Promise<number | undefined> {
+  const [first] = await stepsFor(s, from, to, amount, asset);
   return first.kind === "swap" ? Number(first.amount) : undefined;
 }
 
 export const clearRun = () => !busy() && set({ run: null });
+
+// ------------------------------------------------------------------ an agent's allowance
+/** This browser's own agent. Its key is software by design: all it can ever spend is what the Orak allowed. */
+const agentSecret = () => {
+  if (!saved!.agent) save({ agent: toB64(crypto.getRandomValues(new Uint8Array(32))) });
+  return fromB64(saved!.agent!);
+};
+/** Is this the key an account lists, in hex? */
+export const agentIs = (hex: string) => toHex(Keypair.fromRawEd25519Seed(agentSecret() as never).rawPublicKey()) === hex;
+export const agentAddress = () => Keypair.fromRawEd25519Seed(agentSecret() as never).publicKey();
+
+export const setAllowance = async (a: AllowanceAsk) => {
+  if (busy()) throw new Error("the Orak is busy with another request");
+  return ask({ ...(await allowanceStep(s, saved!.account!, a)), device: state.device! });
+};
+export const removeAllowance = () => ask({ ...noAllowanceStep(saved!.account!), device: state.device! });
+
+/** The agent pays by itself, no Orak in the loop. Over a cap, the account contract refuses it, on chain. */
+export async function agentPay(to: string, amount: string, asset: string, label?: string) {
+  if (busy()) throw new Error("the Orak is busy with another request");
+  const title = `The agent pays ${amount} ${asset}${label ? ` to ${label}` : ""}`, by = "the agent";
+  set({ run: { kind: "agent", title, phase: "asking", amount, asset, to } });
+  const o = {
+    payer: payer(), account: saved!.account!, contract: asset === "USDC" ? TESTNET.usdcSac : TESTNET.xlmSac, fn: "transfer",
+    args: [addr(saved!.account!), addr(to), i128(stroops(amount))], sign: agentSigner(agentSecret()), fee,
+    onSent: (h: string) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }),
+  };
+  try {
+    const out = await invokeAuthorized(s, o);
+    finish({ kind: "agent", title, by }, out.simulation.ok ? out : await submitRefused(s, o));
+  } catch (e) {
+    failed(e);
+  }
+}
+
+// ------------------------------------------------------------------ the treasury: three Oraks, any two pay
+/** Orak 1 is yours; 2 and 3 are software Oraks of their own, each with its own 24 words. After a key swap on your own account the
+ *  treasury still knows the Orak it was opened with: while this browser has that one, it signs; once it is gone, 2 and 3 do. */
+export const oraks = (): (SoftDevice | null)[] => {
+  const first = !saved?.first || saved.first === saved.current ? state.device : saved.first === saved.previous ? state.other : null;
+  return [first, ...state.crew];
+};
+const teamRules = (keys: { ed: Uint8Array; pq: Uint8Array }[]) => [vec(keys.map(orakVal)), u32(2), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(TIMELOCK)];
+
+/** Asked before anybody makes a key: three keys of the right size are all it needs. */
+export async function priceTreasury() {
+  try {
+    const blank = [0, 1, 2].map(() => ({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) }));
+    const xlm = await deployCost(s, hash(await code()), teamRules(blank));
+    set({ teamCost: xlm, teamDear: undefined });
+  } catch (e) {
+    set({ teamCost: null, teamDear: e instanceof FeeTooHighError ? e.message : undefined });
+  }
+}
+
+/** Orak 2 or 3 boots empty and makes its own 24 words. */
+export async function makeCrew(i: 0 | 1) {
+  state.crew[i]?.stop();
+  forgetDevice(CREW[i]);
+  const d = await SoftDevice.start(browserFlash(CREW[i]));
+  set({ crew: state.crew.map((x, n) => (n === i ? d : x)) as State["crew"] });
+  await d.makeKeys();
+  set({}); // the device object now has keys
+}
+
+/** Opens the treasury with the three public keys. The page's fee payer pays; no Orak has to sign for that. */
+export async function openTreasury() {
+  if (busy()) throw new Error("the Orak is busy with another request");
+  const title = "Opened the treasury: three Oraks, any two pay";
+  set({ run: { kind: "treasury", title, phase: "asking" } });
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(32)), { wasmHash } = await uploadWasm(s, payer(), await code());
+    const d = await deployContract(s, payer(), wasmHash, teamRules(oraks().map((x) => x!.keys!)), salt, { ...fee, shown: state.teamCost ?? undefined });
+    save({ treasury: d.contractId, first: saved!.current });
+    set({ treasury: d.contractId });
+    setRun({ phase: "landed", tx: ref(d.tx) });
+    log({ kind: "treasury", what: title, by: "fee payer", result: "landed", tx: ref(d.tx) });
+    await refresh();
+  } catch (e) {
+    failed(e);
+  }
+}
 
 // ------------------------------------------------------------------ attacks, by this page on your own account
 /** Malware swaps the destination after you pressed Send. `lies`: it also tells the Orak the wrong address. */

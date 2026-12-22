@@ -15,6 +15,10 @@ export interface SlipProps {
   onAmount: (a: string) => void;
   /** a known address, offered as one tap */
   friend?: { name: string; address: string };
+  /** it goes there and nowhere else */
+  pinned?: boolean;
+  /** which Oraks sign, for an account that takes more than one */
+  signs?: ReactNode;
   /** a shop's payment link: pasted here, scanned, or opened. It fills the slip */
   asked?: Asked | null;
   onLink: (text: string) => void;
@@ -28,7 +32,7 @@ export interface SlipProps {
   /** what became of it, in place of the button */
   outcome?: ReactNode;
 }
-export function Slip({ to, amount, onTo, onAmount, friend, asked, onLink, onForget, onSubmit, busy, ready = true, label, error, outcome }: SlipProps) {
+export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, asked, onLink, onForget, onSubmit, busy, ready = true, label, error, outcome }: SlipProps) {
   const [scan, setScan] = useState(false);
   const known = !!friend && to === friend.address, locked = busy || !!outcome, unit = asked?.asset ?? "XLM", fixed = locked || !!asked?.req.amount;
   const send = (e: FormEvent) => (e.preventDefault(), onSubmit());
@@ -49,7 +53,7 @@ export function Slip({ to, amount, onTo, onAmount, friend, asked, onLink, onForg
         ) : asked ? (
           <span className="slip-shop bare" title={asked.to}>{shortAddr(asked.req.destination)}{forget}</span>
         ) : known ? (
-          <button type="button" className="slip-who" onClick={() => onTo("")} disabled={locked} title={to} aria-label={`${friend!.name}, change`}><i>{friend!.name[0]}</i>{friend!.name}{!locked && Icons.cross}</button>
+          <button type="button" className="slip-who" onClick={() => onTo("")} disabled={locked || pinned} title={to} aria-label={pinned ? friend!.name : `${friend!.name}, change`}><i>{friend!.name[0]}</i>{friend!.name}{!locked && !pinned && Icons.cross}</button>
         ) : (
           <>
             <input aria-labelledby="slip-to" value={to} onChange={(e) => typed(e.target.value)} placeholder="Address or pay link" spellCheck={false} autoComplete="off" required pattern="[GC][A-Z2-7]{55}|M[A-Z2-7]{68}" readOnly={locked} />
@@ -57,8 +61,9 @@ export function Slip({ to, amount, onTo, onAmount, friend, asked, onLink, onForg
             {to.length === 56 && <span className="sr">{shortAddr(to)}</span>}
           </>
         )}
-        {!locked && !asked && <button type="button" className="slip-scan" onClick={() => setScan(true)} aria-label="Scan a payment code">{Icons.scan}</button>}
+        {!locked && !asked && !pinned && <button type="button" className="slip-scan" onClick={() => setScan(true)} aria-label="Scan a payment code">{Icons.scan}</button>}
       </div>
+      {signs}
       {asked && (
         <dl className="slip-facts">
           {asked.req.memo && <div><dt>Memo</dt><dd>{asked.req.memo.value}</dd></div>}

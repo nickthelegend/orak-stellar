@@ -19,8 +19,8 @@ export interface AccountInfo {
   passkey: string | null;
   dailyLimitXlm: number;
   timelockSecs: number;
-  spentToday: { day: number; passkeyXlm: number; agentXlm: number };
-  agent: null | { key: string; recipients: string[]; perPaymentXlm: number; perDayXlm: number };
+  spentToday: { day: number; passkeyXlm: number; /** in the allowance's own token */ agent: number };
+  agent: null | { key: string; recipients: string[]; asset: string; perPayment: number; perDay: number };
   rotation: null | { slot: number; eta: number; address: string; pqFingerprint: string };
   readAt: string;
 }
@@ -49,9 +49,9 @@ export async function accountInfo(s: rpc.Server, id: string): Promise<AccountInf
     passkey: cfg.passkey ? toHex(cfg.passkey).slice(0, 16) + "…" : null,
     dailyLimitXlm: Number(cfg.daily_limit) / XLM,
     timelockSecs: Number(cfg.timelock),
-    spentToday: { day: Number(spent.day), passkeyXlm: Number(spent.passkey) / XLM, agentXlm: Number(spent.agent) / XLM },
+    spentToday: { day: Number(spent.day), passkeyXlm: Number(spent.passkey) / XLM, agent: Number(spent.agent) / XLM },
     agent: agent
-      ? { key: toHex(agent.key), recipients: agent.recipients, perPaymentXlm: Number(agent.per_payment) / XLM, perDayXlm: Number(agent.per_day) / XLM }
+      ? { key: toHex(agent.key), recipients: agent.recipients, asset: agent.token === TESTNET.xlmSac ? "XLM" : agent.token === TESTNET.usdcSac ? "USDC" : "tokens", perPayment: Number(agent.per_payment) / XLM, perDay: Number(agent.per_day) / XLM }
       : null,
     rotation: rotation ? { slot: rotation.slot, eta: Number(rotation.eta), address: gAddress(rotation.new.ed), pqFingerprint: pqFingerprint(rotation.new.pq) } : null,
     readAt: new Date().toISOString(),

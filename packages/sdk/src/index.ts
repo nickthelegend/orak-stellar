@@ -15,3 +15,4 @@ export * from "./device.js";
 export * from "./read.js";
 export * from "./sep7.js";
 export * from "./swap.js";
+export * from "./allowance.js";

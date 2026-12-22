@@ -25,6 +25,15 @@ export function browserAccount(): string | undefined {
   }
 }
 
+/** The treasury it opened with three software Oraks, if any. */
+export function browserTreasury(): string | undefined {
+  try {
+    return JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}").treasury;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads now and then every `everyMs`. Good data stays on screen if a later read fails; the first failure is shown. */
 export function useLive<T>(read: (id: string) => Promise<T>, id: string | undefined, everyMs: number): [Live<T>, () => void] {
   const [s, set] = useState<Live<T> & { id?: string }>({ state: "loading" });
