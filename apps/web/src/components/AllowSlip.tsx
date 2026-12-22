@@ -4,7 +4,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { AccountInfo } from "../live";
 import { Icons } from "./kit";
-import { fmtXlm, shortAddr } from "../data";
+import { fmtLeft, fmtXlm, shortAddr } from "../data";
 import "./slip.css";
 
 export interface AllowDraft { to: string; each: string; day: string; asset: "XLM" | "USDC"; key: string }
@@ -60,14 +60,14 @@ export function AllowForm({ draft, set, friend, agent, onSubmit, busy, ready = t
 export function AllowSet({ info, friend, mine, onPay, onOff, busy, ready = true, says, error, outcome }: {
   info: AccountInfo; friend?: Known; mine?: boolean; onPay?: (amount: string) => void; onOff: () => void; busy?: boolean; ready?: boolean; says?: string; error?: ReactNode; outcome?: ReactNode;
 }) {
-  const a = info.agent!, left = Math.max(0, a.perDay - info.spentToday.agent), shown = fmtXlm(left);
+  const a = info.agent!, left = Math.max(0, a.perDay - info.spentToday.agent), shown = fmtLeft(left);
   const [amount, setAmount] = useState("1");
   const name = (x: string) => (x === friend?.address ? friend.name : shortAddr(x));
   const pay = (e: FormEvent) => (e.preventDefault(), onPay?.(amount));
   return (
     <form className="slip" onSubmit={pay}>
       <p className="slip-msg">Left today</p>
-      <div className="slip-amount"><strong style={fit(shown, a.asset)}>{shown}</strong><b>{a.asset}</b></div>
+      <div className="slip-amount"><strong title={`${fmtXlm(left)} ${a.asset}`} style={fit(shown, a.asset)}>{shown}</strong><b>{a.asset}</b></div>
       <dl className="slip-facts first">
         <div><dt>A day</dt><dd>{fmtXlm(a.perDay)} {a.asset}</dd></div>
         <div><dt>Each time</dt><dd>{fmtXlm(a.perPayment)} {a.asset}</dd></div>
