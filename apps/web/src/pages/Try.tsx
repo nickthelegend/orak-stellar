@@ -12,7 +12,7 @@ import { PIN_SCREENS, type SoftDevice } from "../orak/engine";
 import { KeyGlyph, NAMES, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
-import { attackRead, besideForm, putDown, sharedShut, toRead, underAttack, underNotice } from "../orak/poses";
+import { attackNotice, attackRead, besideForm, putDown, sharedShut, toRead, underAttack, underKeys, underNotice } from "../orak/poses";
 import { SharedHead, SharedList, blocked, noSwap, useShared } from "../orak/Shared";
 import { Cost, NARROW, OnChain, lightOf, useMedia, useWaiting } from "../orak/Stage";
 import {
@@ -92,9 +92,8 @@ function OnPin({ screen }: { screen: string }) {
 
 // ------------------------------------------------------------------ opening the account
 const OPEN: [keyof NonNullable<State["opening"]>["txs"], string][] = [["payer", "Fees"], ["deploy", "Account"], ["fund", "10,000 XLM"]];
-function OpenAccount({ o }: { o: State }) {
+function OpenAccount({ o, x: [err, act] }: { o: State; x: ReturnType<typeof useAct> }) {
   const screen = useScreen(o.device), narrow = useMedia(NARROW);
-  const [err, act] = useAct();
   const op = o.opening;
   if (screen === "words")
     return (
@@ -229,7 +228,7 @@ function useAttack(o: State) {
 }
 
 function AttackPanel({ o, x, keys, up }: { o: State; x: ReturnType<typeof useAttack>; keys: [KeyLook, KeyLook]; up: boolean }) {
-  const { a, r } = x;
+  const { a, r } = x, narrow = useMedia(NARROW), wrong = <RunErr o={o} err={x.err} />;
   const outcome = (k: string) => (o.account ? o.log.find((l) => l.kind === k)?.result : undefined);
   const busy = working(o);
   const over = !!r && ["refused", "stopped", "landed"].includes(r.phase);
@@ -243,7 +242,7 @@ function AttackPanel({ o, x, keys, up }: { o: State; x: ReturnType<typeof useAtt
         {r?.phase === "review" && <Cue k="*">Reject</Cue>}
         {r?.phase === "landed" && <p className="hint">The Orak showed the thief’s address.</p>}
         {x.needLast && <Link className="hint" to="/try">Send one payment first</Link>}
-        <RunErr o={o} err={x.err} />
+        {!narrow && wrong}
       </div>
       {(["ring", "lattice"] as const).map((kind, i) => (
         <div key={kind} className={`hud-key ${kind} ${keys[i].state}`}>
@@ -259,6 +258,7 @@ function AttackPanel({ o, x, keys, up }: { o: State; x: ReturnType<typeof useAtt
         </dl>
       )}
       <div className="arms">
+        {narrow && wrong}
         <div className="weapons" role="radiogroup" aria-label="Attacks">
           {ATTACKS.map((y) => (
             <button key={y.k} role="radio" aria-checked={x.sel === y.k} aria-label={y.h} disabled={busy} onClick={() => x.pick(y.k)}>
@@ -411,6 +411,8 @@ export default function Try() {
   const keys = useKeys(dev, run);
   const draft = useDraft(o);
   const attack = useAttack(o);
+  const start = useAct();
+  const first = !open && !o.opening && !o.device?.keys && !(start[0] ?? o.bootError ?? o.tooDear); // the first page, with nothing to say but its two buttons
   const onDigit = useCallback((k: string) => (!open ? undefined : view === "send" ? !o.run && draft.key(k) : view === "attack" ? attack.key(k) : undefined), [open, view, o.run, draft, attack]);
 
   const review = run?.review;
@@ -424,8 +426,8 @@ export default function Try() {
           dev={none ? null : dev}
           picture={none ? shared.picture : undefined}
           shut={none ? !shared.picture : shut}
-          open={between ? attackRead : up || (none && narrow) ? toRead : o.feeAsk || run?.phase === "error" || draft.err ? underNotice : besideForm}
-          closed={between ? underAttack : none ? sharedShut : putDown}
+          open={between ? attackRead : up || (none && narrow) ? toRead : o.feeAsk || run?.phase === "error" || draft.err ? underNotice : first ? underKeys : besideForm}
+          closed={between ? (attack.err || run?.phase === "error" ? attackNotice : underAttack) : none ? sharedShut : putDown}
           ground={between ? "#0b231d" : "#e4e9e3"}
           light={lightOf(run, waiting)}
           keys={between ? { looks: keys, how: "beside", away: up } : undefined}
@@ -448,7 +450,7 @@ export default function Try() {
             {open && <Balance o={o} />}
           </div>
           <m.div key={open ? view : "open"} className="bench-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : pin ? <OnPin screen={screen} /> : none ? <div className="ask shared"><SharedHead x={shared} />{!narrow && <SharedList o={o} x={shared} />}</div> : !open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
+            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : pin ? <OnPin screen={screen} /> : none ? <div className="ask shared"><SharedHead x={shared} />{!narrow && <SharedList o={o} x={shared} />}</div> : !open ? <OpenAccount o={o} x={start} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
               <RotatePanel o={o} keys={keys}>
                 {two && (
                   <div className="which" role="group" aria-label="Which Orak">
