@@ -3,8 +3,7 @@
 ## The product, in three minutes
 
 ```sh
-pnpm install
-pnpm start        # prints http://localhost:7457
+pnpm start        # installs, builds, prints http://localhost:7457
 ```
 
 Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an account on testnet, and hold to sign a payment. Then

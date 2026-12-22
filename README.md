@@ -12,8 +12,7 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited.
 You need Node 22 and pnpm 10. No keys, wallet, board or other toolchain.
 
 ```sh
-pnpm install
-pnpm start        # prints http://localhost:7457; Ctrl-C stops everything
+pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops everything
 ```
 
 1. Open **http://localhost:7457/try**, press **Make my keys**, then hold **I wrote them** on the Orak. It opens your own
@@ -23,6 +22,10 @@ pnpm start        # prints http://localhost:7457; Ctrl-C stops everything
 3. **Attack it**: steal the classic key, fake the second signature, reuse an approval, swap the address. Each one runs for
    real and links to its failed transaction.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
+
+**If testnet is too dear or down**, the app still opens. Opening an account pays 120 days of storage at a price that moves; past Stellar's
+limit of 429 XLM a transaction, nobody can open one. `/try` then says so and shows the shared demo vault: its balance read live, and payments and
+attacks it really saw, each with its explorer link. The vault's keys aren't public, so nobody can sign for it there.
 
 That Orak is the same firmware compiled to WebAssembly. It is **software, for trying it**: its keys sit in your browser, with
 no hardware protecting them. No physical board has signed yet (see [what's real](#whats-real-and-whats-not)).
@@ -53,6 +56,26 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 | ![The Orak shows the attacker's address in red and offers only Reject](docs/media/clear-signing.jpg) | ![The account refuses the payment with PqSignatureMissing](docs/media/attack-refused.jpg) |
 | **Your account, live from testnet** | **Landing page: the Orak in it works** |
 | ![Account overview with balance, signers and rules](docs/media/account.jpg) | ![Landing: a hacked laptop can't move your money](docs/media/landing.jpg) |
+
+## What existed before, and what was built for this event
+
+Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first commit here is from December 17.
+
+**Before the event** (from our own earlier projects, copied in, and marked in the files):
+
+- The phone itself: the case, its ESP32 board with a 3.5" touch screen, and its 12 keys
+- From Orak Solana (our signer for Solana, started November 24): BIP39 and SHA-2 code, the ed25519 port, the screen's driver, the keypad driver
+- The Orak shell (November 28): how every Orak looks on its screen, with its Geist fonts. One fix to it was made during this event, on December 22:
+  sliding off the hold button cancels the hold
+- mldsa-native (FIPS 204), somebody else's library, is a pinned submodule
+
+**Built for this event:**
+
+- The Stellar account contract: two signatures, daily limit, agent allowance, 2 of 3, timed key swap
+- On the Orak: reading Stellar's authorization bytes, the review screens, post-quantum signing with ML-DSA-65, and turning the keypad's scans into
+  signing and rejecting
+- That firmware running in a browser, the 3D model of the phone, the SDK, the local bridge and the whole web app
+- The testnet demos and their transactions, and every test
 
 ## What's real, and what's not
 
@@ -222,13 +245,7 @@ back with new keys. They are now restored from their backup cards on every boot.
 More: [JUDGES.md](JUDGES.md), [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md),
 [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md).
 
-## What was reused (and what is new)
-
-Reused from Orak Solana and the Orak v3 shell (commit `f5b0e8c`, listed so judges can separate it): BIP39 and SHA-2
-code, the ed25519 implementation, Geist fonts, the HW-951 panel driver and the Orak v3 device look. mldsa-native
-(FIPS 204) is a pinned third-party submodule. New for Stellar Hacks (Dec 14-29): the account contract, the Stellar
-XDR/auth-preimage reader and review screens, the ML-DSA-65 big-job signing path and seed design, the SDK, bridge,
-web app, the browser Orak, the testnet demos and the gate measurements.
+## Art
 
 Art generated with ChatGPT ([docs/ART.md](docs/ART.md)): 3D renders, not photos of the Orak. The device screens are the
 firmware's own pixels.

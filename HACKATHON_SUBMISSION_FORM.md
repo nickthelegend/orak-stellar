@@ -25,7 +25,7 @@ payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-
 and a timelocked key swap the old Orak can cancel. Eight demos ran on testnet with 45 Horizon-checked transactions,
 including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
-Anyone can try it with `pnpm install && pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account
+Anyone can try it with `pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account
 on testnet, signs a real payment while you hold its button, lets you attack that account five ways, and replaces a lost Orak.
 That browser Orak is software and is labelled so.
 

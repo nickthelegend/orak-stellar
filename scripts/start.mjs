@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm start: builds the web app if it is missing or out of date, then serves it with the bridge on one port. The browser
+// pnpm start: installs what is missing, builds the web app if it is out of date, then serves it with the bridge on one port. The browser
 // does the rest (the software Orak, the account, testnet). Ctrl-C stops everything. No keys, no Rust, no emulator needed.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { spawn } from "node:child_process";
@@ -13,7 +13,6 @@ const die = (m) => {
   process.exit(1);
 };
 if (Number(process.versions.node.split(".")[0]) < 20) die(`Node 20 or newer is needed; this is ${process.version}.`);
-if (!fs.existsSync(path.join(root, "node_modules"))) die("Run `pnpm install` first.");
 
 const newest = (p) => {
   if (!fs.existsSync(p)) return 0;
@@ -35,6 +34,10 @@ for (const sig of ["SIGINT", "SIGTERM"])
     child?.kill(sig);
   });
 
+if (!fs.existsSync(path.join(root, "node_modules/.modules.yaml"))) {
+  console.log("Installing packages (first run only)…");
+  if ((await run("pnpm", ["install", "--frozen-lockfile"])) !== 0) stopping ? process.exit(0) : die("pnpm install failed; the reason is above.");
+}
 const built = path.join(root, "apps/web/dist/index.html");
 const age = fs.existsSync(built) ? fs.statSync(built).mtimeMs : 0;
 const sources = ["apps/web/src", "apps/web/public", "apps/web/index.html", "apps/web/package.json", "packages/sdk/src", "demos/results"];
