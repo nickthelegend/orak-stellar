@@ -28,7 +28,7 @@ export default function Start() {
   };
   const rows: [string, "done" | "now" | "todo", string, string?][] = [
     ["Bridge", ok ? "done" : "now", ok ? "Running" : st.state === "loading" ? "Looking" : "Not running", ok?.bridge],
-    ["Orak", signer ? "done" : ok ? "now" : "todo", signer ? shortAddr(signer.address) : looking ? "Looking" : "None on USB", signer ? `Today’s key (ed25519) ${signer.address}, quantum-safe key (ML-DSA-65) ${signer.pqFingerprint}` : undefined],
+    ["Orak", signer ? "done" : ok ? "now" : "todo", signer ? shortAddr(signer.address) : ok?.waits ? (ok.waits === "pin" ? "Type your PIN" : "No keys yet") : looking ? "Looking" : "None on USB", signer ? `Today’s key (ed25519) ${signer.address}, quantum-safe key (ML-DSA-65) ${signer.pqFingerprint}` : undefined],
     ["Account", signer && ok?.account ? "done" : signer ? "now" : "todo", signer && ok?.account ? shortAddr(ok.account) : signer ? "Setup required" : "Waiting", ok?.account ?? undefined],
   ];
   return (
@@ -37,11 +37,11 @@ export default function Start() {
         <Phone
           className="plugin-orak"
           dev={null}
-          cable={signer ? "in" : "out"}
+          cable={signer || ok?.waits ? "in" : "out"}
           open={onItsSide}
           closed={onItsSide}
           ground="#e4e9e3"
-          light={signer ? "ok" : looking ? "ask" : "idle"}
+          light={signer ? "ok" : looking || ok?.waits ? "ask" : "idle"}
           chip={signer?.kind === "qemu" ? "QEMU, not the device" : "Render"}
         />
         <div className="wrap plugin-ui">
@@ -50,7 +50,7 @@ export default function Start() {
             {rows.map(([k, state, says, title]) => <li key={k} className={state}><i aria-hidden="true">{state === "done" && Icons.check}</i><b>{k}</b><span title={title}>{says}</span></li>)}
           </ul>
           <div className="plugin-go">
-            {!ok ? <Next to="/docs#run">Start the bridge</Next> : !signer ? <button className="btn primary big" onClick={look} disabled={looking}>{looking ? "Looking" : "Look on USB"}</button> : ok.account ? <Next to="/app">Open the account</Next> : <Next to="/docs#run">Set it up</Next>}
+            {!ok ? <Next to="/docs#run">Start the bridge</Next> : ok.waits ? null : !signer ? <button className="btn primary big" onClick={look} disabled={looking}>{looking ? "Looking" : "Look on USB"}</button> : ok.account ? <Next to="/app">Open the account</Next> : <Next to="/docs#run">Set it up</Next>}
             {!signer && <Link to="/try" className="btn big">Use this browser</Link>}
             {found && <p className="note-err" role="alert">{found}</p>}
           </div>

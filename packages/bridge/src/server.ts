@@ -48,6 +48,9 @@ interface Signer {
   screenshot?: (file: string) => Promise<string>;
 }
 let signer: Signer | null = null;
+/** The Orak on USB. Its port stays open while it waits for a person: opening it again would restart the phone. */
+let plugged: Awaited<ReturnType<typeof findOrak>> = null;
+let waits: "pin" | "keys" | undefined;
 let probing: Promise<void> | null = null;
 let lastProbe = 0;
 
@@ -60,11 +63,16 @@ async function probe() {
     return;
   }
   if (!usb) return;
-  const found = await findOrak().catch(() => null);
-  if (!found) return;
-  const keys = await found.link.keys();
-  signer = { kind: "device", label: `Orak on ${found.port.path}`, link: found.link, keys };
-  found.link.transport.on("close", () => (signer = null));
+  if (!plugged) {
+    const found = (plugged = await findOrak().catch(() => null));
+    found?.link.transport.on("close", () => (signer = plugged = null));
+    found?.link.on("message", (m: { t: string }) => ["wiped", "restored", "new_keys"].includes(m.t) && (signer = null)); // other keys now
+  }
+  if (!plugged) return;
+  const { locked, has_keys } = await plugged.link.getHello(4000);
+  waits = locked ? "pin" : has_keys ? undefined : "keys";
+  if (waits) return;
+  signer = { kind: "device", label: `Orak on ${plugged.port.path}`, link: plugged.link, keys: await plugged.link.keys() };
 }
 async function getSigner() {
   probing ??= probe().finally(() => (probing = null));
@@ -180,6 +188,7 @@ async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
       mode: QEMU ? "qemu" : "device",
       network: "testnet",
       usb: QEMU || usb,
+      waits: sg || !plugged ? undefined : waits,
       signer: sg && { kind: sg.kind, label: sg.label, address: sg.keys.address, pqFingerprint: sg.keys.pqFingerprint },
       account: vaultId() ?? null,
       treasury: st.treasury?.contractId ?? null,

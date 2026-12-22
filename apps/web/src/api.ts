@@ -12,6 +12,8 @@ export interface Status {
   mode: "device" | "qemu";
   network: string;
   usb: boolean;
+  /** an Orak is plugged in and waits for a person: for its PIN, or for keys */
+  waits?: "pin" | "keys";
   signer: null | { kind: "device" | "qemu"; label: string; address: string; pqFingerprint: string };
   account: string | null;
   treasury: string | null;

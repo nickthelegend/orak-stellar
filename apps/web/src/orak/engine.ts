@@ -5,7 +5,9 @@ import { motionValue, type MotionValue } from "motion/react";
 import { OrakLink, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type Keys, type ScreenName } from "orak-stellar-sdk/browser";
 
 /** The screens with something for the person to read or type: the phone stands up for them. */
-export const READ_SCREENS: ScreenName[] = ["review", "words", "restore", "entry"];
+export const READ_SCREENS: ScreenName[] = ["review", "words", "restore", "entry", "pin", "pin_menu", "wiped"];
+/** …and of those, the PIN's own. */
+export const PIN_SCREENS: ScreenName[] = ["pin", "pin_menu", "wiped"];
 const DONE_SCREENS: ScreenName[] = ["signed", "rejected", "refused"];
 
 let module: Promise<WebAssembly.Module> | undefined;
@@ -27,8 +29,9 @@ export const browserFlash = (name: string): Flash => ({
     const v = localStorage.getItem(flashKey(name));
     return v ? fromB64(v) : null;
   },
-  save: (e) => localStorage.setItem(flashKey(name), toB64(e)),
+  save: (s) => localStorage.setItem(flashKey(name), toB64(s)),
 });
+const any = (flash: Flash) => (flash.load()?.length ?? 0) > 4; // a wipe leaves two empty sectors, 4 bytes
 
 const live = new Set<SoftDevice>();
 let raf = 0;
@@ -43,6 +46,8 @@ export class SoftDevice {
   /** 0..1 of the 1.2 s hold on the Orak's own button */
   readonly hold: MotionValue<number> = motionValue(0);
   keys: Keys | null = null;
+  /** It waits for its PIN. */
+  locked = false;
   screen: ScreenName;
   /** The person typed their 24 words on the Orak and held to confirm, without this page having asked for anything. */
   onRestored?: () => unknown;
@@ -54,6 +59,12 @@ export class SoftDevice {
   private constructor(readonly orak: SoftwareOrak, readonly link: OrakLink) {
     this.screen = orak.screen();
     link.on("message", (m: { t: string }) => {
+      if (m.t === "locked" || m.t === "unlocked" || m.t === "wiped") this.locked = m.t === "locked";
+      if (m.t === "wiped") this.keys = null;
+      if (m.t === "unlocked") void link.keys().then((k) => {
+        this.keys = k;
+        for (const f of this.subs) f();
+      });
       if (m.t !== "restored" || this.asked) return;
       void link.keys().then((k) => {
         this.keys = k;
@@ -68,21 +79,10 @@ export class SoftDevice {
     const d = new SoftDevice(orak, new OrakLink(orak));
     live.add(d);
     if (!raf) raf = requestAnimationFrame(loop);
-    await d.link.getHello();
-    if (flash.load()) d.keys = await d.savedKeys();
+    const hello = await d.link.getHello();
+    d.locked = !!hello.locked;
+    if (hello.has_keys && !d.locked) d.keys = await d.link.keys();
     return d;
-  }
-
-  /** After a start the firmware rebuilds the ML-DSA-65 key from its flash first; until then it answers "no keys". */
-  private async savedKeys(): Promise<Keys> {
-    for (let i = 0; ; i++) {
-      try {
-        return await this.link.keys();
-      } catch (e) {
-        if (i > 100) throw e;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-    }
   }
 
   /** A throwaway Orak with random keys that nothing stores: the landing page's practice device. */
@@ -123,6 +123,11 @@ export class SoftDevice {
   key(k: string, down: boolean): boolean {
     return this.orak.key(k, down);
   }
+  /** The firmware's own menu for its PIN, from its home screen: a finger on the button there. */
+  pin() {
+    this.touch({ x: 160, y: 450 });
+    setTimeout(() => this.touch(), 90);
+  }
   /** Leaves a Signed / Rejected / Won't-sign screen. */
   dismiss() {
     if (DONE_SCREENS.includes(this.screen)) this.key("*", true);
@@ -146,4 +151,4 @@ export class SoftDevice {
 export function forgetDevice(name: string) {
   localStorage.removeItem(flashKey(name));
 }
-export const hasDevice = (name: string) => !!localStorage.getItem(flashKey(name));
+export const hasDevice = (name: string) => any(browserFlash(name));

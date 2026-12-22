@@ -6,6 +6,7 @@
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { Keypair } from "@stellar/stellar-sdk";
 import { BASE, chrome, cutOff, finger, reachable } from "./lib.mjs";
 
 await reachable();
@@ -172,6 +173,12 @@ await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
 });
 // 24 words typed on the Orak: SEP-0005's published test phrase, as digits on its keys (packages/sdk/test/backup-words.ts works them out)
 const PHRASE = "2360#48700#5800#3450#2840#94700#74250#32200#46780#77700#3900#7587#8480#28840#2272#228#3378000#7542#33700#72820#2626#2336#3769#2388#", STANDS_FOR = "FQ3546sQ8/jxQo1yOmU5Zi4YHsh4E1U5bOxfws4I12A=";
+/** Are these the 32 bytes in this page's stand-in for flash? The vault's record starts with "OVK1" (vault.c). */
+const keptIs = (want) => {
+  const v = atob(localStorage.getItem("orak.soft.a.v1") ?? "");
+  const at = v.indexOf("OVK1") + 56;
+  return at > 56 && btoa(v.slice(at, at + 32)) === want;
+};
 for (const [width, height] of [[1440, 900], [390, 844]]) {
   const ctx = await t.newContext({ viewport: { width, height } });
   await noWrites(400_000_000)(ctx);
@@ -196,10 +203,67 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await shot("ready");
     if (await p.evaluate(() => localStorage.getItem("orak.soft.a.v1"))) throw new Error("it kept keys before the hold");
     await finger(p).hold();
-    await p.waitForFunction((want) => localStorage.getItem("orak.soft.a.v1") === want, STANDS_FOR, { timeout: 30_000 });
+    await p.waitForFunction(keptIs, STANDS_FOR, { timeout: 30_000 });
     await p.getByText("Shared demo vault").first().waitFor({ timeout: 45_000 }); // it went on to open an account, and this test blocks that
     console.log(`ok    ${at}: the keys are the ones they stand for`);
   } catch (e) {
+    await shot("failed");
+    fail(`${at}: ${e.message.split("\n")[0]}`);
+  }
+  await ctx.unrouteAll({ behavior: "ignoreErrors" });
+  await ctx.close();
+}
+// Its PIN: set on the phone, asked for after a reload, and what the page could read before is encrypted
+const ACCOUNT = "CAEVNKE527EBJXDVLT75RAVTCYIDBIRHVLHZU5VY4YNCV43X3PLDVB4A"; // an old one of the browser story's; nothing is sent
+const PIN = "271828", readable = (want) => {
+  const v = atob(localStorage.getItem("orak.soft.a.v1") ?? "");
+  return [v.charCodeAt(v.indexOf("OVK1") + 8) & 1, v.includes(atob(want))].join();
+};
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  const ctx = await t.newContext({ viewport: { width, height } });
+  await noWrites(400_000_000)(ctx);
+  await ctx.addInitScript((v) => localStorage.getItem("orak.soft.account.v1") || localStorage.setItem("orak.soft.account.v1", v), JSON.stringify({ v: 1, payer: Keypair.random().secret(), current: "a", account: ACCOUNT, log: [{ kind: "open", what: "Opened your account", by: "fee payer", result: "landed", at: 1 }] }));
+  const p = await ctx.newPage(), at = `${width} the PIN`, shot = async (n) => process.env.SHOTS && (await p.waitForTimeout(1200), await p.screenshot({ path: `${process.env.SHOTS}/pin-${n}-${width}.png` }));
+  const type = async (keys) => { for (const k of keys) await p.keyboard.press(k, { delay: 20 }); };
+  const says = (name) => p.getByRole("heading", { name }).waitFor({ timeout: 15_000 });
+  const phone = (what) => p.getByLabel(what).first().waitFor({ timeout: 15_000 });
+  try {
+    await p.goto(BASE + "/try");
+    await phone(/no keys yet/);
+    await type("#" + PHRASE);
+    await phone(/restore keys/);
+    await p.waitForTimeout(800);
+    await finger(p).hold();
+    await phone(/home, waiting/);
+    await p.getByRole("button", { name: "PIN", exact: true }).click();
+    await says("Your PIN.");
+    await shot("none-yet");
+    await type("#" + PIN.slice(0, 4));
+    await shot("choose");
+    await type(PIN.slice(4) + PIN);
+    for (const t0 = Date.now(); (await p.evaluate(readable, STANDS_FOR)) !== "1,false"; await p.waitForTimeout(200)) if (Date.now() - t0 > 15_000) throw new Error("the keys can still be read");
+    await shot("on");
+    await p.reload();
+    await phone(/type your PIN/);
+    await says("Your PIN.");
+    await shot("locked");
+    await type("000000");
+    await p.waitForTimeout(1500);
+    await shot("wrong");
+    await phone(/type your PIN/);
+    await type(PIN);
+    await phone(/home, waiting/);
+    await p.goto(BASE + "/try/attack"); // a new load: locked again
+    await says("Your PIN.");
+    await p.waitForTimeout(1500);
+    await type(PIN);
+    await p.getByRole("radio", { name: /Steal today/ }).click();
+    await p.getByRole("button", { name: "Attack" }).click();
+    await p.getByText("Your PIN kept this page out.").first().waitFor({ timeout: 15_000 });
+    await shot("steal");
+    console.log(`ok    ${at}: nothing readable in storage, a reload asks for it, and the thief reads nothing`);
+  } catch (e) {
+    await shot("failed");
     fail(`${at}: ${e.message.split("\n")[0]}`);
   }
   await ctx.unrouteAll({ behavior: "ignoreErrors" });

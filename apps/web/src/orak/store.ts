@@ -36,6 +36,7 @@ import {
   u64,
   uploadWasm,
   vec,
+  readKeys,
   viewAs,
   txUrl,
   type AccountInfo,
@@ -291,6 +292,7 @@ const busy = () => !!state.run && ["asking", "review", "signed", "sent"].include
 
 async function ask(a: Ask): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
+  if (a.device.locked) throw new Error("Type your PIN on the Orak first.");
   set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, to: a.to } });
   await a.device.dismiss();
   const sign: AuthSigner = orakSigner([
@@ -369,13 +371,18 @@ async function forge(kind: string, title: string, amount: string, halves: Run["h
   }
 }
 
-/** The page reads the software Orak's storage, so it can really take the ed25519 half: the quantum-computer case. */
-const stolen = () => ed25519FromEntropy(browserFlash(saved!.current).load()!);
+/** The page reads the software Orak's storage, so it can really take the ed25519 half: the quantum-computer case. A PIN keeps
+ *  it out: what is stored then is encrypted. */
+const stolen = () => {
+  const entropy = readKeys(browserFlash(saved!.current).load());
+  if (!entropy) throw new Error("Your PIN kept this page out. Remove it to try.");
+  return ed25519FromEntropy(entropy);
+};
 
-export const attackStolenKey = () =>
+export const attackStolenKey = async () =>
   forge("steal", "The attacker signs 5,000 XLM with your real ed25519 key", "5000", { ed: true, pq: false }, ed25519OnlySigner(0, stolen()));
 
-export const attackFakePq = () => {
+export const attackFakePq = async () => {
   const secret = stolen();
   return forge("fake", "The attacker adds a made-up ML-DSA-65 signature", "5000", { ed: true, pq: false }, async (req) =>
     proofOrak([{ device: 0, ed: ed25519Half(req.payload, secret), pq: crypto.getRandomValues(new Uint8Array(3309)) }]),

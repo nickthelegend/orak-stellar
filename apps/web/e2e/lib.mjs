@@ -34,6 +34,7 @@ export function finger(page) {
     await page.mouse.down();
     await page.waitForTimeout(ms);
     await page.mouse.up();
+    await page.waitForTimeout(60); // its screen reads the finger every 33 ms
   };
   return { hold: () => press(212, 437, 1500), reject: () => press(64, 437, 120), letGoEarly: () => press(212, 437, 500), tap: (x, y) => press(x, y, 90) };
 }

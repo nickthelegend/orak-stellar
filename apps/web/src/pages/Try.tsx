@@ -8,7 +8,7 @@ import { Page } from "../components/Shell";
 import { Icons, feeXlm } from "../components/kit";
 import { m, Pill, useCountUp } from "../components/motion";
 import { fmtXlm, shortAddr } from "../data";
-import type { SoftDevice } from "../orak/engine";
+import { PIN_SCREENS, type SoftDevice } from "../orak/engine";
 import { KeyGlyph, NAMES, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
@@ -75,6 +75,17 @@ function FeeRose({ a }: { a: FeeAsk }) {
       <div className="figure count" style={{ "--fit": Math.min(1, 4 / feeXlm(a.xlm).length) } as React.CSSProperties}><span>{feeXlm(a.xlm)}</span><b>XLM</b></div>
       <p className="hint">{a.was === undefined ? "Network fee. Test money." : `It was ${feeXlm(a.was)} XLM.`}</p>
       <div className="deed"><Go onClick={() => a.answer(true)}>Pay it</Go><button type="button" className="quiet" onClick={() => a.answer(false)}>Stop</button></div>
+    </div>
+  );
+}
+
+/** The Orak has its PIN on the screen: there is nothing else to do here meanwhile. */
+function OnPin({ screen }: { screen: string }) {
+  const wiped = screen === "wiped";
+  return (
+    <div className="ask">
+      <h1>{wiped ? "Keys erased." : "Your PIN."}</h1>
+      <p className="hint">{wiped ? "Your 24 words bring them back." : screen === "pin" ? "Type it on the phone." : "Choose on the phone."}</p>
     </div>
   );
 }
@@ -333,7 +344,7 @@ function RotatePanel({ o, keys, children }: { o: State; keys: [KeyLook, KeyLook]
 // ------------------------------------------------------------------ what you did
 const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak" };
 function Mine({ o }: { o: State }) {
-  const [sure, setSure] = useState(false);
+  const [sure, setSure] = useState(false), screen = useScreen(o.device);
   if (!o.log.length) return null;
   return (
     <section className="did">
@@ -354,7 +365,7 @@ function Mine({ o }: { o: State }) {
         {sure ? (
           <p className="forget">Forget these keys? This account locks forever. <button className="btn" onClick={() => { setSure(false); void startOver(); window.scrollTo(0, 0); }}>Forget them</button> <button className="quiet" onClick={() => setSure(false)}>Keep them</button></p>
         ) : (
-          <button className="quiet" onClick={() => setSure(true)}>Start over</button>
+          <><button className="quiet" onClick={() => setSure(true)}>Start over</button> {screen === "home" && <button className="quiet" onClick={() => { o.device?.pin(); window.scrollTo(0, 0); }}>PIN</button>}</>
         )}
       </div>
     </section>
@@ -389,8 +400,8 @@ export default function Try() {
   }, [view, settled]);
 
   // how it stands: up to be read, down when it is done, folded while an attacker works without it
-  const run = o.run;
-  const between = open && view === "attack";
+  const run = o.run, pin = PIN_SCREENS.includes(screen);
+  const between = open && view === "attack" && !pin;
   const up = between ? !!run && ["swap", "lie"].includes(run.kind) && (working(o) ? run.phase !== "asking" : false) : !(narrow && o.feeAsk) && (waiting || (!!run && ["signed", "sent"].includes(run.phase)));
   const shut = between ? !up : view === "send" && run?.phase === "landed";
   useEffect(() => {
@@ -437,7 +448,7 @@ export default function Try() {
             {open && <Balance o={o} />}
           </div>
           <m.div key={open ? view : "open"} className="bench-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : none ? <div className="ask shared"><SharedHead x={shared} />{!narrow && <SharedList o={o} x={shared} />}</div> : !open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
+            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : pin ? <OnPin screen={screen} /> : none ? <div className="ask shared"><SharedHead x={shared} />{!narrow && <SharedList o={o} x={shared} />}</div> : !open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
               <RotatePanel o={o} keys={keys}>
                 {two && (
                   <div className="which" role="group" aria-label="Which Orak">

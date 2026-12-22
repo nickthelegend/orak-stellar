@@ -47,8 +47,8 @@ export default function SoftSend() {
           friend={ALICE ? { name: "Alice", address: ALICE } : undefined}
           onSubmit={submit}
           busy={busy}
-          ready={!!o.device?.keys}
-          label={!o.device?.keys ? "Starting the Orak" : busy ? SAY[r!.phase] : "Ask the Orak"}
+          ready={!!o.device?.keys && !o.device.locked}
+          label={o.device?.locked ? "Type your PIN on it" : !o.device?.keys ? "Starting the Orak" : busy ? SAY[r!.phase] : "Ask the Orak"}
           error={err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           outcome={outcome}
         />
