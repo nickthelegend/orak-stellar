@@ -25,10 +25,11 @@ export default function SoftSend() {
     return () => void clearRun();
   }, []);
   useEffect(() => {
+    if (link.error) setTo(""), setAmount(""); // never the slip's own 10 XLM to Alice in place of what a bad link asked for
     if (!asked) return;
     setTo(asked.to);
     setAmount(asked.req.amount ?? "");
-  }, [asked]);
+  }, [asked, link.error]);
   // a shop that wants USDC: what it takes in XLM, before anybody presses anything
   useEffect(() => {
     let on = true;

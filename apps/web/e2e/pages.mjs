@@ -279,7 +279,7 @@ const link = (rest) => `web+stellar:pay?destination=${PAYEE}&network_passphrase=
 const signedBy = (k, uri) => {
   const u = `${uri}&origin_domain=shop.example`, head = Buffer.alloc(36);
   head[35] = 4;
-  return `${u}&signature=${encodeURIComponent(k.sign(Buffer.concat([head, Buffer.from("stellar.sep.7 - URI Scheme" + u)])).toString("base64"))}`;
+  return `${u}&signature=${encodeURIComponent(Buffer.from(k.sign(Buffer.concat([head, Buffer.from("stellar.sep.7 - URI Scheme" + u)]))).toString("base64"))}`;
 };
 const COFFEE = signedBy(SHOP, link("amount=2.5&memo=1042&memo_type=MEMO_ID&msg=Two%20coffees"));
 fs.writeFileSync(path.join(os.tmpdir(), "orak-code.y4m"), camera(COFFEE));
