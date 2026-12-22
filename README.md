@@ -23,9 +23,12 @@ pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops
    real and links to its failed transaction.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
 
-**If testnet is too dear or down**, the app still opens. Opening an account pays 120 days of storage at a price that moves; past Stellar's
-limit of 429 XLM a transaction, nobody can open one. `/try` then says so and shows the shared demo vault: its balance read live, and payments and
-attacks it really saw, each with its explorer link. The vault's keys aren't public, so nobody can sign for it there.
+**Opening costs hundreds of test XLM some days.** It pays for 120 days of storage, at a price that moves; the faucet's 10,000 XLM covers it. A plain
+transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
+([packages/sdk/src/fee-bump.ts](packages/sdk/src/fee-bump.ts), one file, yours to copy).
+
+**If the faucet's money isn't enough, or testnet is down**, the app still opens. `/try` says so and shows the shared demo vault: its balance read
+live, and payments and attacks it really saw, each with its explorer link. The vault's keys aren't public, so nobody can sign for it there.
 
 That Orak is the same firmware compiled to WebAssembly. It is **software, for trying it**: its keys sit in your browser, with
 no hardware protecting them. No physical board has signed yet (see [what's real](#whats-real-and-whats-not)).
