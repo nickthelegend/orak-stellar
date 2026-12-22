@@ -1,0 +1,51 @@
+name: Firmware images
+# The real ESP32 images, built from source: for Espressif QEMU, for the HW-951, and the signing-time image. Any side
+# branch builds them; the files are kept for a week. Nothing here can flash a phone.
+on:
+  push:
+    branches: ["side/**"]
+    paths: ["firmware/**", "firmware-spike/**", "third_party/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  esp32:
+    name: ESP32 images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-esp32-3.3.10-lvgl-9.2.2-lgfx-1.3.0
+      - name: ESP32 core and libraries, the versions the board's build uses
+        run: |
+          arduino-cli config init --overwrite --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.10
+          arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0
+      - run: firmware/tools/build.sh qemu
+      - run: firmware/tools/build.sh device
+      - name: The signing-time image, 500 signatures
+        run: ORAK_GATE_RUNS=500 firmware-spike/build.sh 65
+      - run: sha256sum firmware/build/*/orak_stellar.ino.merged.bin firmware-spike/build/ml-dsa-65/*.merged.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32-images
+          retention-days: 7
+          path: |
+            firmware/build/*/orak_stellar.ino*.bin
+            firmware/build/*/orak_stellar.ino.map
+            firmware/build/*/boot_app0.bin
+            firmware-spike/build/ml-dsa-65/*.bin
+            firmware-spike/reports/ml-dsa-65.txt
