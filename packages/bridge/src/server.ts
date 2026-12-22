@@ -199,3 +199,143 @@ function approve(sg: Signer, id: string, plan: () => Promise<(Step | AllowanceSt
   return p;
 }
 
+// ------------------------------------------------------------------ http
+const TYPES: Record<string, string> = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png",
+  ".webp": "image/webp", ".jpg": "image/jpeg", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon",
+  ".wasm": "application/wasm",
+};
+
+async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
+  const p = url.pathname;
+  if (p === "/api/status") {
+    const sg = await getSigner().catch((e) => {
+      throw httpError(500, `could not reach the Orak: ${(e as Error).message}`);
+    });
+    return {
+      bridge: "orak-stellar bridge 0.1.0",
+      mode: QEMU ? "qemu" : "device",
+      network: "testnet",
+      usb: QEMU || usb,
+      waits: sg || !plugged ? undefined : waits,
+      signer: sg && { kind: sg.kind, label: sg.label, address: sg.keys.address, pqFingerprint: sg.keys.pqFingerprint },
+      account: vaultId() ?? null,
+      treasury: st.treasury?.contractId ?? null,
+      payer: (process.env.ORAK_PAYER_SECRET ?? phone()?.payer ?? st.payer) ? payer().publicKey() : null,
+    };
+  }
+  if (p === "/api/usb" && req.method === "POST") {
+    usb = true;
+    lastProbe = 0;
+    return { ok: true, signer: !!(await getSigner()) };
+  }
+  if (p === "/api/account") {
+    const id = url.searchParams.get("id") ?? vaultId();
+    if (!id) throw httpError(503, "Setup required: no Orak account");
+    return accountInfo(s, id);
+  }
+  if (p === "/api/activity") {
+    const id = url.searchParams.get("id") ?? vaultId();
+    if (!id) throw httpError(503, "Setup required: no Orak account");
+    return accountActivity(s, id, Math.min(6, Number(url.searchParams.get("days")) || 1));
+  }
+  if (p === "/api/results") {
+    if (!fs.existsSync(RESULTS)) return [];
+    return fs.readdirSync(RESULTS).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(fs.readFileSync(path.join(RESULTS, f), "utf8")));
+  }
+  if (p === "/api/send" && req.method === "POST") return send(await readJson(req));
+  if (p === "/api/allowance" && req.method === "POST") return allowance(await readJson(req));
+  if (p === "/api/pending") return pending;
+  if (p === "/api/qemu/hold" && req.method === "POST") {
+    const sg = await getSigner();
+    if (!sg || sg.kind !== "qemu") throw httpError(409, "Hold Sign on the Orak itself");
+    if (pending?.stage !== "review" || pending.review?.mismatch) throw httpError(409, "nothing to sign on the Orak's screen");
+    await sg.link.touch(PANEL.hold.x, PANEL.hold.y, PANEL.holdMs);
+    return { ok: true, note: "QEMU: a 1.6 s finger on Hold to sign, injected over serial" };
+  }
+  if (p === "/api/reject" && req.method === "POST") {
+    const sg = await getSigner();
+    if (!sg || sg.kind !== "qemu") throw httpError(409, "Reject on the Orak itself");
+    const r = pending?.review;
+    await sg.link.touch(r?.mismatch ? PANEL.rejectWide.x : PANEL.reject.x, PANEL.reject.y, 120);
+    return { ok: true };
+  }
+  throw httpError(404, "no such endpoint");
+}
+
+function readJson(req: http.IncomingMessage): Promise<any> {
+  return new Promise((resolve, reject) => {
+    let b = "";
+    req.on("data", (d) => {
+      b += d;
+      if (b.length > 10_000) reject(httpError(413, "request too large"));
+    });
+    req.on("end", () => {
+      try {
+        resolve(b ? JSON.parse(b) : {});
+      } catch {
+        reject(httpError(400, "body must be JSON"));
+      }
+    });
+  });
+}
+
+// the page may run only its own code and talk only to this bridge and to Stellar testnet (vercel.json sends the same)
+const CSP = (JSON.parse(fs.readFileSync(path.join(REPO, "vercel.json"), "utf8")).headers as any[]).flatMap((h) => h.headers).find((h) => h.key === "Content-Security-Policy").value;
+
+const srv = http.createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
+  // the bridge only answers its own page and a local dev server; a website elsewhere cannot drive the Orak
+  const origin = req.headers.origin;
+  if (origin && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Headers", "content-type");
+  } else if (origin) {
+    res.writeHead(403).end();
+    return;
+  }
+  if (req.method === "OPTIONS") return res.writeHead(204).end();
+  try {
+    if (url.pathname === "/api/screen.png") {
+      const sg = await getSigner();
+      if (!sg?.screenshot) throw httpError(404, "only the QEMU Orak has a screen the bridge can read");
+      const f = path.join(REPO, ".demo/bridge-screen.png");
+      await sg.screenshot(f);
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+      return res.end(fs.readFileSync(f));
+    }
+    if (url.pathname.startsWith("/api/")) {
+      const out = await route(req, url);
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      return res.end(JSON.stringify(out, (_k, v) => big(v)));
+    }
+    let f = path.join(WEB, decodeURIComponent(url.pathname));
+    if (!f.startsWith(WEB)) throw httpError(400, "bad path");
+    if (url.pathname.startsWith("/assets/") && !fs.existsSync(f)) throw httpError(404, "no such file");
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(WEB, "index.html");
+    if (!fs.existsSync(f)) throw httpError(503, "Setup required: build the web app (pnpm --filter orak-stellar-web build)");
+    const asset = url.pathname.startsWith("/assets/");
+    res.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "application/octet-stream", "cache-control": asset ? "public, max-age=31536000, immutable" : "no-cache", "content-security-policy": CSP, "x-content-type-options": "nosniff" });
+    res.end(fs.readFileSync(f));
+  } catch (e: any) {
+    res.writeHead(e.status ?? 500, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: e.message }));
+  }
+});
+
+srv.on("error", (e: NodeJS.ErrnoException) => {
+  console.error(e.code === "EADDRINUSE" ? `Port ${PORT} is already in use. Stop whatever has it, or pick another: ORAK_BRIDGE_PORT=7458 pnpm start` : e.message);
+  process.exit(1);
+});
+srv.listen(PORT, HOST, () => {
+  // localhost, not 127.0.0.1: browsers allow passkeys only on a host name
+  console.log(`Orak on http://localhost:${PORT} (${QEMU ? "Espressif QEMU Orak, not the device" : usb ? "looking for an Orak on USB" : "software Orak in the browser; USB when you ask for it"})`);
+});
+const stop = async () => {
+  srv.close();
+  srv.closeAllConnections();
+  await stopAll();
+  process.exit(0);
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
