@@ -8,7 +8,7 @@
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
-| The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 27 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
+| The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 29 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
 | Every page in Chrome | `pnpm test:browser` | 124 passed: 72 page checks, 24 with testnet cut off, 6 without WebGL, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 12 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
@@ -236,9 +236,11 @@ after the keys opened, the old PIN being dead after a change, no PIN before the 
   were, and the plug pulled again and again during the first starts. With only half of the update written it opens nothing, makes nothing and changes no
   stored byte. A wallet that another firmware keeps on the phone stays, byte for byte.
 - **The plug pulled at the worst moments.** How long each change takes is measured first, then the emulator is killed at moments from before it until after it.
-  In the run of Dec 22, 19:40 UTC: 24 times in the update's first starts (of the 12 first cuts, 6 fell before the keys had moved, 2 with both copies there, 4 after), 7 times
+  In the run of Dec 22, 21:37 UTC: 24 times in the update's first starts (of the 12 first cuts, 2 fell before the keys had moved, 2 with both copies there, 8 after), 7 times
   while a PIN was being saved, 4 times while a wrong one was checked, 3 times while the right one was, and 6 times during the wipe. The keys were the same each
-  time, or gone after the tenth wrong one. The count of tries went up by one or stayed; it never went back.
+  time, or gone after the tenth wrong one. The count of tries went up by one or stayed; it never went back. After a check that was cut short the Orak says so, and does the work of one check on nothing before it
+  takes the next PIN; that costs no try. With three tries left, six digits alone check nothing: they need a hold as well.
+- **Not tested: a real brown-out.** The emulator can't make one, so the start-up reason the firmware reads for it (`ESP_RST_BROWNOUT`) has only been tried on the computer build.
 - **A crash with the opened keys in memory.** With the Arduino core's usual partition table the dump holds them, and the search finds them there. With ours no
   dump is written, and one an older firmware left is erased at the next start.
 - **Ten wrong tries**, the last with the plug pulled during it: no key, no word and no trace of the record is left.
