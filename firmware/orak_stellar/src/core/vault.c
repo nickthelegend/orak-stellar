@@ -83,14 +83,20 @@ static bool marked(int sector, uint32_t which) {
   return P->read(base(sector) + which, &v, 4) && v == 0;
 }
 static void read_log(void) {
-  WRONG = R.wrong;
-  NEXT_SLOT = 0;
-  for (int i = 0; i < SLOTS; i++) {
-    uint32_t s[2] = {0, NO}; /* unreadable counts as tried */
-    P->read(base(AT) + LOG + (uint32_t)i * 8, s, 8);
-    if (s[0] == NO) continue;
-    NEXT_SLOT = i + 1;
-    WRONG = s[1] == 0 ? 0 : WRONG + 1;
+  uint32_t was = NO;
+  int next = -1;
+  for (int k = 0; k < 5; k++) { /* until it reads the same twice: this number can start a wipe */
+    WRONG = R.wrong;
+    NEXT_SLOT = 0;
+    for (int i = 0; i < SLOTS; i++) {
+      uint32_t s[2] = {0, NO}; /* unreadable counts as tried */
+      P->read(base(AT) + LOG + (uint32_t)i * 8, s, 8);
+      if (s[0] == NO) continue;
+      NEXT_SLOT = i + 1;
+      WRONG = s[1] == 0 ? 0 : WRONG + 1;
+    }
+    if (WRONG == was && NEXT_SLOT == next) return;
+    was = WRONG, next = NEXT_SLOT;
   }
 }
 static void use(int sector) {
@@ -224,8 +230,14 @@ bool kv_begin(const kv_port *port) {
   WRONG = 0;
   NEXT_SLOT = 0;
   SINCE = P->now_ms();
-  if (!P->read(base(0), &r[0], sizeof r[0]) || !P->read(base(1), &r[1], sizeof r[1])) return false; /* don't clear what can't be read */
-  bool a = whole(&r[0]), b = whole(&r[1]);
+  bool ok = true, good[KV_SECTORS];
+  for (int s = 0; s < KV_SECTORS; s++)
+    /* a sector that seems torn is about to be cleared, so it is read again first: a bit read wrong must not cost the keys */
+    for (int i = 0; i < 5; i++) {
+      if (!P->read(base(s), &r[s], sizeof r[s])) return false; /* nor what can't be read */
+      if ((good[s] = whole(&r[s])) || r[s].magic == NO) break;
+    }
+  bool a = good[0], b = good[1];
   int at = a && b ? ((int32_t)(r[1].seq - r[0].seq) > 0 ? 1 : 0) : a ? 0 : b ? 1 : -1;
   if (at >= 0) {
     R = r[at];
@@ -233,7 +245,7 @@ bool kv_begin(const kv_port *port) {
   }
   kv_zero(r, sizeof r);
   if (spent()) return kv_wipe();
-  bool ok = !P->tidy || P->tidy();
+  ok = !P->tidy || P->tidy();
   if (at < 0) {
     kv_keys keys;
     ok = scrub(0) && scrub(1) && ok;

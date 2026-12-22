@@ -31,6 +31,8 @@ static uint32_t rnd(void) {
   return SEED;
 }
 static bool DEAF; /* it says yes and writes nothing */
+static int NOISE; /* this many reads come back with a wrong bit */
+static int NOISE_AT = -1, SKIP; /* or only the read after this many */
 static bool dies(void) { return CUT_AT >= 0 && STEP++ == CUT_AT; }
 static long GUESSES;
 static bool FROM_FLASH; /* the last guess was at a record that is in the flash, not at one about to be written */
@@ -47,6 +49,7 @@ static void guess(const uint8_t *pw, size_t pn, const uint8_t *salt, size_t sn, 
 static bool f_read(uint32_t at, void *to, size_t n) {
   if (at + n > SIZE) abort();
   memcpy(to, F + at, n);
+  if ((NOISE && NOISE--) || (NOISE_AT >= 0 && NOISE_AT-- == 0)) ((uint8_t *)to)[rnd() % n] ^= (uint8_t)(1 << rnd() % 8);
   return true;
 }
 static bool f_write(uint32_t at, const void *from, size_t n) {
@@ -549,6 +552,29 @@ int main(void) {
   DEAF = false;
   start();
   CHECK(kv_tries_left() == KV_TRIES && unlock(PIN_A), "the keys are still there once it works again");
+  printf("ok   %s\n", DOING);
+
+  /* a start that reads its own flash wrong a few times */
+  DOING = "a start that misreads";
+  for (int bare = 0; bare < 2; bare++)
+    for (int i = 1; i <= 4; i++) {
+      with_pin(PIN_A);
+      if (bare) kv_try(PIN_A, &e), kv_remove_pin(&KEYS);
+      else kv_try("000000", &e);
+      NOISE = i;
+      start();
+      NOISE = 0;
+      if (bare) CHECK(kv_read(&e) && is(&e, &KEYS), "the keys are still there");
+      else CHECK(kv_tries_left() == KV_TRIES - 1 && unlock(PIN_A), "the keys are still there, and the open try still counts");
+    }
+  with_pin(PIN_A);
+  for (int i = 1; i < KV_TRIES; i++) kv_try("000000", &e);
+  for (SKIP = 0; SKIP < SLOTS + 20; SKIP++) { /* one wrong bit in any of the reads that count the tries: nine are not ten */
+    NOISE_AT = SKIP;
+    start();
+    CHECK(kv_tries_left() == 1 && kv_has_keys(), "read %d: %d tries left", SKIP, kv_tries_left());
+  }
+  NOISE_AT = -1;
   printf("ok   %s\n", DOING);
 
   /* the tenth wrong try, when something left a dump since the start */

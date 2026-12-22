@@ -1,6 +1,7 @@
 /* The vault's flash on the ESP32: a partition of its own, and what older firmware left elsewhere.
  * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 #pragma once
+#include "esp_flash.h"
 #include "esp_partition.h"
 extern "C" {
 #include "src/core/vault.h"
@@ -15,7 +16,17 @@ static const esp_partition_t *vault_part(void) {
   static const esp_partition_t *p = part(1, "keys");
   return p;
 }
-static bool v_read(uint32_t at, void *to, size_t n) { return vault_part() && esp_partition_read(vault_part(), at, to, n) == ESP_OK; }
+/* Does this chip's flash read right through the driver that the vault uses? The partition table's first bytes are known. If they
+ * come back wrong, so would the keys, and they could be taken for a torn record and cleared. (Found in Espressif QEMU, whose
+ * flash answers quad reads one byte off; its image reads with two lines.) */
+static bool reads_right(void) {
+  static const uint8_t nvs[16] = {0xaa, 0x50, 1, 2, 0, 0x90, 0, 0, 0, 0x50, 0, 0, 'n', 'v', 's', 0};
+  static int known = -1;
+  uint8_t b[16];
+  if (known < 0) known = esp_flash_read(NULL, b, 0x8000, sizeof b) == ESP_OK && !memcmp(b, nvs, sizeof b);
+  return known;
+}
+static bool v_read(uint32_t at, void *to, size_t n) { return vault_part() && reads_right() && esp_partition_read(vault_part(), at, to, n) == ESP_OK; }
 static bool v_write(uint32_t at, const void *from, size_t n) { return vault_part() && esp_partition_write(vault_part(), at, from, n) == ESP_OK; }
 static bool v_erase(uint32_t at) { return vault_part() && esp_partition_erase_range(vault_part(), at, KV_SECTOR) == ESP_OK; }
 static void v_rng(uint8_t *b, size_t n) { esp_fill_random(b, n); }
