@@ -18,9 +18,13 @@ static const char *NOT_DEVICE(void) { return WHERE == UI_ON_WEB ? "Web - not the
 static uint32_t SHOWN_AT;
 static bool KEY_HOLD; /* the keypad's # is what is holding the button */
 
+/* A hold ends with the button it was on. And a finger that is down now meant the screen before: nothing here takes it until it has
+ * lifted. LVGL sees to that only when what it was on goes away; on an empty place it would press whatever is drawn there next. */
 static void clear(void) {
   ou_hold_reset();
   KEY_HOLD = false;
+  for (lv_indev_t *i = NULL; (i = lv_indev_get_next(i));)
+    if (lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) lv_indev_wait_release(i);
   lv_obj_clean(OU_ROOT);
   lv_obj_set_style_bg_color(OU_ROOT, lv_color_hex(C_BG), 0);
   lv_obj_set_style_bg_opa(OU_ROOT, LV_OPA_COVER, 0);
