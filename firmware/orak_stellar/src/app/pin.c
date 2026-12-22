@@ -13,6 +13,7 @@ int pin_key(pin_entry *p, char k) {
   size_t n = strlen(p->typed);
   if (p->working || p->step == PIN_NONE) return PIN_NOTHING;
   if (k == '*') {
+    p->hold = false;
     if (n) p->typed[n - 1] = 0;
     else if (p->step == PIN_UNLOCK) return PIN_NOTHING; /* nothing to go back to */
     else return PIN_LEAVE;
@@ -33,8 +34,18 @@ int pin_key(pin_entry *p, char k) {
     snprintf(p->says, sizeof p->says, "PINs didn't match. Choose again.");
     return PIN_CHANGED;
   }
+  if (p->step != PIN_AGAIN && kv_tries_left() > 0 && kv_tries_left() <= PIN_FEW) {
+    p->hold = true;
+    return PIN_CHANGED;
+  }
   p->working = true;
   return p->step == PIN_AGAIN ? PIN_CHOSEN : PIN_ASK;
+}
+int pin_held(pin_entry *p) {
+  if (!p->hold || p->working) return PIN_NOTHING;
+  p->hold = false;
+  p->working = true;
+  return PIN_ASK;
 }
 
 void pin_answer(pin_entry *p, int answer) {

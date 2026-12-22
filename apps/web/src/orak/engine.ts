@@ -5,9 +5,9 @@ import { motionValue, type MotionValue } from "motion/react";
 import { OrakLink, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type Keys, type ScreenName } from "orak-stellar-sdk/browser";
 
 /** The screens with something for the person to read or type: the phone stands up for them. */
-export const READ_SCREENS: ScreenName[] = ["review", "words", "restore", "entry", "pin", "pin_menu", "wiped"];
+export const READ_SCREENS: ScreenName[] = ["review", "words", "restore", "entry", "pin", "pin_menu", "wiped", "pin_power"];
 /** …and of those, the PIN's own. */
-export const PIN_SCREENS: ScreenName[] = ["pin", "pin_menu", "wiped"];
+export const PIN_SCREENS: ScreenName[] = ["pin", "pin_menu", "wiped", "pin_power"];
 const DONE_SCREENS: ScreenName[] = ["signed", "rejected", "refused"];
 
 let module: Promise<WebAssembly.Module> | undefined;

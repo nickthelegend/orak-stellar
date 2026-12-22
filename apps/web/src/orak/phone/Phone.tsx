@@ -19,6 +19,7 @@ const SAYS: Record<string, string> = {
   boot: "starting", home: "home, waiting", review: "a request to review", signing: "signing", signed: "signed",
   rejected: "rejected", refused: "won't sign", restore: "restore keys", words: "24 new backup words", no_keys: "no keys yet, and a button for your 24 words",
   entry: "type your 24 words, on its keys", pin: "type your PIN, on its keys", pin_menu: "the PIN, and what to do with it", wiped: "keys erased, and a button for your 24 words",
+  pin_power: "it went off, and tests its power before the next PIN",
 };
 let webgl: boolean | undefined;
 /** Asked once, and quietly: a browser without WebGL 2, or one that would draw it on the processor, gets the still. */

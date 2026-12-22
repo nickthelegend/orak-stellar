@@ -19,6 +19,10 @@ Copy `src/core/vault.{c,h}` (the store) and `src/app/pin.{c,h}` (the steps) as t
 | "May wipe" flag | `words_checked` in `kv_save()`, later `kv_mark_words()` | Only true once the person has typed words back from their own copy. Without it ten wrong tries never erase: from the fourth on they wait |
 | Old keys | `old_load`, `old_erase`; for keys with a PIN of their own also `old_locked`, `old_try`, then `kv_move_in()` in place of `kv_opened()` | Keys that earlier firmware kept elsewhere move in. The old copy is erased only after the new one has been opened again |
 
+And three that an owner sees, all in `pin.c` and `oa.c`: `kv_cut_short()` is true when the last try never got its answer; `kv_rehearse()` does the work of
+a try on nothing, before a PIN is taken after such a start or after a brown-out (`power_dropped` in `oa_hal`); and from `PIN_FEW` tries left each one
+takes a hold (`pin_held()`).
+
 `partitions.csv` gives the vault two sectors where the Arduino core's `huge_app` layout has room that nothing used, and no crash-dump partition. Check that
 your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vault.c`, `packages/sdk/test/pin.test.ts` and `pin.qemu.ts`.
 

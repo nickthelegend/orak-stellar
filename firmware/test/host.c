@@ -7,7 +7,7 @@
  *   !asked     which word it is asking for
  *   !det       deterministic ML-DSA (rnd = 0), for byte-for-byte vectors
  * Flash: the file named by ORAK_HOST_FLASH is the vault's two sectors (absent = an empty device). A file of 32 bytes is what
- * firmware from before the vault kept: the keys as they are.
+ * firmware from before the vault kept: the keys as they are. With ORAK_HOST_DROPPED set, its voltage had fallen before this start.
  * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 #include "../orak_stellar/src/app/oa.h"
 #include <stdio.h>
@@ -69,12 +69,14 @@ static uint32_t now(void) {
   gettimeofday(&tv, NULL);
   return (uint32_t)(tv.tv_sec * 1000 + tv.tv_usec / 1000);
 }
+static bool dropped(void) { return getenv("ORAK_HOST_DROPPED") != NULL; }
 static void screen(int s) { fprintf(stderr, "[screen %d]\n", s); }
 
 static void key(char k) { /* what ui.c does with it */
   switch (oa_screen()) {
     case OA_SCR_PIN: oa_pin_key(k); break;
     case OA_SCR_WIPED: if (k == '#') oa_enter_words(); break;
+    case OA_SCR_PIN_POWER: if (k == '#') oa_power_try(); break;
     case OA_SCR_PIN_MENU: k == '1' ? oa_lock() : k == '2' ? oa_pin_change() : k == '3' ? oa_pin_remove() : k == '#' ? oa_pin_set() : oa_pin_done(); break;
     default: oa_entry_key(k);
   }
@@ -82,7 +84,7 @@ static void key(char k) { /* what ui.c does with it */
 
 int main(void) {
   static const kv_port vault = {.read = f_read, .write = f_write, .erase = f_erase, .rng = rng, .now_ms = now, .old_load = old_load, .old_erase = old_erase};
-  static const oa_hal hal = {send, rng, &vault, 1, job, now, screen, "host-test", "Mac host harness (not a device)", true, NULL};
+  static const oa_hal hal = {send, rng, &vault, 1, job, now, screen, "host-test", "Mac host harness (not a device)", true, NULL, dropped};
   open_flash();
   oa_init(&hal);
   oa_poll();

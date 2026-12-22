@@ -3,7 +3,7 @@
  * A sector:
  *   0x000  the record, written in one go
  *   0x100  marks, each one word: all ones is no, all zeros is yes, anything between is a write that a power cut stopped
- *   0x200  the tries, two words each: "tried", then "opened"
+ *   0x200  the tries, two words each: "tried", then what came of it: "opened", "wrong", or nothing when the power went
  */
 #include "vault.h"
 #include "bip39.h"
@@ -31,11 +31,13 @@ typedef char record_fits[sizeof(record) <= 0x100 ? 1 : -1];
 typedef char whole_blocks[SLOTS % BLOCK ? -1 : 1];
 #define SPARE (KV_TRIES + 2) /* fewer free slots than this, and the record moves to the other sector */
 #define NO 0xffffffffu
+#define ANSWERED 0x0000ffffu /* it was wrong. It counts as an open try all the same; torn, it can't become "opened" */
 
 static const kv_port *P;
 static int AT = -1; /* the sector in use */
 static record R;    /* what it says: with a PIN there is no secret in it */
 static bool WORDS, CLEAN, PROVED;
+static bool HANGING, CUT; /* nothing came of the last try in the log; and that was so at this start */
 static uint32_t WRONG; /* tries since the last one that opened */
 static int NEXT_SLOT;  /* the first that was never used */
 static uint32_t SINCE; /* when the last try ended, or this start */
@@ -90,6 +92,7 @@ static void read_log(void) {
   for (int k = 0; k < 5; k++) { /* until it reads the same twice: this number can start a wipe */
     WRONG = R.wrong;
     NEXT_SLOT = 0;
+    HANGING = false;
     for (int i = 0; i < SLOTS; i += BLOCK) {
       uint32_t b[BLOCK][2], at = base(AT) + LOG + (uint32_t)i * 8;
       bool all = P->read(at, b, sizeof b);
@@ -99,6 +102,7 @@ static void read_log(void) {
         if (s[0] == NO) continue;
         NEXT_SLOT = i + j + 1;
         WRONG = s[1] == 0 ? 0 : WRONG + 1;
+        HANGING = s[1] == NO;
       }
     }
     if (WRONG == was && NEXT_SLOT == next) return;
@@ -198,6 +202,13 @@ uint32_t kv_wait_ms(void) {
 }
 uint32_t kv_rounds(void) { return kv_has_pin() ? R.rounds : 0; }
 void kv_forget_try(void) { PROVED = false; }
+bool kv_cut_short(void) { return kv_has_pin() && CUT; }
+void kv_rehearse(void) {
+  static const uint8_t salt[32];
+  uint8_t key[64];
+  stretch("000000", salt, R.rounds ? R.rounds : KV_MIN_ROUNDS, key);
+  kv_zero(key, sizeof key);
+}
 
 static bool clean_old(void) {
   if (CLEAN) return true;
@@ -232,7 +243,7 @@ bool kv_begin(const kv_port *port) {
   P = port;
   AT = -1;
   kv_zero(&R, sizeof R);
-  WORDS = CLEAN = PROVED = false;
+  WORDS = CLEAN = PROVED = HANGING = CUT = false;
   WRONG = 0;
   NEXT_SLOT = 0;
   SINCE = P->now_ms();
@@ -248,6 +259,7 @@ bool kv_begin(const kv_port *port) {
   if (at >= 0) {
     R = r[at];
     use(at);
+    CUT = HANGING;
   }
   kv_zero(r, sizeof r);
   if (spent()) return kv_wipe();
@@ -300,6 +312,7 @@ int kv_try(const char *pin, kv_keys *keys) {
   for (int i = 0; i < 3 && !counted && NEXT_SLOT < SLOTS; i++) counted = mark(base(AT) + LOG + (uint32_t)NEXT_SLOT++ * 8);
   read_log(); /* what the next start would read; a slot that took only half a mark counts too */
   if (!counted) return KV_FLASH;
+  CUT = false;
   SINCE = P->now_ms();
   if (kv_is_old() ? P->old_try(pin, keys) : open_box(&R, pin, keys)) {
     PROVED = true;
@@ -307,6 +320,8 @@ int kv_try(const char *pin, kv_keys *keys) {
   }
   SINCE = P->now_ms();
   if (spent()) return kv_wipe() ? KV_WIPED : KV_FLASH;
+  uint32_t wrong = ANSWERED;
+  P->write(base(AT) + LOG + (uint32_t)(NEXT_SLOT - 1) * 8 + 4, &wrong, 4); /* only so that the next start can tell it from one that was cut short */
   move_if_full(); /* the open tries go along */
   return KV_WRONG;
 }

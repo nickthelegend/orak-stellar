@@ -148,7 +148,7 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 41 tests of the firmware logic, 19 of its PIN, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
+pnpm test:firmware           # 41 tests of the firmware logic, 24 of its PIN, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu           # its PIN there: power cuts, an update, and a crash whose flash is searched for the keys
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running

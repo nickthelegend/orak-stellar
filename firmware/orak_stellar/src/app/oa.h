@@ -40,7 +40,7 @@ extern "C" {
 #define OA_LINE_MAX 8192
 
 enum { OA_SCR_BOOT, OA_SCR_HOME, OA_SCR_REVIEW, OA_SCR_SIGNING, OA_SCR_SIGNED, OA_SCR_REJECTED, OA_SCR_REFUSED,
-       OA_SCR_RESTORE, OA_SCR_WORDS, OA_SCR_NOKEYS, OA_SCR_ENTRY, OA_SCR_PIN, OA_SCR_PIN_MENU, OA_SCR_WIPED };
+       OA_SCR_RESTORE, OA_SCR_WORDS, OA_SCR_NOKEYS, OA_SCR_ENTRY, OA_SCR_PIN, OA_SCR_PIN_MENU, OA_SCR_WIPED, OA_SCR_PIN_POWER };
 #define OA_KEYS_WORDS 1 /* what the vault holds here: the 32 bytes that 24 backup words stand for */
 
 typedef struct {
@@ -67,6 +67,7 @@ typedef struct {
   const char *board;
   bool words_from_laptop; /* test builds only: take backup words over the link */
   void (*crash_test)(void); /* QEMU builds only: called while the opened keys are on the stack. NULL everywhere else */
+  bool (*power_dropped)(void); /* the chip says it started again because its voltage fell too low. NULL: it can't tell */
 } oa_hal;
 
 void oa_init(const oa_hal *hal);
@@ -103,6 +104,9 @@ void oa_pin_set(void);       /* asks for three of the 24 words first, unless the
 void oa_pin_change(void);
 void oa_pin_remove(void);
 void oa_pin_key(char k);
+bool oa_power_dropped(void); /* OA_SCR_PIN_POWER: the voltage fell. false: it only went off during a check */
+bool oa_power_trying(void);  /* and it is trying out now whether the power holds */
+void oa_power_try(void);
 void oa_lock(void);
 void oa_approve(void);  /* the hold completed on the review (or restore) screen */
 void oa_reject(void);   /* Reject tapped */

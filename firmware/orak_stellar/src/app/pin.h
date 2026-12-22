@@ -12,8 +12,11 @@ typedef struct {
   int step;
   char typed[KV_PIN + 1], first[KV_PIN + 1];
   bool working;  /* the vault has it: no key counts until it answers */
+  bool hold;     /* six digits are in and few tries are left: it takes a hold before this one is checked */
   char says[56]; /* what went wrong, or nothing */
 } pin_entry;
+
+#define PIN_FEW 3 /* from this many tries left, each one takes that hold */
 
 /* what a key did */
 enum { PIN_NOTHING, PIN_CHANGED, PIN_ASK /* today's PIN is in: ask the vault */, PIN_CHOSEN /* a new one, twice the same */,
@@ -22,6 +25,7 @@ enum { PIN_NOTHING, PIN_CHANGED, PIN_ASK /* today's PIN is in: ask the vault */,
 void pin_start(pin_entry *p, int step);
 void pin_wipe(pin_entry *p);
 int pin_key(pin_entry *p, char k);         /* '0'..'9'; '*' takes a digit back, or leaves */
+int pin_held(pin_entry *p);                /* the hold is done */
 void pin_answer(pin_entry *p, int answer); /* of kv_try(), when it wasn't KV_OK: type it again */
 #ifdef __cplusplus
 }

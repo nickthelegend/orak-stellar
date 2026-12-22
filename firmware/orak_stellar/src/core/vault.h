@@ -94,6 +94,10 @@ bool kv_move_in(const kv_keys *keys, const char *pin, uint32_t rounds);
 bool kv_set_pin(const kv_keys *keys, const char *pin, uint32_t rounds);
 bool kv_remove_pin(const kv_keys *keys);
 void kv_forget_try(void); /* a right try that led to nothing */
+/* The power went during the last try, before this start. It stays counted, whatever was typed. */
+bool kv_cut_short(void);
+/* As much work as a try, on nothing: whoever has a weak battery finds out here, where it doesn't cost one. */
+void kv_rehearse(void);
 bool kv_wipe(void);
 
 /* How many rounds take `ms` on this chip: times a short run. */

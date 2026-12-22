@@ -3,8 +3,8 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 85 passed | 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native) and 19 on its PIN, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
-| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 626,144 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)) |
+| Firmware logic + SDK | `pnpm test:firmware` | 90 passed | 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native) and 24 on its PIN, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 628,917 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)) |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |

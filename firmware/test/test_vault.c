@@ -229,6 +229,7 @@ static int BEFORE; /* tries left before */
 static void a_wrong_try(void) { kv_try("000000", &GOT); }
 static void after_wrong(void) {
   CHECK(kv_has_pin(), "it is still locked");
+  CHECK(!kv_cut_short() || kv_tries_left() < BEFORE, "it says a check was cut short, and counted nothing");
   CHECK(kv_tries_left() <= BEFORE && kv_tries_left() >= BEFORE - 2, "%d tries left of %d", kv_tries_left(), BEFORE);
   CHECK(!bare(&KEYS), "the keys can't be read");
   CHECK(unlock(PIN_A), "the right PIN opens it");
@@ -437,6 +438,7 @@ int main(void) {
   CHECK(kv_tries_left() == KV_TRIES - 1, "a wrong try is counted");
   start();
   CHECK(kv_tries_left() == KV_TRIES - 1, "and stays counted after a restart");
+  CHECK(!kv_cut_short(), "that one had its answer");
   CHECK(unlock(PIN_A) && kv_tries_left() == KV_TRIES && !kv_set_pin(&KEYS, PIN_B, 1), "opening it is no leave to change the PIN later");
   CHECK(kv_try(PIN_A, &e) == KV_OK && kv_opened() && kv_set_pin(&e, PIN_B, 1) && !unlock(PIN_A) && unlock(PIN_B), "with the old PIN it changes");
   CHECK(kv_try(PIN_B, &e) == KV_OK && kv_opened() && kv_remove_pin(&e) && !kv_has_pin() && kv_read(&e) && is(&e, &KEYS), "or goes");
@@ -479,7 +481,14 @@ int main(void) {
   tried_only();
   start();
   CHECK(kv_has_pin() && kv_tries_left() == KV_TRIES - 6, "the try stays counted: %d left", kv_tries_left());
-  CHECK(unlock(PIN_A) && kv_tries_left() == KV_TRIES, "and the next right one opens it");
+  CHECK(kv_cut_short(), "and the next start can say that it was cut short");
+  uint8_t now[SIZE];
+  memcpy(now, F, SIZE);
+  kv_rehearse();
+  CHECK(!memcmp(now, F, SIZE) && !FROM_FLASH && kv_cut_short() && kv_tries_left() == KV_TRIES - 6, "a rehearsal is no try, and no guess at what is in the flash");
+  CHECK(unlock(PIN_A) && kv_tries_left() == KV_TRIES && !kv_cut_short(), "and the next right one opens it");
+  start();
+  CHECK(!kv_cut_short(), "after which there is nothing to say");
   printf("ok   %-58s\n", DOING);
 
   with_pin(NULL);

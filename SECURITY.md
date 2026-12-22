@@ -48,7 +48,10 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   separate key that checks it. While it is locked the Orak can't sign and doesn't know its own address. Every try is written to flash and
   read back before it is checked, so pulling the plug gives no free ones; the tenth wrong one in a row overwrites and erases the keys, and
   the 24 words bring them back. A check that never ends counts too, even of the right PIN: ten power cuts or restarts in a row, each during a
-  check, erase the keys as well. The tries start again only after the keys have really opened. Changing or removing it takes the old
+  check, erase the keys as well. So nobody gets there with a bad cable or an empty battery, the next start says that a try was cut short and
+  how many are left, and does the work of one on nothing before it takes a PIN: too little power shows there, where it costs no try. It does
+  the same when the chip reports that its voltage had fallen. From three tries left, each one also takes a hold. None of it changes the count,
+  which still comes before the check. The tries start again only after the keys have really opened. Changing or removing it takes the old
   one, and no older copy of the keys stays behind. It locks again after ten idle minutes, or from its menu.
 - **The PIN: what it can't do.** It slows down somebody who holds the phone. **It does not stop somebody who copies the chip's flash**,
   which takes a USB cable and about a minute. On their own computer nothing counts the tries, and a million PINs aren't many. The phone's

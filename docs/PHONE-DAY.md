@@ -80,6 +80,8 @@ private and never commit it. This erases the keys Orak Stellar had, so write its
 | "Nothing from the phone yet" or a dark screen | Press RST once |
 | "Orak's memory doesn't answer" on its screen | Its flash is half updated. Nothing is lost: `pnpm phone flash` again |
 | "It is locked" | Type the PIN on the phone. After ten wrong ones, the 24 words |
+| "The phone went off during a PIN check" or "Power dropped" | Another cable or port first, then press `#`. It tests its power before it takes the PIN |
+| "3 tries left" and nothing happens after six digits | Hold `#` until the ring is full, or `*` to take digits back |
 | Taps land in the wrong place | `pnpm phone flash`, then `pnpm phone check`: the setup starts again |
 | Anything else | `pnpm phone back`. The copy always works, even if the phone's own firmware doesn't start |
 
