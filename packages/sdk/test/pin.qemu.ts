@@ -122,10 +122,11 @@ async function update() {
   const to = await powerFor(NAME, PORT, SLOW, () => !isOld());
   const left = { before: 0, both: 0, after: 0 };
   let cuts = 0;
-  for (const ms of across(from - 250, to + 250, 8)) {
+  // eight by the clock, a start being faster or slower each time; two at the moment the new copy is there, and two at the moment the old one is gone
+  for (const [ms, done] of [...across(from * 0.4, to * 1.3, 8).map((ms) => [ms] as const), ...[isMoved, isMoved, () => !isOld(), () => !isOld()].map((d) => [SLOW, () => d()] as const)]) {
     updated();
     for (let i = 0; i < 2; i++) { // cut, and cut again while it puts things right
-      await powerFor(NAME, PORT, ms);
+      await powerFor(NAME, PORT, i && done ? from : ms, i ? undefined : done);
       if (!i) left[!isMoved() ? "before" : isOld() ? "both" : "after"]++;
       cuts++;
     }
@@ -254,9 +255,12 @@ async function pin() {
   await q.cut();
   const normal = flash();
   const crash = async () => {
+    const n = q.link.log.length, says = () => q.link.log.slice(n).some((l) => l.line.includes("abort() was called"));
     q.link.send({ t: "crash" });
     await wait(300);
     await type(PIN);
+    for (const t0 = Date.now(); !says() && Date.now() - t0 < 120_000; ) await wait(50); // the keys open first, and that takes a while
+    if (!says()) throw new Error("FAIL: it didn't crash");
   };
   // the partition table as the Arduino core has it, with room for a crash dump: proves that this search would find one
   const table = Buffer.from(normal), entry = table.indexOf("olddump\0", 0x8000) - 12;
@@ -274,7 +278,7 @@ async function pin() {
   keep(normal);
   await start();
   await crash();
-  await wait(1500);
+  await q.link.getHello(SLOW); // it restarts by itself
   await on("pin");
   nothing("with this firmware's own partition table, after the same crash");
   check(flash().subarray(FLASH.dump).every((x) => x === 0xff), "no dump was written");
