@@ -57,6 +57,9 @@ export interface Review {
   asset: string;
   /** the number an M address carries: the shop's memo. "" without one */
   memo?: string;
+  /** an allowance: `amount` is the most for one payment, this the most for a day, `agent` the fingerprint of the key that may */
+  day?: string;
+  agent?: string;
   network: string;
   mismatch: boolean;
   payload: string;
@@ -76,6 +79,8 @@ export interface Claim {
   label?: string;
   /** the token's code: XLM, USDC */
   asset?: string;
+  /** set: this isn't a payment but an allowance, with this much a day */
+  day?: string;
 }
 
 export class OrakError extends Error {
@@ -171,6 +176,7 @@ export class OrakLink extends Emitter {
       if (claim.amount) msg.claim_amount = claim.amount;
       if (claim.label) msg.claim_label = claim.label;
       if (claim.asset) msg.claim_asset = claim.asset;
+      if (claim.day) msg.claim_day = claim.day;
     }
     this.send(msg);
     const m = await p;

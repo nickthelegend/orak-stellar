@@ -220,6 +220,21 @@ static void draw_review(void) {
     if (bad) ou_border(card, C_DOWN, 2);
     address_block(card, r->to_plain, 16, 8, bad ? C_DOWN : C_TEXT);
     y += 118;
+  } else if (r->action == SX_ACT_ALLOW) {
+    amount_row(y, "AN AGENT MAY PAY, EACH TIME", r->amount, r->asset, bad ? C_DOWN : C_TEXT, C_GOLD);
+    y += 76;
+    ou_eyebrow(OU_ROOT, "ONLY TO", 16, y);
+    lv_obj_t *card = ou_card(OU_ROOT, 16, y + 18, 288, 92);
+    if (bad) ou_border(card, C_DOWN, 2);
+    address_block(card, r->to, 16, 8, bad ? C_DOWN : C_TEXT);
+    y += 118;
+    if (!bad) {
+      char day[64];
+      snprintf(day, sizeof day, "%s %s", r->day, r->asset);
+      ou_fact(y, "Most in a day", day, C_TEXT);
+      ou_fact(y + 28, "Its key", r->agent, C_TEXT);
+      y += 56;
+    }
   } else if (r->action == SX_ACT_SWAP) {
     amount_row(y, "YOU PAY", r->amount, r->asset, C_TEXT, C_GOLD);
     y += 76;

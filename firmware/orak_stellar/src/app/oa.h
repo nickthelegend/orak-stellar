@@ -7,6 +7,7 @@
  *   {"t":"keys"}                                   both public keys
  *   {"t":"sign","id":"r1","preimage":"<base64 HashIdPreimage XDR>",
  *    "claim_to":"G...","claim_amount":"12.5","claim_label":"Alice"}   (claim_* optional: what the laptop says)
+ *                                                  an allowance has claim_day too: the most in a day
  *   {"t":"new_keys"}                               make fresh words on the device (shown on its screen only)
  *   {"t":"restore"}                                asks for the 24 backup words, typed on the Orak itself
  *   {"t":"lock"}                                   forgets the opened keys until the PIN is typed (nothing without a PIN)
@@ -48,6 +49,7 @@ typedef struct {
   char amount[40];
   char label[40];
   char asset[16];
+  char day[40]; /* set: it says an allowance, not a payment */
   bool present;
 } oa_claim;
 

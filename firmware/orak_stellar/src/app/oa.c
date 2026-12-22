@@ -376,6 +376,10 @@ static void handle_sign(const char *line) {
     return;
   }
   sx_review_build(&AUTH, &REVIEW);
+  if (REVIEW.wont[0]) {
+    refuse(REVIEW.wont);
+    return;
+  }
   orak_sha256_once(PRE, PRE_N, PAYLOAD);
 
   memset(&CLAIM, 0, sizeof CLAIM);
@@ -383,12 +387,13 @@ static void handle_sign(const char *line) {
   jget(line, "claim_amount", CLAIM.amount, sizeof CLAIM.amount);
   jget(line, "claim_label", CLAIM.label, sizeof CLAIM.label);
   jget(line, "claim_asset", CLAIM.asset, sizeof CLAIM.asset);
+  bool allowance = jget(line, "claim_day", CLAIM.day, sizeof CLAIM.day);
   MISMATCH = false;
   MISMATCH_WHY[0] = 0;
   if (CLAIM.present) {
-    if (REVIEW.action != SX_ACT_SEND) {
+    if (REVIEW.action != (allowance ? SX_ACT_ALLOW : SX_ACT_SEND)) {
       MISMATCH = true;
-      snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed a payment. The bytes are not one.");
+      snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed %s. The bytes are not one.", allowance ? "an allowance" : "a payment");
     } else if (strcmp(CLAIM.to, REVIEW.to) != 0) {
       MISMATCH = true;
       snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed another address.");
@@ -399,13 +404,16 @@ static void handle_sign(const char *line) {
     } else if (CLAIM.asset[0] && strcmp(CLAIM.asset, REVIEW.asset) != 0) {
       MISMATCH = true;
       snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed %s, the bytes say %s.", CLAIM.asset, REVIEW.asset);
+    } else if (allowance && !amounts_equal(CLAIM.day, REVIEW.day)) {
+      MISMATCH = true;
+      snprintf(MISMATCH_WHY, sizeof MISMATCH_WHY, "The laptop showed %s a day, the bytes say %s.", CLAIM.day, REVIEW.day);
     }
   }
   set_screen(OA_SCR_REVIEW);
   snprintf(OUT, sizeof OUT,
            "{\"t\":\"review\",\"id\":\"%s\",\"title\":\"%s\",\"to\":\"%s\",\"amount\":\"%s\",\"asset\":\"%s\","
-           "\"memo\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
-           REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.network, MISMATCH ? "true" : "false");
+           "\"memo\":\"%s\",\"day\":\"%s\",\"agent\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
+           REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.day, REVIEW.agent, REVIEW.network, MISMATCH ? "true" : "false");
   size_t o = strlen(OUT);
   hex(PAYLOAD, 32, OUT + o);
   strcat(OUT, "\"}");

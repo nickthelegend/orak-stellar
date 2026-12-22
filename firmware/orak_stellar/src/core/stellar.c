@@ -461,6 +461,45 @@ static bool read_swap(const sx_auth *a, sx_review *r) {
   return true;
 }
 
+/* set_agent({key, per_day, per_payment, recipients, token}) on the account's own contract. Who gets the money is the part a hacked laptop
+ * would change, so the whole address is shown; with more of them than fit, nothing is signed. */
+static void read_allowance(const sx_auth *a, sx_review *r) {
+  const sx_val *p = &a->inv[0].args[0];
+  sx_val key, day, pay, who, token, to;
+  strcpy(r->title, "Set the agent allowance");
+  if (!map_find(p, "key", &key) || key.type != SX_BYTES || key.len != 32 || !map_find(p, "per_day", &day) || day.type != SX_I128 || day.hi >> 63 ||
+      !map_find(p, "per_payment", &pay) || pay.type != SX_I128 || pay.hi >> 63 || !map_find(p, "recipients", &who) || who.type != SX_VEC ||
+      !map_find(p, "token", &token) || token.type != SX_ADDRESS || p->len != 5) {
+    strcpy(r->wont, "an allowance it can't read");
+    return;
+  }
+  if (who.len != 1 || !vec_at(&who, 0, &to) || to.type != SX_ADDRESS) {
+    snprintf(r->wont, sizeof r->wont, "this allowance pays %u addresses, the screen shows one", (unsigned)who.len);
+    return;
+  }
+  const char *code = token.addr.kind == SX_ADDR_CONTRACT ? sx_known_asset(a->network_id, token.addr.key) : NULL;
+  if (!code) {
+    strcpy(r->wont, "an allowance in a token it doesn't know");
+    return;
+  }
+  if (a->ninv != 1) {
+    strcpy(r->wont, "an allowance with something else in it");
+    return;
+  }
+  if (a->has_address && !same_addr(&a->address, &a->inv[0].contract)) {
+    strcpy(r->wont, "an allowance on another account");
+    return;
+  }
+  r->action = SX_ACT_ALLOW;
+  r->asset_known = true;
+  snprintf(r->asset, sizeof r->asset, "%s", code);
+  sx_amount_str(pay.hi, pay.lo, r->amount, sizeof r->amount);
+  sx_amount_str(day.hi, day.lo, r->day, sizeof r->day);
+  sx_strkey(&to.addr, r->to);
+  snprintf(r->to_plain, sizeof r->to_plain, "%s", r->to);
+  fingerprint(key.data, key.len, r->agent);
+}
+
 void sx_review_build(const sx_auth *a, sx_review *r) {
   memset(r, 0, sizeof *r);
   snprintf(r->network, sizeof r->network, "%s", sx_network_name(a->network_id));
@@ -530,15 +569,10 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
     strcpy(r->title, "Change the daily limit");
     snprintf(r->detail, sizeof r->detail, "Passkey may spend up to %s a day.", amt);
   } else if (sym_eq(iv->fn, "set_agent") && iv->nargs == 1) {
-    strcpy(r->title, A[0].type == SX_VOID ? "Turn the agent off" : "Set the agent allowance");
-    sx_val pp, pd;
-    if (A[0].type == SX_MAP && map_find(&A[0], "per_payment", &pp) && map_find(&A[0], "per_day", &pd) &&
-        pp.type == SX_I128 && pd.type == SX_I128) {
-      char a1[40], a2[40];
-      sx_amount_str(pp.hi, pp.lo, a1, sizeof a1);
-      sx_amount_str(pd.hi, pd.lo, a2, sizeof a2);
-      snprintf(r->detail, sizeof r->detail, "Up to %s a payment, %s a day, allowlist only.", a1, a2);
-    }
+    if (A[0].type == SX_VOID) {
+      strcpy(r->title, "Turn the agent off");
+      strcpy(r->detail, "It can pay nothing after this.");
+    } else read_allowance(a, r);
   } else if (sym_eq(iv->fn, "set_passkey")) {
     strcpy(r->title, A[0].type == SX_VOID ? "Remove the passkey" : "Set a new passkey");
   } else {

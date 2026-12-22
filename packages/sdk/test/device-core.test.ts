@@ -9,7 +9,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, orak as orakScVal } from "../src/index.js";
+import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, agentPolicy, orak as orakScVal } from "../src/index.js";
 import { USDC, swapCall, tokenId } from "../src/swap.js";
 import { payTo, parsePay } from "../src/sep7.js";
 import { ABANDON, WASM, blank, deviceOf, enc, links, wasmOrak, type Hands } from "./hands.js";
@@ -271,6 +271,52 @@ describe("signing a Soroban authorization", () => {
     it("a laptop that calls it a payment gets WON'T SIGN", async () => {
       const { link } = await device();
       expect((await link.request(swap(), { to: A_TO, amount: "2.6" })).review.mismatch).toBe(true);
+    });
+  });
+
+  describe("an allowance for an agent", () => {
+    const KEY = new Uint8Array(32).fill(9), FP = "#" + Buffer.from(sha256(KEY)).toString("hex").slice(0, 8);
+    const allow = (o: { on?: string; token?: string; to?: string[]; pay?: bigint; day?: bigint; more?: boolean } = {}) =>
+      preimage(new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+          contractAddress: new Address(o.on ?? ACCOUNT).toScAddress(), functionName: "set_agent",
+          args: [agentPolicy({ key: KEY, token: o.token ?? XLM, recipients: o.to ?? [A_TO], perPayment: o.pay ?? 50_000_000n, perDay: o.day ?? 120_000_000n })],
+        })),
+        subInvocations: o.more ? [transferInvocation(ACCOUNT, A_TO, 1n)] : [],
+      }));
+    const claim = { to: A_TO, amount: "5", asset: "XLM", day: "12" };
+    it("shows the most for a payment and for a day, the whole address it may pay, and whose key it is", async () => {
+      const { link } = await device();
+      expect((await link.request(allow(), claim)).review).toMatchObject({ title: "Set the agent allowance", to: A_TO, amount: "5", asset: "XLM", day: "12", agent: FP, mismatch: false });
+    });
+    it("in USDC too", async () => {
+      const { link } = await device();
+      expect((await link.request(allow({ token: tokenId(USDC) }))).review).toMatchObject({ asset: "USDC", amount: "5" });
+    });
+    const other = StrKey.encodeContract(Buffer.alloc(32, 6));
+    it.each([
+      ["another address", { to: [other] }],
+      ["a bigger payment", { pay: 60_000_000n }],
+      ["more in a day", { day: 1_200_000_000n }],
+      ["another token", { token: tokenId(USDC) }],
+    ])("WON'T SIGN when the laptop showed %s", async (_, o) => {
+      const { link } = await device();
+      expect((await link.request(allow(o), claim)).review.mismatch).toBe(true);
+    });
+    it("nor when it was called a payment, or a payment was called an allowance", async () => {
+      const a = await device(), b = await device();
+      expect((await a.link.request(allow(), { to: A_TO, amount: "5" })).review.mismatch).toBe(true);
+      expect((await b.link.request(preimage(transferInvocation(ACCOUNT, A_TO, 50_000_000n)), claim)).review.mismatch).toBe(true);
+    });
+    it.each([
+      ["two addresses", { to: [A_TO, other] }, /pays 2 addresses/],
+      ["nobody", { to: [] }, /pays 0 addresses/],
+      ["a token it doesn't know", { token: other }, /token it doesn't know/],
+      ["another account", { on: other }, /another account/],
+      ["a payment hidden in it", { more: true }, /something else in it/],
+    ])("refuses what it can't show in full: %s", async (_, o, why) => {
+      const { link } = await device();
+      await expect(link.request(allow(o))).rejects.toThrow(why);
     });
   });
 
