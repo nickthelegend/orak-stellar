@@ -5,8 +5,8 @@
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
 | Firmware logic + SDK | `pnpm test:firmware` | 40 passed | 6 on the network fee rules (real XDR, no chain), 34 on the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
-| Every page in Chrome | `pnpm test:browser` | 24 page checks + 6 without WebGL + 8 phone checks | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL |
-| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS, 14 transactions + 2 attacks stopped on the Orak, 177 s (Dec 22) | live testnet from an empty browser; each hash checked on Horizon |
+| Every page in Chrome | `pnpm test:browser` | PAGES | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
+| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
@@ -17,7 +17,8 @@ phone itself is only tested on a computer that can draw it.
 CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
 checks, the web build and the page checks. The testnet suites are run by hand: they depend on friendbot.
 
-No test that touches a chain uses a mocked client or a stub RPC. The contract tests use the Soroban test host; every
+No test that proves something on a chain uses a mocked client or a stub RPC. The page checks do break the network on purpose, to see what the app
+shows then: next section. The contract tests use the Soroban test host; every
 other chain step goes to testnet.
 
 ## Contract tests (contracts/orak-account/src/test.rs)
@@ -64,11 +65,36 @@ On testnet, with the first fee cut short on purpose and one approval from the Or
 The same for opening an account: [`c8d09f4c…`](https://stellar.expert/explorer/testnet/tx/c8d09f4c621b4f042f7aba9885f15596ea214bee5f3afce50abe1d70342e1a3e) refused, then
 [`3551fddf…`](https://stellar.expert/explorer/testnet/tx/3551fddf5b37ea28394c347543ba7e0acf5fd9dcb515e4031b2faabffd33807a) landed.
 
+- A payment that was sent is followed until the ledger answers. If the connection drops for good, the page says it may have gone through and
+  links the transaction, instead of saying it failed.
+
+On testnet, with the reply and the first status check thrown away:
+[`a77008e4…`](https://stellar.expert/explorer/testnet/tx/a77008e4c1b06c33e27cce503248c9a07794e67dcb2c2df8c0e42eb3863428f9) landed once and was paid once.
+
+## When testnet can't be used (Dec 22 2026)
+
+The page checks break the network in the browser, on purpose, in three ways:
+
+- **Cut off:** every request to stellar.org fails. All 12 routes still open at both widths, and `/try` shows the recorded transactions.
+- **Writes blocked:** testnet's own answers, but friendbot and sending fail, and the opening fee in the reply is set to 40 XLM so the check doesn't depend on the day. Making keys works, opening an account fails, and `/try` shows the
+  shared demo vault with its balance read live.
+- **Too dear:** testnet's own answers, with the opening fee in the simulation's reply raised to 513 XLM, past the limit of 429. The same vault, with
+  the price in one line.
+
+This stopped being only a test on December 22 at 11:31 UTC: opening an account really simulated at 431.5 XLM, and `/try` showed the shared vault.
+
+In each, the three tabs of `/try` must show the recorded steps with their explorer links, and never an account that wasn't opened.
+
 ## Keypad tests (firmware/test/test_keypad.c)
 
 Each key reads as its own pair of wires. Setup on first boot: a key held at boot isn't taken as key 1, the same key twice and two keys at once
 are asked again, the map is saved once. After that: one scan alone is a bounce; `#` goes down once and stays down; a second key, a ghost made
 by three others, or an expander that stops answering lets go of `#`; a damaged map isn't used.
+
+## Fresh clone, one command (Dec 22 2026)
+
+`git clone` into an empty folder, then only `pnpm start`, with an empty package cache: 200 packages downloaded, the web app built, all 12 routes and
+both WebAssembly files served after 20 seconds (12 with a cache). The app it built is the same, file for file, as the one the page checks ran on.
 
 ## Fresh-clone run (Dec 19 2026)
 

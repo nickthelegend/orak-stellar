@@ -10,6 +10,9 @@ Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an accou
 **Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
 Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen.
 
+Testnet's storage price can pass what one transaction may pay, 429 XLM. It did on December 22, 2026. Then nobody can open a new account, and `/try`
+shows the shared demo vault instead: its live balance and its real past transactions. The full story, recorded that morning on testnet, is demo 9.
+
 ## The chain, in one command
 
 ```sh
