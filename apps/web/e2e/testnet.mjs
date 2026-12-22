@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Demo 9, end to end on Stellar testnet, in a real Chrome with nothing installed or funded beforehand:
 //   open an account with the software Orak, pay, five attacks, a passkey, a cancelled and a finished key swap, the old
-//   Orak refused, the new one paying, and a send from the account app.
+//   Orak refused, the new one paying, a send from the account app and one at phone width. On the way the fee key is
+//   emptied, so the page has to get more test XLM by itself, and storage is priced out of reach once.
 //   pnpm start                      (in one terminal)
-//   pnpm test:browser:testnet       (in another; about three and a half minutes, a minute of it the timelock)
+//   pnpm test:browser:testnet       (in another; about four minutes, a minute of it the timelock)
 // --record writes demos/results/9-browser-orak.json and the Orak's screens for `pnpm verify` and the site.
 // SHOTS=dir saves the whole page at the moments that matter.
 // The passkey comes from Chrome's virtual authenticator. Every hash is checked on Horizon before it counts.
@@ -11,6 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
 import { BASE, budget, chrome, finger, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -77,7 +79,25 @@ const attack = async (label) => {
   await button(/^Attack$/).click();
 };
 
+/** Sends the page's fee money away, all but 100 XLM: a throwaway faucet key, read from this test's own browser. */
+const emptyPurse = async () => {
+  const s = new rpc.Server("https://soroban-testnet.stellar.org"), k = Keypair.fromSecret((await saved()).payer);
+  const from = await s.getAccount(k.publicKey()), h = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${k.publicKey()}`)).json();
+  const amount = String(Math.floor(Number(h.balances.find((x) => x.asset_type === "native").balance)) - 101);
+  const tx = new TransactionBuilder(from, { fee: "10000", networkPassphrase: Networks.TESTNET }).addOperation(Operation.payment({ destination: ALICE, asset: Asset.native(), amount })).setTimeout(60).build();
+  tx.sign(k);
+  await s.sendTransaction(tx);
+  await onHorizon(Buffer.from(tx.hash()).toString("hex"));
+  say(`emptied  the page's fee key: ${Number(amount).toLocaleString("en-US")} XLM sent away`);
+  return k.publicKey();
+};
+/** Merges into an account, from Horizon: the top-ups it had. */
+const topUps = async (who) => (await (await fetch(`https://horizon-testnet.stellar.org/accounts/${who}/payments?limit=200&order=desc`)).json())._embedded.records.filter((x) => x.type === "account_merge" && x.into === who).map((x) => x.transaction_hash);
+
+const ALICE = JSON.parse(fs.readFileSync(path.join(repo, "demos/results/2-address-swap.json"), "utf8")).steps[1].device[0].review.to;
+
 let failed;
+const extra = [];
 try {
   await p.goto(BASE + "/try");
   await text(/Opening costs \d+/); // the price is there before anyone agrees to it
@@ -133,6 +153,26 @@ try {
   await heading(/Nothing was signed/);
   await expect("lie", "stopped");
 
+  // storage priced past what the wallet can get (testnet's own replies, scaled): the recorded swap, with the price
+  const dear = await ctx.newPage(), k = 60_000 / (await saved()).log.find((x) => x.kind === "open").tx.fee;
+  await dear.route(/soroban-testnet/, async (route) => {
+    if (!/"simulateTransaction"/.test(route.request().postData() ?? "")) return route.continue();
+    const res = await route.fetch(), j = await res.json();
+    if (j.result?.minResourceFee) j.result.minResourceFee = String(Math.round(Number(j.result.minResourceFee) * k));
+    return route.fulfill({ response: res, json: j });
+  });
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await dear.setViewportSize({ width, height });
+    await dear.goto(BASE + "/try/rotate");
+    await dear.getByRole("heading", { name: "A recorded swap." }).waitFor({ timeout: 45_000 });
+    const line = await dear.getByText(/Testnet is too dear now/).innerText(), wide = await dear.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (wide > 0) throw new Error(`the recorded swap scrolls sideways by ${wide}px at ${width}`);
+    if (process.env.SHOTS) await dear.waitForTimeout(1500), await dear.screenshot({ path: path.join(process.env.SHOTS, `swap-out-of-reach-${width}.png`) });
+    say(`shown    a recorded swap at ${width}: ${line}`);
+  }
+  await dear.unrouteAll({ behavior: "ignoreErrors" });
+  await dear.close();
+
   await p.goto(BASE + "/try/rotate");
   await button(/Add a passkey/).click();
   await heading(/Set a new passkey/);
@@ -158,10 +198,14 @@ try {
   await hold();
   await heading(/Ask to switch/);
   await expect("cancel", "landed");
-  await settle();
+  const payer = await emptyPurse(), had = (await topUps(payer)).length;
   await button(/Use my passkey/).click();
+  const topping = p.getByText("Getting more test XLM").first().waitFor({ timeout: 90_000 }).then(async () => (await snap("topping-up"), say("shown    Getting more test XLM")));
   await heading(/clock is running/);
+  await topping;
   await expect("propose", "landed");
+  for (const h of (await topUps(payer)).slice(0, -had || undefined)) extra.push(h), say(`topped up by a merge  ${h}`);
+  if (!extra.length) throw new Error("the page said it was getting more test XLM, but Horizon has no merge");
   await button(/Finish the swap/).waitFor({ timeout: 120_000 });
   await button(/Finish the swap/).click();
   await heading(/The new Orak is in/);
@@ -190,6 +234,21 @@ try {
   await feePaid();
   await settle();
   await snap("app-send-landed");
+
+  // the whole way at phone width
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
+  await p.goto(BASE + "/try");
+  await button(/Ask the Orak/).click();
+  await showing("Send 25 XLM");
+  await settle();
+  await hold();
+  await text(/Network fee [\d.]+ XLM/);
+  await snap("fee-after-signing-390");
+  await heading(/^Landed$/);
+  await expect("pay", "landed");
+  await feePaid();
+  await settle(2500);
+  await snap("fee-paid-390");
 } catch (e) {
   failed = e.message.split("\n")[0];
   await p.screenshot({ path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
@@ -242,7 +301,7 @@ for (const r of rows) {
   steps.push(step);
 }
 const txs = steps.filter((x) => x.tx);
-console.log(`\nPASS in ${secs} s: ${txs.length} transactions match Horizon, ${txs.filter((x) => x.tx.status === "FAILED").length} of them refused on chain; ${steps.length - txs.length} attacks stopped on the Orak. Account ${st.account}`);
+console.log(`\nPASS in ${secs} s: ${txs.length} transactions match Horizon, ${txs.filter((x) => x.tx.status === "FAILED").length} of them refused on chain; ${extra.length} top-up${extra.length === 1 ? "" : "s"}; ${steps.length - txs.length} attacks stopped on the Orak. Account ${st.account}`);
 if (record) {
   const out = { id: "9-browser-orak", title: "An Orak in the browser: open, pay, attack, replace", ranAt: new Date().toISOString(), network: "testnet", account: st.account, seconds: secs, steps, passed: true };
   fs.writeFileSync(path.join(repo, "demos/results/9-browser-orak.json"), JSON.stringify(out, null, 2) + "\n");

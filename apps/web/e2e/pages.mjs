@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// Every page in a real Chrome, at 1440 and 390: no sideways scroll, no console errors, nothing to press under 44 px.
+// Every page in a real Chrome, at six widths from 1440 to 390: no sideways scroll, no words cut off, no console errors, nothing
+// to press under 44 px.
 // Then the landing page's live Orak: a short hold signs nothing, a full hold gives two signatures that verify.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { BASE, chrome, finger, reachable } from "./lib.mjs";
+import { BASE, chrome, cutOff, finger, reachable } from "./lib.mjs";
 
 await reachable();
 const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/costs", "/device", "/docs", "/no-such-page"];
@@ -16,8 +17,9 @@ const fail = (m) => {
   console.log(`FAIL  ${m}`);
 };
 /** One h1, no sideways scroll, no small targets, no console errors. */
-async function look(b, routes, how = "", setup, expected) {
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
+const TWO = [[1440, 900], [390, 844]], SIX = [[1440, 900], [1280, 800], [1180, 820], [1000, 800], [768, 1024], [390, 844]];
+async function look(b, routes, how = "", setup, expected, sizes = TWO) {
+  for (const [width, height] of sizes) {
     const ctx = await b.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
     await setup?.(ctx);
     for (const route of routes) {
@@ -33,22 +35,26 @@ async function look(b, routes, how = "", setup, expected) {
           const x = e.getBoundingClientRect(), s = getComputedStyle(e);
           // links inside a sentence are exempt (WCAG 2.5.8); everything that looks like a control is not
           const inline = e.tagName === "A" && s.display === "inline";
-          return x.width > 0 && s.visibility !== "hidden" && !inline && x.height < 43.5;
+          // a key drawn on the phone already fills its cell, up to the next key; on a phone or tablet that must be 44 too
+          const least = e.classList.contains("phone-key") && innerWidth > 820 ? 38 : 43.5;
+          return x.width > 0 && s.visibility !== "hidden" && !inline && x.height < least;
         });
         return { wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll("h1").length, small: small.slice(0, 4).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().height)}px`) };
       });
       const at = `${String(width).padEnd(4)} ${route}${how}`;
+      const cut = await p.evaluate(cutOff);
+      if (cut.length) fail(`${at}  ${cut.slice(0, 4).join(", ")}`);
       if (r.wide > 0) fail(`${at}  scrolls sideways by ${r.wide}px`);
       if (r.h1 !== 1) fail(`${at}  has ${r.h1} h1 headings`);
       if (r.small.length) fail(`${at}  small targets: ${r.small.join(", ")}`);
       if (errors.length) fail(`${at}  console: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
-      if (r.wide <= 0 && r.h1 === 1 && !r.small.length && !errors.length) console.log(`ok    ${at}`);
+      if (!cut.length && r.wide <= 0 && r.h1 === 1 && !r.small.length && !errors.length) console.log(`ok    ${at}`);
       await p.close();
     }
     await ctx.close();
   }
 }
-await look(b, ROUTES);
+await look(b, ROUTES, "", undefined, undefined, SIX);
 
 const asked = (p) => p.waitForFunction(() => /Send 25 XLM/.test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), null, { timeout: 30_000 });
 const signed = (p, how) => p.getByText(/Signed twice/).waitFor({ timeout: 10_000 }).then(() => console.log(`ok    ${how} signs with ed25519 and ML-DSA-65, both verified in the page`), () => fail(`${how} did not sign the practice payment`));
@@ -144,7 +150,17 @@ const vault = async (name, setup, says, { live, act } = {}) => {
     await ctx.close();
   }
 };
-await vault("opening over what the faucet gives", noWrites(120_000_000_000), /Testnet is too dear now: 12,001 XLM, we have 9,999/, { live: true });
+// at 4,000 XLM per KB a new account still opens, on four top-ups, and the page says what it costs before the button
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  const ctx = await t.newContext({ viewport: { width, height } });
+  await noWrites(429_080_000_000)(ctx);
+  const p = await ctx.newPage(), at = `${width} opening at 42,909 XLM`;
+  await p.goto(BASE + "/try");
+  await p.getByText("Opening costs 42,909 test XLM. The faucet pays.").waitFor({ timeout: 45_000 }).then(() => p.getByRole("button", { name: /Make my keys/ }).click({ trial: true, timeout: 5000 })).then(() => console.log(`ok    ${at}: said first, and it can be pressed`), (e) => fail(`${at}: ${e.message.split("\n")[0]}`));
+  await ctx.unrouteAll({ behavior: "ignoreErrors" });
+  await ctx.close();
+}
+await vault("opening over what the faucet can give", noWrites(600_000_000_000), /Testnet is too dear now: 60,001 XLM\. We can get 49,995/, { live: true });
 await vault("testnet cut off", offline, /Testnet didn’t answer/);
 await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
   live: true,

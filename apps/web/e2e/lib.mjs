@@ -37,6 +37,29 @@ export function finger(page) {
   };
   return { hold: () => press(212, 437, 1500), reject: () => press(64, 437, 120), letGoEarly: () => press(212, 437, 500) };
 }
+/** Runs in the page: words that are cut off by the window or by a box that hides them, and buttons too small for their label. */
+export function cutOff() {
+  const out = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const note = (e, why) => out.add(`"${e.textContent.trim().slice(0, 28)}" ${why}`);
+  for (let n; (n = walk.nextNode()); ) {
+    if (!n.data.trim() || !n.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const r = range.getBoundingClientRect();
+    if (r.width < 2) continue;
+    let scrolls = false;
+    for (let e = n.parentElement; e && e !== document.body; e = e.parentElement) {
+      const s = getComputedStyle(e), b = e.getBoundingClientRect();
+      if (b.width <= 2 || s.clipPath !== "none") { scrolls = true; break; } // only for screen readers, or masked on purpose
+      if (/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth) { scrolls = true; break; }
+      if (/hidden|clip/.test(s.overflowX) && (r.right > b.right + 1.5 || r.left < b.left - 1.5)) note(n, `is cut by ${e.className || e.tagName}`);
+      if (/hidden|clip/.test(s.overflowY) && s.maxHeight !== "0px" && r.top < b.bottom && r.bottom > b.bottom + r.height * 0.3) note(n, `is cut below by ${e.className || e.tagName}`);
+      if (/^(BUTTON|A)$/.test(e.tagName) && s.display !== "inline" && (r.right > b.right + 1.5 || r.left < b.left - 1.5)) note(n, "spills out of its button");
+    }
+    if (!scrolls && (r.right > innerWidth + 1.5 || r.left < -1.5)) note(n, "runs out of the window");
+  }
+  return [...out];
+}
 /** The Orak's own frame buffer, as a PNG. */
 export const screen = (page) =>
   page.locator(".orak-glass").first().evaluate((c) => c.toDataURL("image/png")).then((d) => Buffer.from(d.split(",")[1], "base64"));
