@@ -1,7 +1,8 @@
 // Onboarding: the two-pane connect screen (Ledger Live's "connect your device": steps left, the device right).
-// It reads the bridge's /api/status; nothing here pretends a device is present. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// It reads the bridge's /api/status; nothing here pretends a device is present. No board: the browser's software Orak. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { usePoll, type Status } from "../api";
+import { api, usePoll, type Status } from "../api";
 import { Page } from "../components/Shell";
 import { Addr, Icons } from "../components/kit";
 import "./app.css";
@@ -24,21 +25,30 @@ export default function Start() {
   const bridgeUp = !!ok;
   const signer = ok?.signer ?? null;
   const ready = !!(signer && ok?.account);
+  const [looking, setLooking] = useState(false);
+  const [found, setFound] = useState<string | null>(null);
+  const look = () => {
+    setLooking(true);
+    setFound(null);
+    api<{ signer: boolean }>("/api/usb", { method: "POST" })
+      .then((r) => setFound(r.signer ? null : "Nothing answered on USB. Use a data cable, and unlock the Orak with its PIN."), (e) => setFound((e as Error).message))
+      .finally(() => setLooking(false));
+  };
   return (
     <Page>
       <section className="connect">
         <div className="wrap connect-grid">
           <div className="connect-copy">
             <h1 className="h-page">Plug in your Orak</h1>
-            <p className="lede">The web app never holds a key. It talks to a small bridge on your computer, and the bridge talks to the Orak over USB.</p>
+            <p className="lede">A small bridge on your computer talks to the Orak over USB. This page never sees a key.</p>
             <ol className="csteps">
-              <Step n={1} title="Start the bridge" state={st.state === "loading" ? "now" : bridgeUp ? "done" : "bad"}>
+              <Step n={1} title="Start the bridge" state={bridgeUp ? "done" : "now"}>
                 {bridgeUp ? (
                   <span>Running: <span className="mono">{ok!.bridge}</span> on {ok!.network}.</span>
                 ) : st.state === "loading" ? (
-                  "Looking for the bridge on 127.0.0.1:7457…"
+                  "Looking for it on this computer…"
                 ) : (
-                  <>Not running. In the repo: <code className="code">pnpm bridge</code>. No board yet? <code className="code">pnpm bridge:qemu</code> runs the Orak firmware in Espressif QEMU, labelled as such.</>
+                  <>In the repo, run <code className="code">pnpm start</code> and open the address it prints. <code className="code">pnpm bridge:qemu</code> does the same with the firmware in Espressif QEMU, labelled as such.</>
                 )}
               </Step>
               <Step n={2} title="Connect the Orak by USB" state={!bridgeUp ? "todo" : signer ? "done" : "now"}>
@@ -48,8 +58,10 @@ export default function Start() {
                   ) : (
                     <><span className="chip ok"><span className="dot" /> {signer.label}</span></>
                   )
+                ) : bridgeUp && !ok!.usb ? (
+                  <><button className="btn sm" onClick={look} disabled={looking}>{looking ? "Looking…" : "Look for it on USB"}</button> <span>It opens your serial ports and asks for public keys only.</span></>
                 ) : bridgeUp ? (
-                  "Waiting for an Orak on USB. Unlock it with its PIN; the bridge asks for its public keys only."
+                  found ?? "Waiting for an Orak on USB. Unlock it with its PIN; the bridge asks for its public keys only."
                 ) : (
                   "Plug the Orak into this computer with a data USB-C cable."
                 )}
@@ -75,11 +87,18 @@ export default function Start() {
               </Step>
             </ol>
             <div className="hero-cta">
-              {ready ? <Link to="/app" className="btn primary has-disc">Open the account <span className="btn-disc">{Icons.arrow}</span></Link> : <button className="btn primary" disabled>Open the account</button>}
+              {ready && <Link to="/app" className="btn primary has-disc">Open the account <span className="btn-disc">{Icons.arrow}</span></Link>}
               <Link to="/docs#run" className="btn">How to run it</Link>
             </div>
           </div>
           <div className="connect-art" aria-live="polite">
+            {!signer && (
+              <Link to="/try" className="open-own wide">
+                <b>No board? Your browser can be one.</b>
+                <span>The same firmware, a real testnet account, about 30 seconds.</span>
+                <span className="btn-disc">{Icons.arrow}</span>
+              </Link>
+            )}
             <div className={"connect-stage " + (signer ? "on" : "")}>
               {bridgeUp && !signer ? (
                 <img src="/art/searching.webp" alt="A 3D render of a USB-C port ringed by copper, waiting for a device" width={640} height={640} />
@@ -90,11 +109,11 @@ export default function Start() {
                 {signer ? (
                   <span className={"chip " + (signer.kind === "qemu" ? "qemu" : "ok")}><span className="dot" /> {signer.kind === "qemu" ? "QEMU Orak connected, not the device" : "Orak connected"}</span>
                 ) : (
-                  <span className="chip bad"><span className="dot" /> No Orak, nothing can be signed</span>
+                  <span className="chip"><span className="dot" /> No Orak on USB</span>
                 )}
               </div>
             </div>
-            <p className="faint connect-note">The physical board is BLOCKED: it isn’t plugged in yet. Flashing and on-device timing wait for it.</p>
+            <p className="faint connect-note">The physical board is BLOCKED: nobody has plugged one in yet, so flashing and on-device timing are untested.</p>
           </div>
         </div>
       </section>

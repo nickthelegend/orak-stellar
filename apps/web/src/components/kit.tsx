@@ -126,11 +126,8 @@ export function VaultCard({ label, id, balance, unit, sub, actions, children }: 
   const [copied, setCopied] = useState(false);
   return (
     <div className="vault">
-      <div className="vault-top">
-        <span className="vault-glyph" aria-hidden="true"><Mark size={22} /></span>
-        <b>{label}</b>
-        <span className="chip"><span className="dot" style={{ background: "var(--up)" }} /> Testnet</span>
-      </div>
+      <div className="vault-face">
+      <div className="vault-top"><b>{label}</b></div>
       <div className="vault-bal">
         <span className="fig">{balance}</span>
         {unit && <span className="unit">{unit}</span>}
@@ -150,6 +147,7 @@ export function VaultCard({ label, id, balance, unit, sub, actions, children }: 
         <button className="copy" aria-label="Copy account address" onClick={() => { navigator.clipboard?.writeText(id); setCopied(true); setTimeout(() => setCopied(false), 1400); }}>
           {copied ? Icons.check : Icons.copy}
         </button>
+      </div>
       </div>
       {children && <div className="vault-cells">{children}</div>}
     </div>
@@ -218,8 +216,8 @@ export function LimitMeter({ used, cap, label, segments = 12 }: { used: number; 
   return (
     <div className="meter">
       <div className="meter-top">
+        <span className="meter-v"><b>{fmtXlm(used)}</b> of {fmtXlm(cap)} XLM</span>
         <span className="muted">{label}</span>
-        <span className="meter-v"><b>{fmtXlm(used)}</b> / {fmtXlm(cap)} XLM</span>
       </div>
       <div className="meter-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={cap} aria-valuenow={used}>
         {Array.from({ length: segments }, (_, i) => <i key={i} className={i < lit ? "on" : ""} />)}
@@ -284,7 +282,8 @@ export function CompareTable({ cols, rows }: { cols: string[]; rows: { label: st
   );
 }
 
-export function DeviceScreen({ src, alt, caption, live, size, fig }: { src: string; alt: string; caption?: string; live?: boolean; size?: "sm"; fig?: string }) {
+/** `plain`: a page that already says where its screens came from doesn't repeat it under each one (the screen says it too). */
+export function DeviceScreen({ src, alt, caption, live, size, plain }: { src: string; alt: string; caption?: string; live?: boolean; size?: "sm"; plain?: boolean }) {
   return (
     <figure className={"dev" + (size === "sm" ? " sm" : "")}>
       <div className="dev-case">
@@ -295,8 +294,7 @@ export function DeviceScreen({ src, alt, caption, live, size, fig }: { src: stri
         </div>
       </div>
       <figcaption>
-        {fig && <span className="fig-tag">{fig}</span>}
-        <span className={"chip " + (live ? "ok" : "qemu")}><span className="dot" /> {live ? "Live" : "Recorded"}, Espressif QEMU, not the device</span>
+        {!plain && <span className={"chip " + (live ? "ok" : "qemu")}><span className="dot" /> {live ? "Live" : "Recorded"}, Espressif QEMU, not the device</span>}
         {caption && <span className="faint dev-cap">{caption}</span>}
       </figcaption>
     </figure>

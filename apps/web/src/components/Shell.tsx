@@ -33,10 +33,13 @@ export function TopBar() {
               <NavLink key={to} to={to} className={({ isActive }) => (isActive ? "on" : "")}>{({ isActive }) => <>{isActive && <Pill id="top-nav" />}{label}</>}</NavLink>
             ),
           )}
+          <Link to="/try" className="nav-more">Try an Orak</Link>
+          <Link to="/start" className="nav-more">Plug in your Orak</Link>
         </nav>
         <div className="top-right">
           <span className="chip net"><span className="dot" style={{ background: "var(--up)" }} /> Testnet</span>
-          <Link to="/start" className="btn primary sm has-disc cta">Plug in your Orak <span className="btn-disc">{Icons.arrow}</span></Link>
+          <Link to="/start" className="btn sm cta plug">Plug in your Orak</Link>
+          <Link to="/try" className="btn primary sm has-disc cta">Try an Orak <span className="btn-disc">{Icons.arrow}</span></Link>
         </div>
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -68,6 +71,7 @@ export function Footer() {
         </div>
         <div className="foot-col">
           <h4>Product</h4>
+          <Link to="/try">Try an Orak</Link>
           <Link to="/start">Plug in your Orak</Link>
           <Link to="/app">Account</Link>
           <Link to="/device">Device screens</Link>
@@ -86,7 +90,7 @@ export function Footer() {
         </div>
         <div className="foot-base">
           <span>MIT licensed, © 2026 Nivesh Gajengi</span>
-          <span>Every signature on this site came from the Orak firmware in Espressif QEMU, and says so.</span>
+          <span>No board has signed yet: every Orak signature here came from its firmware in Espressif QEMU or in a browser.</span>
         </div>
       </div>
     </footer>

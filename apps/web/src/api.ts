@@ -1,33 +1,22 @@
-// The bridge API (packages/bridge, on 127.0.0.1:7457). The site works without it: it then shows the recorded
-// testnet runs and a "Setup required" state for anything live. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// The bridge API (packages/bridge). `pnpm start` serves this site and the API on one port. The bridge answers only pages on
+// this computer, so a copy of the site hosted elsewhere never asks for it: accounts come from the testnet RPC and the
+// software Orak signs in the browser. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState } from "react";
 
-export const BRIDGE = (import.meta.env.VITE_BRIDGE as string | undefined) ?? (location.port === "7457" || location.port === "5173" ? "" : "http://127.0.0.1:7457");
+const env = import.meta.env.VITE_BRIDGE as string | undefined;
+export const LOCAL = !!env || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const BRIDGE = env ?? (import.meta.env.DEV && location.port !== "5173" ? "http://127.0.0.1:7457" : "");
 
 export interface Status {
   bridge: string;
   mode: "device" | "qemu";
   network: string;
+  usb: boolean;
   signer: null | { kind: "device" | "qemu"; label: string; address: string; pqFingerprint: string };
   account: string | null;
   treasury: string | null;
   payer: string | null;
 }
-export interface Account {
-  id: string;
-  explorer: string;
-  balanceXlm: number;
-  threshold: number;
-  oraks: { slot: number; address: string; pqFingerprint: string }[];
-  passkey: string | null;
-  dailyLimitXlm: number;
-  timelockSecs: number;
-  spentToday: { day: number; passkeyXlm: number; agentXlm: number };
-  agent: null | { key: string; recipients: string[]; perPaymentXlm: number; perDayXlm: number };
-  rotation: null | { slot: number; eta: number };
-  readAt: string;
-}
-export interface Activity { tx: string; explorer: string; ledger: number; at: string; from: string; to: string; direction: "in" | "out"; amountXlm: number }
 export interface Pending {
   id: string;
   stage: "asking" | "review" | "submitting" | "done" | "rejected" | "error";
@@ -42,6 +31,7 @@ export class BridgeError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!LOCAL) throw new BridgeError("The bridge runs on the computer the Orak is plugged into", 0);
   let r: Response;
   try {
     r = await fetch(BRIDGE + path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
@@ -71,6 +61,7 @@ export function usePoll<T>(path: string | null, everyMs = 5000): Load<T> {
         if (alive.current) set({ state: "ok", data });
       } catch (e) {
         if (alive.current) set({ state: "error", error: e as BridgeError });
+        if (!LOCAL) return; // nothing to wait for
       }
       if (alive.current && everyMs > 0) t = setTimeout(tick, everyMs);
     };

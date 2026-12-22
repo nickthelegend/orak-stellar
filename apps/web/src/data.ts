@@ -46,3 +46,10 @@ export const shortHash = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 export const shortAddr = (a: string) => (a && a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 export const fmtXlm = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 7 });
 export const shotUrl = (p: string) => "/device/" + p.split("/").pop();
+/** The account's or the host's refusal in plain words; the raw error stays in the element's title. */
+export function reason(error: string): string {
+  const name = error.match(/Contract, #\d+\)\s*(\w+)/)?.[1];
+  if (name) return `The account refused: ${name}`;
+  if (/Crypto|Auth/.test(error)) return "The network’s own signature check failed";
+  return error.split("|")[0].slice(0, 140);
+}
