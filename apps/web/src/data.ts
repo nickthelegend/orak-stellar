@@ -70,6 +70,8 @@ export const STATS = {
 export const shortHash = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 export const shortAddr = (a: string) => (a && a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 export const fmtXlm = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 7 });
+/** What is left to spend: four decimals at most and never rounded up. The exact amount goes into the title. */
+export const fmtLeft = (n: number) => fmtXlm(Math.floor(Math.round(n * 1e7) / 1e3) / 1e4);
 export const shotUrl = (p: string) => "/device/" + p.split("/").pop();
 /** The account's or the host's refusal in plain words; the raw error stays in the element's title. */
 export function reason(error: string): string {

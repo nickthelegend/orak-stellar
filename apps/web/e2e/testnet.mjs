@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
-import { BASE, budget, chrome, finger, reachable, screen } from "./lib.mjs";
+import { BASE, budget, chrome, finger, picture, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const record = process.argv.includes("--record");
@@ -33,7 +33,7 @@ const { hold, reject, letGoEarly } = finger(p);
 const T0 = Date.now();
 const say = (m) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ${m}`);
 const button = (re) => p.getByRole("button", { name: re }).first();
-const snap = (name) => process.env.SHOTS && p.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) });
+const snap = (name) => process.env.SHOTS && picture(p, { path: path.join(process.env.SHOTS, `${name}.png`) });
 /** Waits for a heading. If the page asks about a network fee on the way, it reads the figure and pays. */
 const heading = async (re, ms = 90_000) => {
   const dialog = p.getByRole("alertdialog");
@@ -253,7 +253,7 @@ try {
   await small("fee-paid-390");
 } catch (e) {
   failed = e.message.split("\n")[0];
-  await p.screenshot({ path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
+  await picture(p, { path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
 }
 const st = await saved().catch(() => ({}));
 const secs = Math.round((Date.now() - T0) / 1000);

@@ -14,7 +14,7 @@ import { remember, usePayLink } from "../components/pay-link";
 import { AllowForm, AllowSet, type AllowDraft } from "../components/AllowSlip";
 import { Slip } from "../components/Slip";
 import { Fee, HoldButton, Icons, Mark } from "../components/kit";
-import { RUNS, STATS, SCREENS, ended, fmtXlm, isOrak, nameOf, reason, shortAddr, shotUrl, signerKind, stepName } from "../data";
+import { RUNS, STATS, SCREENS, ended, fmtLeft, fmtXlm, isOrak, nameOf, reason, shortAddr, shotUrl, signerKind, stepName } from "../data";
 import { browserAccount, browserTreasury, readAccount, readActivity, useLive, type AccountInfo, type Live } from "../live";
 import { Phone } from "../orak/phone/Phone";
 import { atRest, setDown, showing } from "../orak/poses";
@@ -43,7 +43,7 @@ function Allowance({ name, left, cap, says, asset = "XLM", to }: { name: string;
         {says !== "None" && <m.circle cx="32" cy="32" r="26" className="left" strokeDasharray={C} initial={{ strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - part) }} transition={{ duration: 0.9, ease: EASE_OUT }} transform="rotate(-90 32 32)" />}
       </svg>
       <span>{to ? <Link to={to}>{name} {Icons.arrow}</Link> : name}</span>
-      {left === undefined ? <strong>{says}</strong> : <strong>{fmtXlm(left)} <small>{asset} left today</small></strong>}
+      {left === undefined ? <strong>{says}</strong> : <strong title={`${fmtXlm(left)} ${asset}`}>{fmtLeft(left)} <small>{asset} left today</small></strong>}
     </li>
   );
 }

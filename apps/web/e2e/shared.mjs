@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASE, chrome, cutOff, finger, reachable, screen } from "./lib.mjs";
+import { BASE, chrome, cutOff, finger, picture, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const ALICE = JSON.parse(fs.readFileSync(path.join(repo, "demos/results/2-address-swap.json"), "utf8")).steps[1].device[0].review.to;
@@ -51,7 +51,7 @@ const snap = async (name) => {
     await p.waitForTimeout(1300);
     const cut = await p.evaluate(cutOff), wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (cut.length || wide > 0) cuts.push(`${name} at ${width}: ${cut.join(", ")}${wide > 0 ? ` scrolls sideways by ${wide}px` : ""}`);
-    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
+    if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
   }
 };
 /** A heading and the phone keep apart: the lid is wider than its screen by about a seventh on each side. */
@@ -227,7 +227,7 @@ try {
   }
 } catch (e) {
   failed = e;
-  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "failed.png"), fullPage: true });
+  if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, "failed.png"), fullPage: true });
   if (errors.length) console.error(`the page said: ${[...new Set(errors)].join(" | ")}`);
 }
 for (const x of txs) {
