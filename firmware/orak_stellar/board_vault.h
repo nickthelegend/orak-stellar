@@ -48,7 +48,7 @@ static bool v_old_load(kv_keys *k) {
  * entries of 32 bytes: namespace, type, how many entries it spans, chunk, CRC, key[16], data[8]. */
 static bool v_old_erase(void) {
   const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NULL);
-  static uint8_t page[SPI_FLASH_SEC_SIZE], zero[32];
+  static uint8_t page[KV_SECTOR], zero[32];
   if (!p || (prefs.isKey("ent") && !prefs.remove("ent"))) return false;
   int space = -1;
   for (int pass = 0; pass < 2; pass++) /* first the number that NVS gave our namespace, then its blobs */
