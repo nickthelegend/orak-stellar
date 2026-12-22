@@ -145,20 +145,29 @@ function CableSend({ signer }: { signer: Status["signer"] | null }) {
       setBusy(false);
     }
   };
+  if (!signer) return <NoOrak says="Sending takes an Orak." />;
+  return (
+    <div className="sending on-bone">
+      <Phone className="sending-orak soft-edge" dev={null} open={showing} closed={showing} ground={BONE} chip={signer.label} />
+      <div className="sending-slip">
+        <Slip to={to} amount={amount} onTo={(t) => (link.error && link.clear(), setTo(t))} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} asked={asked} onLink={link.open} onForget={() => (link.clear(), setTo(""), setAmount(""))} onSubmit={submit} busy={busy} ready={!link.reading} label={link.reading ? "Reading the link" : busy ? "Asking the Orak" : "Ask the Orak"} error={link.error ?? err} />
+      </div>
+    </div>
+  );
+}
+
+/** Nothing here signs yet: the recorded phone, and the way to an Orak. */
+function NoOrak({ says, cable = true }: { says: string; cable?: boolean }) {
   const review = SCREENS.find((s) => s.file.includes("2-honest-review"));
   return (
     <div className="sending on-bone">
-      <Phone className={"sending-orak soft-edge" + (signer ? "" : " none")} dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
+      <Phone className="sending-orak soft-edge none" dev={null} picture={review && shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip="Recorded" />
       <div className="sending-slip">
-        {signer ? (
-          <Slip to={to} amount={amount} onTo={(t) => (link.error && link.clear(), setTo(t))} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} asked={asked} onLink={link.open} onForget={() => (link.clear(), setTo(""), setAmount(""))} onSubmit={submit} busy={busy} ready={!link.reading} label={link.reading ? "Reading the link" : busy ? "Asking the Orak" : "Ask the Orak"} error={link.error ?? err} />
-        ) : (
-          <div className="sending-none">
-            <h2>Sending takes an Orak.</h2>
-            <Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>
-            <Link to="/start" className="btn big">Plug yours in</Link>
-          </div>
-        )}
+        <div className="sending-none">
+          <h2>{says}</h2>
+          <Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>
+          {cable && <Link to="/start" className="btn big">Plug yours in</Link>}
+        </div>
       </div>
     </div>
   );
@@ -188,18 +197,13 @@ function CableAllow({ signer, acc }: { signer: Status["signer"] | null; acc: Liv
       setBusy(false);
     }
   };
-  const info = acc.state === "ok" ? acc.data : null, friend = ALICE ? { name: "Alice", address: ALICE } : undefined, review = SCREENS.find((s) => s.file.includes("2-honest-review"));
+  const info = acc.state === "ok" ? acc.data : null, friend = ALICE ? { name: "Alice", address: ALICE } : undefined;
+  if (!signer) return <NoOrak says="An allowance takes an Orak." />;
   return (
     <div className="sending on-bone">
-      <Phone className={"sending-orak soft-edge" + (signer ? "" : " none")} dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
+      <Phone className="sending-orak soft-edge" dev={null} open={showing} closed={showing} ground={BONE} chip={signer.label} />
       <div className="sending-slip">
-        {!signer ? (
-          <div className="sending-none">
-            <h2>An allowance takes an Orak.</h2>
-            <Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>
-            <Link to="/start" className="btn big">Plug yours in</Link>
-          </div>
-        ) : info?.agent ? <AllowSet info={info} friend={friend} busy={busy} onOff={() => void ask({ off: true })} error={err} />
+        {info?.agent ? <AllowSet info={info} friend={friend} busy={busy} onOff={() => void ask({ off: true })} error={err} />
         : <AllowForm draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} friend={friend} busy={busy} ready={!!info} label={busy ? "Asking the Orak" : "Ask the Orak"} error={err ?? (acc.state === "error" ? acc.error : null)} onSubmit={() => void ask({ ...draft, label: draft.to === ALICE ? "Alice" : undefined })} />}
       </div>
     </div>
@@ -388,7 +392,8 @@ export default function AppPage() {
             {view === "overview" && vault && <Overview key={vault.id} vault={vault} acc={acc} again={again} signs={vault.key === "mine" || (vault.key === "bridge" && !!signer)} />}
             {view === "send" && !shared && <Send mine={!!mine} />}
             {view === "allowance" && <Allow mine={!!mine} acc={acc} />}
-            {(view === "treasury" || (view === "send" && shared)) && <Suspense fallback={<div className="sending" aria-busy="true" />}><Treasury onOpened={() => (setTeam(browserTreasury()), pick("treasury"))} /></Suspense>}
+            {view === "treasury" && !mine && <NoOrak says="A treasury takes an Orak." cable={false} />}
+            {((view === "treasury" && mine) || (view === "send" && shared)) && <Suspense fallback={<div className="sending" aria-busy="true" />}><Treasury onOpened={() => (setTeam(browserTreasury()), pick("treasury"))} /></Suspense>}
             {view === "approvals" && <Approvals />}
           </ViewFade>
         </main>
