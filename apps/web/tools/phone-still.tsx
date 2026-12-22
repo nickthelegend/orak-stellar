@@ -1,0 +1,42 @@
+// One pose of the flip phone on a clear ground, for tools/phone-stills.mjs. Not part of the build.
+// Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { createRoot } from "react-dom/client";
+import Scene from "../src/orak/phone/Scene";
+import { STILL, type Pose } from "../src/orak/phone/pose";
+import { Rig } from "../src/orak/phone/rig";
+
+interface Shot { w: number; h: number; pose: Pose; ground: string; screen?: string; orange?: number; red?: number }
+const DECK = "#0b231d", BONE = "#e4e9e3";
+const SHOTS: Record<string, Shot> = {
+  // these two stand in for the live phone, so their screen is dark: the page lays the live one over it
+  open: { w: STILL.w, h: STILL.h, pose: { s: STILL.s, ...STILL.open }, ground: DECK },
+  shut: { w: STILL.w, h: STILL.h, pose: { s: STILL.s, ...STILL.shut }, ground: DECK },
+  // pictures, with the screens the firmware drew in the recorded demos
+  "wont-sign": { w: 1500, h: 1400, pose: { fold: 13, rx: -16, ry: 27, rz: -13, s: 10.4, x: 700, y: 1210 }, ground: BONE, screen: "/device/9-browser-wont-sign.png", orange: 0.12, red: 2.6 },
+  review: { w: 900, h: 1200, pose: { fold: 44, rx: -34, ry: -20, rz: 5, s: 4.7, x: 440, y: 625 }, ground: BONE, screen: "/device/9-browser-review.png" },
+};
+const shot = SHOTS[location.search.slice(1)];
+const rig = new Rig();
+rig.w = shot.w;
+rig.h = shot.h;
+rig.go(shot.pose, true);
+rig.orange.set(shot.orange ?? 1);
+rig.red.set(shot.red ?? 1);
+const glass = document.createElement("canvas");
+glass.width = 960; // three times the panel, so its pixels stay square and crisp when the picture is large
+glass.height = 1440;
+const g = glass.getContext("2d")!;
+g.fillRect(0, 0, 960, 1440);
+if (shot.screen) {
+  const img = new Image();
+  img.src = shot.screen;
+  await img.decode();
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, 960, 1440);
+}
+const root = document.getElementById("root")!;
+createRoot(root).render(
+  <div style={{ position: "relative", width: shot.w, height: shot.h }}>
+    <Scene rig={rig} glass={glass} onPaint={(f) => (f(), () => {})} ground={shot.ground} onReady={() => root.setAttribute("data-ready", `${shot.w}x${shot.h}`)} onLost={() => {}} />
+  </div>,
+);
