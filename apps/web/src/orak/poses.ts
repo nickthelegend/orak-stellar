@@ -14,7 +14,7 @@ export const heroOpen: PoseFor = (w, h) => {
 };
 export const heroShut: PoseFor = (w, h) => {
   const p = heroOpen(w, h);
-  return { ...p, fold: SHUT, rx: -24, ry: -20, rz: -12, y: p.y - 46 * p.s };
+  return { ...p, fold: SHUT, rx: -24, ry: -20, rz: -12, y: p.y - (narrow(w) ? 46 : 92) * p.s }; // high enough for the keys to hang clear below it
 };
 
 // /try: standing open beside the form, its keypad turned to your hand; on a phone it waits under the form

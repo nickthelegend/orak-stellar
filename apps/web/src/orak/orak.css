@@ -82,6 +82,8 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
 .hud-key.ring { left: calc(50% - 480px); }
 .hud-key.lattice { right: calc(50% - 480px); }
 .hud-key .keyglyph { height: clamp(220px, 38vh, 400px); }
+/* the scene draws them itself, in this same place */
+.phone.live ~ .bench-ui .hud-key .keyglyph img { visibility: hidden; }
 .hud-key b { margin-top: 24px; font: 480 22px/1 var(--display); }
 .hud-key span { margin-top: 10px; min-height: 26px; font-size: 19px; font-weight: 600; color: var(--copper-on-deck); }
 .hud-key.bad span { color: #ff9c93; }
@@ -213,11 +215,12 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
 
   .hud-top { top: 10px; gap: 0 16px; }
   .hud h1 { font-size: clamp(31px, 8.6vw, 60px); }
-  .hud-key { top: 74px; margin: 0; width: 96px; }
-  .hud-key.ring { left: -6px; }
-  .hud-key.lattice { right: -6px; }
+  .hud-key { top: 74px; margin: 0; width: 112px; }
+  .hud-key.ring { left: -20px; }
+  .hud-key.lattice { right: -20px; }
   .hud-key .keyglyph { height: 174px; }
-  .hud-key b { margin-top: 14px; font-size: 16px; }
+  .phone.still ~ .bench-ui .hud-key.ring b { translate: -8px; } /* the picture of the phone leans a little further out */
+  .hud-key b { margin-top: 14px; max-width: 80px; font-size: 16px; line-height: 1.15; text-align: center; }
   .hud-key span { font-size: 16px; margin-top: 7px; }
   .arms { bottom: 14px; display: grid; justify-content: stretch; gap: 10px; }
   .weapons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }

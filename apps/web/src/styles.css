@@ -240,9 +240,7 @@ section { padding: 104px 0; }
 /* the signing stage, while its code loads */
 .stage-wait { min-height: 100vh; }
 
-/* the two keys, drawn (orak/Keys.tsx) */
-.keyglyph { display: block; width: auto; overflow: visible; --bed: #24513f; --rim: #a9c2b4; }
-.keyglyph .bed { fill: var(--bed); stroke: var(--rim); stroke-width: 1.2; }
-.keyglyph .gone { fill: rgba(196, 48, 47, 0.1); stroke: #ef6b62; stroke-width: 2.4; stroke-dasharray: 7 7; }
-.on-bone .keyglyph { --bed: rgba(14, 21, 18, 0.05); --rim: rgba(14, 21, 18, 0.34); }
-.on-bone .keyglyph .gone { stroke: var(--down); }
+/* the two keys, as pictures (orak/Keys.tsx) */
+.keyglyph { position: relative; display: block; aspect-ratio: 120 / 246; }
+/* the picture is 200 x 326 round a board of 120 x 246 (pose.ts, KEY_PICTURE) */
+.keyglyph img { position: absolute; left: -33.333%; top: -11.382%; width: 166.667%; height: auto; max-width: none; user-select: none; }

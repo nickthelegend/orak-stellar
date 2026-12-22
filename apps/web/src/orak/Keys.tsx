@@ -1,41 +1,45 @@
-// The account's two keys, as the brand draws them: a ring for ed25519, a lattice for ML-DSA-65. Each fills with copper as
-// its signature is made, stays full when it is genuine, and turns to a red outline when it is missing or forged. The
-// fill is the firmware's own hold; the rest follows the real transaction. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useEffect, useId, useRef } from "react";
+// The account's two keys, as the brand draws them: a ring for today's key (ed25519), a lattice for the quantum-safe one
+// (ML-DSA-65). Each fills with copper as its signature is made, stays full when it is genuine, and is only a red edge when it
+// is missing or forged. The fill is the firmware's own hold; the rest follows the real transaction. The keys themselves are
+// metal, in the phone's scene: phone/keys3d.ts. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { useEffect, useRef } from "react";
 import { useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
 import type { SoftDevice } from "./engine";
+import { HUNG_PICTURE, KEY_PICTURE, type Kind } from "./phone/pose";
 import type { Run } from "./store";
 
 export type KeyState = "wait" | "sign" | "ok" | "bad";
 export interface KeyLook { fill: MotionValue<number>; state: KeyState; says: string }
 type Asked = Pick<Run, "kind" | "phase" | "halves">;
+export const NAMES: Record<Kind, { says: string; is: string }> = { ring: { says: "Today’s key", is: "ed25519" }, lattice: { says: "Quantum-safe key", is: "ML-DSA-65" } };
+/** Where the board lies in the picture, in percent of its height. */
+const BOARD_AT = { top: (100 * KEY_PICTURE.top) / KEY_PICTURE.h, high: (100 * 246) / KEY_PICTURE.h };
 
-const SHAFT = "M50 98H70V230L60 243L50 230V215H38V202H50V190H33V177H50Z";
-const HOLES = Array.from({ length: 16 }, (_, i) => `M${20 + (i % 4) * 21.5} ${16 + Math.floor(i / 4) * 21.5}h15.5v15.5h-15.5z`).join("");
-const SHAPE = {
-  ring: `M60 4a50 50 0 1 1 0 100a50 50 0 1 1 0-100zM60 30a24 24 0 1 0 0 48a24 24 0 1 0 0-48z${SHAFT}`,
-  lattice: `M22 6H98a10 10 0 0 1 10 10V92a10 10 0 0 1-10 10H22a10 10 0 0 1-10-10V16a10 10 0 0 1 10-10z${HOLES}${SHAFT}`,
-};
-const EDGE = {
-  ring: "M60 4a50 50 0 0 1 10 98.9V230L60 243L50 230V215H38V202H50V190H33V177H50V102.9A50 50 0 0 1 60 4z",
-  lattice: "M22 6H98a10 10 0 0 1 10 10V92a10 10 0 0 1-10 10H70V230L60 243L50 230V215H38V202H50V190H33V177H50V102H22a10 10 0 0 1-10-10V16a10 10 0 0 1 10-10z",
-};
-
-export function KeyGlyph({ kind, look }: { kind: keyof typeof SHAPE; look: KeyLook }) {
-  const id = useId();
-  const cut = useRef<SVGRectElement>(null);
-  const y = (v: number) => (246 * (1 - v)).toFixed(1);
-  useMotionValueEvent(look.fill, "change", (v) => cut.current?.setAttribute("y", y(v)));
+/** A picture of one key, drawn by the phone's own scene (tools/phone-stills.mjs): where a key is small, and wherever there is
+ *  no WebGL to draw the real one. It keeps the key's 120 x 246 board; the picture is larger, for the shadow. */
+export function KeyGlyph({ kind, look }: { kind: Kind; look: KeyLook }) {
+  const lit = useRef<HTMLImageElement>(null);
+  const cut = (v: number) => `inset(${(BOARD_AT.top + BOARD_AT.high * (1 - v)).toFixed(2)}% 0 0 0)`;
+  useMotionValueEvent(look.fill, "change", (v) => void (lit.current && (lit.current.style.clipPath = cut(v))));
+  const at = (state: "wait" | "ok" | "bad") => `/orak/key-${kind}-${state}.webp`;
   return (
-    <svg className={`keyglyph ${look.state}`} viewBox="0 0 120 246" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#efb287" /><stop offset=".45" stopColor="#c8733f" /><stop offset="1" stopColor="#8f4522" /></linearGradient>
-        <clipPath id={`${id}c`}><rect ref={cut} x="0" y={y(look.fill.get())} width="120" height="246" /></clipPath>
-      </defs>
-      {look.state === "bad" ? <path className="gone" d={EDGE[kind]} /> : <path className="bed" fillRule="evenodd" d={SHAPE[kind]} />}
-      <path className="lit" fillRule="evenodd" d={SHAPE[kind]} fill={`url(#${id}g)`} clipPath={`url(#${id}c)`} />
-    </svg>
+    <span className={`keyglyph ${look.state}`} data-key={kind} aria-hidden="true">
+      {look.state === "bad" ? <img src={at("bad")} alt="" draggable={false} /> : (
+        <>
+          <img src={at("wait")} alt="" draggable={false} />
+          <img ref={lit} src={at("ok")} alt="" draggable={false} style={{ clipPath: cut(look.fill.get()) }} />
+        </>
+      )}
+    </span>
   );
+}
+
+/** The same for both on their cord, hung from its corner: on the landing page they fill together. */
+export function HungKeys({ look }: { look: KeyLook }) {
+  const lit = useRef<HTMLImageElement>(null), from = HUNG_PICTURE.top + 20, long = 48;
+  const cut = (v: number) => `inset(${((100 * (from + long * (1 - v))) / HUNG_PICTURE.h).toFixed(2)}% 0 0 0)`;
+  useMotionValueEvent(look.fill, "change", (v) => void (lit.current && (lit.current.style.clipPath = cut(v))));
+  return <><img src="/orak/key-hung-wait.webp" alt="" /><img ref={lit} src="/orak/key-hung-ok.webp" alt="" style={{ clipPath: cut(look.fill.get()) }} /></>;
 }
 
 /** What each key looks like for the request at hand: ring first, then lattice. */

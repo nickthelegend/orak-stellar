@@ -22,12 +22,16 @@ const about = (x: number, y: number, z: number, a: number, axis: 0 | 1 | 2): V3 
   const c = Math.cos(a), s = Math.sin(a);
   return axis === 0 ? [x, y * c - z * s, y * s + z * c] : axis === 1 ? [x * c + z * s, y, z * c - x * s] : [x * c - y * s, x * s + y * c, z];
 };
-/** A point on the phone (mm, on the top or the bottom half) to the page. Same order as three's Euler "XYZ". */
-export function project(p: Pose, h: number, w: number, at: V3, half: "top" | "bottom"): [number, number] {
+/** A point on the phone (mm, on the top or the bottom half), turned as the phone is, from the hinge. Same order as three's Euler "XYZ". */
+export function placed(p: Pose, at: V3, half: "top" | "bottom"): V3 {
   let v = half === "top" ? about(...at, p.fold * RAD, 0) : at;
   v = about(...v, p.rz * RAD, 2);
   v = about(...v, p.ry * RAD, 1);
-  v = about(...v, p.rx * RAD, 0);
+  return about(...v, p.rx * RAD, 0);
+}
+/** The same point on the page. */
+export function project(p: Pose, h: number, w: number, at: V3, half: "top" | "bottom"): [number, number] {
+  const v = placed(p, at, half);
   const X = v[0] * p.s + p.x - w / 2, Y = v[1] * p.s + h / 2 - p.y, d = CAMERA * p.s;
   const k = d / (d - v[2] * p.s);
   return [w / 2 + X * k, h / 2 - Y * k];
@@ -57,6 +61,13 @@ export function projectStill(p: Pose, at: V3, half: "top" | "bottom"): [number, 
   const b = stillBox(p), [x, y] = project({ ...p, x: p.x - b.left, y: p.y - b.top }, b.height, b.width, at, half);
   return [x + b.left, y + b.top];
 }
+
+/** The account's two keys (keys3d.ts), and the frame their pictures are drawn in: a 120 x 246 board, with room round it for a shadow. */
+export type Kind = "ring" | "lattice";
+export const KEY_PICTURE = { w: 200, h: 326, left: 40, top: 28 };
+/** Both of them hanging from the lid, in millimetres: the lug on its right side, and their picture's frame round it. */
+export const PEG: V3 = [32.4, 101, -8.5];
+export const HUNG_PICTURE = { w: 40, h: 90, left: 4, top: 6 };
 
 /** The CSS transform that lays a `w` x `h` box on four projected corners (top left, top right, bottom right, bottom left),
  *  or null when that side faces away. */

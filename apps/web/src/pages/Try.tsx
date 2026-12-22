@@ -9,7 +9,7 @@ import { Fee, Icons, feeXlm } from "../components/kit";
 import { m, Pill, useCountUp } from "../components/motion";
 import { fmtXlm, shortAddr } from "../data";
 import type { SoftDevice } from "../orak/engine";
-import { KeyGlyph, useKeys, type KeyLook } from "../orak/Keys";
+import { KeyGlyph, NAMES, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
 import { attackRead, besideForm, putDown, sharedShut, toRead, underAttack, underNotice } from "../orak/poses";
@@ -189,8 +189,8 @@ function SendPanel({ o, d, keys }: { o: State; d: Draft; keys: [KeyLook, KeyLook
 const ico = (d: string) => <svg viewBox="0 0 40 40" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const ATTACKS = [
   { k: "swap", t: "Swap", h: "Swap the address.", run: () => attackSwap(false), i: ico("M6 13h24M24 6l7 7-7 7M34 27H10M16 20l-7 7 7 7") },
-  { k: "steal", t: "Steal", h: "Steal the classic key.", run: attackStolenKey, i: ico("M27 5a8 8 0 1 1-6.6 12.6L7 31v4h6v-4h4v-4h3l3.6-3.6M28.5 11.5h.01") },
-  { k: "fake", t: "Forge", h: "Forge the second key.", run: attackFakePq, i: ico("M8 6h24v18H8zM16 6v18M24 6v18M8 15h24M20 24v11M20 30h5") },
+  { k: "steal", t: "Steal", h: "Steal today’s key.", run: attackStolenKey, i: ico("M27 5a8 8 0 1 1-6.6 12.6L7 31v4h6v-4h4v-4h3l3.6-3.6M28.5 11.5h.01") },
+  { k: "fake", t: "Forge", h: "Forge the quantum-safe key.", run: attackFakePq, i: ico("M8 6h24v18H8zM16 6v18M24 6v18M8 15h24M20 24v11M20 30h5") },
   { k: "replay", t: "Replay", h: "Reuse your last signature.", run: attackReplay, i: ico("M33 20a13 13 0 1 1-4-9.4M33 5v8h-8M20 13v8l5 3") },
   { k: "lie", t: "Lie", h: "Lie to the Orak too.", run: () => attackSwap(true), i: ico("M6 8h28v19H20l-8 7v-7H6zM14 15v3M26 15v3M15 22.5c3-2 7-2 10 0") },
 ] as const;
@@ -227,7 +227,7 @@ function AttackPanel({ o, x, keys, up }: { o: State; x: ReturnType<typeof useAtt
       {(["ring", "lattice"] as const).map((kind, i) => (
         <div key={kind} className={`hud-key ${kind} ${keys[i].state}`}>
           <KeyGlyph kind={kind} look={keys[i]} />
-          <b>{i ? "ML-DSA-65" : "ed25519"}</b>
+          <b title={NAMES[kind].is}>{NAMES[kind].says}</b>
           <span>{keys[i].says}</span>
         </div>
       ))}
@@ -403,6 +403,7 @@ export default function Try() {
           closed={between ? underAttack : none ? sharedShut : putDown}
           ground={between ? "#0b231d" : "#e4e9e3"}
           light={lightOf(run, waiting)}
+          keys={between ? { looks: keys, how: "beside", away: up } : undefined}
           describe={none ? shared.item?.what : describe}
           onDigit={onDigit}
           onOpen={shut && !between ? clearRun : undefined}

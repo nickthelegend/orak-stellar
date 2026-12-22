@@ -119,8 +119,8 @@ try {
   await heading(/Nothing was signed/);
   await expect("swap", "stopped", /would not sign/);
   for (const [label, kind, why] of [
-    [/Steal the classic key/, "steal", /PqSignatureMissing/],
-    [/Forge the second key/, "fake", /signature check failed/],
+    [/Steal today’s key/, "steal", /PqSignatureMissing/],
+    [/Forge the quantum-safe key/, "fake", /signature check failed/],
     [/Reuse your last/, "replay", /signature check failed/],
   ]) {
     await attack(label);

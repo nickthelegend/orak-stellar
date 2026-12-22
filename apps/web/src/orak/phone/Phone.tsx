@@ -6,6 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { animate, useReducedMotion } from "motion/react";
 import type { SoftDevice } from "../engine";
 import { KEYS, KEY_AT, SCREEN_AT, asStill, onto, project, projectStill, stillBox, type Key, type PoseFor, type V3 } from "./pose";
+import type { KeysAt } from "./Keys";
 import { Rig, type Light } from "./rig";
 import "./phone.css";
 
@@ -56,6 +57,8 @@ export interface PhoneProps {
   onOpen?: () => void;
   /** the model is on screen, or never will be */
   onSettled?: () => void;
+  /** the account's two keys, in the same scene. Without WebGL the page shows pictures of them in the same place */
+  keys?: KeysAt;
   /** says what this phone is, at the lid's shoulder. It never leaves the page without one */
   chip?: string;
   /** "under": on a phone, folded, there is no room at either side */
@@ -68,7 +71,7 @@ export interface PhoneProps {
 
 export const pin = (x: number, y: number, z: number, half: "top" | "bottom") => ({ "data-pin": `${x},${y},${z},${half}` });
 
-export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", children, className = "" }: PhoneProps) {
+export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", keys, children, className = "" }: PhoneProps) {
   const box = useRef<HTMLDivElement>(null);
   const glass = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLImageElement>(null);
@@ -169,9 +172,9 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
         if (!right) x -= cw;
         y -= ch / 2;
         if (low) {
-          const [bx, by] = at([0, -134, -8], "bottom");
-          x = bx - cw / 2;
-          y = by + 16;
+          const ends = [-26, 26].map((a) => at([a, -138, -8], "bottom")); // the strap's tab sticks out at one end
+          x = (ends[0][0] + ends[1][0] - cw) / 2;
+          y = Math.max(ends[0][1], ends[1][1]) + 12;
         } else if (x + cw > rig.w - 6 || x < 6) { // no room beside the lid: over its corner
           const over = [-38, 38].flatMap((a) => [at([a, 124, 0], "top"), at([a, -4, 0], "top")]);
           x = rig.w - cw - 16;
@@ -258,7 +261,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
       {!live && <img ref={still} className="phone-still" src={`/orak/phone-${shut ? "shut" : "open"}.webp`} alt="" draggable={false} />}
       {mode !== "still" && canvas && (
         <Suspense fallback={null}>
-          <Scene rig={rig} cable={wired ? open(innerWidth, innerHeight).fold : undefined} glass={canvas} onPaint={onPaint} ground={ground} onReady={() => setMode("live")} onLost={() => setMode("still")} />
+          <Scene rig={rig} cable={wired ? open(innerWidth, innerHeight).fold : undefined} glass={canvas} onPaint={onPaint} ground={ground} keys={keys} onReady={() => setMode("live")} onLost={() => setMode("still")} />
         </Suspense>
       )}
       <canvas

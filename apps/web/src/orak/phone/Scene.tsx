@@ -9,6 +9,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Cable } from "./cable";
 import { Floor, FLOOR } from "./floor";
+import { Keys, type KeysAt } from "./Keys";
+import { LIGHT } from "./keys3d";
 import { lamps, milk } from "./milk";
 import { CAMERA, GEO, KEYS } from "./pose";
 import type { Rig } from "./rig";
@@ -37,8 +39,6 @@ const NODE: Record<string, string> = { "*": "star", "#": "hash" };
 const TRAVEL = 0.0013; // how far a key goes down, metres
 const MM = 0.001;
 const rad = THREE.MathUtils.degToRad;
-/** One key light, over your left shoulder. It lights the phone and throws its shadow. */
-const LIGHT = new THREE.Vector3(-0.22, 0.74, 0.6).normalize();
 
 /** The page behind the phone, for the frosted case to show. Only the pass that looks through the case may draw it: the
  *  canvas itself stays clear, so the page's own ground and type show around the phone. */
@@ -57,8 +57,38 @@ function Ground({ color }: { color: string }) {
   );
 }
 
+/** The room it stands in, and the one lamp. */
+export function Light() {
+  const { gl, scene } = useThree();
+  useLayoutEffect(() => {
+    const pm = new THREE.PMREMGenerator(gl), room = new RoomEnvironment();
+    const t = pm.fromScene(room, 0.03).texture;
+    scene.environment = t;
+    scene.environmentIntensity = 0.62;
+    room.dispose();
+    pm.dispose();
+    return () => {
+      scene.environment = null;
+      t.dispose();
+    };
+  }, [gl, scene]);
+  return <directionalLight position={LIGHT} intensity={1.7} color="#fff8ef" />;
+}
+/** Puts the camera where one CSS pixel at the hinge is `px` metres. */
+export function aim(camera: THREE.Camera, size: { width: number; height: number }, px: number) {
+  const c = camera as THREE.PerspectiveCamera, d = CAMERA * MM;
+  c.position.set(0, 0, d);
+  c.near = d * 0.4;
+  c.far = d * 2;
+  c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(((size.height / 2) * px) / d));
+  c.aspect = size.width / size.height;
+  c.updateProjectionMatrix();
+  c.updateMatrixWorld();
+  return c;
+}
+
 function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: SceneProps) {
-  const { gl, scene, camera, invalidate, size } = useThree();
+  const { gl, camera, invalidate, size } = useThree();
   const gltf = useLoader(GLTFLoader, MODEL, asImages);
   const group = useRef<THREE.Group>(null);
   const first = useRef(true);
@@ -97,7 +127,7 @@ function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: ScenePro
         } else if (/^(Wire|Expander)/.test(was.name) || x.name === "Radio") {
           // seen only as colour through the plastic, where a strong one reads as a stain
           const p = was.clone();
-          p.color.lerp(new THREE.Color("#66736f"), 0.82);
+          p.color.lerp(new THREE.Color("#66736f"), 0.7);
           p.metalness = 0;
           p.roughness = 0.8;
           made.push((x.material = p));
@@ -124,18 +154,6 @@ function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: ScenePro
     return { phone, top: find("Top"), texture, screen, glow, made, floor, lead, orange: [own("LED_orange"), own("LED_orange_2")], red: own("LED_red"), keys };
   }, [gltf, glass, cable, rig]);
 
-  useLayoutEffect(() => {
-    const pm = new THREE.PMREMGenerator(gl), room = new RoomEnvironment();
-    const t = pm.fromScene(room, 0.03).texture;
-    scene.environment = t;
-    scene.environmentIntensity = 0.62;
-    room.dispose();
-    pm.dispose();
-    return () => {
-      scene.environment = null;
-      t.dispose();
-    };
-  }, [gl, scene]);
   useEffect(() => rig.onChange(invalidate), [rig, invalidate]);
   useEffect(
     () =>
@@ -173,14 +191,7 @@ function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: ScenePro
     parts.red.m.emissiveIntensity = parts.red.at * rig.red.get();
     parts.glow.orange.value = rig.orange.get();
     parts.glow.red.value = rig.red.get();
-    const c = camera as THREE.PerspectiveCamera, d = CAMERA * MM;
-    c.position.set(0, 0, d);
-    c.near = d * 0.4;
-    c.far = d * 2;
-    c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(((size.height / 2) * px) / d));
-    c.aspect = size.width / size.height;
-    c.updateProjectionMatrix();
-    c.updateMatrixWorld();
+    const c = aim(camera, size, px);
     parts.floor.draw(gl, c, g, parts.top.rotation.x, LIGHT);
     if (first.current) {
       first.current = false;
@@ -190,7 +201,7 @@ function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: ScenePro
 
   return (
     <>
-      <directionalLight position={LIGHT} intensity={1.7} color="#fff8ef" />
+      <Light />
       <Ground color={ground} />
       <group ref={group}>
         <primitive object={parts.phone} />
@@ -212,6 +223,8 @@ export interface SceneProps {
   ground: string;
   onReady: () => void;
   onLost: () => void;
+  /** the account's two keys, in the same scene */
+  keys?: KeysAt;
 }
 export default function Scene(p: SceneProps) {
   return (
@@ -225,6 +238,7 @@ export default function Scene(p: SceneProps) {
       aria-hidden="true"
     >
       <Model {...p} />
+      {p.keys && <Keys key={p.keys.how} rig={p.rig} {...p.keys} />}
     </Canvas>
   );
 }

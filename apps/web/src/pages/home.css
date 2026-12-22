@@ -15,11 +15,10 @@
 /* the phone carries its two keys on a cord, and the cue stands beside the key it means */
 .charm, .hero-cue, .hero-said { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .charm > * { position: absolute; }
-.charm > svg { left: 0; top: 0; width: calc(var(--mm) * 60px); height: calc(var(--mm) * 60px); overflow: visible; fill: none; stroke: var(--copper-on-deck); stroke-width: 0.8; stroke-linecap: round; }
-.charm > div { height: calc(var(--mm) * 34px); width: calc(var(--mm) * 16.6px); transform-origin: 50% 8%; filter: drop-shadow(4px 8px 6px rgba(0, 8, 6, 0.45)); }
-.charm .keyglyph { height: 100%; }
-.charm .on-ring { left: calc(var(--mm) * 6px); top: calc(var(--mm) * 9px); transform: rotate(9deg); }
-.charm .on-lattice { left: calc(var(--mm) * 14px); top: calc(var(--mm) * 8px); transform: rotate(-27deg); }
+/* without WebGL: a picture of the keys on their cord, 40 x 90 mm with its lug at 4, 6 (pose.ts, HUNG_PICTURE) */
+.charm { --k: 1; }
+.charm img { position: absolute; left: calc(var(--mm) * var(--k) * -4px); top: calc(var(--mm) * var(--k) * -6px); width: calc(var(--mm) * var(--k) * 40px); max-width: none; }
+.phone.live .charm { display: none; }
 .hero-cue { margin: 0; }
 .hero-cue span { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 500; transform: translateY(-50%); }
 kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 11px; background: #111413; color: #fff; font: 600 20px/1 var(--display); }
@@ -38,7 +37,8 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
   .hero-type h1 span:first-child br { display: none; }
   .hero-orak { top: var(--top); bottom: 0; }
   .hero .hero-go { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30; justify-content: space-between; padding-left: 28px; }
-  .charm, .hero-cue { display: none; }
+  .hero-cue { display: none; }
+  .charm { --k: 0.56; }
   .hero-said { left: 16px; right: 16px; top: 6px; z-index: 4; transform: none !important; padding: 14px 14px 14px 22px; border-radius: 22px; background: #12302a; box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.8); }
   .hero-word { justify-content: space-between; }
   .hero-word p { font-size: 26px; }

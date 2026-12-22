@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { fromB64, orakApprove, payloadOf, type AuthRequest } from "orak-stellar-sdk/browser";
 import { Landed } from "../components/motion";
 import { SoftDevice } from "./engine";
-import { KeyGlyph, useKeys } from "./Keys";
+import { HungKeys, useKeys } from "./Keys";
 import { Phone, pin } from "./phone/Phone";
+import { PEG } from "./phone/pose";
 import { heroOpen, heroShut } from "./poses";
 import { PRACTICE, PRACTICE_TO } from "./practice";
 import type { Run } from "./store";
@@ -63,7 +64,7 @@ export default function HeroOrak() {
   }, [said]);
 
   const run: Pick<Run, "kind" | "phase" | "halves"> = { kind: "pay", phase: said === "signed" ? "landed" : said ? "stopped" : "review", halves: said === "signed" ? SIGNED : undefined };
-  const [ring, lattice] = useKeys(dev, run);
+  const looks = useKeys(dev, run);
   return (
     <Phone
       className="hero-orak"
@@ -74,14 +75,11 @@ export default function HeroOrak() {
       light={said === "signed" ? "ok" : said ? "bad" : dev && !shut ? "ask" : "idle"}
       describe={said ? undefined : "Send 25 XLM to Alice, a practice payment"}
       chipSide="left"
+      keys={{ looks, how: "hang" }}
       onSettled={() => setDrawn(true)}
       onOpen={dev && said ? () => void ask(dev) : undefined}
     >
-      <div className="charm" {...pin(31, 103, -8, "top")} aria-hidden="true">
-        <svg viewBox="0 0 60 60"><path d="M0 0C7-3 13-1 16 6M0 1.6C6 0 11 2 15 7" /><circle cx="16.6" cy="9.6" r="3.4" /></svg>
-        <div className="on-ring"><KeyGlyph kind="ring" look={ring} /></div>
-        <div className="on-lattice"><KeyGlyph kind="lattice" look={lattice} /></div>
-      </div>
+      <div className="charm" {...pin(...PEG, "top")} aria-hidden="true"><HungKeys look={looks[1]} /></div>
       {said ? (
         <div className="hero-said" {...pin(44, 24, 0, "bottom")}>
           <Landed className="hero-word" role="status">
