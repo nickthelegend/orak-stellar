@@ -4,6 +4,6 @@
   "bytes": 544944,
   "compiler": "Homebrew clang version 20.1.8",
   "lvgl": "9.2.2",
-  "mldsaNative": "bb0d579",
+  "mldsaNative": "dc29c50",
   "from": ["firmware/orak_stellar/src", "firmware/web"]
 }

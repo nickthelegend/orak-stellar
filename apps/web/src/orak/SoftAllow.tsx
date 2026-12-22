@@ -6,7 +6,7 @@ import { feeXlm } from "../components/kit";
 import { fmtXlm } from "../data";
 import { Phone } from "./phone/Phone";
 import { inBox, setDown } from "./poses";
-import { Cost, OnChain, lightOf, useWaiting } from "./Stage";
+import { Cost, OnChain, lightOf, useBringUp, useWaiting } from "./Stage";
 import { ALICE, agentAddress, agentIs, agentPay, boot, clearRun, removeAllowance, setAllowance, useOrak, why } from "./store";
 
 const SAY: Record<string, string> = { asking: "Building it", review: "Hold on the Orak", signed: "Sending", sent: "Sending" };
@@ -17,6 +17,7 @@ export default function SoftAllow() {
   const [me, setMe] = useState<string>();
   const [err, setErr] = useState<string | null>(null);
   const waiting = useWaiting(o.device);
+  useBringUp(waiting);
   useEffect(() => {
     void boot().then(() => {
       const key = agentAddress();
