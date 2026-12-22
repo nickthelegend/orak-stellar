@@ -298,7 +298,7 @@ static void send_hello(void) {
            "{\"t\":\"hello\",\"fw\":\"orak-stellar " OA_FW_VERSION "\",\"edition\":\"Stellar\",\"signer\":\"%s\","
            "\"board\":\"%s\",\"has_keys\":%s,\"pin\":%s,\"locked\":%s,\"address\":\"%s\",\"pq_fp\":\"%s\",\"context\":\"" OA_CONTEXT "\","
            "\"pq\":\"ML-DSA-65\",\"screen\":%d}",
-           H->signer, H->board, HAVE_KEYS || LOCKED ? "true" : "false", kv_has_pin() ? "true" : "false", LOCKED ? "true" : "false", HAVE_KEYS ? ADDR : "", HAVE_KEYS && PQ_PK ? FP : "",
+           H->signer, H->board, HAVE_KEYS || LOCKED || JOB == JOB_PK ? "true" : "false", kv_has_pin() ? "true" : "false", LOCKED ? "true" : "false", HAVE_KEYS ? ADDR : "", HAVE_KEYS && PQ_PK ? FP : "",
            SCREEN);
   H->send(OUT);
 }
@@ -306,7 +306,7 @@ static void send_hello(void) {
 static const char IS_LOCKED[] = "locked: type the PIN on the Orak";
 static void send_keys(void) {
   if (!HAVE_KEYS || !PQ_PK) {
-    send_error("", LOCKED ? IS_LOCKED : HAVE_KEYS ? "keys still loading" : "no keys: set up or restore this Orak first");
+    send_error("", LOCKED ? IS_LOCKED : JOB == JOB_PK ? "keys still loading" : "no keys: set up or restore this Orak first");
     return;
   }
   char edhex[65];
@@ -434,6 +434,7 @@ static bool words_to_entropy(const char *s, uint8_t ent[32]) {
 /* The laptop asks for other keys: not while these are locked, or nothing could be kept. */
 static bool may_replace(void) {
   if (busy()) send_error("", "busy: another request is on the screen");
+  else if (SCREEN == OA_SCR_BOOT) send_error("", "busy: still starting");
   else if (LOCKED) send_error("", IS_LOCKED);
   else if (TROUBLE) send_error("", "this Orak's memory doesn't answer, so it can't keep keys");
   else return true;

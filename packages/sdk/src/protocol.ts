@@ -140,9 +140,13 @@ export class OrakLink extends Emitter {
   }
 
   async keys(): Promise<Keys> {
-    const p = this.wait((m) => m.t === "keys" || m.t === "error", 30000, "keys");
-    this.send({ t: "keys" });
-    const m = await p;
+    let m: any;
+    for (const t0 = Date.now(); ; await new Promise((r) => setTimeout(r, 50))) {
+      const p = this.wait((x) => x.t === "keys" || x.t === "error", 30000, "keys");
+      this.send({ t: "keys" });
+      m = await p;
+      if (m.error !== "keys still loading" || Date.now() - t0 > 30000) break; // it has just started
+    }
     if (m.t === "error") throw new OrakError(m.error, "error");
     return {
       address: m.address,
