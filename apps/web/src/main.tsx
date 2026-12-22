@@ -14,23 +14,26 @@ import Start from "./pages/Start";
 // The browser Orak and the Stellar SDK load only on the pages that sign or read the chain.
 const Try = lazy(() => import("./pages/Try"));
 import { MotionRoot, RouteFade } from "./components/motion";
+import { Stopped } from "./components/Stopped";
 
 /** Route changes fade with a small rise. Keyed by the first path segment, so the account app's own tabs stay mounted. */
 function AppRoutes() {
   const loc = useLocation();
   return (
-    <RouteFade id={loc.pathname.split("/")[1]}>
-      <Routes location={loc}>
-        <Route path="/" element={<Landing />} />
-        <Route path="/try/*" element={<Suspense fallback={<div className="stage-wait" />}><Try /></Suspense>} />
-        <Route path="/start" element={<Start />} />
-        <Route path="/app/*" element={<AppPage />} />
-        <Route path="/costs" element={<Costs />} />
-        <Route path="/device" element={<Device />} />
-        <Route path="/docs" element={<Docs />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </RouteFade>
+    <Stopped at={loc.pathname}>
+      <RouteFade id={loc.pathname.split("/")[1]}>
+        <Routes location={loc}>
+          <Route path="/" element={<Landing />} />
+          <Route path="/try/*" element={<Suspense fallback={<div className="stage-wait" />}><Try /></Suspense>} />
+          <Route path="/start" element={<Start />} />
+          <Route path="/app/*" element={<AppPage />} />
+          <Route path="/costs" element={<Costs />} />
+          <Route path="/device" element={<Device />} />
+          <Route path="/docs" element={<Docs />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </RouteFade>
+    </Stopped>
   );
 }
 

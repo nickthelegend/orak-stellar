@@ -151,7 +151,7 @@ try {
     await apart("treasury-none");
     for (const n of [2, 3]) {
       await button(`Make Orak ${n}`).click();
-      await shows(/24 words/);
+      await shows(/24 new backup words/);
       if (n === 2) await snap("treasury-making");
       await hold();
       await button(n === 2 ? "Make Orak 3" : "Open the treasury").waitFor({ timeout: 30_000 });
@@ -204,6 +204,7 @@ try {
 } catch (e) {
   failed = e;
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "failed.png"), fullPage: true });
+  if (errors.length) console.error(`the page said: ${[...new Set(errors)].join(" | ")}`);
 }
 for (const x of txs) {
   const r = await fetch(`https://horizon-testnet.stellar.org/transactions/${x.hash}`), j = r.ok ? await r.json() : {};
