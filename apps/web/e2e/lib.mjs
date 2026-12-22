@@ -35,7 +35,7 @@ export function finger(page) {
     await page.waitForTimeout(ms);
     await page.mouse.up();
   };
-  return { hold: () => press(212, 437, 1500), reject: () => press(64, 437, 120), letGoEarly: () => press(212, 437, 500) };
+  return { hold: () => press(212, 437, 1500), reject: () => press(64, 437, 120), letGoEarly: () => press(212, 437, 500), tap: (x, y) => press(x, y, 90) };
 }
 /** Runs in the page: words that are cut off by the window or by a box that hides them, and buttons too small for their label. */
 export function cutOff() {

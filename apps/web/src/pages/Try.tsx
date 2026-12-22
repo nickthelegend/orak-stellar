@@ -82,7 +82,7 @@ function FeeRose({ a }: { a: FeeAsk }) {
 // ------------------------------------------------------------------ opening the account
 const OPEN: [keyof NonNullable<State["opening"]>["txs"], string][] = [["payer", "Fees"], ["deploy", "Account"], ["fund", "10,000 XLM"]];
 function OpenAccount({ o }: { o: State }) {
-  const screen = useScreen(o.device);
+  const screen = useScreen(o.device), narrow = useMedia(NARROW);
   const [err, act] = useAct();
   const op = o.opening;
   if (screen === "words")
@@ -126,6 +126,7 @@ function OpenAccount({ o }: { o: State }) {
       <OpenCost o={o} />
       <Err>{err ?? o.bootError ?? o.tooDear}</Err>
       {o.bootError ? <Go onClick={() => act(boot)}>Try again</Go> : <Go disabled={!o.device || !!o.tooDear || o.openCost === undefined} onClick={() => act(makeKeys)}>Make my keys</Go>}
+      {narrow && screen === "no_keys" && <button type="button" className="quiet" onClick={() => o.device?.key("#", true)}>I have my 24 words</button> /* the phone's own button is below the fold here */}
     </div>
   );
 }

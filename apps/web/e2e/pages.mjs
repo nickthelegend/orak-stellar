@@ -181,11 +181,14 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await p.getByText(/Opening costs/).waitFor({ timeout: 45_000 });
     await p.waitForTimeout(1500);
     await shot("first");
-    await p.getByRole("button", { name: /^Hash/ }).click(); // "I have my 24 words"
+    // the first presses are on the phone's keys, or on its screen where a small page has no room for them
+    const f = finger(p), glass = (k) => ((i) => f.tap(62 + (i % 3) * 98, 275 + Math.floor(i / 3) * 56))("123456789*0#".indexOf(k));
+    await p.getByRole("button", { name: width < 981 ? "I have my 24 words" : /^Hash/ }).click();
     await p.getByRole("heading", { name: "Type your 24 words." }).waitFor({ timeout: 5000 });
     for (const [i, k] of [...PHRASE].entries()) {
-      if (i < 12) await p.getByRole("button", { name: k === "#" ? /^Hash/ : k, exact: true }).click(); // on the phone's keys, then on this computer's
-      else await p.keyboard.press(k, { delay: 20 });
+      if (i >= 12) await p.keyboard.press(k, { delay: 20 }); // the rest on this computer's
+      else if (width < 981) await glass(k);
+      else await p.getByRole("button", { name: k === "#" ? /^Hash/ : k, exact: true }).click();
       if (i === 8) await p.waitForTimeout(900), await shot("typing");
     }
     await p.getByRole("heading", { name: "Use these keys?" }).waitFor({ timeout: 10_000 });
