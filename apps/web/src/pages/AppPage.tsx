@@ -115,6 +115,11 @@ function Overview({ vault, acc, again }: { vault: Vault; acc: Live<AccountInfo>;
 // ------------------------------------------------------------------ send
 function Send({ mine }: { mine: boolean }) {
   const st = usePoll<Status>("/api/status", 4000);
+  const signer = st.state === "ok" ? st.data.signer : null;
+  if (!signer && mine) return <Suspense fallback={<div className="sending" aria-busy="true" />}><SoftSend /></Suspense>;
+  return <CableSend signer={signer} />;
+}
+function CableSend({ signer }: { signer: Status["signer"] | null }) {
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -124,8 +129,6 @@ function Send({ mine }: { mine: boolean }) {
     if (asked) setTo(asked.to), setAmount(asked.req.amount ?? "");
   }, [asked]);
   const nav = useNavigate();
-  const signer = st.state === "ok" ? st.data.signer : null;
-  if (!signer && mine) return <Suspense fallback={<div className="sending" aria-busy="true" />}><SoftSend /></Suspense>;
   const submit = async () => {
     setErr(null);
     setBusy(true);

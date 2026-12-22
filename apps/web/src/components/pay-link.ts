@@ -35,8 +35,12 @@ export async function readLink(text: string): Promise<Asked> {
   const o = await checkOrigin(req), was = o && shops()[o.domain];
   return { req, asset, to, shop: o ? { domain: o.domain, met: !was ? "new" : was === o.key ? "known" : "changed" } : undefined };
 }
+/** The link that was opened, until it is paid or forgotten: the page may swap one slip for the other while it finds out which Orak there is. */
+let held = "";
+
 /** Once somebody has paid a shop, its key is the one to expect. */
 export async function remember(a: Asked) {
+  held = "";
   const o = await (await sdk()).checkOrigin(a.req).catch(() => null);
   if (o) localStorage.setItem(SHOPS, JSON.stringify({ ...shops(), [o.domain]: o.key }));
 }
@@ -60,14 +64,16 @@ export function usePayLink() {
       if (n === turn.current) setReading(false);
     }
   }, []);
-  const clear = useCallback(() => (turn.current++, setAsked(null), setError(null), setReading(false)), []);
+  const clear = useCallback(() => ((held = ""), turn.current++, setAsked(null), setError(null), setReading(false)), []);
   // opened as a link: /app/send#web+stellar:pay?… (after a "#" it never reaches a server)
   useEffect(() => {
     const read = () => {
       const h = location.hash.slice(1), text = isLink(h) ? h : safe(h);
-      if (!isLink(text)) return;
-      history.replaceState(history.state, "", location.pathname); // not again on a reload
-      void open(text);
+      if (isLink(text)) {
+        held = text;
+        history.replaceState(history.state, "", location.pathname); // not again on a reload
+      }
+      if (held) void open(held);
     };
     read();
     addEventListener("hashchange", read);
