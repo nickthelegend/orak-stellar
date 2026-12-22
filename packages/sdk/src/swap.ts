@@ -63,7 +63,11 @@ export async function stepsFor(s: rpc.Server, account: string, to: string, amoun
   if (asset === "XLM") return [pay];
   if (!(await takes(s, token, to))) throw new Error(`That address can’t take ${asset} yet.`); // before anything is swapped
   if ((await balanceOf(s, token, account)) >= wants) return [pay];
-  const pays = await quote(s, TESTNET.xlmSac, token, wants), xlm = plain(pays);
+  return [await swapStep(s, account, wants), pay];
+}
+/** One approval that turns some of the account's XLM into this much USDC. */
+export async function swapStep(s: rpc.Server, account: string, wants: bigint): Promise<Step> {
+  const pays = await quote(s, TESTNET.xlmSac, TESTNET.usdcSac, wants), xlm = plain(pays);
   if ((await balanceOf(s, TESTNET.xlmSac, account)) < pays) throw new Error(`That takes ${xlm} XLM. The account has less.`);
-  return [{ kind: "swap", title: `Swap ${xlm} XLM for ${amount} ${asset}`, amount: xlm, asset: "XLM", ...swapCall(account, TESTNET.xlmSac, token, pays, wants) }, pay];
+  return { kind: "swap", title: `Swap ${xlm} XLM for ${plain(wants)} USDC`, amount: xlm, asset: "XLM", ...swapCall(account, TESTNET.xlmSac, TESTNET.usdcSac, pays, wants) };
 }

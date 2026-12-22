@@ -6,7 +6,7 @@ import { TESTNET } from "./network.js";
 import type { Claim } from "./protocol.js";
 import { agentPolicy, none } from "./scval.js";
 import { units } from "./sep7.js";
-import { takes, type Step } from "./swap.js";
+import { balanceOf, swapStep, takes, type Step } from "./swap.js";
 
 export interface AllowanceAsk {
   /** the only address it may pay */
@@ -41,5 +41,10 @@ export async function allowanceStep(s: rpc.Server, account: string, a: Allowance
     contract: account, fn: "set_agent", args: [agentPolicy({ key: StrKey.decodeEd25519PublicKey(a.key), token, recipients: [a.to], perPayment: units(a.each), perDay: units(a.day) })],
     claim: { to: a.to, amount: a.each, asset: a.asset, label: a.label, day: a.day },
   };
+}
+/** The approvals an allowance takes: one, or a swap first when it is in USDC and the account hasn't enough for one day. The swap is for four. */
+export async function allowanceSteps(s: rpc.Server, account: string, a: AllowanceAsk): Promise<(Step | AllowanceStep)[]> {
+  const allow = await allowanceStep(s, account, a), day = units(a.day);
+  return a.asset === "USDC" && (await balanceOf(s, TESTNET.usdcSac, account)) < day ? [await swapStep(s, account, day * 4n), allow] : [allow];
 }
 export const noAllowanceStep = (account: string): AllowanceStep => ({ kind: "disallow", title: "Turn the agent off", amount: "", asset: "", contract: account, fn: "set_agent", args: [none()] });

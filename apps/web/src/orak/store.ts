@@ -13,7 +13,7 @@ import {
   accountInfo,
   addr,
   agentSigner,
-  allowanceStep,
+  allowanceSteps,
   bytes,
   canPay,
   contractIdFor,
@@ -405,7 +405,10 @@ export const agentAddress = () => Keypair.fromRawEd25519Seed(agentSecret() as ne
 
 export const setAllowance = async (a: AllowanceAsk) => {
   if (busy()) throw new Error("the Orak is busy with another request");
-  return ask({ ...(await allowanceStep(s, saved!.account!, a)), device: state.device! });
+  const steps = await allowanceSteps(s, saved!.account!, a);
+  let tx: TxRecord | null = null;
+  for (const [i, x] of steps.entries()) if (!(tx = await ask({ ...x, device: state.device!, of: steps.length > 1 ? [i + 1, steps.length] : undefined }))) return null;
+  return tx;
 };
 export const removeAllowance = () => ask({ ...noAllowanceStep(saved!.account!), device: state.device! });
 

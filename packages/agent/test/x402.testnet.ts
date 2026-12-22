@@ -58,7 +58,7 @@ const had = await balanceOf(s, TESTNET.usdcSac, account), from = {
 for (let i = 1; i <= 2; i++) {
   const got = await pay(offer, from);
   check(got.status === 200 && !!got.tx, `payment ${i}: the service took it and gave the page (${got.type.split(";")[0]}, ${got.text.length} characters)`);
-    const on = await fetch(`${TESTNET.horizon}/transactions/${got.tx}`).then((r) => r.json() as any);
+  const on = await fetch(`${TESTNET.horizon}/transactions/${got.tx}`).then((r) => r.json() as any);
   console.log(`      ${got.tx}  0.01 USDC for the page  (${xlm(on.fee_charged)}, paid by ${on.fee_account.slice(0, 6)}…)`);
   check(on.successful === true && on.fee_account !== payer.publicKey(), "Horizon: successful, and the service's side paid the fee");
 }
