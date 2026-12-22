@@ -241,6 +241,18 @@ The payer is an Orak account, a contract, with an allowance of 0.01 USDC a payme
 That tiny first payment is there because an account's first agent payment writes a new record. Its fee is over the 0.005 XLM the facilitator accepts
 (`fee_exceeds_maximum`), so the client makes that payment itself, once. Later ones cost 0.0013 XLM.
 
+**The same on the app's Agent page** (Dec 23), with the script that the page offers when there is no key for Claude: `pnpm test:browser:agent`, in Chrome.
+
+| | Result | Transaction |
+|---|---|---|
+| Opened your account, with this Orak as its only signer | landed | [`8db14701…`](https://stellar.expert/explorer/testnet/tx/8db14701dca1299fb254736f0eca6236a03bd9c52ccbeea49e0a2f96604038e5) |
+| Swap 0.2243802 XLM for 0.1 USDC | landed | [`ef4718f9…`](https://stellar.expert/explorer/testnet/tx/ef4718f990ad176d9017b1d437b50c0a574e20ad746be7d5db4d853439a3829b) |
+| Let an agent pay stellar.org, up to 0.025 USDC a day | landed | [`3ea472ef…`](https://stellar.expert/explorer/testnet/tx/3ea472ef307728971059277a0f1d91f35150c15d566e1dbeeae75b7796a20a99) |
+| The first 0.0000001 USDC | landed | [`006391a0…`](https://stellar.expert/explorer/testnet/tx/006391a0e5aadb9f1501aff6f0516ac709e711b8ad7de2879628c16bb50e884d) |
+| The agent pays 0.01 USDC to stellar.org | landed | [`b0b22f03…`](https://stellar.expert/explorer/testnet/tx/b0b22f032ead4123dd3ccbf7e068d5a22c093d59123f4b8b43ae63cadbac7934) |
+| The agent pays 0.01 USDC to stellar.org | landed | [`3589e842…`](https://stellar.expert/explorer/testnet/tx/3589e8429a2e46c5171cb73afbb776ddf231cf73bb3e2fa33050db6d91324714) |
+| The agent pays 0.01 USDC to stellar.org | **refused on chain** | [`414a8283…`](https://stellar.expert/explorer/testnet/tx/414a8283b455ad399a36eeed71e2f507d09efce69b540aff6171b63cba435455) |
+
 Claude choosing the calls has not been run yet, so there is nothing here that says it has.
 
 ## An allowance and a treasury, in the app (Dec 23 2026)
