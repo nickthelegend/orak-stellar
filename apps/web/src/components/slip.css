@@ -27,7 +27,7 @@
 .crew b { font: 600 17px/1.2 var(--sans); color: var(--ink-2); }
 .crew.has b { color: var(--ink); }
 .crew + .crew { border-top: 0; }
-.crew > span:last-child { margin-left: auto; font-size: 16px; color: var(--ink-3); }
+.crew > span:last-child { display: flex; margin-left: auto; font-size: 16px; color: var(--ink-3); }
 .crew.has > span:last-child { color: var(--up); }
 .slip-shop { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font: 600 19px/1.2 var(--sans); overflow-wrap: anywhere; }
 .slip-shop i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--up); color: #fff; }

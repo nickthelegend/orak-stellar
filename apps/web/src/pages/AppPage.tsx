@@ -3,7 +3,7 @@
 //   /app/send       a payment the Orak must approve: a USB or QEMU Orak through the bridge, or this browser's software Orak
 //   /app/approvals  the approval in progress, what this browser's Orak did, and every story from the recorded testnet runs
 // Accounts are read straight from the RPC, so nothing here waits for the bridge. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill, ViewFade } from "../components/motion";
@@ -345,13 +345,24 @@ export default function AppPage() {
   const nav = useNavigate(), shared = vault?.key === "treasury";
   const signer = ok?.signer;
   const [tone, says] = signer ? (signer.kind === "qemu" ? ["q", "QEMU Orak"] : ["d", "Orak on USB"]) : mine ? ["q", "Software Orak"] : ["x", "No Orak"];
+  // on a phone the accounts are a strip that scrolls: the chosen one stays in view, however it was chosen
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = strip.current!, show = () => {
+      const on = el.querySelector(".on")?.getBoundingClientRect(), box = el.getBoundingClientRect();
+      if (on) el.scrollLeft += Math.min(0, on.left - box.left) + Math.max(0, on.right - box.right);
+    };
+    const ro = new ResizeObserver(show);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view, vault?.key, team]);
   const side = [["/app", "Overview", Icons.overview], ["/app/send", "Send", Icons.send], ["/app/approvals", "Approvals", Icons.queue]] as const;
   return (
     <>
       <TopBar />
       <div className="app">
         <aside className="side" aria-label="Account">
-          <div className="side-accts" role="radiogroup" aria-label="Which account">
+          <div ref={strip} className="side-accts" role="radiogroup" aria-label="Which account">
             {vaults.map((v) => (
               <button key={v.key} role="radio" aria-checked={v === vault} className={"side-acct" + (v === vault && !(view === "treasury" && !team) ? " on" : "")} onClick={() => (pick(v.key), (view === "allowance" || view === "treasury") && nav("/app"))} title={v.id}>
                 <b>{v.label}</b>
