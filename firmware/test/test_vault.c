@@ -102,7 +102,7 @@ static int o_load(kv_keys *k) {
   memcpy(k->b, OLD + 1, 32);
   return 1;
 }
-static int o_locked(void) { return OLD[0] == 0xB6 ? OLD[113] : KV_NO_OLD; }
+static int o_locked(void) { return O_BLIND ? -1 : OLD[0] == 0xB6 ? OLD[113] : KV_NO_OLD; }
 static void o_pad(const char *pin, uint8_t h[64]) { gk_hmac_sha512(OLD + 1, 8, (const uint8_t *)pin, strlen(pin), h); }
 static uint8_t o_byte(const uint8_t h[64], int i) { return (uint8_t)(h[i % 32] + i); }
 static bool o_try(const char *pin, kv_keys *k) {
@@ -111,7 +111,7 @@ static bool o_try(const char *pin, kv_keys *k) {
   GUESSES++;
   o_pad(pin, h);
   if (dies()) longjmp(POWER, 1);
-  if (!o_locked() || memcmp(OLD + 105, h + 32, 8)) return false;
+  if (o_locked() <= 0 || memcmp(OLD + 105, h + 32, 8)) return false;
   k->kind = 7, k->n = 96;
   for (int i = 0; i < 96; i++) k->b[i] = OLD[9 + i] ^ o_byte(h, i);
   return true;
@@ -423,6 +423,138 @@ static void without_words(void) {
   every_cut("the wrong try that fills a sector, and the move", a_late_try, after_late, 24);
 }
 
+/* The counter of a wallet that is still where older firmware locked it. When the counter is damaged the wallet is whole all the same, so it
+ * has to open; and nobody may get a try out of the damage, nor may a wipe come of a count that is a guess. */
+static void old_with(int wrong, int words) {
+  kv_keys e;
+  fresh();
+  o_lock(&KEYS, PIN_A, words);
+  start();
+  for (int i = 0; i < wrong; i++) NOW += 3600000, kv_try("000000", &e);
+}
+static int in_use(void) { return load(0, &(record){0}) ? 0 : 1; }
+static void flip(int sector, int bit) { F[sector * KV_SECTOR + bit / 8] ^= (uint8_t)(1 << bit % 8); }
+static int LEAST; /* open tries that the next start has to know of */
+static void after_damage(void) {
+  GUESSES = 0;
+  CHECK(kv_is_old() && kv_has_pin() && !bare(&KEYS), "it asks for the old PIN");
+  CHECK((int)WRONG >= LEAST && WRONG <= KV_TRIES, "%d open tries, and there were %d", (int)WRONG, LEAST);
+  CHECK(kv_tries_left() == -1, "a guess at the count never wipes");
+  uint32_t wait = kv_wait_ms();
+  CHECK(wait >= 30000 && kv_try(PIN_A, &GOT) == KV_WAIT && kv_try("000000", &GOT) == KV_WAIT && !GUESSES, "nothing is checked before the wait is over");
+  NOW += wait;
+  CHECK(unlock(PIN_A) && !kv_is_old() && OLD[0] == 0xff && !kv_wait_ms(), "then the right PIN opens it and moves it in");
+}
+static void after_there(void) {
+  bool there = kv_there(&PORT);
+  if (there) memset(OLD, 0xff, sizeof OLD); /* the board may start the settings now, and that can erase them */
+  kv_begin(&PORT);
+  CHECK(there != kv_is_old() && unlock(PIN_A), "\"the keys are in the vault\" is only said when they are");
+}
+static void damaged_counter(void) {
+  static const int TRIED[] = {0, 2, 3, 6, 9};
+  kv_keys e;
+  uint8_t was[SIZE], old[128];
+  DOING = "a damaged counter of an old wallet";
+  for (int t = 0; t < 5; t++)
+    for (int words = KV_OLD_NO_WORDS; words <= KV_OLD_WORDS; words++)
+      for (int bit = 0; bit < (int)sizeof(record) * 8; bit++) { /* the flag that says "old" is one of them */
+        int hit = bit / 8;
+        old_with(TRIED[t], words);
+        CHECK(!kv_there(&PORT), "the vault doesn't have the keys yet");
+        flip(in_use(), bit);
+        CHECK(!kv_there(&PORT), "bit %d: nor does it say so now", bit);
+        start();
+        bool known = hit < (int)offsetof(record, wrong) || hit >= (int)offsetof(record, rounds);
+        LEAST = TRIED[t] > KV_FREE_TRIES ? TRIED[t] : KV_FREE_TRIES;
+        CHECK(!known || (int)WRONG == LEAST, "bit %d: %d open tries, and there were %d", bit, (int)WRONG, TRIED[t]);
+        if (bit % 5 == 0) kv_begin(&PORT); /* what it made of it stays */
+        after_damage();
+        if (bit % 97) continue;
+        old_with(TRIED[t], words);
+        flip(in_use(), bit);
+        start();
+        for (int i = 0; i < 3 * KV_TRIES; i++) {
+          NOW += 3600000;
+          CHECK(kv_try("000000", &e) == KV_WRONG, "bit %d: wrong try %d", bit, i + 1);
+        }
+        NOW += 3600000;
+        CHECK(unlock(PIN_A), "bit %d: it isn't wiped", bit);
+      }
+  for (int k = 0; k < 40; k++) { /* the whole page of the record: gone, zeros, or anything */
+    old_with(9, k % 2 ? KV_OLD_WORDS : KV_OLD_NO_WORDS);
+    int s = in_use();
+    SEED = (uint32_t)k + 1;
+    for (int i = 0; i < 256; i++) F[s * KV_SECTOR + i] = k / 2 == 0 ? 0xff : k / 2 == 1 ? 0 : (uint8_t)rnd();
+    start();
+    LEAST = 9;
+    after_damage();
+  }
+  printf("ok   %s\n", DOING);
+
+  DOING = "a damaged counter, and settings that can't be read";
+  old_with(6, KV_OLD_NO_WORDS);
+  flip(in_use(), 200);
+  memcpy(was, F, SIZE);
+  O_BLIND = true;
+  for (int i = 0; i < 3; i++)
+    CHECK(!kv_begin(&PORT) && !kv_has_keys() && kv_trouble() == KV_HIDDEN && !memcmp(was, F, SIZE) && OLD[0] == 0xB6, "it opens nothing and changes nothing");
+  O_BLIND = false;
+  start();
+  LEAST = 6;
+  after_damage();
+  printf("ok   %s\n", DOING);
+
+  /* the copy in the vault, damaged before the old one went, and after */
+  DOING = "a damaged copy of an old wallet";
+  for (int bit = 0; bit < (int)sizeof(record) * 8; bit++) {
+    old_with(0, KV_OLD_WORDS);
+    memcpy(old, OLD, sizeof OLD);
+    CHECK(unlock(PIN_A) && OLD[0] == 0xff && kv_there(&PORT), "it moves in");
+    int s = in_use();
+    for (int i = 0; i < 5; i++) kv_try("000000", &e);
+    flip(s, bit);
+    memcpy(was, F, SIZE);
+    CHECK(!kv_begin(&PORT) && !kv_has_keys() && kv_trouble() == KV_DAMAGED && !memcmp(was, F, SIZE), "bit %d: the old one is gone, so it says that its keys are damaged, and clears nothing", bit);
+    memcpy(OLD, old, sizeof OLD); /* as if the power had gone just before the old one did */
+    memset(F + s * KV_SECTOR + MARK_CLEAN, 0xff, 4);
+    start();
+    LEAST = 5;
+    after_damage();
+  }
+  printf("ok   %s\n", DOING);
+
+  /* the thief pulls the plug at any step of the start that replaces the counter, and tries at once */
+  STARTED = false;
+  LEAST = 9;
+  for (int words = KV_OLD_NO_WORDS; words <= KV_OLD_WORDS; words++) {
+    old_with(9, words);
+    flip(in_use(), 77);
+    every_cut(words == KV_OLD_WORDS ? "a damaged counter, its words checked" : "a damaged counter", old_in, after_damage, 24);
+  }
+  STARTED = true;
+  DOING = "guessing on a damaged counter with the plug pulled";
+  GUESSES = 0;
+  for (HOW = 0; HOW < 4; HOW++)
+    for (volatile long at = 0; at < 900; at++) {
+      CUT_AT = -1;
+      long before = GUESSES;
+      old_with(9, KV_OLD_WORDS);
+      GUESSES = before;
+      flip(in_use(), (int)at);
+      SEED = (uint32_t)(at * 13 + HOW + 3);
+      for (volatile int i = 0; i < 6; i++) {
+        STEP = 0, CUT_AT = i % 2 ? (long)(rnd() % 900) : at;
+        if (setjmp(POWER) == 0) kv_begin(&PORT), kv_try("000000", &e), kv_try("000000", &e);
+      }
+    }
+  HOW = 0, CUT_AT = -1;
+  CHECK(!GUESSES, "%ld guesses", GUESSES);
+  printf("ok   %-58s %6ld guesses\n", DOING, GUESSES);
+  old_with(0, KV_OLD_WORDS);
+  every_cut("is it in the vault yet?", move_in, after_there, 24);
+}
+
 static uint32_t still(void) { return 5; }
 static uint32_t T;
 static uint32_t ticking(void) { return T += 100; }
@@ -674,6 +806,7 @@ int main(void) {
   printf("ok   %s\n", DOING);
 
   without_words();
+  damaged_counter();
   printf("\n%s: %d checks\n", FAILED ? "FAIL" : "PASS", CHECKS);
   return FAILED != 0;
 }

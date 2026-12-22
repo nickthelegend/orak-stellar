@@ -17,7 +17,7 @@ Copy `src/core/vault.{c,h}` (the store) and `src/app/pin.{c,h}` (the steps) as t
 | Length byte | `kv_keys.n` | How many bytes the keys take, up to 96. Nothing assumes Stellar's 32 |
 | Kind byte | `kv_keys.kind` | What those bytes are, a number of your own. The PIN's check covers it, so it can't be changed in flash |
 | "May wipe" flag | `words_checked` in `kv_save()`, later `kv_mark_words()` | Only true once the person has typed words back from their own copy. Without it ten wrong tries never erase: from the fourth on they wait |
-| Old keys | `old_load` (1: here they are, 0: there are none for certain, -1: can't tell), `old_erase`; for keys with a PIN of their own also `old_locked`, `old_try`, then `kv_move_in()` in place of `kv_opened()` | Keys that earlier firmware kept elsewhere move in. The old copy is erased only after the new one has been opened again |
+| Old keys | `old_load` (1: here they are, 0: there are none for certain, -1: can't tell), `old_erase`; for keys with a PIN of their own also `old_locked` (it too says -1 for "can't tell"), `old_try`, then `kv_move_in()` in place of `kv_opened()` | Keys that earlier firmware kept elsewhere move in. The old copy is erased only after the new one has been opened again |
 
 And three that an owner sees, all in `pin.c` and `oa.c`: `kv_cut_short()` is true when the last try never got its answer; `kv_rehearse()` does the work of
 a try on nothing, before a PIN is taken after such a start or after a brown-out (`power_dropped` in `oa_hal`); and from `PIN_FEW` tries left each one

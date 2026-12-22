@@ -244,18 +244,37 @@ static void move_if_full(void) {
   put(NULL, NULL); /* if it fails there are spare slots, and the next try or start does it */
 }
 
-/* Its first word is still nearly right, it was whole once, and nobody was wiping it: that isn't what a cut write or a cut erase leaves. */
+/* There was a whole record in this sector, and nobody was wiping it. The marks lie in another page of the flash than the record. */
+static bool was_whole(int sector) {
+  uint32_t m[2];
+  return !P->read(base(sector) + MARK_WHOLE, m, sizeof m) || (m[0] != NO && m[1] == NO);
+}
+/* Its first word is still nearly right, too: that isn't what a cut write or a cut erase leaves. */
 static bool damaged(int sector, const record *r) {
-  uint32_t m[2], off = r->magic ^ MAGIC;
+  uint32_t off = r->magic ^ MAGIC;
   int bits = 0;
   for (; off; off &= off - 1) bits++;
-  return bits < 4 && (!P->read(base(sector) + MARK_WHOLE, m, sizeof m) || (m[0] != NO && m[1] == NO));
+  return bits < 4 && was_whole(sector);
 }
+/* How many tries are open at least, by a record that can't be trusted: what its log says, on top of what the record brought along. Never
+ * fewer than the free ones, so the next one has to wait. More than ten wait no longer than ten. */
+static uint32_t at_least(int sector, uint32_t brought) {
+  AT = sector;
+  R.wrong = brought < KV_TRIES ? brought : KV_TRIES;
+  read_log();
+  uint32_t n = WRONG < KV_FREE_TRIES ? KV_FREE_TRIES : WRONG < KV_TRIES ? WRONG : KV_TRIES;
+  AT = -1;
+  WRONG = R.wrong = 0;
+  return n;
+}
+static int newest(const record r[KV_SECTORS], bool a, bool b) { return a && b ? (int32_t)(r[1].seq - r[0].seq) > 0 : a ? 0 : b ? 1 : -1; }
 bool kv_there(const kv_port *port) {
-  record r;
+  record r[KV_SECTORS];
   P = port;
-  bool there = load(0, &r) || load(1, &r);
-  kv_zero(&r, sizeof r);
+  bool a = load(0, &r[0]), b = load(1, &r[1]);
+  int at = newest(r, a, b);
+  bool there = at >= 0 && !(r[at].flags & F_OLD);
+  kv_zero(r, sizeof r);
   return there;
 }
 static bool unsure(int why) { /* this start opens nothing and changes nothing */
@@ -282,9 +301,15 @@ bool kv_begin(const kv_port *port) {
       if (!P->read(base(s), &r[s], sizeof r[s])) return false; /* nor what can't be read */
       if ((good[s] = whole(&r[s])) || r[s].magic == NO) break;
     }
-  bool a = good[0], b = good[1];
-  int at = a && b ? ((int32_t)(r[1].seq - r[0].seq) > 0 ? 1 : 0) : a ? 0 : b ? 1 : -1;
+  int at = newest(r, good[0], good[1]);
   bool hurt = at < 0 && (damaged(0, &r[0]) || damaged(1, &r[1]));
+  int lost = -1; /* a sector that counted tries, and doesn't say any more what for */
+  uint32_t open = 0, seq = 0;
+  for (int s = 0; at < 0 && P->old_locked && s < KV_SECTORS; s++)
+    if (was_whole(s)) {
+      uint32_t n = at_least(s, r[s].wrong);
+      if (n > open) open = n, lost = s, seq = r[s].seq;
+    }
   uint32_t marks[4];
   if (at >= 0 && P->read(base(at) + MARK_WORDS, marks, sizeof marks)) {
     R = r[at];
@@ -292,21 +317,27 @@ bool kv_begin(const kv_port *port) {
     CUT = HANGING;
   }
   kv_zero(r, sizeof r);
-  if (hurt) return unsure(KV_DAMAGED);
+  /* The record itself can't say if the keys were in it: that may be the very bit that is wrong. Where they were before does. While they are
+   * there, locked, nothing is lost but the count. */
+  int locked = at < 0 && P->old_locked ? P->old_locked() : KV_NO_OLD;
+  if (hurt && locked == KV_NO_OLD) return unsure(KV_DAMAGED);
   if (at != AT || (spent() && UNREAD)) return unsure(KV_SILENT);
   if (spent()) return kv_wipe();
   kv_keys keys;
-  int bare = at < 0 && P->old_load ? P->old_load(&keys) : 0;
-  if (bare < 0) return unsure(KV_HIDDEN);
+  int bare = at < 0 && !locked && P->old_load ? P->old_load(&keys) : 0;
+  if (bare < 0 || locked < 0) return unsure(KV_HIDDEN);
   ok = !P->tidy || P->tidy();
   if (at < 0) {
-    ok = scrub(0) && scrub(1) && ok;
-    int locked = !bare && P->old_locked ? P->old_locked() : KV_NO_OLD;
-    CLEAN = !bare && locked == KV_NO_OLD;
+    CLEAN = !bare && !locked;
+    if (locked && open) AT = lost, R.seq = seq; /* put() clears that sector last: a power cut in between must not make the count start anew */
+    else ok = scrub(0) && scrub(1) && ok;
     if (bare) ok = kv_save(&keys, false) && ok;
     if (locked) { /* a record with no keys in it: a place to count the tries */
-      R.flags = F_PIN | F_OLD | (locked == KV_OLD_WORDS ? F_WORDS : 0);
+      /* after damage the count is a guess, and no wipe may come of one: it waits instead, as when the words were never checked */
+      R.flags = F_PIN | F_OLD | (locked == KV_OLD_WORDS && !open ? F_WORDS : 0);
+      R.wrong = open;
       ok = put(NULL, NULL) && ok;
+      if (open && AT == lost) return unsure(KV_SILENT);
     }
     kv_zero(&keys, sizeof keys);
     return ok;
