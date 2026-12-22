@@ -33,6 +33,8 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
    firmware as an ESP32 image in Espressif QEMU.
 4. **An address swap:** `demos/shots/9-browser-wont-sign.png`. The Orak shows the attacker's address in red and offers only
    Reject. There is no transaction for that one, by design.
+5. **A shop's payment link:** `packages/sdk/src/sep7.ts`, then paste one on `/app/send`. The live run is in
+   [TESTING.md](TESTING.md#a-shops-payment-link-dec-22-2026), with its transactions.
 
 ## What is not done
 
@@ -40,5 +42,7 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.
+- The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
 - Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
+- Payment links were paid live, but the shop in that run was ours: its account is real, its web site a stand-in.
 - Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.

@@ -22,6 +22,8 @@ export const heroShut: PoseFor = (w, h) => {
 // /try: standing open beside the form, its keypad turned to your hand; on a phone it waits under the form
 export const besideForm: PoseFor = (w, h) =>
   bench(w) ? { fold: 56, rx: -46, ry: 0, rz: 0, s: Math.min(w / 94, 5.4), x: w / 2, y: 476 + 125 * Math.min(w / 94, 5.4) } : { fold: 26, rx: -16, ry: -15, rz: 5, s: Math.min((h - 52) / 262, w / 330), x: w * ASIDE, y: 24 + Math.min((h - 52) / 262, w / 330) * 126 };
+/** On a phone, right under the first page's two buttons, while there is nothing else to say. */
+export const underKeys: PoseFor = (w, h) => (bench(w) ? { ...besideForm(w, h), y: besideForm(w, h).y - 126 } : besideForm(w, h));
 /** The same, further down on a phone, while the form has something extra to say. */
 export const underNotice: PoseFor = (w, h) => (bench(w) ? { ...besideForm(w, h), y: besideForm(w, h).y + 84 } : besideForm(w, h));
 export const toRead: PoseFor = (w, h) => {
@@ -37,12 +39,13 @@ export const putDown: PoseFor = (w, h) => {
 export const sharedShut: PoseFor = (w, h) => (bench(w) ? { ...putDown(w, h), y: 262 } : putDown(w, h));
 
 // /try/attack: folded between the two keys
-export const underAttack: PoseFor = (w, h) => {
+const between = (notice: number): PoseFor => (w, h) => {
   const y = w > 600 ? 262 : 214; // under the title
   const room = Math.max(640, window.innerHeight - 70); // the bench's own height there: this box runs on past it
-  const s = bench(w) ? Math.min(w / 176, 3.4, (room - y - 204) / 137) : Math.min(h / 262, w / 400); // and above the weapons
+  const s = bench(w) ? Math.min(w / 176, 3.4, (room - y - 204 - notice) / 137) : Math.min(h / 262, w / 400); // and above the weapons
   return { fold: SHUT, rx: -16, ry: -17, rz: -6, s, x: w / 2 + 3 * s, y: bench(w) ? y : h * 0.255 };
 };
+export const underAttack = between(0), attackNotice = between(60); // with a line above the weapons
 export const attackRead: PoseFor = (w, h) => ({ ...toRead(w, h), x: w / 2 });
 
 // inside a box of its own (/app/send): sat up a little, so its screen reads and its keys stay under a finger

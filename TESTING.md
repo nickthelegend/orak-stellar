@@ -3,13 +3,14 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 90 passed | 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native) and 24 on its PIN, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| Firmware logic + SDK | `pnpm test:firmware` | 142 passed | 61 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native) and 24 on its PIN, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 628,917 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)) |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 27 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
-| Every page in Chrome | `pnpm test:browser` | 122 passed: 72 page checks, 24 with testnet cut off, 6 without WebGL, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN | the built app from `pnpm start`: 12 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
+| Every page in Chrome | `pnpm test:browser` | 124 passed: 72 page checks, 24 with testnet cut off, 6 without WebGL, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 12 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
+| A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
@@ -191,6 +192,22 @@ takes 3.3 presses on average before it can be taken, over the whole list of 2,04
   typed again.
 - **Where:** `device-core.test.ts` on both builds, with keys and with a finger; `pnpm test:browser` in Chrome at 1440 and 390, with writes
   to testnet blocked; `pnpm test:words:qemu` on the ESP32 image: 131 presses, one word typed wrong first. Not on the phone.
+
+## A shop's payment link (Dec 22 2026)
+
+SEP-7 `web+stellar:pay` links, opened, pasted, or held up to the camera. `sep7.test.ts` has the standard's own example and signature, and every
+way a link can be wrong; `device-core.test.ts` has what the Orak makes of the bytes, on both builds: the whole address, the memo, and Soroswap's
+swap, which it reads only when all of it is as it should be. `pnpm test:browser` does it in Chrome at both widths: a signed link, an unsigned one,
+a shop whose key changed, a link somebody changed, a written memo, another network, and a code shown to the camera. The shop's domain is a stand-in there.
+
+**Live** (`pnpm test:link:testnet`): an account that has only XLM pays an order of 1.5 USDC, number 1042. The shop's account and its trustline are
+real; its web site, which would hold its key, is a stand-in in the test. Account
+[`CCMILEOK…WUFEP`](https://stellar.expert/explorer/testnet/contract/CCMILEOKZJRDOWFJAJ3RKOU5BUHEWGBI5NYEQYUTFMDDP6PNY26WUFEP):
+
+| | Transaction |
+|---|---|
+| 2.6184067 XLM swapped for 1.5 USDC on Soroswap, held on the Orak | [`14132f66…`](https://stellar.expert/explorer/testnet/tx/14132f660161b9e3cc7c5018af745924c0187b9724907afcd23a69f1ce3da63a) |
+| 1.5 USDC to the shop, order 1042, held on the Orak | [`809abf51…`](https://stellar.expert/explorer/testnet/tx/809abf51f88fa7fceed04f14e1167c594de88a8598d0f8600cf39f8f2eac8b56) |
 
 ## The PIN (Dec 22 2026)
 

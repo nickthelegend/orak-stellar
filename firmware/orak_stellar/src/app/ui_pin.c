@@ -5,8 +5,16 @@
 #include <stdio.h>
 #include <string.h>
 
+#define C_NOTE 0xB9BEC6 /* the lines under a title: they have to read at arm's length */
+
 static void centred(const lv_font_t *f, uint32_t color, const char *s, int y) {
   lv_obj_align(ou_text(OU_ROOT, f, color, s), LV_ALIGN_TOP_MID, 0, y);
+}
+
+/* what the screen has to say, under its title */
+static void note(uint32_t color, const char *s, int y) {
+  lv_obj_t *l = ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, color, s, 16, y), 288);
+  lv_obj_set_style_text_line_space(l, 5, 0);
 }
 
 static void draw_pad(void) {
@@ -19,7 +27,7 @@ static void draw_pad(void) {
   centred(&gk_sans_20, C_TEXT, TITLE[p->step], 62);
   char left[32];
   snprintf(left, sizeof left, kv_tries_left() == 1 ? "Last try" : "%d tries left", kv_tries_left());
-  centred(&gk_sans_14, p->hold || p->says[0] ? C_DOWN : C_MUTED, p->working ? "One moment" : p->hold ? left : p->says[0] ? p->says : "Six digits", 94);
+  centred(&gk_sans_16, p->hold || p->says[0] ? C_DOWN : C_NOTE, p->working ? "One moment" : p->hold ? left : p->says[0] ? p->says : "Six digits", 94);
   for (int i = 0; i < KV_PIN; i++) {
     lv_obj_t *d = ou_box(OU_ROOT, OU_W / 2 - 78 + i * 26 + 7, 146, 12, 12, i < n ? C_GOLD : NONE, 6);
     if (i >= n) ou_border(d, C_LINE, 1);
@@ -28,7 +36,7 @@ static void draw_pad(void) {
     if (!K[i] || (K[i] == '*' && !n && p->step == PIN_UNLOCK) || (K[i] == '0' && p->hold)) continue;
     char d[2] = {K[i], 0};
     lv_obj_t *k = ui_key_box(28 + i % 3 * 92, 196 + i / 3 * 64, 80, 54, C_SURF2, 16, p->working || (p->hold && K[i] != '*') ? 0 : K[i]);
-    if (K[i] == '*') lv_obj_center(ou_text(k, &gk_sans_16, C_MUTED, n ? "Del" : "Back"));
+    if (K[i] == '*') lv_obj_center(ou_text(k, &gk_sans_16, C_NOTE, n ? "Del" : "Back"));
     else lv_obj_center(ou_text(k, &gk_sans_20, p->working || p->hold ? C_DIM : C_TEXT, d));
   }
   if (p->hold) ou_hold_button(120, 390, 172, "Hold to check", NULL);
@@ -42,23 +50,23 @@ static void draw_power(void) {
   ui_status();
   ou_eyebrow(OU_ROOT, "PIN", 16, 44);
   ou_text_at(OU_ROOT, &gk_sans_28, C_TEXT, head, 16, 66);
-  if (cut) ou_wrap(ou_text_at(OU_ROOT, &gk_sans_16, C_DOWN, "The phone went off during a PIN check. That counted as a try.", 16, 110), 288);
-  ou_wrap(ou_text_at(OU_ROOT, &gk_sans_16, C_MUTED, oa_power_dropped() ? "Its power fell too low. Charge it or plug it in first." : "Plug it in before the next one.", 16, cut ? 168 : 110), 288);
-  if (oa_power_trying()) centred(&gk_sans_16, C_MUTED, "Testing the power", 428);
+  if (cut) note(C_DOWN, "The phone went off during a PIN check. That counted as a try.", 110);
+  note(C_NOTE, oa_power_dropped() ? "Its power fell too low. Charge it or plug it in first." : "Plug it in before the next one.", cut ? 206 : 110);
+  if (oa_power_trying()) centred(&gk_sans_16, C_NOTE, "Testing the power", 428);
   else ou_key_button(16, 412, 288, "It has power", true, true, '#');
 }
 
 static void draw_menu(void) {
   bool on = oa_has_pin();
-  const char *note = oa_pin_note();
+  const char *wrong = oa_pin_note();
   ui_status();
   ou_eyebrow(OU_ROOT, "PIN", 16, 44);
   ou_text_at(OU_ROOT, &gk_sans_28, C_TEXT, on ? "Your PIN is on" : "No PIN yet", 16, 66);
-  ou_wrap(ou_text_at(OU_ROOT, &gk_sans_16, note[0] ? C_DOWN : C_MUTED, note[0] ? note : "Ten wrong tries erase the keys. Your 24 words bring them back.", 16, 110), 288);
+  note(wrong[0] ? C_DOWN : C_NOTE, wrong[0] ? wrong : "Ten wrong tries erase the keys. Your 24 words bring them back.", 110);
   if (on) {
-    ou_key_button(16, 190, 288, "1  Lock now", true, true, '1');
-    ou_key_button(16, 252, 288, "2  Change PIN", false, true, '2');
-    ou_key_button(16, 314, 288, "3  Remove PIN", false, true, '3');
+    ou_key_button(16, 204, 288, "1  Lock now", true, true, '1');
+    ou_key_button(16, 264, 288, "2  Change PIN", false, true, '2');
+    ou_key_button(16, 324, 288, "3  Remove PIN", false, true, '3');
   }
   ou_key_button(16, 412, on ? 288 : 96, "Back", false, true, '*');
   if (!on) ou_key_button(120, 412, 184, "Set a PIN", true, true, '#');

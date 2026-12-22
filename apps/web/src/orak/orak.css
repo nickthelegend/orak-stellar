@@ -231,6 +231,7 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
   .hud-key b { margin-top: 14px; max-width: 80px; font-size: 16px; line-height: 1.15; text-align: center; }
   .hud-key span { font-size: 16px; margin-top: 7px; }
   .arms { bottom: 14px; display: grid; justify-content: stretch; gap: 10px; }
+  .arms .note-err { margin: 0; max-width: none; text-align: center; background: #3a2421; }
   .weapons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .weapons button { width: auto; height: 80px; border-radius: 17px; font-size: 15px; gap: 7px; }
   .weapons button > svg { width: 30px; height: 30px; }

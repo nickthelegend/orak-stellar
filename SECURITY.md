@@ -25,8 +25,10 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   read them. The "Steal the ed25519 key" attack on `/try/attack` really does read the key from there.
 - So it shows the account's rules (one stolen key is not enough) and the Orak's review screen. It does **not** show protection
   from a hacked laptop, because it runs on the laptop. Only a separate device gives that.
-- The page is served with a Content-Security-Policy: its own scripts only, and connections only to Stellar's testnet RPC, Horizon and
-  friendbot. "Start over" deletes the keys.
+- The page is served with a Content-Security-Policy: its own scripts only. It may open connections to any https site, because a payment link
+  is checked against a file on the shop's own domain, and that can be any domain. Before payment links it could reach only Stellar's testnet
+  servers. So if somebody got a script to run on the page, the policy would no longer stop it from sending what it reads elsewhere. That costs
+  the browser Orak, whose keys are test keys, and nothing on a real Orak, whose keys never reach the page. "Start over" deletes the keys.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
 
 ## Limits and honest caveats
@@ -72,6 +74,13 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can
   cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot.
+- **Payment links (SEP-7).** A link is a request from somebody else, so nothing in it is trusted. A shop's name is shown only when the link's
+  signature fits the key in `stellar.toml` on that shop's domain, asked for each time; a changed link, a name without proof, or a shop without a
+  key is refused. A shop you haven't paid before says so, and so does one whose key isn't the one from last time. An unsigned link can still be
+  paid and says that nobody signed it. The Orak doesn't see the name or any of these checks, because they happen on the laptop: its
+  screen shows the address, the amount and the shop's memo as they are in the bytes it signs. Whoever controls a shop's domain can make links in its name.
+- **A payment in USDC** can take a swap first, on Soroswap's testnet contracts, which aren't ours. The Orak has that router's address built in and reads
+  only its exact swap for this account: how much XLM goes, and the least USDC that comes back. Anything else is shown as a plain call.
 - **The bridge** listens on 127.0.0.1 only (the Docker file publishes it on 127.0.0.1 too) and refuses cross-origin requests from other sites. It holds the fee payer
   key (testnet) but no key that can authorize the account.
 - **Sliding off the button.** Moving the finger off "Hold to sign" used to finish the hold. It now cancels it (`ui.c`), and a
