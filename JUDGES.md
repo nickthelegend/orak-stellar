@@ -19,7 +19,7 @@ The page shows the price first and the faucet pays it, more than once if it has 
 pnpm verify
 ```
 
-It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 33 recorded as landed are
+It starts every server of the repo once, asks it for answers and stops it. Then it fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 33 recorded as landed are
 `successful: true` and the 12 recorded as refused failed on chain. No keys, about a minute. Expected last line:
 `45 transactions match Horizon, 0 do not.`
 
@@ -49,4 +49,5 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 - Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
 - Payment links were paid live, but the shop in that run was ours: its account is real, its web site a stand-in.
 - Claude choosing the agent's calls is built and hasn't run live yet. What ran is a script with the same tools, and it says so.
+- The app's treasury runs its three Oraks in one browser. It shows the rule, not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)).
 - Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.
