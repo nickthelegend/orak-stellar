@@ -1,6 +1,7 @@
 // One pose of the flip phone on a clear ground, for tools/phone-stills.mjs. Not part of the build.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/tektur";
 import Scene from "../src/orak/phone/Scene";
 import { STILL, type Pose } from "../src/orak/phone/pose";
 import { Rig } from "../src/orak/phone/rig";
@@ -13,6 +14,7 @@ const SHOTS: Record<string, Shot> = {
   shut: { w: STILL.w, h: STILL.h, pose: { s: STILL.s, ...STILL.shut }, ground: DECK },
   // pictures, with the screens the firmware drew in the recorded demos
   "wont-sign": { w: 1500, h: 1400, pose: { fold: 13, rx: -16, ry: 27, rz: -13, s: 10.4, x: 700, y: 1210 }, ground: BONE, screen: "/device/9-browser-wont-sign.png", orange: 0.12, red: 2.6 },
+  og: { w: 1200, h: 630, pose: { fold: 50, rx: -38, ry: -12, rz: 7, s: 3.35, x: 902, y: 372 }, ground: DECK, screen: "/device/9-browser-wont-sign.png", orange: 0.3, red: 2.2 },
   review: { w: 900, h: 1200, pose: { fold: 44, rx: -34, ry: -20, rz: 5, s: 4.7, x: 440, y: 625 }, ground: BONE, screen: "/device/9-browser-review.png" },
 };
 const shot = SHOTS[location.search.slice(1)];
@@ -34,9 +36,15 @@ if (shot.screen) {
   g.imageSmoothingEnabled = false;
   g.drawImage(img, 0, 0, 960, 1440);
 }
-const root = document.getElementById("root")!;
+const root = document.getElementById("root")!, og = location.search === "?og";
 createRoot(root).render(
-  <div style={{ position: "relative", width: shot.w, height: shot.h }}>
+  <div style={{ position: "relative", width: shot.w, height: shot.h, ...(og && { background: DECK, overflow: "hidden" }) }}>
+    {og && (
+      <div style={{ position: "absolute", left: 72, top: 70, bottom: 66, color: "#f1f6f2", fontFamily: "Tektur Variable", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <b style={{ fontSize: 38, fontWeight: 500 }}>Orak <span style={{ color: "#e39a68", fontSize: 27 }}>Stellar</span></b>
+        <h1 style={{ margin: 0, fontSize: 86, lineHeight: 0.98, fontWeight: 480, letterSpacing: "-0.04em" }}>A hacked<br />laptop can’t<br />move your<br />money.</h1>
+      </div>
+    )}
     <Scene rig={rig} glass={glass} onPaint={(f) => (f(), () => {})} ground={shot.ground} onReady={() => root.setAttribute("data-ready", `${shot.w}x${shot.h}`)} onLost={() => {}} />
   </div>,
 );

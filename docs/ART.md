@@ -1,41 +1,35 @@
 # Art
 
 Every image under `apps/web/public/art/` is a **3D render**, not a photo of the Orak. The HW-951 board itself is not
-plugged in yet (BLOCKED, see the README); the web app labels each render as a render. The device screens shown inside
-cast-aluminium frames on the site are a different thing: they are the firmware's real 320x480 frame buffers, captured
-from Espressif QEMU during the testnet runs (`demos/shots`), and are labelled "Espressif QEMU, not the device".
+plugged in yet (BLOCKED, see the README); the web app labels each render as a render. The pictures on the phone's
+screen are a different thing: they are the firmware's real 320x480 frame buffers, captured in Espressif QEMU or a browser
+during the testnet runs (`demos/shots`), and are labelled "Recorded".
 
 Art generated with ChatGPT. The eight scenes from `orak-front` to `cost-scale` were made on Dec 22 2026 in ChatGPT, with `device.webp` as the
 reference for the Orak's design. The rest were made for UI redo 2 (Dec 2026) with the image model behind Codex (`gpt-6.2-astra`), one consistent material set: cool grey
 bead-blasted cast aluminium `#c9cfca`, deep green solder mask `#0b231d` with polished copper tracks `#b8693a`, black
-glass. Cutouts were trimmed and converted to WebP; the hero is cropped from its 1536x1024 original. `og.jpg` is an HTML
-composition of the hero render with the site's own type (Tektur, Fustat). `favicon.svg` is drawn by hand.
+glass. Cutouts were trimmed and converted to WebP. `favicon.svg` is drawn by hand.
 
 | File | Used on | What |
 |---|---|---|
-| `hero.webp` | og.jpg (the landing hero until Dec 22) | the Orak with a copper-braided USB-C cable and a bare board, on a mineral sweep |
-| `device.webp` | Device page head | the Orak alone, three-quarter view |
-| `plug.webp` | connect page, closing card, send page | the Orak with the cable looped |
-| `qemu.webp` | connect page when the QEMU Orak is connected | a frosted-glass ghost of the Orak: the virtual copy |
-| `multisig.webp` | landing rules: 2-of-3 treasury | three Oraks |
-| `recovery.webp` | landing rules: lost Orak | a 24-pit backup plate and a copper key |
 | `laptop.webp` | landing, the route of a payment | a laptop whose screen shows a broken key |
-| `bridge.webp` | app pages when the bridge is offline | a USB bridge block |
-| `empty.webp` | empty states | an empty tray with a copper rim |
-| `board-field.webp` | landing hero | the dark board behind the phone |
-| `account-face.webp` | account card | copper tracks converging on a two-keyhole hub |
-| `two-locks.webp` | not on a page | a ledger block with two keys in it |
-| `cost-scale.webp` | costs head | a level scale: a circuit slab against one copper disc |
 | `step-check.webp`, `step-ledger.webp` | landing, the route of a payment | two copper keys in a lock block; a stack of plates |
-| `agent-puck.webp`, `signer-passkey.webp` | landing, who may spend what; account signers | the agent's key; a passkey |
+| `cost-scale.webp` | costs | a level scale: a circuit block against one copper disc |
+| `notfound.webp` | 404 | a copper-braided cable with nothing at either end |
+| `docs-head.webp` | docs | a book whose pages are boards |
 | `/orak/phone-*.webp` | landing, and wherever the live phone is loading | the flip phone's own 3D model, drawn by `apps/web/tools/phone-stills.mjs`; not ChatGPT |
+| `/orak/real.jpg` | device page, labelled "Real device" | a photo of the real Orak, cropped, its metadata removed. The phone in it runs another edition's firmware |
+| `/art/og.jpg` | link previews | the 3D phone with the site's own type, drawn by `apps/web/tools/phone-stills.mjs` |
 | `/apple-touch-icon.png` | home-screen icon | a solder-mask tile with one copper track and via |
 
-Kept but not on a page: `bridge`, `costs`, `hero`, `limit`, `proof`, `rejected`, `sent`, `two-locks`, `step-build`, `step-decode`, `step-hold`.
+Every other file under `art/` is kept but not on a page.
 
-The Orak itself is no longer generated art. It is a 3D model of the real flip phone (`model/build.py`), drawn live in the page
-with the firmware's own picture on its screen. The renders that showed it as a silver slab (`orak-front`, `hero-bench`,
-`attack-scene`, `rotate-scene`, `exploded`, `agent`) were removed on Dec 22 2026; their prompts stay below as a record.
+The Orak itself is no longer generated art. It is a 3D model of the real flip phone (`model/build.py`, shipped by
+`model/ship.py`), drawn live in the page with the firmware's own picture on its screen. The connect page's cable is drawn
+with it (`apps/web/src/orak/phone/cable.ts`). The renders that showed the Orak as a silver slab, or a dock or a puck in its
+place (`orak-front`, `hero-bench`, `attack-scene`, `rotate-scene`, `exploded`, `agent`, `device`, `plug`, `qemu`, `hero`,
+`multisig`, `docs-run`, `searching`, `approvals-empty`, `agent-puck`), were removed on Dec 22 2026; their prompts stay below
+as a record.
 
 ## Prompts
 
