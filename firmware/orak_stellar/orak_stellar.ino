@@ -220,7 +220,7 @@ void setup() {
   tft.init();
   tft.setRotation(ORAK_ROTATION);
   tft.setBrightness(200);
-  touch_setup();
+  if (!NVS_OFF) touch_setup(); /* or it would ask for the arrows at every start, for a screen without a button */
 #else
   RGB[RGB_BPP] = 16;
   RGB[RGB_WIN_SIZE] = 320u << 16 | 480u;

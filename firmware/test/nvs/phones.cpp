@@ -1,0 +1,104 @@
+/* The look at older firmware's settings (src/core/settings.c) against ESP-IDF 5.5.4's own NVS, on flash in memory: 3,000 phones, up to
+ * twelve sessions each, with random writes and removals by other firmware, Wi-Fi and us, and power cuts in the middle of a write.
+ *   firmware/test/nvs/run.sh        Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+#include "nvs_storage.hpp"
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+extern "C" {
+#include "../../orak_stellar/src/core/settings.h"
+void kv_zero(void *p, size_t n) { memset(p, 0, n); }
+}
+static uint8_t F[5 * 4096];
+static long CUT = -1, STEP;
+struct Off {};
+static uint32_t rnd() {
+  static uint32_t seed = 7;
+  seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+  return seed;
+}
+static bool dies() { return CUT >= 0 && STEP++ == CUT; }
+struct Flash : nvs::Partition {
+  const char *get_partition_name() override { return "nvs"; }
+  esp_err_t read_raw(size_t a, void *d, size_t n) override { memcpy(d, F + a, n); return ESP_OK; }
+  esp_err_t read(size_t a, void *d, size_t n) override { return read_raw(a, d, n); }
+  esp_err_t write_raw(size_t a, const void *s, size_t n) override {
+    const uint8_t *b = (const uint8_t *)s;
+    if (dies()) { for (size_t i = 0; i < n; i++) F[a + i] &= b[i] | (uint8_t)rnd(); throw Off(); }
+    for (size_t i = 0; i < n; i++) F[a + i] &= b[i];
+    if (dies()) throw Off();
+    return ESP_OK;
+  }
+  esp_err_t write(size_t a, const void *s, size_t n) override { return write_raw(a, s, n); }
+  esp_err_t erase_range(size_t a, size_t n) override {
+    if (dies()) { if (rnd() % 2) memset(F + a, 0xff, rnd() % n); else for (size_t i = 0; i < n; i++) F[a + i] |= (uint8_t)rnd(); throw Off(); }
+    memset(F + a, 0xff, n);
+    if (dies()) throw Off();
+    return ESP_OK;
+  }
+  uint32_t get_address() override { return 0; }
+  uint32_t get_size() override { return sizeof F; }
+  bool get_readonly() override { return false; }
+};
+static bool f_read(uint32_t at, void *to, size_t n) { memcpy(to, F + at, n); return true; }
+static bool f_write(uint32_t at, const void *b, size_t n) { for (size_t i = 0; i < n; i++) F[at + i] &= ((const uint8_t *)b)[i]; return true; }
+static const st_port P = {f_read, f_write, sizeof F};
+static int look() { return st_look(&P, "orak-xlm", "ent"); }
+static bool nvs_says() { // on a copy: a start of NVS changes the flash
+  uint8_t keep[sizeof F], out[32]; memcpy(keep, F, sizeof F);
+  long c = CUT; CUT = -1;
+  Flash f; nvs::Storage s(&f); uint8_t ns; size_t n = 0;
+  bool there = s.init(0, 5) == ESP_OK && s.createOrOpenNamespace("orak-xlm", false, ns) == ESP_OK && s.readItem(ns, nvs::ItemType::BLOB, "ent", out, 32) == ESP_OK;
+  memcpy(F, keep, sizeof F); CUT = c;
+  return there;
+}
+// one session of a phone: opens NVS, does some of what Orak Solana, Wi-Fi and we do, and maybe loses power
+static void session(bool with_wallet, int work, bool cut) {
+  CUT = cut ? (long)(rnd() % 60) : -1; STEP = 0;
+  Flash f;
+  try {
+    nvs::Storage s(&f);
+    if (s.init(0, 5) != ESP_OK) return;
+    uint8_t a, b, c;
+    if (s.createOrOpenNamespace("gorak", true, a) != ESP_OK || s.createOrOpenNamespace("nvs.net80211", true, b) != ESP_OK) return;
+    if (with_wallet && s.createOrOpenNamespace("orak-xlm", true, c) != ESP_OK) return;
+    for (int i = 0; i < work; i++) {
+      char key[16]; uint8_t v[600]; for (auto &x : v) x = (uint8_t)rnd();
+      snprintf(key, sizeof key, "k%u", rnd() % 24);
+      switch (rnd() % 8) {
+        case 0: s.eraseItem(a, nvs::ItemType::ANY, key); break;
+        case 1: s.writeItem(b, nvs::ItemType::BLOB, key, v, 1 + rnd() % 600); break;
+        case 2: { for (int k = 0; k < 20; k++) v[k] = 'a' + v[k] % 26; v[20] = 0; s.writeItem(a, nvs::ItemType::SZ, key, v, 21); break; }
+        case 3: { uint32_t x = rnd(); s.writeItem(b, nvs::ItemType::U32, key, &x, 4); break; }
+        case 4: if (with_wallet) { uint8_t e[32]; for (auto &x : e) x = (uint8_t)rnd(); s.writeItem(c, nvs::ItemType::BLOB, "ent", e, 32); break; } [[fallthrough]];
+        default: s.writeItem(a, nvs::ItemType::BLOB, key, v, 1 + rnd() % 96);
+      }
+    }
+  } catch (Off) {}
+  CUT = -1;
+}
+int main() {
+  long n[2][2][3] = {}, pages[6] = {};
+  for (int phone = 0; phone < 3000; phone++) {
+    memset(F, 0xff, sizeof F);
+    for (int day = 0; day < 1 + phone % 12; day++) {
+      bool cut = rnd() % 3 == 0;
+      session(phone % 2, 1 + rnd() % 40, cut);
+      n[cut][nvs_says()][look()]++;
+      int used = 0;
+      for (int p = 0; p < 5; p++) {
+        bool blank = true;
+        for (int i = 0; i < 4096; i++) blank &= F[p * 4096 + i] == 0xff;
+        used += !blank;
+      }
+      pages[used]++;
+    }
+  }
+  for (int cut = 0; cut < 2; cut++)
+    for (int has = 0; has < 2; has++)
+      printf("%-18s NVS %-14s the look says: none %4ld, there %4ld, unsure %4ld\n", cut ? "after a power cut:" : "after a clean stop:", has ? "has a wallet," : "has none,", n[cut][has][ST_NONE], n[cut][has][ST_THERE], n[cut][has][ST_UNSURE]);
+  printf("pages in use, 1 to 5: %ld %ld %ld %ld %ld\n", pages[1], pages[2], pages[3], pages[4], pages[5]);
+  bool ok = !n[0][1][ST_NONE] && !n[1][1][ST_NONE] /* never "none" over a wallet */ && !n[0][0][ST_UNSURE] && !n[0][1][ST_UNSURE] && !n[0][0][ST_THERE];
+  puts(ok ? "PASS" : "FAIL");
+  return !ok;
+}

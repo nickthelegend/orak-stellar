@@ -33,7 +33,7 @@ static uint32_t rnd(void) {
 static bool DEAF; /* it says yes and writes nothing */
 static int NOISE; /* this many reads come back with a wrong bit */
 static int NOISE_AT = -1, SKIP; /* or only the read after this many */
-static long HOLE = -1; /* no read that touches this byte works */
+static long HOLE = -1, DEAD_FROM = -1; /* no read that touches this byte works, or any from here to the end of the sector */
 static bool dies(void) { return CUT_AT >= 0 && STEP++ == CUT_AT; }
 static long GUESSES;
 static bool FROM_FLASH; /* the last guess was at a record that is in the flash, not at one about to be written */
@@ -50,6 +50,7 @@ static void guess(const uint8_t *pw, size_t pn, const uint8_t *salt, size_t sn, 
 static bool f_read(uint32_t at, void *to, size_t n) {
   if (at + n > SIZE) abort();
   if (HOLE >= (long)at && HOLE < (long)(at + n)) return false;
+  if (DEAD_FROM >= 0 && (long)(at + n) > DEAD_FROM && at < (uint32_t)(DEAD_FROM / KV_SECTOR + 1) * KV_SECTOR) return false;
   memcpy(to, F + at, n);
   if ((NOISE && NOISE--) || (NOISE_AT >= 0 && NOISE_AT-- == 0)) ((uint8_t *)to)[rnd() % n] ^= (uint8_t)(1 << rnd() % 8);
   return true;
@@ -93,11 +94,13 @@ static bool f_erase(uint32_t at) {
 }
 static void f_rng(uint8_t *b, size_t n) { while (n--) *b++ = (uint8_t)(rnd() >> 7); }
 /* 0xA5: 32 bare bytes. 0xB6: a salt of 8, 96 bytes locked with a PIN, 8 to check it with, and whether its words were checked */
-static bool o_load(kv_keys *k) {
-  if (OLD[0] != 0xA5) return false;
+static bool O_BLIND; /* the settings can't be read: there may be old keys or not */
+static int o_load(kv_keys *k) {
+  if (O_BLIND) return -1;
+  if (OLD[0] != 0xA5) return 0;
   k->kind = 1, k->n = 32;
   memcpy(k->b, OLD + 1, 32);
-  return true;
+  return 1;
 }
 static int o_locked(void) { return OLD[0] == 0xB6 ? OLD[113] : KV_NO_OLD; }
 static void o_pad(const char *pin, uint8_t h[64]) { gk_hmac_sha512(OLD + 1, 8, (const uint8_t *)pin, strlen(pin), h); }
@@ -600,6 +603,66 @@ int main(void) {
     /* near the end it looks full and moves to the other sector, with the try it counted */
     CHECK(kv_tries_left() == KV_TRIES - (slot > SLOTS - SPARE ? 2 : 1) && unlock(PIN_A), "slot %d: and none is lost", slot);
   }
+  printf("ok   %s\n", DOING);
+
+  /* "it can't be read" is not "there is none" */
+  uint8_t was[SIZE];
+  DOING = "old settings that can't be read";
+  fresh();
+  OLD[0] = 0xA5, memcpy(OLD + 1, WORDS32.b, 32);
+  O_BLIND = true;
+  for (int i = 0; i < 3; i++) CHECK(!kv_begin(&PORT) && !kv_has_keys() && OLD[0] == 0xA5 && blank(0) && blank(1), "it opens nothing and changes nothing");
+  O_BLIND = false;
+  start();
+  CHECK(kv_read(&e) && is(&e, &WORDS32) && OLD[0] == 0xff, "and they move in once it can");
+  O_BLIND = true;
+  start();
+  CHECK(kv_read(&e) && is(&e, &WORDS32), "what is in the vault doesn't depend on them");
+  O_BLIND = false;
+  printf("ok   %s\n", DOING);
+
+  DOING = "a record that is damaged";
+  for (int bit = 0; bit < (int)sizeof(record) * 8; bit++)
+    for (int bare = 0; bare < 2; bare++) {
+      fresh();
+      start();
+      kv_save(&KEYS, true);
+      if (!bare) kv_set_pin(&KEYS, PIN_A, 1);
+      int s = load(0, &(record){0}) ? 0 : 1;
+      F[s * KV_SECTOR + bit / 8] ^= (uint8_t)(1 << bit % 8);
+      memcpy(was, F, SIZE);
+      CHECK(!kv_begin(&PORT) && !kv_has_keys() && !memcmp(was, F, SIZE), "bit %d: it opens nothing and clears nothing", bit);
+      F[s * KV_SECTOR + bit / 8] ^= (uint8_t)(1 << bit % 8);
+      start();
+      CHECK(bare ? kv_read(&e) && is(&e, &KEYS) : unlock(PIN_A), "bit %d: and it opens when it reads right again", bit);
+      if (bit % 37) continue;
+      memcpy(F, was, SIZE); /* the person has the words, and types them */
+      kv_begin(&PORT);
+      CHECK(kv_save(&OTHER, true) && kv_read(&e) && is(&e, &OTHER) && blank(s ? 0 : 1) + blank(s) == 1, "bit %d: typed words take its place, and nothing of it stays", bit);
+      start();
+      CHECK(kv_read(&e) && is(&e, &OTHER), "bit %d: also after a restart", bit);
+    }
+  printf("ok   %s\n", DOING);
+
+  DOING = "a log that can't be read";
+  with_pin(PIN_A);
+  kv_try("000000", &e);
+  DEAD_FROM = (F[0] == 0xff ? KV_SECTOR : 0) + LOG;
+  memcpy(was, F, SIZE);
+  CHECK(!kv_begin(&PORT) && !kv_has_keys() && !memcmp(was, F, SIZE), "a wipe needs ten tries that are really there");
+  DEAD_FROM = -1;
+  start();
+  CHECK(kv_tries_left() == KV_TRIES - 1, "and none is forgotten");
+  DEAD_FROM = (F[0] == 0xff ? KV_SECTOR : 0) + LOG; /* it stops answering while it runs */
+  memcpy(was, F, SIZE);
+  CHECK(kv_try("000000", &e) == KV_FLASH && kv_try("000000", &e) == KV_FLASH && kv_has_keys(), "nor may a try end in one");
+  DEAD_FROM = -1;
+  start();
+  CHECK(kv_tries_left() < KV_TRIES - 1 && kv_tries_left() > 0 && unlock(PIN_A), "those tries count");
+  DEAD_FROM = (F[0] == 0xff ? KV_SECTOR : 0) + 0x100; /* the marks: were the words checked, is this the last copy */
+  memcpy(was, F, SIZE);
+  CHECK(!kv_begin(&PORT) && !kv_has_keys() && !memcmp(was, F, SIZE), "marks that can't be read: nothing is taken for a no");
+  DEAD_FROM = -1;
   printf("ok   %s\n", DOING);
 
   /* the tenth wrong try, when something left a dump since the start */

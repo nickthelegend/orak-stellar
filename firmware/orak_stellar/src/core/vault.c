@@ -25,6 +25,8 @@ typedef struct {
 typedef char record_fits[sizeof(record) <= 0x100 ? 1 : -1];
 #define MARK_WORDS 0x100 /* the words were typed back */
 #define MARK_CLEAN 0x104 /* nothing is left where older firmware kept its keys */
+#define MARK_WHOLE 0x108 /* the record was read back whole. If it isn't any more, it is damaged: no power cut did that */
+#define MARK_GOING 0x10c /* unless this says that it was being wiped */
 #define LOG 0x200
 #define SLOTS ((KV_SECTOR - LOG) / 8)
 #define BLOCK 32 /* slots read at a time: each read stops both cores of the ESP32 for a moment */
@@ -40,6 +42,8 @@ static bool WORDS, CLEAN, PROVED;
 static bool HANGING, CUT; /* nothing came of the last try in the log; and that was so at this start */
 static uint32_t WRONG; /* tries since the last one that opened */
 static int NEXT_SLOT;  /* the first that was never used */
+static int UNREAD;     /* slots that can't be read. They count as tries, but no wipe may come of them */
+static int WHY;        /* kv_trouble() */
 static uint32_t SINCE; /* when the last try ended, or this start */
 
 void kv_zero(void *p, size_t n) {
@@ -91,14 +95,14 @@ static void read_log(void) {
   int next = -1;
   for (int k = 0; k < 5; k++) { /* until it reads the same twice: this number can start a wipe */
     WRONG = R.wrong;
-    NEXT_SLOT = 0;
+    NEXT_SLOT = UNREAD = 0;
     HANGING = false;
     for (int i = 0; i < SLOTS; i += BLOCK) {
       uint32_t b[BLOCK][2], at = base(AT) + LOG + (uint32_t)i * 8;
       bool all = P->read(at, b, sizeof b);
       for (int j = 0; j < BLOCK; j++) {
         uint32_t *s = b[j];
-        if (!all && !P->read(at + (uint32_t)j * 8, s, 8)) s[0] = 0, s[1] = NO; /* unreadable counts as tried */
+        if (!all && !P->read(at + (uint32_t)j * 8, s, 8)) s[0] = 0, s[1] = NO, UNREAD++; /* counts as tried */
         if (s[0] == NO) continue;
         NEXT_SLOT = i + j + 1;
         WRONG = s[1] == 0 ? 0 : WRONG + 1;
@@ -183,8 +187,9 @@ static bool put(const char *pin, const kv_keys *keys) {
     load(from, &R);
     return false;
   }
+  mark(base(to) + MARK_WHOLE); /* if the power goes before this, the next start does it */
   use(to);
-  return from < 0 || scrub(from);
+  return scrub(1 - to);
 }
 
 /* ------------------------------------------------------------------ what the Orak asks for */
@@ -194,6 +199,7 @@ bool kv_is_old(void) { return AT >= 0 && (R.flags & F_OLD); }
 bool kv_words_checked(void) { return AT >= 0 && WORDS; }
 static bool wipes(void) { return kv_has_pin() && WORDS; }
 static bool spent(void) { return wipes() && WRONG >= KV_TRIES; }
+int kv_trouble(void) { return WHY; }
 int kv_tries_left(void) { return kv_has_pin() && !WORDS ? -1 : spent() ? 0 : KV_TRIES - (int)WRONG; }
 uint32_t kv_wait_ms(void) {
   if (!kv_has_pin() || WORDS || WRONG < KV_FREE_TRIES) return 0;
@@ -219,7 +225,7 @@ bool kv_wipe(void) {
   bool ok = !P->tidy || P->tidy();
   if (!ok) return false;
   /* the sector in use goes last: until then the next start still sees ten tries, and carries on */
-  if (AT >= 0) ok = clean_old() && scrub(1 - AT) && scrub(AT);
+  if (AT >= 0) ok = clean_old() && scrub(1 - AT) && (mark(base(AT) + MARK_GOING), scrub(AT));
   else ok = scrub(0) && scrub(1);
   if (!ok) return false;
   kv_zero(&R, sizeof R);
@@ -238,6 +244,27 @@ static void move_if_full(void) {
   put(NULL, NULL); /* if it fails there are spare slots, and the next try or start does it */
 }
 
+/* Its first word is still nearly right, it was whole once, and nobody was wiping it: that isn't what a cut write or a cut erase leaves. */
+static bool damaged(int sector, const record *r) {
+  uint32_t m[2], off = r->magic ^ MAGIC;
+  int bits = 0;
+  for (; off; off &= off - 1) bits++;
+  return bits < 4 && (!P->read(base(sector) + MARK_WHOLE, m, sizeof m) || (m[0] != NO && m[1] == NO));
+}
+bool kv_there(const kv_port *port) {
+  record r;
+  P = port;
+  bool there = load(0, &r) || load(1, &r);
+  kv_zero(&r, sizeof r);
+  return there;
+}
+static bool unsure(int why) { /* this start opens nothing and changes nothing */
+  kv_zero(&R, sizeof R);
+  AT = -1;
+  WHY = why;
+  return false;
+}
+
 bool kv_begin(const kv_port *port) {
   record r[KV_SECTORS];
   P = port;
@@ -245,7 +272,8 @@ bool kv_begin(const kv_port *port) {
   kv_zero(&R, sizeof R);
   WORDS = CLEAN = PROVED = HANGING = CUT = false;
   WRONG = 0;
-  NEXT_SLOT = 0;
+  NEXT_SLOT = UNREAD = 0;
+  WHY = KV_SILENT;
   SINCE = P->now_ms();
   bool ok = true, good[KV_SECTORS];
   for (int s = 0; s < KV_SECTORS; s++)
@@ -256,18 +284,23 @@ bool kv_begin(const kv_port *port) {
     }
   bool a = good[0], b = good[1];
   int at = a && b ? ((int32_t)(r[1].seq - r[0].seq) > 0 ? 1 : 0) : a ? 0 : b ? 1 : -1;
-  if (at >= 0) {
+  bool hurt = at < 0 && (damaged(0, &r[0]) || damaged(1, &r[1]));
+  uint32_t marks[4];
+  if (at >= 0 && P->read(base(at) + MARK_WORDS, marks, sizeof marks)) {
     R = r[at];
     use(at);
     CUT = HANGING;
   }
   kv_zero(r, sizeof r);
+  if (hurt) return unsure(KV_DAMAGED);
+  if (at != AT || (spent() && UNREAD)) return unsure(KV_SILENT);
   if (spent()) return kv_wipe();
+  kv_keys keys;
+  int bare = at < 0 && P->old_load ? P->old_load(&keys) : 0;
+  if (bare < 0) return unsure(KV_HIDDEN);
   ok = !P->tidy || P->tidy();
   if (at < 0) {
-    kv_keys keys;
     ok = scrub(0) && scrub(1) && ok;
-    bool bare = P->old_load && P->old_load(&keys);
     int locked = !bare && P->old_locked ? P->old_locked() : KV_NO_OLD;
     CLEAN = !bare && locked == KV_NO_OLD;
     if (bare) ok = kv_save(&keys, false) && ok;
@@ -278,6 +311,7 @@ bool kv_begin(const kv_port *port) {
     kv_zero(&keys, sizeof keys);
     return ok;
   }
+  if (marks[2] != 0) mark(base(at) + MARK_WHOLE); /* older firmware had no such mark, or the power went before it */
   if (!scrub(1 - at)) return false;
   if (!kv_has_pin() && !clean_old()) return false; /* with a PIN, the old ones stay until the new copy has opened */
   move_if_full();
@@ -305,7 +339,7 @@ bool kv_read(kv_keys *keys) {
 int kv_try(const char *pin, kv_keys *keys) {
   PROVED = false;
   if (!kv_has_pin()) return KV_FLASH;
-  if (spent()) return kv_wipe() ? KV_WIPED : KV_FLASH;
+  if (spent()) return !UNREAD && kv_wipe() ? KV_WIPED : KV_FLASH;
   if (kv_wait_ms()) return KV_WAIT;
   /* the try goes into flash first */
   bool counted = false;
@@ -319,7 +353,7 @@ int kv_try(const char *pin, kv_keys *keys) {
     return KV_OK;
   }
   SINCE = P->now_ms();
-  if (spent()) return kv_wipe() ? KV_WIPED : KV_FLASH;
+  if (spent()) return !UNREAD && kv_wipe() ? KV_WIPED : KV_FLASH;
   uint32_t wrong = ANSWERED;
   P->write(base(AT) + LOG + (uint32_t)(NEXT_SLOT - 1) * 8 + 4, &wrong, 4); /* only so that the next start can tell it from one that was cut short */
   move_if_full(); /* the open tries go along */

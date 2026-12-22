@@ -3,8 +3,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Address, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { afterEach } from "vitest";
-import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, memoryFlash, packFlash, unpackFlash } from "../src/index.js";
+import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, TESTNET, memoryFlash, packFlash, unpackFlash } from "../src/index.js";
 import { typeAll } from "./backup-words.js";
 
 export const HOST = path.join(REPO, "firmware/test/build/orak-host");
@@ -14,6 +15,40 @@ export const ABANDON = [...Array(23).fill("abandon"), "art"].join(" ");
 export const enc = new TextEncoder();
 export const WASM = process.env.ORAK_WASM ?? path.join(REPO, "apps/web/public/orak/orak.wasm");
 export const links: OrakLink[] = [];
+
+/** What a site asks an Orak to sign: an authorization for a call, as the bytes that are hashed. */
+export const XLM: string = TESTNET.xlmSac;
+
+export function transferInvocation(from: string, to: string, stroops: bigint, token = XLM) {
+  return new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new xdr.InvokeContractArgs({
+        contractAddress: new Address(token).toScAddress(),
+        functionName: "transfer",
+        args: [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(stroops, { type: "i128" })],
+      }),
+    ),
+    subInvocations: [],
+  });
+}
+export const ACCOUNT = StrKey.encodeContract(Buffer.alloc(32, 7));
+export function preimage(inv: xdr.SorobanAuthorizedInvocation, withAddress = true) {
+  const networkId = hash(Buffer.from(TESTNET.passphrase));
+  const p = withAddress
+    ? xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
+        new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
+          networkId,
+          nonce: 42n,
+          signatureExpirationLedger: 6_300_000,
+          address: new Address(ACCOUNT).toScAddress(),
+          invocation: inv,
+        }),
+      )
+    : xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
+        new xdr.HashIdPreimageSorobanAuthorization({ networkId, nonce: 42n, signatureExpirationLedger: 6_300_000, invocation: inv }),
+      );
+  return p.toXdr() as Uint8Array;
+}
 
 /** The software Orak on a virtual clock: 16 ms a tick, so a 1.2 s hold takes no real time. */
 export async function wasmOrak(flash = memoryFlash()) {
@@ -51,10 +86,16 @@ export interface Hands {
   tap?(at: { x: number; y: number }): void;
   /** time passes with nobody touching it */
   idle?(ms: number): void;
-  /** every byte of its flash */
+  /** every byte that is kept */
   flash(): Uint8Array;
+  /** and its two sectors, as they are on the chip */
+  sectors(): Uint8Array;
   /** its power goes, and it starts again with what the flash has; `dropped`: its chip says the voltage had fallen (host only) */
   again(dropped?: boolean): Promise<Hands>;
+  /** the same, and it can't tell whether older firmware left keys somewhere (host only) */
+  hidden?(): Promise<Hands>;
+  /** the same, and it has no memory left to work out its keys (host only) */
+  full?(): Promise<Hands>;
   /** the same, and the plug was pulled in the middle of its last try: nothing says what came of that one */
   cut(): Promise<Hands>;
 }
@@ -88,6 +129,7 @@ async function software(flash: ReturnType<typeof memoryFlash>): Promise<Hands> {
     menu: () => press({ x: 160, y: 450 }, 60),
     idle: run,
     flash: () => flash.load() ?? new Uint8Array(0),
+    sectors: () => unpackFlash(flash.load()),
     again: () => software(memoryFlash(flash.load()?.slice())),
     cut: () => software(memoryFlash(packFlash(unanswered(unpackFlash(flash.load()))))),
     hold: () => (o.key("#", true), run(1300), o.key("#", false), run(400)),
@@ -106,10 +148,20 @@ async function host(file: string, env: Record<string, string> = {}): Promise<Han
   return {
     link, key: (k) => t.write(`!k ${k}`), enter: say("!enter"), menu: say("!menu"), approve: say("!approve"), reject: say("!reject"), det: say("!det"),
     flash: () => fs.readFileSync(file),
+    sectors: () => fs.readFileSync(file),
     again: async (dropped) => (await link.close(), host(file, dropped ? { ORAK_HOST_DROPPED: "1" } : {})),
     cut: async () => (await link.close(), fs.writeFileSync(file, unanswered(fs.readFileSync(file))), host(file)),
     hold: say("!approve"),
+    hidden: async () => (await link.close(), host(file, { ORAK_HOST_HIDDEN: "1" })),
+    full: async () => (await link.close(), host(file, { ORAK_HOST_FULL: "1" })),
   };
+}
+/** An Orak that starts with exactly these two sectors. */
+export async function withFlash(build: string, flash: Uint8Array): Promise<Hands> {
+  if (build === "wasm") return software(memoryFlash(packFlash(flash)));
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "orak-host-")), "flash.bin");
+  fs.writeFileSync(file, flash);
+  return host(file);
 }
 export async function deviceOf(build: string, words = ABANDON) {
   const h = await blank(build);
