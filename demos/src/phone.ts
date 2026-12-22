@@ -20,7 +20,7 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, hash, xdr } from "@stellar/stellar-sdk";
 import {
   OrakLink, PANEL, REPO, STROOPS, SerialTransport, TESTNET, TcpTransport, addr, deployContract, friendbot, i128, invokeAuthorized, none, orak as orakVal, orakSigner, payloadOf, server,
-  startQemuOrak, u32, u64, uploadWasm, vec, verifyOrak, type FeeWatch, type QemuOrak, type TxRecord,
+  startQemuOrak, u32, updateParts, u64, uploadWasm, vec, verifyOrak, type FeeWatch, type QemuOrak, type TxRecord,
 } from "orak-stellar-sdk";
 
 const OUT = path.join(REPO, "demos/results/phone.json");
@@ -96,12 +96,34 @@ async function saveCopy() {
   fs.chmodSync(file, 0o600);
   const was = named(file);
   if (fs.statSync(file).size !== SIZE) stop(`the copy is ${fs.statSync(file).size} bytes, not ${SIZE}. Run it again; nothing was changed.`);
-  if (ours(was)) {
+  if (ours(was)) { // it may hold keys of ours, and those aren't left lying around in a file
     fs.rmSync(file);
     say(before() ? `The phone already runs ${was}. Keeping the older copy, ${before()}.` : `The phone already runs ${was}, and there is no copy of what it ran before.`);
     return;
   }
   say(`Saved: ${file}\nIt holds ${was ?? "a firmware this script doesn't know"} and everything that phone had stored, its old wallet too. Keep it private.`);
+}
+
+/** What a phone has stored stays when it already runs Orak Stellar: its keys, its PIN, the touch and keypad setup. Then only the
+ *  firmware is written. Any other phone gets the whole image, which leaves nothing of it. */
+function put(p: string, image: string): boolean {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "orak-flash-"));
+  try {
+    // our partition table names the vault, and our NVS space is there from the first start on
+    const seen = path.join(tmp, "seen.bin");
+    esp(p, ["read-flash", "0x8000", "0x6000", seen], true);
+    const b = fs.readFileSync(seen), has = b.includes("orak-xlm") || (b.includes("keys\0") && b.includes("olddump\0"));
+    if (!has) return esp(p, ["write-flash", "0x0", image]), false; // the whole 4 MB: esptool checks it after writing
+    const parts = updateParts(fs.readFileSync(image)).flatMap(({ at, bytes }) => {
+      const f = path.join(tmp, `${at.toString(16)}.bin`);
+      fs.writeFileSync(f, bytes);
+      return [`0x${at.toString(16)}`, f];
+    });
+    esp(p, ["write-flash", ...parts]);
+    return true;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 const needCopy = () => before() ?? stop("there is no saved copy yet, so this would lose what is on the phone. Run `pnpm phone save` first.");
@@ -114,7 +136,7 @@ async function time() {
   const built = spawnSync(path.join(REPO, "firmware-spike/build.sh"), ["65"], { encoding: "utf8", env: { ...process.env, ORAK_GATE_RUNS: "500" }, maxBuffer: 1 << 26 });
   if (built.status !== 0) stop(`the build failed, and the phone wasn't touched:\n${(built.stderr + built.stdout).trim().split("\n").slice(-8).join("\n")}`);
   const p = await port();
-  esp(p, ["write-flash", "0x0", image]);
+  put(p, image);
   const t = await open(p), lines: string[] = [];
   t.on("line", (l) => lines.push(l));
   if (t instanceof SerialTransport) await t.restart();
@@ -155,8 +177,7 @@ async function flash() {
   step("Put Orak Stellar on the phone (about a minute)");
   needCopy();
   build();
-  esp(await port(), ["write-flash", "0x0", IMAGE]); // the whole 4 MB: esptool checks it after writing
-  say("Orak Stellar is on the phone. It starts empty: no keys, no touch setup.");
+  say(put(await port(), IMAGE) ? "Updated. Its keys, its PIN and its setup are as they were." : "Orak Stellar is on the phone. It starts empty: no keys, no touch setup.");
 }
 
 async function back() {
@@ -201,6 +222,11 @@ async function holding() {
   for (const t0 = Date.now(); !hello; ) {
     hello = await link.getHello(3000).catch(() => undefined);
     if (!hello && Date.now() - t0 > 15 * 60_000) stop("the phone never answered. If its screen is dark, press RST and run the same command again.");
+  }
+  while (hello.locked) {
+    say("It is locked. Type your PIN on it.");
+    await link.wait((m) => m.t === "unlocked" || m.t === "wiped", 15 * 60_000, "the PIN").then((m) => m.t === "wiped" && stop("ten wrong PINs: its keys are erased. The 24 words bring them back."));
+    hello = await link.getHello();
   }
   if (hello.signer !== (qemu ? "qemu" : "device")) stop(`this says it is "${hello.signer}", not ${qemu ? "QEMU" : "the phone"}.`);
   say(`It answered: ${hello.fw}, on ${hello.board}.`);

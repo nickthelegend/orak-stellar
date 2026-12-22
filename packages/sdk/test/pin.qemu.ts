@@ -1,0 +1,282 @@
+// The PIN and the vault on the ESP32 firmware in Espressif QEMU (NOT the phone): an update of an Orak that already has keys, the
+// plug pulled again and again, a crash with the opened keys in memory, and the wipe. After each step the whole 4 MB flash is
+// searched for the keys and the words.
+//   pnpm test:pin:qemu     after firmware/tools/get-qemu.sh and firmware/tools/build.sh qemu
+//   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update; without it that part is skipped, and says so
+//   SHOTS=<folder>         keeps its screens
+// The words are SEP-0005's published test phrase. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { mnemonicToEntropy, mnemonicToSeedSync } from "@scure/bip39";
+import { wordlist } from "@scure/bip39/wordlists/english.js";
+import { FLASH, PANEL, QEMU_IMAGE, QEMU_STATE, powerFor, startQemuOrak, updateFlash, updateParts, type QemuOrak } from "../src/index.js";
+import { SEP5_24, independentKeys, typeAll } from "./backup-words.js";
+
+const PORT = 7473, NAME = "pin", FILE = path.join(QEMU_STATE, `${NAME}.bin`), PIN = "271828", KEYS = independentKeys(SEP5_24);
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const check = (ok: boolean, what: string) => {
+  if (!ok) throw new Error(`FAIL: ${what}`);
+  console.log(`ok   ${what}`);
+};
+const at16 = (n: number[]) => Uint8Array.from(n.flatMap((x) => [x & 255, x >> 8]));
+/** Everything that would give the account away, in every form this firmware has it in. */
+const SECRETS: Record<string, Uint8Array> = {
+  "the 32 bytes the words stand for": mnemonicToEntropy(SEP5_24, wordlist),
+  "the seed": mnemonicToSeedSync(SEP5_24),
+  "today's secret key": KEYS.edSecret,
+  "the quantum-safe key's seed": KEYS.xi,
+  "the words": new TextEncoder().encode(SEP5_24.split(" ").slice(0, 3).join(" ")),
+  "the words' numbers": at16(SEP5_24.split(" ").slice(0, 6).map((w) => wordlist.indexOf(w))),
+};
+const flash = () => fs.readFileSync(FILE);
+const found = (b = flash()) => Object.entries(SECRETS).flatMap(([name, s]) => {
+  const at = b.indexOf(s);
+  return at < 0 ? [] : [`${name} at 0x${at.toString(16)}`];
+});
+const within = (b: Buffer, x: Uint8Array, from: number, to: number) => b.indexOf(x) >= from && b.indexOf(x) < to;
+const nothing = (when: string) => check(found().length === 0, `${when}: no key and no word anywhere in the 4 MB${found().length ? `, but ${found().join(", ")}` : ""}`);
+/** The vault's record in the flash: its PIN flag, its rounds and the tries that are open. */
+function record(b = flash()) {
+  const s = [FLASH.keys, FLASH.keys + 4096].filter((a) => b.toString("latin1", a, a + 4) === "OVK1").sort((x, y) => b.readUInt32LE(y + 4) - b.readUInt32LE(x + 4))[0];
+  if (s === undefined) return null;
+  let open = b.readUInt32LE(s + 12);
+  for (let i = 0; i < 448; i++) {
+    const [tried, opened] = [b.readUInt32LE(s + 0x200 + i * 8), b.readUInt32LE(s + 0x204 + i * 8)];
+    if (tried !== 0xffffffff) open = opened === 0 ? 0 : open + 1;
+  }
+  return { pin: !!(b.readUInt32LE(s + 8) & 1), rounds: b.readUInt32LE(s + 16), open };
+}
+
+let q!: QemuOrak;
+const start = async (opts: Parameters<typeof startQemuOrak>[2] = {}) => (q = await startQemuOrak(NAME, PORT, { as: true, ...opts }));
+const on = async (screen: string, ms = 90_000) => {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(250)) if ((await q.link.screen()) === screen) return true;
+  return false;
+};
+const shot = async (name: string) => process.env.SHOTS && void (await q.screenshot(path.join(process.env.SHOTS, `${name}.png`)));
+const type = async (keys: string) => {
+  for (const k of keys) {
+    const done = q.link.wait((m) => m.t === "keyed" && m.k === k, 10_000, `the ${k} key`);
+    q.link.send({ t: "key", k, ms: 80 });
+    await done;
+    await wait(170); // it has to come up again before the next one counts
+  }
+};
+const says = (...t: string[]) => q.link.wait((m) => t.includes(m.t), 120_000, t.join(" or "));
+const holdUntil = async (screen: string, key: string) => {
+  for (let i = 0; i < 8 && (await q.link.screen()) === screen; i++) {
+    q.link.send({ t: "key", k: key, ms: PANEL.holdMs + 200 });
+    await wait(3000);
+  }
+};
+const unlock = async () => {
+  const up = says("unlocked");
+  await type(PIN);
+  return up;
+};
+const keep = (b: Buffer) => fs.writeFileSync(FILE, b);
+
+async function update() {
+  const old = process.env.OLD_IMAGE;
+  if (!old) return console.log("--   an update from before the vault: skipped, OLD_IMAGE isn't set");
+  console.log("\nAn Orak with keys, on the old firmware and the old partition table:");
+  fs.copyFileSync(old, FILE);
+  await start();
+  const back = says("restored");
+  await q.link.restore(SEP5_24);
+  await wait(3000);
+  await holdUntil("restore", "#");
+  await back;
+  await q.stop();
+  const before = flash(), ent = SECRETS["the 32 bytes the words stand for"];
+  check(within(before, ent, FLASH.nvs, FLASH.nvsEnd), "the old firmware kept the keys readable in NVS, and this search finds them");
+  fs.writeFileSync(path.join(QEMU_STATE, "old.bin"), before);
+
+  // only the app, onto the old partition table
+  const [, app] = updateParts(fs.readFileSync(QEMU_IMAGE)), half = Buffer.from(before);
+  half.set(app.bytes.subarray(FLASH.app - FLASH.nvsEnd), FLASH.app);
+  keep(half);
+  await start();
+  check((await on("no_keys")) && !q.link.hello!.has_keys, "the new app alone, without its partition table, opens nothing");
+  await shot("1-half-an-update");
+  const no = says("error");
+  q.link.send({ t: "new_keys" });
+  check(/memory doesn't answer/.test((await no).error), "and makes no new keys either");
+  await q.stop();
+  const after = flash();
+  check(after.subarray(FLASH.nvs, FLASH.nvsEnd).equals(before.subarray(FLASH.nvs, FLASH.nvsEnd)) && after.subarray(FLASH.keys).equals(before.subarray(FLASH.keys)), "it changed no stored byte");
+
+  // the whole update, with the plug pulled during its first starts
+  let cuts = 0;
+  for (const ms of [250, 400, 550, 700, 850, 1000, 1200, 1500]) {
+    keep(before);
+    updateFlash(FILE);
+    for (let i = 0; i < 2; i++) { // cut, and cut again while it puts things right
+      await powerFor(NAME, PORT, ms * (i + 1));
+      cuts++;
+    }
+    await start();
+    await on("home");
+    if ((await q.link.keys()).address !== KEYS.address) throw new Error(`FAIL: other keys after a cut at ${ms} ms`);
+    await q.stop();
+    const b = flash();
+    if (b.subarray(0, FLASH.keys).indexOf(ent) >= 0) throw new Error(`FAIL: the old copy is still there after a cut at ${ms} ms`);
+  }
+  check(true, `the whole update keeps the same keys, with the plug pulled ${cuts} times in its first starts`);
+  const now = flash(), nvs = [...before.subarray(FLASH.nvs, FLASH.nvsEnd)].filter((x, i) => x !== now[FLASH.nvs + i]).length;
+  check(within(now, ent, FLASH.keys, FLASH.keysEnd) && now.indexOf(ent, now.indexOf(ent) + 1) < 0, `they moved from NVS to the vault, and are nowhere else (${nvs} bytes of NVS changed)`);
+}
+
+async function pin() {
+  console.log("\nA new Orak, its words typed on it, and a PIN:");
+  await start({ fresh: true });
+  await on("no_keys");
+  const back = says("restored");
+  await type("#" + typeAll(SEP5_24));
+  check(await on("restore"), "24 words are in");
+  await wait(3000);
+  await holdUntil("restore", "#");
+  await back;
+  await on("home");
+  await shot("2-home");
+  await type("*");
+  await shot("3-no-pin-yet");
+  await type("#" + PIN.slice(0, 3));
+  await shot("4-choose");
+  await type(PIN.slice(3));
+  await wait(300);
+  const open = flash(); // two sectors, still without a PIN
+  const set = says("pin"), t0 = Date.now();
+  await type(PIN);
+  check((await set).pin === true, `the PIN is set, ${Date.now() - t0} ms after its last digits`);
+  await shot("5-on");
+  const r = record()!;
+  check(r.pin && r.rounds >= 10_000, `${r.rounds.toLocaleString("en-US")} rounds: what this QEMU does in 1.5 s, not what the phone will`);
+  nothing("with a PIN on");
+  const locked = flash();
+
+  // the plug, while a PIN is being set
+  let kept = 0, was = 0;
+  for (const ms of [100, 300, 600, 1000, 1600, 2400, 3400]) {
+    await q.cut();
+    keep(open);
+    await start();
+    await on("home");
+    await type("*#" + PIN + PIN);
+    await wait(ms);
+    await q.cut();
+    await start();
+    if (q.link.hello!.locked) was++, await unlock();
+    else kept++;
+    await on("home");
+    if ((await q.link.keys()).address !== KEYS.address) throw new Error(`FAIL: keys lost by a cut ${ms} ms into setting a PIN`);
+  }
+  check(true, `the plug pulled while it was being set: ${kept} times no PIN yet, ${was} times the PIN was on, and the same keys each time`);
+
+  console.log("\nLocked:");
+  await q.cut();
+  keep(locked);
+  await start();
+  check((await q.link.screen()) === "pin" && q.link.hello!.locked === true && !q.link.hello!.address, "it starts locked and names no address");
+  await shot("6-locked");
+  for (let n = 1; n <= 4; n++) {
+    await type("000000");
+    await wait(n % 2 ? 60 : 500); // before it can have finished checking
+    await q.cut();
+    if (record()!.open !== n) throw new Error(`FAIL: ${record()!.open} tries counted after ${n}`);
+    await start();
+  }
+  check(true, "a wrong PIN with the plug pulled before the answer counts, 4 times out of 4");
+  await type("000000");
+  await wait(6000);
+  await shot("7-wrong");
+  const t1 = Date.now();
+  check((await unlock()).address === KEYS.address, `the right one opens the same keys, ${Date.now() - t1} ms from its first digit`);
+  await wait(500);
+  check(record()!.open === 0, "and only then the tries start again");
+  await shot("8-menu-of-home");
+
+  console.log("\nA crash while the opened keys are on a task's stack:");
+  await q.cut();
+  const normal = flash();
+  const crash = async () => {
+    q.link.send({ t: "crash" });
+    await wait(300);
+    await type(PIN);
+  };
+  // the partition table as the Arduino core has it, with room for a crash dump: proves that this search would find one
+  const table = Buffer.from(normal), entry = table.indexOf("olddump\0", 0x8000) - 12;
+  table[entry + 2] = 1; // type data
+  table[entry + 3] = 3; // subtype coredump
+  const md5 = table.indexOf(Buffer.concat([Buffer.from([0xeb, 0xeb]), Buffer.alloc(14, 0xff)]), 0x8000);
+  crypto.createHash("md5").update(table.subarray(0x8000, md5)).digest().copy(table, md5 + 16);
+  keep(table);
+  await start({ once: true });
+  await crash();
+  await Promise.race([q.ended, wait(120_000)]);
+  const dumped = found().filter((f) => Number(f.split(" at ")[1]) >= FLASH.dump);
+  check(dumped.length > 0, `with a crash-dump partition the dump holds ${dumped.join(", ")}`);
+  const dirty = flash();
+  keep(normal);
+  await start();
+  await crash();
+  await wait(1500);
+  await on("pin");
+  nothing("with this firmware's own partition table, after the same crash");
+  check(flash().subarray(FLASH.dump).every((x) => x === 0xff), "no dump was written");
+  await q.cut();
+  normal.copy(dirty, 0, 0, FLASH.dump); // this firmware on a phone that has an old dump
+  keep(dirty);
+  check(found().length > 0, "an old dump that an earlier firmware left is there");
+  await start();
+  await on("pin");
+  nothing("one start of this firmware later");
+  await unlock();
+
+  console.log("\nTen wrong ones:");
+  await q.cut();
+  keep(locked);
+  await start();
+  for (let i = 0; i < 9; i++) {
+    await type("111111");
+    for (const t0 = Date.now(); record()!.open < i + 1 && Date.now() - t0 < 20_000; ) await wait(50);
+    await wait(2500);
+  }
+  await shot("9-one-left");
+  await q.cut();
+  const last = flash();
+  let gone = 0;
+  for (const ms of [50, 400, 900, 1500, 2100, 2800]) {
+    keep(last);
+    await start();
+    await type("111111");
+    await wait(ms);
+    await q.cut();
+    await start();
+    if (q.link.hello!.has_keys) throw new Error(`FAIL: an eleventh try after a cut ${ms} ms into the tenth`);
+    gone++;
+    await q.cut();
+    if (record() || found().length) throw new Error(`FAIL: something is left after a cut ${ms} ms into the wipe`);
+  }
+  check(true, `the tenth erases the keys, also when the plug is pulled during it: ${gone} of ${gone}`);
+  keep(last);
+  await start();
+  const wiped = says("wiped");
+  await type("111111");
+  await wiped;
+  await wait(500);
+  await shot("10-erased");
+  nothing("erased");
+  check(!flash().includes("OVK1"), "nor any trace of the vault's record");
+}
+
+try {
+  fs.mkdirSync(QEMU_STATE, { recursive: true });
+  await update();
+  await pin();
+  console.log("\nPASS in Espressif QEMU. That says nothing about the phone.");
+} finally {
+  await q?.stop();
+}
+process.exit(0);

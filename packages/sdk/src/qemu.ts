@@ -20,6 +20,10 @@ export interface QemuOrak {
   flash: string;
   screenshot(file: string): Promise<string>;
   stop(): Promise<void>;
+  /** the plug, pulled: whatever it was writing stops there */
+  cut(): Promise<void>;
+  /** ends when the machine does, which with `once` is at its first restart: a crash */
+  ended: Promise<unknown>;
 }
 
 function setupRequired(what: string): never {
@@ -109,32 +113,34 @@ process.on("exit", () => {
   for (const p of running) p.kill();
 });
 
-/**
- * Starts a virtual Orak. `fresh` copies the firmware image over its flash (an empty Orak, no keys); otherwise the
- * named Orak keeps the keys it had (its flash file under .demo/qemu).
- */
-/**
- * A firmware update that keeps the keys: write the new app partition (0x10000 onward in the huge_app layout) over the
- * virtual flash and leave NVS (0x9000, where the entropy lives) alone, as an over-USB app flash does on the board.
- */
-const APP_OFFSET = 0x10000;
-function updateApp(flash: string) {
-  const img = fs.readFileSync(QEMU_IMAGE);
+/** Where an Orak keeps what isn't firmware (firmware/orak_stellar/partitions.csv). */
+export const FLASH = { nvs: 0x9000, nvsEnd: 0xe000, app: 0x10000, keys: 0x310000, keysEnd: 0x312000, dump: 0x3f0000, end: 0x400000 };
+/** The parts of a whole image that an update writes: the boot loader with the partition table, then the app. NVS and the
+ *  vault stay as they are. */
+export function updateParts(image: Uint8Array): { at: number; bytes: Uint8Array }[] {
+  let end = FLASH.keys;
+  while (image[end - 1] === 0xff) end--;
+  end = Math.ceil(end / 4096) * 4096;
+  return [[0x1000, FLASH.nvs], [FLASH.nvsEnd, end]].map(([at, to]) => ({ at, bytes: image.subarray(at, to) }));
+}
+/** The same update as `pnpm phone flash` makes over USB, on a virtual flash. */
+export function updateFlash(flash: string, image: Uint8Array = fs.readFileSync(QEMU_IMAGE)) {
   const fd = fs.openSync(flash, "r+");
   try {
-    fs.writeSync(fd, img, APP_OFFSET, img.length - APP_OFFSET, APP_OFFSET);
+    for (const p of updateParts(image)) fs.writeSync(fd, p.bytes, 0, p.bytes.length, p.at);
   } finally {
     fs.closeSync(fd);
   }
 }
 
-export async function startQemuOrak(name: string, port: number, opts: { fresh?: boolean } = {}): Promise<QemuOrak> {
+export interface QemuOptions { fresh?: boolean; as?: boolean; once?: boolean; args?: string[] }
+function powerOn(name: string, port: number, opts: QemuOptions) {
   if (!fs.existsSync(QEMU_BIN)) setupRequired("Espressif QEMU: run firmware/tools/get-qemu.sh once to fetch it");
   if (!fs.existsSync(QEMU_IMAGE)) setupRequired("the QEMU firmware image: run firmware/tools/build.sh qemu");
   fs.mkdirSync(QEMU_STATE, { recursive: true });
   const flash = path.join(QEMU_STATE, `${name}.bin`);
   if (opts.fresh || !fs.existsSync(flash)) fs.copyFileSync(QEMU_IMAGE, flash);
-  else if (fs.statSync(QEMU_IMAGE).mtimeMs > fs.statSync(flash).mtimeMs) updateApp(flash);
+  else if (!opts.as && fs.statSync(QEMU_IMAGE).mtimeMs > fs.statSync(flash).mtimeMs) updateFlash(flash);
   const sock = path.join(QEMU_STATE, `${name}.qmp`);
   fs.rmSync(sock, { force: true });
   const p = spawn(
@@ -145,10 +151,29 @@ export async function startQemuOrak(name: string, port: number, opts: { fresh?: 
       "-nic", "none", "-display", "none", "-monitor", "none",
       "-serial", `tcp:127.0.0.1:${port},server=on,wait=off`,
       "-qmp", `unix:${sock},server=on,wait=off`,
+      ...(opts.once ? ["-no-reboot"] : []),
+      ...(opts.args ?? []),
     ],
     { stdio: "ignore" },
   );
   running.add(p);
+  const ended = new Promise((r) => p.once("exit", (code, signal) => (running.delete(p), r(signal ?? code))));
+  return { p, flash, sock, ended };
+}
+/** Power for this many ms, then the plug: a start that doesn't get to its end. */
+export async function powerFor(name: string, port: number, ms: number) {
+  const { p, ended } = powerOn(name, port, { as: true });
+  await new Promise((r) => setTimeout(r, ms));
+  p.kill("SIGKILL");
+  await ended;
+}
+
+/**
+ * Starts a virtual Orak. `fresh` copies the firmware image over its flash (an empty Orak, no keys); otherwise the named Orak
+ * keeps the keys it had (its flash file under .demo/qemu), updated when the image is newer. `as` leaves that file alone.
+ */
+export async function startQemuOrak(name: string, port: number, opts: QemuOptions = {}): Promise<QemuOrak> {
+  const { p, flash, sock, ended } = powerOn(name, port, opts);
   const transport = await new TcpTransport("127.0.0.1", port).open();
   const link = new OrakLink(transport);
   const hello = await link.getHello(60000);
@@ -171,8 +196,13 @@ export async function startQemuOrak(name: string, port: number, opts: { fresh?: 
     async stop() {
       await link.close().catch(() => {});
       p.kill();
-      running.delete(p);
-      await new Promise((r) => (p.exitCode !== null ? r(null) : p.once("exit", r)));
+      await ended;
     },
+    async cut() {
+      p.kill("SIGKILL");
+      await ended;
+      await link.close().catch(() => {});
+    },
+    ended,
   };
 }
