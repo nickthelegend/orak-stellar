@@ -11,8 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { xdr } from "@stellar/stellar-sdk";
-import { BASE, chrome, finger, reachable, screen } from "./lib.mjs";
+import { BASE, budget, chrome, finger, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const record = process.argv.includes("--record");
@@ -228,8 +227,7 @@ for (const r of rows) {
     const want = r.result === "landed";
     if (r.tx.fee !== undefined && r.tx.fee !== Number(h.fee_charged) / 1e7) throw new Error(`${r.what}: the page kept a fee of ${r.tx.fee} XLM, Horizon says ${Number(h.fee_charged) / 1e7}`);
     if (h.successful !== want) throw new Error(`${r.what}: the page said ${r.result}, Horizon says successful=${h.successful}`);
-    const ext = xdr.TransactionEnvelope.fromXdr(h.envelope_xdr, "base64").v1?.tx?.ext;
-    const instructions = ext?.sorobanData && Number(ext.sorobanData.resources.instructions); // the budget the transaction declared
+    const instructions = budget(h.envelope_xdr);
     if (r.by !== "friendbot" && !instructions) throw new Error(`${r.what}: no instruction budget in its envelope`);
     step.tx = {
       hash: r.tx.hash, status: want ? "SUCCESS" : "FAILED", ledger: h.ledger, explorer: EXPLORER + r.tx.hash, horizon: HORIZON + r.tx.hash, instructions,

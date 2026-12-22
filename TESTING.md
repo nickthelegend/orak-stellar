@@ -6,7 +6,7 @@
 | Firmware logic + SDK | `pnpm test:firmware` | 44 passed | 10 on the network fee rules (real XDR, no chain), 34 on the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Every page in Chrome | `pnpm test:browser` | 68 passed: 24 page checks, 24 with testnet cut off, 6 without WebGL, 6 for the shared vault, 8 on the phone | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
-| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22) | live testnet from an empty browser; each hash checked on Horizon |
+| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `14670d7`: every step ended as it should, then the script's own check stopped, [see below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
@@ -87,6 +87,21 @@ away after testnet answered. The outer and the inner hash are both followed, the
 
 A key with 98 XLM to spend is stopped before anything is sent: "Testnet is too dear now: 588 XLM, we have 98." It costs about 950 test XLM a run.
 The offline tests cover a fee just under and just over the limit, the payer's balance, and sockets that really drop.
+
+## The latest browser story (Dec 22 2026)
+
+Commit `14670d7`, from an empty browser, 192 s. Nine transactions landed, four were refused on chain and two attacks were stopped on the Orak, as
+they should be. Three were dear enough for a fee bump, paid for with "Pay it" on the page:
+
+| | Charged | Transaction |
+|---|---:|---|
+| Open an account | 652.6529886 XLM | [`b270d505…`](https://stellar.expert/explorer/testnet/tx/b270d5059e589faf3187afeed36fa32972757ed4b63e0ae2fa57767d9b8d7290) |
+| Ask for a key swap | 619.8569067 XLM | [`008b301b…`](https://stellar.expert/explorer/testnet/tx/008b301bb4af0fda26c7f872df1ac2bffd3804e669c02a80647086fb5011f8cb) |
+| Ask again, after cancelling | 582.6865627 XLM | [`c49bf2f3…`](https://stellar.expert/explorer/testnet/tx/c49bf2f37a1e598a925a63008dea1f50993f0e1482379085640c5e4bfce1e216) |
+
+The run itself ended with an error, not a PASS. At the end the script reads each transaction back from Horizon, and it looked for the opening's
+instruction budget on the fee bump instead of on the transaction inside. That is fixed (`budget` in `apps/web/e2e/lib.mjs`), and the fixed reader
+matches all 13 transactions of this run. The whole story has not been run again since: it costs about 1,900 test XLM.
 
 ## When testnet can't be used (Dec 22 2026)
 
