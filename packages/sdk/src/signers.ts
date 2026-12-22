@@ -58,6 +58,8 @@ export interface OrakSignerOptions {
   /** QEMU only: called with the review on screen, before the finger (for screenshots) */
   onReview?: (r: Review) => Promise<void> | void;
   onSigned?: (s: Signed) => Promise<void> | void;
+  /** how long to wait for the person, in ms (default three minutes) */
+  waitMs?: number;
   events?: OrakEvent[];
 }
 
@@ -74,7 +76,7 @@ export async function orakApprove(o: OrakSignerOptions, req: AuthRequest): Promi
     const at = act === "hold" ? PANEL.hold : review.mismatch ? PANEL.rejectWide : PANEL.reject;
     await o.link.touch(at.x, at.y, act === "hold" ? PANEL.holdMs : 120);
   }
-  const signed = await o.link.outcome(id);
+  const signed = await o.link.outcome(id, o.waitMs);
   verifyOrak(o.keys, req.payload, signed);
   await o.onSigned?.(signed);
   o.events?.push({

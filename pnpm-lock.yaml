@@ -78,9 +78,6 @@ importers:
 
   packages/bridge:
     dependencies:
-      '@noble/hashes':
-        specifier: ^2.0.0
-        version: 2.5.0
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0

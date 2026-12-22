@@ -8,22 +8,20 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { sha256 } from "@noble/hashes/sha2.js";
-import { Address, Keypair, StrKey, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Keypair } from "@stellar/stellar-sdk";
 import {
   OrakError,
   PANEL,
   REPO,
   TESTNET,
+  accountActivity,
+  accountInfo,
   addr,
-  contractUrl,
   findOrak,
   i128,
   invokeAuthorized,
   orakSigner,
   server as rpcServer,
-  txUrl,
-  view,
   type Keys,
   type OrakLink,
   type Review,
@@ -92,79 +90,8 @@ function httpError(status: number, message: string) {
   return Object.assign(new Error(message), { status });
 }
 
-// ------------------------------------------------------------------ chain reads
-const XLM = 10_000_000;
 const big = (v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 const jsonSafe = (o: unknown) => JSON.parse(JSON.stringify(o, (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof Uint8Array ? Buffer.from(v).toString("hex") : v)));
-
-async function account(id: string) {
-  const p = payer();
-  const [cfg, spent, agent, rotation, balance] = await Promise.all([
-    view(s, p, id, "config"),
-    view(s, p, id, "spent_today"),
-    view(s, p, id, "agent"),
-    view(s, p, id, "rotation"),
-    view(s, p, TESTNET.xlmSac, "balance", [addr(id)]),
-  ]);
-  const c = cfg as any;
-  const fp = (pq: Uint8Array) => "#" + Buffer.from(sha256(pq)).subarray(0, 4).toString("hex");
-  return jsonSafe({
-    id,
-    explorer: contractUrl(id),
-    balanceXlm: Number(balance) / XLM,
-    threshold: c.threshold,
-    oraks: c.oraks.map((o: any, slot: number) => ({ slot, address: StrKey.encodeEd25519PublicKey(Buffer.from(o.ed)), pqFingerprint: fp(o.pq) })),
-    passkey: c.passkey ? Buffer.from(c.passkey).toString("hex").slice(0, 16) + "…" : null,
-    dailyLimitXlm: Number(c.daily_limit) / XLM,
-    timelockSecs: Number(c.timelock),
-    spentToday: { day: Number((spent as any).day), passkeyXlm: Number((spent as any).passkey) / XLM, agentXlm: Number((spent as any).agent) / XLM },
-    agent: agent && {
-      key: Buffer.from((agent as any).key).toString("hex"),
-      recipients: (agent as any).recipients,
-      perPaymentXlm: Number((agent as any).per_payment) / XLM,
-      perDayXlm: Number((agent as any).per_day) / XLM,
-    },
-    rotation: rotation && { slot: (rotation as any).slot, eta: Number((rotation as any).eta) },
-    readAt: new Date().toISOString(),
-  });
-}
-
-/** XLM transfers in and out of the account, from the RPC's event index. The RPC scans a limited ledger range per
- * request and hands back a cursor, so this walks the last ~3 days page by page. */
-async function activity(id: string) {
-  const latest = await s.getLatestLedger();
-  const target = new Address(id).toScVal().toXDR("base64");
-  const sym = xdr.ScVal.scvSymbol("transfer").toXDR("base64");
-  const filters: rpc.Api.EventFilter[] = [
-    { type: "contract", contractIds: [TESTNET.xlmSac], topics: [[sym, target, "*", "*"]] },
-    { type: "contract", contractIds: [TESTNET.xlmSac], topics: [[sym, "*", target, "*"]] },
-  ];
-  const events: rpc.Api.EventResponse[] = [];
-  let page = await s.getEvents({ startLedger: Math.max(latest.sequence - 17_280 * 3, 1), filters, limit: 200 });
-  for (let i = 0; i < 12; i++) {
-    events.push(...page.events);
-    const at = page.cursor ? Number(BigInt(page.cursor.split("-")[0]) >> 32n) : latest.sequence; // the cursor is "<TOID>-<index>"; TOID ledger = high 32 bits
-    if (!page.cursor || at >= latest.sequence || events.length >= 200) break;
-    page = await s.getEvents({ cursor: page.cursor, filters, limit: 200 });
-  }
-  const r = { events };
-  return r.events
-    .map((e: rpc.Api.EventResponse) => {
-      const topics = e.topic.map((t) => scValToNative(t));
-      const amount = scValToNative(e.value);
-      return {
-        tx: e.txHash,
-        explorer: txUrl(e.txHash),
-        ledger: e.ledger,
-        at: e.ledgerClosedAt,
-        from: topics[1],
-        to: topics[2],
-        direction: topics[1] === id ? "out" : "in",
-        amountXlm: Number(typeof amount === "bigint" ? amount : (amount as any)?.amount ?? 0) / XLM,
-      };
-    })
-    .reverse();
-}
 
 // ------------------------------------------------------------------ signing a send
 async function send(body: { to?: string; amount?: string; label?: string }) {
@@ -219,6 +146,7 @@ async function send(body: { to?: string; amount?: string; label?: string }) {
 const TYPES: Record<string, string> = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png",
   ".webp": "image/webp", ".jpg": "image/jpeg", ".json": "application/json", ".woff2": "font/woff2", ".ico": "image/x-icon",
+  ".wasm": "application/wasm",
 };
 
 async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
@@ -240,12 +168,12 @@ async function route(req: http.IncomingMessage, url: URL): Promise<unknown> {
   if (p === "/api/account") {
     const id = url.searchParams.get("id") ?? vaultId();
     if (!id) throw httpError(503, "Setup required: no Orak account");
-    return account(id);
+    return accountInfo(s, id);
   }
   if (p === "/api/activity") {
     const id = url.searchParams.get("id") ?? vaultId();
     if (!id) throw httpError(503, "Setup required: no Orak account");
-    return activity(id);
+    return accountActivity(s, id, Math.min(6, Number(url.searchParams.get("days")) || 1));
   }
   if (p === "/api/results") {
     if (!fs.existsSync(RESULTS)) return [];

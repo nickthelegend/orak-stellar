@@ -12,7 +12,6 @@
   "dependencies": {
     "orak-stellar-sdk": "workspace:*",
     "orak-stellar-demos": "workspace:*",
-    "@noble/hashes": "^2.0.0",
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {

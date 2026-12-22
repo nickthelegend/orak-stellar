@@ -7,6 +7,7 @@ import {
   Keypair,
   Operation,
   SorobanDataBuilder,
+  StrKey,
   TransactionBuilder,
   hash,
   rpc,
@@ -87,7 +88,7 @@ export async function horizonCheck(h: string, timeoutMs = 60000): Promise<NonNul
   }
 }
 
-async function sendAndWait(s: rpc.Server, tx: Transaction, instructions?: number): Promise<TxRecord> {
+async function sendAndWait(s: rpc.Server, tx: Transaction, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
   const sent = await s.sendTransaction(tx);
   if (sent.status === "ERROR" || sent.status === "DUPLICATE" || sent.status === "TRY_AGAIN_LATER")
     throw new Error(
@@ -95,6 +96,7 @@ async function sendAndWait(s: rpc.Server, tx: Transaction, instructions?: number
         (sent as any).diagnosticEvents?.map((e: any) => JSON.stringify(e.toXdrObject?.() ?? e, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? toHex(v) : v))).join(" ; ") ?? ""
       }`,
     );
+  onSent?.(sent.hash);
   const got = await waitFor(s, sent.hash);
   const rec: TxRecord = {
     hash: sent.hash,
@@ -135,6 +137,8 @@ export interface InvokeOptions {
   fn: string;
   args: xdr.ScVal[];
   sign: AuthSigner;
+  /** called when the signed transaction has left for the network, before it lands */
+  onSent?: (hash: string) => void;
 }
 
 export interface InvokeOutcome {
@@ -206,7 +210,7 @@ export async function invokeAuthorized(s: rpc.Server, o: InvokeOptions): Promise
   const instructions = Number(sim2.transactionData.build().resources.instructions);
   const ready = rpc.assembleTransaction(tx2, sim2).build();
   ready.sign(o.payer);
-  const rec = await sendAndWait(s, ready, instructions);
+  const rec = await sendAndWait(s, ready, instructions, o.onSent);
   return { simulation: { ok: true, instructions }, tx: rec, requests };
 }
 
@@ -290,14 +294,16 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
     .build();
   const withFee = TransactionBuilder.cloneFrom(tx, { fee: String(resourceFee + 10000), sorobanData }).build();
   withFee.sign(o.payer);
-  const rec = await sendAndWait(s, withFee, cpu);
+  const rec = await sendAndWait(s, withFee, cpu, o.onSent);
   if (rec.status !== "FAILED") throw new Error(`the refused authorization landed as ${rec.status}: ${rec.hash}`);
   return { simulation, tx: rec, requests };
 }
 
-export async function friendbot(pub: string) {
+/** 10,000 testnet XLM for a G account or a contract. Returns the funding tx, or undefined if it was funded before. */
+export async function friendbot(pub: string): Promise<string | undefined> {
   const r = await fetch(`${TESTNET.friendbot}?addr=${pub}`);
   if (!r.ok && r.status !== 400) throw new Error(`friendbot: HTTP ${r.status}`);
+  return r.ok ? ((await r.json()) as { hash?: string }).hash : undefined;
 }
 
 export async function uploadWasm(s: rpc.Server, payer: Keypair, wasm: Uint8Array): Promise<{ wasmHash: Uint8Array; tx?: TxRecord }> {
@@ -328,6 +334,31 @@ export async function deployContract(
   );
   if (tx.status !== "SUCCESS") throw new Error(`deploy failed: ${tx.hash}`);
   return { contractId: String(tx.returnValue), tx };
+}
+
+/** The address a deploy by `deployer` with `salt` will get, before it is deployed. */
+export function contractIdFor(deployer: string, salt: Uint8Array): string {
+  const preimage = xdr.HashIdPreimage.envelopeTypeContractId(
+    new xdr.HashIdPreimageContractId({
+      networkId: hash(new TextEncoder().encode(TESTNET.passphrase) as any),
+      contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+        new xdr.ContractIdPreimageFromAddress({ address: new Address(deployer).toScAddress(), salt: salt as any }),
+      ),
+    }),
+  );
+  return StrKey.encodeContract(hash(preimage.toXdr() as any) as any);
+}
+
+/** Read-only call that needs no account of its own: the RPC simulates it for the all-zero address. */
+export async function viewAs(s: rpc.Server, contract: string, fn: string, args: xdr.ScVal[] = []) {
+  const nobody = new Account("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", "0");
+  const tx = new TransactionBuilder(nobody, { fee: "100", networkPassphrase: TESTNET.passphrase })
+    .addOperation(Operation.invokeContractFunction({ contract, function: fn, args }))
+    .setTimeout(60)
+    .build();
+  const sim = await s.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(`${fn}: ${sim.error.split("\n")[0]}`);
+  return sim.result?.retval ? scValToNative(sim.result.retval) : undefined;
 }
 
 /** Read-only call (simulation only). */

@@ -8,3 +8,4 @@ export * from "./chain.js";
 export * from "./signers.js";
 export * from "./software.js";
 export * from "./words.js";
+export * from "./read.js";
