@@ -19,7 +19,7 @@ The page shows the price first and the faucet pays it, more than once if it has 
 pnpm verify
 ```
 
-It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 33 recorded as landed are
+It starts every server of the repo once, asks it for answers and stops it. Then it fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 33 recorded as landed are
 `successful: true` and the 12 recorded as refused failed on chain. No keys, about a minute. Expected last line:
 `45 transactions match Horizon, 0 do not.`
 
