@@ -18,7 +18,9 @@ const why = (uri: string) => {
 };
 
 describe("the standard's own example", () => {
-  // SEP-0007 prints this key and this signature
+  // Not a leak: the public example key from SEP-0007, which prints it together with this signature. It holds nothing of value: it has no
+  // account on the main network (looked up Dec 23 2026), and on testnet it's anybody's.
+  // https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0007.md
   const key = Keypair.fromSecret("SBPOVRVKTTV7W3IOX2FJPSMPCJ5L2WU2YKTP3HCLYPXNI5MDIGREVNYC");
   const uri = `web+stellar:pay?destination=${G}&amount=120.1234567&memo=skdjfasf&memo_type=MEMO_TEXT&msg=pay%20me%20with%20lumens&origin_domain=someDomain.com`;
   const signed = `${uri}&signature=tbsLtlK%2FfouvRWk2UWFP47yHYeI1g1NEC%2FfEQvuXG6V8P%2BbeLxplYbOVtTk1g94Wp97cHZ3pVJy%2FtZNYobl3Cw%3D%3D`;
