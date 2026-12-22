@@ -81,11 +81,16 @@ try {
   await button("Run it again").waitFor({ timeout: 60_000 });
   await p.waitForTimeout(2500);
   await snap("agent-ran");
+  const seen = await p.evaluate(() => {
+    const r = [...document.querySelectorAll(".talk-did.bad")].at(-1).getBoundingClientRect(), box = document.querySelector(".talk-lines").getBoundingClientRect();
+    return { y: scrollY, whole: r.top >= box.top && r.bottom <= Math.min(box.bottom, innerHeight) + 1 };
+  });
+  must(seen.y === 0 && seen.whole, "the refused payment is in view, and the page didn't scroll by itself");
   must((await p.getByText("Paid 0.01 USDC", { exact: true }).count()) === 2, "the page shows two payments and one refusal");
   const { log } = await saved(), info = await fetch(`${BASE}/api/account?id=${account}`).then((r) => r.json());
   must(info.agent.perPayment === 0.01 && info.agent.perDay === 0.025 && info.spentToday.agent === 0.0200001, "testnet has the allowance, and 0.0200001 USDC of it is spent");
   for (const x of log) if (x.tx) txs.push({ what: x.what, hash: x.tx.hash, landed: x.result === "landed" });
-  const first = await p.locator(".did", { hasText: "First payment ever" }).locator("a").getAttribute("href");
+  const first = await p.locator(".talk-did", { hasText: "First payment ever" }).locator("a").getAttribute("href");
   txs.unshift({ what: "The first 0.0000001 USDC", hash: first.split("/").pop(), landed: true });
   await p.goto(BASE + "/app/approvals");
   await said("Your Orak");

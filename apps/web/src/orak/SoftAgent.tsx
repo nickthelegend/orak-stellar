@@ -28,8 +28,8 @@ function Did({ s }: { s: Step }) {
     : [Icons.explorer, cost ? `${host} asks ${cost}` : `Read ${host}`, ""];
   return (
     <>
-      {s.first && <li className="did"><i>{Icons.check}</i><span>First payment ever, 0.0000001 USDC</span>{chain(s.first)}</li>}
-      <li className={`did ${how}`} title={s.says}><i>{icon}</i><span>{text}</span>{s.tx && chain(s.tx)}</li>
+      {s.first && <li className="talk-did"><i>{Icons.check}</i><span>First payment ever, 0.0000001 USDC</span>{chain(s.first)}</li>}
+      <li className={`talk-did ${how}`} title={s.says}><i>{icon}</i><span>{text}</span>{s.tx && chain(s.tx)}</li>
     </>
   );
 }
@@ -38,9 +38,12 @@ export default function SoftAgent() {
   const o = useOrak(), t = useTalk();
   const st = usePoll<Brain>(LOCAL ? "/api/agent" : null, 15_000), brain = st.state === "ok" ? st.data : undefined;
   const [task, setTask] = useState("");
-  const end = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLOListElement>(null);
   useEffect(() => void boot(), []);
-  useEffect(() => void end.current?.scrollIntoView({ block: "nearest" }), [t.lines.length, t.busy]); // void: Chrome gives a Promise back, and React would call it on the way out
+  // the newest line is in view inside the list; the page itself stays where it is
+  useEffect(() => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [t.lines.length, t.busy]);
   const a = o.info?.agent, mine = !!a && agentIs(a.key), left = a && Math.max(0, a.perDay - o.info!.spentToday.agent);
   const send = (what: string) => (setTask(""), void give(what));
   const ask = (e: FormEvent) => (e.preventDefault(), task.trim() && send(task.trim()));
@@ -62,12 +65,11 @@ export default function SoftAgent() {
               {(t.by ?? (ai ? "claude" : undefined)) && <span className="soft-chip">{(t.by ?? "claude") === "script" ? "Script, no AI" : "Claude Haiku 5.5"}</span>}
             </header>
             {t.lines.length > 0 && (
-              <ol className="talk-lines" aria-live="polite">
+              <ol ref={list} className="talk-lines" aria-live="polite">
                 {t.lines.map((l, i) => (l.who === "tool" ? <Did key={i} s={l.step} /> : <li key={i} className={l.who}>{l.text}</li>))}
-                {t.busy && <li className="did wait"><i /><span>{t.by === "script" ? "Next" : "Thinking"}</span></li>}
+                {t.busy && <li className="talk-did wait"><i /><span>{t.by === "script" ? "Next" : "Thinking"}</span></li>}
               </ol>
             )}
-            <div ref={end} />
             {o.toppingUp && <p className="fee" role="status">Getting more test XLM</p>}
             {rose && <div className="slip-out"><b>{feeXlm(rose.xlm)} XLM fee</b><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn big" onClick={() => rose.answer(false)}>Stop</button></div>}
             {error && <p className="note-err" role="alert">{error}</p>}
