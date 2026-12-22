@@ -33,9 +33,9 @@ export function project(p: Pose, h: number, w: number, at: V3, half: "top" | "bo
   return [w / 2 + X * k, h / 2 - Y * k];
 }
 
-/** The stills: the same model drawn once in two fixed poses, in an 840 x 1500 frame at six pixels to a millimetre. They
+/** The stills: the same model drawn once in two fixed poses, in an 840 x 1560 frame at 5.75 pixels to a millimetre. They
  *  stand in while the model loads and where there is no WebGL (tools/phone-stills.mjs). */
-export const STILL = { w: 840, h: 1500, s: 6, open: { x: 420, y: 790, fold: 56, rx: -46, ry: 0, rz: 0 }, shut: { x: 440, y: 360, fold: SHUT, rx: -24, ry: -20, rz: -12 } };
+export const STILL = { w: 840, h: 1560, s: 5.75, open: { x: 420, y: 775, fold: 56, rx: -46, ry: 0, rz: 0 }, shut: { x: 440, y: 360, fold: SHUT, rx: -24, ry: -20, rz: -12 } };
 const still = (p: Pose) => STILL[p.fold > 110 ? "shut" : "open"];
 const angles = ({ fold, rx, ry, rz }: Omit<Pose, "s" | "x" | "y">) => ({ fold, rx, ry, rz });
 /** The nearest pose a still can show: the page's place and size, the still's angles. The open still leans back further than
@@ -45,7 +45,7 @@ export const asStill = (p: Pose, shut: boolean, room?: { w: number; h: number })
     const s = Math.min(p.s, (room.h - 44) / 245);
     return { ...p, ...angles(STILL.open), s, x: Math.max(46 * s, Math.min(room.w - 46 * s, p.x)), y: 30 + 125 * s };
   }
-  const s = shut ? p.s : Math.max(p.s, 3.75);
+  const s = shut ? p.s : Math.max(p.s, 3.9);
   return { ...p, ...angles(STILL[shut ? "shut" : "open"]), s, y: s > p.s ? Math.max(p.y, 125 * s + 8) : p.y };
 };
 export const stillBox = (p: Pose) => {

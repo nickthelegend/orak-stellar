@@ -94,10 +94,12 @@ function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: ScenePro
           p.color.set("#23282a");
           p.roughness = 0.7;
           made.push((x.material = p));
-        } else if (/^(Wire|Expander)/.test(was.name)) {
+        } else if (/^(Wire|Expander)/.test(was.name) || x.name === "Radio") {
           // seen only as colour through the plastic, where a strong one reads as a stain
           const p = was.clone();
           p.color.lerp(new THREE.Color("#66736f"), 0.82);
+          p.metalness = 0;
+          p.roughness = 0.8;
           made.push((x.material = p));
         } else if (was.name === "Key") {
           const p = was.clone();

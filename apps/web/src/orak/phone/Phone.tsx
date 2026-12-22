@@ -23,7 +23,9 @@ let webgl: boolean | undefined;
 const hasWebGL = () => {
   if (webgl === undefined) {
     const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-    webgl = !!gl;
+    // some browsers draw on the processor without saying so, a second or more for each frame; the name gives it away
+    const as = gl?.getExtension("WEBGL_debug_renderer_info");
+    webgl = !!gl && !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(as ? as.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     if (webgl) void loadScene().catch(() => {}); // Suspense reports it if it matters
   }

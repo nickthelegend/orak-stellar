@@ -15,7 +15,7 @@ const SHOTS: Record<string, Shot> = {
   // pictures, with the screens the firmware drew in the recorded demos
   "wont-sign": { w: 1500, h: 1400, pose: { fold: 13, rx: -16, ry: 27, rz: -13, s: 10.4, x: 700, y: 1210 }, ground: BONE, screen: "/device/9-browser-wont-sign.png", orange: 0.12, red: 2.6 },
   og: { w: 1200, h: 630, pose: { fold: 50, rx: -38, ry: -12, rz: 7, s: 3.35, x: 902, y: 372 }, ground: DECK, screen: "/device/9-browser-wont-sign.png", orange: 0.3, red: 2.2 },
-  review: { w: 900, h: 1200, pose: { fold: 44, rx: -34, ry: -20, rz: 5, s: 4.7, x: 440, y: 625 }, ground: BONE, screen: "/device/9-browser-review.png" },
+  review: { w: 900, h: 1200, pose: { fold: 44, rx: -34, ry: -20, rz: 5, s: 4.25, x: 440, y: 570 }, ground: BONE, screen: "/device/9-browser-review.png" },
 };
 const shot = SHOTS[location.search.slice(1)];
 const rig = new Rig();
