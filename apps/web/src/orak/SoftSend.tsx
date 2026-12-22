@@ -1,12 +1,12 @@
 // Send from the account this browser opened: the slip is the laptop, the software Orak beside it does the approving.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState } from "react";
-import { Fee, feeXlm } from "../components/kit";
+import { feeXlm } from "../components/kit";
 import { Slip } from "../components/Slip";
 import { fmtXlm } from "../data";
 import { Phone } from "./phone/Phone";
 import { inBox } from "./poses";
-import { OnChain, lightOf, useWaiting } from "./Stage";
+import { Cost, OnChain, lightOf, useWaiting } from "./Stage";
 import { ALICE, boot, clearRun, pay, useOrak, why } from "./store";
 
 const SAY: Record<string, string> = { asking: "Building it", review: "Hold on the Orak", signed: "Sending", sent: "Sending" };
@@ -52,7 +52,7 @@ export default function SoftSend() {
           error={err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           outcome={outcome}
         />
-        {r?.cost !== undefined || r?.tx?.fee !== undefined ? <Fee xlm={r.cost} paid={busy ? undefined : r.tx?.fee} /> : o.info && <p className="sending-left">{fmtXlm(o.info.balanceXlm)} XLM to spend</p>}
+        {o.toppingUp || r?.cost !== undefined || r?.tx?.fee !== undefined ? <Cost topping={o.toppingUp} xlm={r?.cost} paid={busy ? undefined : r?.tx?.fee} /> : o.info && <p className="sending-left">{fmtXlm(o.info.balanceXlm)} XLM to spend</p>}
       </div>
     </div>
   );

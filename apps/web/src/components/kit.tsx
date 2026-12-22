@@ -118,7 +118,7 @@ export const Icons = {
 };
 
 /** XLM the way a fee is read: 0.0031, 2.45, 133. */
-export const feeXlm = (x: number) => (x < 1 ? String(Number(x.toPrecision(2))) : x < 10 ? x.toFixed(2) : String(Math.ceil(x)));
+export const feeXlm = (x: number) => (x < 1 ? String(Number(x.toPrecision(2))) : x < 10 ? x.toFixed(2) : Math.ceil(x).toLocaleString("en-US"));
 /** What the network asks for a signed transaction, then what it really charged. A separate fee key pays, never the account. */
 export function Fee({ xlm, paid }: { xlm?: number; paid?: number }) {
   if (paid === undefined && xlm === undefined) return null;

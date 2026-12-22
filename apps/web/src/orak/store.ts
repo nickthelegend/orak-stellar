@@ -13,6 +13,7 @@ import {
   accountInfo,
   addr,
   bytes,
+  canPay,
   contractIdFor,
   deployContract,
   deployCost,
@@ -107,7 +108,11 @@ export interface State {
   /** what opening an account costs right now, in XLM (null: testnet didn't say), or why it can't be done */
   openCost?: number | null;
   tooDear?: string;
+  /** why this account's payer can't pay for a key swap now, top-ups included */
+  swapDear?: string;
   feeAsk?: FeeAsk;
+  /** the fee payer is getting more test XLM from the faucet */
+  toppingUp?: boolean;
   run: Run | null;
   passkey?: SavedPasskey;
   log: LogRow[];
@@ -152,6 +157,7 @@ export function why(error = ""): string {
 /** A request that failed. If it had already been sent, the page keeps the link to it and asks the account what is true. */
 const failed = (e: unknown, phase: Phase = "error") => {
   setRun({ phase, error: readable(e), ...(e instanceof SentError && { tx: { hash: e.hash, explorer: txUrl(e.hash) } }) });
+  if (e instanceof FeeTooHighError && state.run?.kind === "propose") set({ swapDear: e.message });
   if (e instanceof SentError) void refresh();
 };
 const readable = (e: unknown) => {
@@ -195,7 +201,7 @@ export function startOver() {
   state.other?.stop();
   saved = null;
   booting = undefined;
-  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, openCost: undefined, tooDear: undefined, feeAsk: undefined, run: null, passkey: undefined, log: [] });
+  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, log: [] });
   return boot();
 }
 
@@ -248,7 +254,7 @@ export async function open() {
     const fund = friendbot(id); // a contract address can hold XLM before its code is deployed
     fund.catch(() => {});
     const { wasmHash } = await uploadWasm(s, payer(), await code()); // already on testnet: uploads only if it has expired
-    const d = await deployContract(s, payer(), wasmHash, rules(keys), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee });
+    const d = await deployContract(s, payer(), wasmHash, rules(keys), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee, topUp });
     if (d.contractId !== id) throw new Error(`the account landed at ${d.contractId}, not ${id}`);
     txs.deploy = ref(d.tx);
     at((step = "fund"));
@@ -271,7 +277,8 @@ interface Ask { kind: string; title: string; by?: string; contract: string; fn: 
 
 const askFee: NonNullable<FeeWatch["ask"]> = (xlm, was) =>
   new Promise((done) => set({ feeAsk: { xlm, was, answer: (yes) => (set({ feeAsk: undefined }), done(yes)) } }));
-const fee: FeeWatch = { show: (cost) => setRun({ cost }), ask: askFee };
+const topUp = (toppingUp: boolean) => set({ toppingUp });
+const fee: FeeWatch = { show: (cost) => setRun({ cost }), ask: askFee, topUp };
 const busy = () => !!state.run && ["asking", "review", "signed", "sent"].includes(state.run.phase);
 
 async function ask(a: Ask): Promise<TxRecord | null> {
@@ -401,6 +408,17 @@ export async function newOrak() {
   await other.makeKeys();
   save({ previous: name });
   set({}); // the device object now has keys
+}
+
+/** Says before anybody starts a key swap whether this account's payer can pay for it: keys of the right size are all it needs. */
+export async function priceSwap() {
+  try {
+    const next = orakVal({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) });
+    await canPay(s, { payer: payer(), account: saved!.account!, contract: saved!.account!, fn: "propose_rotation", args: [u32(0), next] });
+    set({ swapDear: undefined });
+  } catch (e) {
+    set({ swapDear: e instanceof FeeTooHighError ? e.message : undefined }); // anything else: asking for the swap says it
+  }
 }
 
 export async function proposeSwap(by: "orak" | "passkey") {

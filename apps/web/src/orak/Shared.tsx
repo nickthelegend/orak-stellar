@@ -1,4 +1,4 @@
-// When nobody can open an account (testnet's storage costs more than the faucet gives, or testnet doesn't answer),
+// When nobody can open an account (testnet's storage costs more than the faucet can give, or testnet doesn't answer),
 // /try shows an account that exists: the shared demo vault, its balance read live, and what it really did, with the
 // Orak's own recorded screens. Nothing here signs: the vault's keys are not in this page or in the repository.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { Icons } from "../components/kit";
 import { RUNS, ended, fmtXlm, shotUrl, stepName } from "../data";
 import { readAccount, useLive } from "../live";
-import { open, priceOpening, type State } from "./store";
+import { open, priceOpening, priceSwap, type State } from "./store";
 
 type View = "send" | "attack" | "rotate";
 /** Which recorded steps each tab shows, as [run, step]. The swap was made on a test account of its own, not on the vault. */
@@ -20,6 +20,9 @@ const END = { landed: "Landed", refused: "Refused", never: "Not signed" } as con
 
 /** Opening an account can't work right now, and nothing is under way. */
 export const blocked = (o: State) => !o.account && !o.bootError && !o.feeAsk && (!!o.opening?.error || (!o.opening && (!!o.tooDear || o.openCost === null)));
+
+/** This browser has an account, but its payer can't pay for a key swap: show the recorded one. One under way, or made, stays. */
+export const noSwap = (o: State) => !!o.swapDear && !!o.info && !o.info.rotation && o.otherIs !== "old" && !o.feeAsk && !(o.run && ["asking", "review", "signed", "sent"].includes(o.run.phase));
 
 export function useShared(view: View) {
   const [at, pick] = useState(0);
@@ -49,12 +52,12 @@ export function SharedHead({ x }: { x: Shared }) {
   );
 }
 
-/** What it did, why nobody can open an account of their own, and the way to try again. */
+/** What it did, why it can't be done now, and the way to try again. */
 export function SharedList({ o, x }: { o: State; x: Shared }) {
   const [asking, setAsking] = useState(false);
   const again = () => {
     setAsking(true);
-    void (o.opening?.error ? open() : priceOpening()).finally(() => setAsking(false));
+    void (o.account ? priceSwap() : o.opening?.error ? open() : priceOpening()).finally(() => setAsking(false));
   };
   const sent = o.opening?.error && o.opening.step !== "done" ? o.opening.txs[o.opening.step] : undefined;
   return (
@@ -72,10 +75,10 @@ export function SharedList({ o, x }: { o: State; x: Shared }) {
         ))}
       </ul>
       <div className="deed">
-        <Link to="/app" className="btn primary big has-disc go">See the vault <span className="btn-disc">{Icons.arrow}</span></Link>
-        <button type="button" className="quiet" disabled={asking} onClick={again}>{asking ? "Checking" : "Try opening mine"}</button>
+        <Link to="/app" className="btn primary big has-disc go">{o.account ? "Your account" : "See the vault"} <span className="btn-disc">{Icons.arrow}</span></Link>
+        <button type="button" className="quiet" disabled={asking} onClick={again}>{asking ? "Checking" : o.account ? "Check again" : "Try opening mine"}</button>
       </div>
-      <p className="hint" role="status">{o.opening?.error ?? o.tooDear ?? "Testnet didn’t answer."}{sent && <> <a className="on-chain" href={sent.explorer} target="_blank" rel="noreferrer" title={sent.hash}>On chain {Icons.ext}</a></>}</p>
+      <p className="hint" role="status">{o.swapDear ?? o.opening?.error ?? o.tooDear ?? "Testnet didn’t answer."}{sent && <> <a className="on-chain" href={sent.explorer} target="_blank" rel="noreferrer" title={sent.hash}>On chain {Icons.ext}</a></>}</p>
     </>
   );
 }

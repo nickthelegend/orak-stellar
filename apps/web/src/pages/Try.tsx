@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Page } from "../components/Shell";
-import { Fee, Icons, feeXlm } from "../components/kit";
+import { Icons, feeXlm } from "../components/kit";
 import { m, Pill, useCountUp } from "../components/motion";
 import { fmtXlm, shortAddr } from "../data";
 import type { SoftDevice } from "../orak/engine";
@@ -13,11 +13,11 @@ import { KeyGlyph, NAMES, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
 import { attackRead, besideForm, putDown, sharedShut, toRead, underAttack, underNotice } from "../orak/poses";
-import { SharedHead, SharedList, blocked, useShared } from "../orak/Shared";
-import { NARROW, OnChain, lightOf, useMedia, useWaiting } from "../orak/Stage";
+import { SharedHead, SharedList, blocked, noSwap, useShared } from "../orak/Shared";
+import { Cost, NARROW, OnChain, lightOf, useMedia, useWaiting } from "../orak/Stage";
 import {
   ALICE, ATTACKER, TIMELOCK, addPasskey, attackFakePq, attackReplay, attackStolenKey, attackSwap, boot, cancelSwap, clearRun, finishSwap, hasLast,
-  makeKeys, newOrak, open, pay, proposeSwap, startOver, tryOldOrak, useOrak, type FeeAsk, type State,
+  makeKeys, newOrak, open, pay, priceSwap, proposeSwap, startOver, tryOldOrak, useOrak, type FeeAsk, type State,
 } from "../orak/store";
 
 const VIEWS = { "/try": "send", "/try/attack": "attack", "/try/rotate": "rotate" } as const;
@@ -72,7 +72,7 @@ function FeeRose({ a }: { a: FeeAsk }) {
   return (
     <div className="ask" role="alertdialog" aria-labelledby="fee-h">
       <h1 id="fee-h">{a.was === undefined ? "This one costs more." : "The network fee rose."}</h1>
-      <div className="figure count"><span>{feeXlm(a.xlm)}</span><b>XLM</b></div>
+      <div className="figure count" style={{ "--fit": Math.min(1, 4 / feeXlm(a.xlm).length) } as React.CSSProperties}><span>{feeXlm(a.xlm)}</span><b>XLM</b></div>
       <p className="hint">{a.was === undefined ? "Network fee. Test money." : `It was ${feeXlm(a.was)} XLM.`}</p>
       <div className="deed"><Go onClick={() => a.answer(true)}>Pay it</Go><button type="button" className="quiet" onClick={() => a.answer(false)}>Stop</button></div>
     </div>
@@ -106,6 +106,7 @@ function OpenAccount({ o }: { o: State }) {
           })}
         </ol>
         <Err>{op?.error && <>{op.error}{op.step !== "done" && op.txs[op.step] && <> <OnChain tx={op.txs[op.step]!} /></>}</>}</Err>
+        {o.toppingUp && <p className="hint" role="status">Getting more test XLM.</p>}
         {!op && <OpenCost o={o} />}
         {(op?.error || !op) && <Go onClick={() => act(open)}>{op?.error ? "Try again" : "Open my account"}</Go>}
       </div>
@@ -163,7 +164,7 @@ function SendPanel({ o, d, keys }: { o: State; d: Draft; keys: [KeyLook, KeyLook
           </>
         )}
       </div>
-      {r && <Fee xlm={r.cost} paid={["landed", "refused"].includes(r.phase) ? r.tx?.fee : undefined} />}
+      {r && <Cost topping={o.toppingUp} xlm={r.cost} paid={["landed", "refused"].includes(r.phase) ? r.tx?.fee : undefined} />}
       {!r && d.who === "other" && <input className="address" aria-label="Address" placeholder="G… or C… address" value={d.other} onChange={(e) => d.setOther(e.target.value)} spellCheck={false} autoComplete="off" autoFocus />}
       <RunErr o={o} err={d.err} />
       <div className="deed">
@@ -313,7 +314,7 @@ function RotatePanel({ o, keys, children }: { o: State; keys: [KeyLook, KeyLook]
       {step === 3 && !busy && <div className="figure count" role="timer" aria-label={`${left} seconds left`}><span>{left}</span><b>seconds</b><i style={{ transform: `scaleX(${1 - left / Math.max(1, o.info?.timelockSecs ?? TIMELOCK)})` }} /></div>}
       <RunErr o={o} err={err} />
       <div className="deed">{body}</div>
-      {r && (busy || r.phase === "landed") && <Fee xlm={r.cost} paid={busy ? undefined : r.tx?.fee} />}
+      {r && (busy || r.phase === "landed") && <Cost topping={o.toppingUp} xlm={r.cost} paid={busy ? undefined : r.tx?.fee} />}
       {r?.tx && ["landed", "refused"].includes(r.phase) && <p className="said">{said} <OnChain tx={r.tx} /></p>}
       {children}
     </div>
@@ -365,13 +366,18 @@ export default function Try() {
   // which Orak is in front: the one with something to show, else the one the person picked
   const nameOf = (k: "device" | "other") => ((k === "other") === (o.otherIs === "new") ? "New Orak" : "Old Orak");
   const w1 = useWaiting(o.device), w2 = useWaiting(o.other);
-  const two = view === "rotate" && !!o.other;
+  const none = blocked(o) || (view === "rotate" && open && noSwap(o)), shared = useShared(view); // can't be done now: show one that was
+  const two = view === "rotate" && !!o.other && !none;
   const wants = two ? (w2 ? "other" : w1 ? "device" : null) : "device";
   const front = wants ?? pick ?? (two && (o.run?.kind === "old" || o.otherIs === "new") ? "other" : "device");
   const dev: SoftDevice | null = front === "other" ? o.other : o.device;
   const screen = useScreen(dev);
   const waiting = useWaiting(dev);
   useEffect(() => setPick(null), [o.otherIs, view]);
+  const settled = !!o.info && !o.info.rotation && o.otherIs !== "old" && !working(o);
+  useEffect(() => {
+    if (view === "rotate" && settled) void priceSwap();
+  }, [view, settled]);
 
   // how it stands: up to be read, down when it is done, folded while an attacker works without it
   const run = o.run;
@@ -387,7 +393,6 @@ export default function Try() {
   const attack = useAttack(o);
   const onDigit = useCallback((k: string) => (!open ? undefined : view === "send" ? !o.run && draft.key(k) : view === "attack" ? attack.key(k) : undefined), [open, view, o.run, draft, attack]);
 
-  const none = blocked(o), shared = useShared(view); // no account can be opened: show one that exists
   const review = run?.review;
   const describe = screen === "review" && review ? `${review.title}${review.to ? ` to ${review.to}` : ""}${review.mismatch ? ". Won't sign: the laptop showed something else" : ""}` : undefined;
   return (

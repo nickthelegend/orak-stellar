@@ -1,6 +1,6 @@
 // Small pieces every signing screen shares. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type ReactNode } from "react";
-import { Icons } from "../components/kit";
+import { Fee, Icons } from "../components/kit";
 import { HOLD_SCREENS, type SoftDevice } from "./engine";
 import { useScreen } from "./phone/Phone";
 import type { Light } from "./phone/rig";
@@ -23,6 +23,9 @@ export const NARROW = "(max-width: 1024px)";
 export function OnChain({ tx, children = "On chain" }: { tx: { hash: string; explorer: string }; children?: ReactNode }) {
   return <a className="on-chain" href={tx.explorer} target="_blank" rel="noreferrer" title={tx.hash}>{children} {Icons.ext}</a>;
 }
+
+/** What a request costs, or that its payer is getting more test money for it. */
+export const Cost = ({ topping, ...fee }: { topping?: boolean; xlm?: number; paid?: number }) => (topping ? <p className="fee" role="status">Getting more test XLM</p> : <Fee {...fee} />);
 
 /** What the lights in the case say about the request at hand. */
 export function lightOf(run: Run | null, waiting: boolean): Light {
