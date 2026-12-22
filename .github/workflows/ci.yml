@@ -72,6 +72,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Every server starts, answers and stops
+        run: pnpm test:servers
       - name: The one start command, and every page in Chrome
         run: |
           pnpm start > start.log 2>&1 &
