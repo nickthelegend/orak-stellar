@@ -7,7 +7,10 @@
 #include <stdio.h>
 #include <string.h>
 
-static bool QEMU;
+/* Where this copy runs. Anything but the board says so on every screen. */
+static int WHERE;
+#define SOFT (WHERE != UI_ON_DEVICE)
+static const char *NOT_DEVICE(void) { return WHERE == UI_ON_WEB ? "Web - not the device" : "QEMU - not the device"; }
 static uint32_t SHOWN_AT;
 
 static void clear(void) {
@@ -17,8 +20,8 @@ static void clear(void) {
   lv_obj_set_style_bg_opa(OU_ROOT, LV_OPA_COVER, 0);
 }
 
-/* the status bar names the signer: a QEMU build says so on every screen */
-static void status(void) { ou_status_bar(QEMU ? "QEMU - not the device" : "Testnet", !QEMU); }
+/* the status bar names the signer: a QEMU or browser build says so on every screen */
+static void status(void) { ou_status_bar(SOFT ? NOT_DEVICE() : "Testnet", !SOFT); }
 
 /* a 56-character StrKey as 4 lines of 14, so every character is on the screen */
 static void address_block(lv_obj_t *p, const char *s, int x, int y, uint32_t color) {
@@ -31,6 +34,13 @@ static void address_block(lv_obj_t *p, const char *s, int x, int y, uint32_t col
     lv_obj_t *l = ou_text_at(p, &gk_mono_14, color, line, x, y + i * 20);
     lv_obj_set_style_text_letter_space(l, 2, 0);
   }
+}
+
+/* The shell's hold button, cancelled when the finger slides off it. LVGL locks a press to the object it began on, so
+ * without this a finger that slid away still signed after 1.2 s. (Set here: src/ui is a byte-for-byte copy.) */
+static void hold_button(const char *label) {
+  ou_hold_button(120, 412, 184, label, NULL);
+  lv_obj_remove_flag(lv_obj_get_parent(OU_HOLD_ARC), LV_OBJ_FLAG_PRESS_LOCK);
 }
 
 static void reject_click(lv_event_t *e) {
@@ -72,7 +82,7 @@ static void draw_home(void) {
   lv_obj_t *w = ou_card(OU_ROOT, 16, 350, 288, 70);
   ou_box(w, 18, 31, 8, 8, C_UP, 4);
   ou_text_at(w, &gk_sans_16, C_TEXT, "Waiting for your laptop", 36, 14);
-  ou_text_at(w, &gk_mono_12, C_MUTED, QEMU ? "USB serial (QEMU TCP)" : "USB serial", 36, 40);
+  ou_text_at(w, &gk_mono_12, C_MUTED, WHERE == UI_ON_WEB ? "this web page" : SOFT ? "USB serial (QEMU TCP)" : "USB serial", 36, 40);
   ou_hint("Every approval: ed25519 + ML-DSA-65");
 }
 
@@ -83,8 +93,8 @@ static void draw_review(void) {
   char sub[48];
   snprintf(sub, sizeof sub, "%s | to ledger %u", r->network, (unsigned)r->exp_ledger);
   ou_top_bar("Review", sub);
-  if (QEMU) { /* the top bar has no right-hand slot: name the signer here too */
-    lv_obj_t *q = ou_text(OU_ROOT, &gk_mono_12, C_DOWN, "QEMU - not the device");
+  if (SOFT) { /* the top bar has no right-hand slot: name the signer here too */
+    lv_obj_t *q = ou_text(OU_ROOT, &gk_mono_12, C_DOWN, NOT_DEVICE());
     lv_obj_align(q, LV_ALIGN_TOP_RIGHT, -16, 10);
   }
   lv_obj_t *v = ou_badge(OU_ROOT, bad ? "WON'T SIGN" : "READ FROM BYTES", bad ? 2 : 0);
@@ -129,7 +139,7 @@ static void draw_review(void) {
     ou_fact(y, "From", from, C_TEXT);
   }
   ou_button(16, 412, 96, "Reject", false, true, reject_click);
-  ou_hold_button(120, 412, 184, "Hold to sign", NULL);
+  hold_button("Hold to sign");
 }
 
 static void draw_signing(void) {
@@ -151,7 +161,7 @@ static void draw_signed(void) {
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 250);
   lv_obj_t *c = ou_card(OU_ROOT, 16, 300, 288, 92);
   char ms[40], at[16];
-  snprintf(ms, sizeof ms, "%u ms%s", (unsigned)oa_last_sign_ms(), QEMU ? " (QEMU)" : "");
+  snprintf(ms, sizeof ms, "%u ms%s", (unsigned)oa_last_sign_ms(), WHERE == UI_ON_WEB ? " (web)" : SOFT ? " (QEMU)" : "");
   snprintf(at, sizeof at, "%d", oa_last_attempts());
   ou_fact_in(c, 10, 288, "Signatures", "ed25519 + ML-DSA-65", C_TEXT, true);
   ou_fact_in(c, 38, 288, "ML-DSA time", ms, C_TEXT, true);
@@ -186,7 +196,7 @@ static void draw_restore(void) {
   ou_text_at(c, &gk_sans_28, C_GOLD, fp[0] ? fp : "making...", 18, 36);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Same words, same keys: check the fingerprint against your account.", 16, 336), 288);
   ou_button(16, 412, 96, "Cancel", false, true, reject_click);
-  ou_hold_button(120, 412, 184, "Hold to restore", NULL);
+  hold_button("Hold to restore");
 }
 
 static void draw_words(void) {
@@ -203,7 +213,7 @@ static void draw_words(void) {
   ou_text_at(c, &gk_sans_20, C_GOLD, fp[0] ? fp : "making...", 18, 34);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "The words never leave this screen. Keep them offline.", 16, 352), 288);
   ou_button(16, 412, 96, "Cancel", false, true, reject_click);
-  ou_hold_button(120, 412, 184, "I wrote them", NULL);
+  hold_button("I wrote them");
 }
 
 void ui_show(int s) {
@@ -231,8 +241,8 @@ static void on_key(char k) {
   }
 }
 
-void ui_init(bool qemu) {
-  QEMU = qemu;
+void ui_init(int where) {
+  WHERE = where;
   ou_init(lv_screen_active(), "Stellar", on_key, NULL);
 }
 
