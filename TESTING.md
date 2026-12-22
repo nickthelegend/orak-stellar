@@ -136,7 +136,9 @@ What a new visitor meets, in simulated XLM (the network then charged about 13% l
 | Ask for a key swap | 5,094, 1 top-up | 15,282, 2 top-ups | recorded one |
 | Cancel it, ask again | 4,789 | 14,366, 1 top-up | recorded one |
 | Finish it, pay with the new Orak | under 1 each | under 1 each | recorded one, and paying with the first Orak |
+| Or, instead of the swap: open a treasury | 14,508, 2 top-ups | too dear, 43,524 | too dear, 116,062 |
 
+A treasury is out of reach from about 1,240 per KB. Its page says so, with the price, before anybody makes a key.
 Past about 4,660 per KB nobody can open an account, and `/try` shows the shared demo vault, with the price in one line. The recorded steps are
 labelled as recorded and link to their transactions.
 
