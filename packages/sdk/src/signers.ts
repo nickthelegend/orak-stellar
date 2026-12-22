@@ -28,6 +28,9 @@ const cat = (...a: Uint8Array[]) => {
   return out;
 };
 
+/** What every signature covers: sha256 of the authorization preimage, as the network computes it. */
+export const payloadOf = (preimage: Uint8Array) => sha256(preimage);
+
 /** Both halves of an Orak approval, checked against the device's public keys. Throws on anything off. */
 export function verifyOrak(keys: Pick<Keys, "ed" | "pq">, payload: Uint8Array, s: Pick<Signed, "ed" | "pq">) {
   if (!ed25519.verify(s.ed, cat(utf8(ORAK_CONTEXT), payload), keys.ed))
