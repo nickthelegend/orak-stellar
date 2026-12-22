@@ -23,7 +23,7 @@ const ALICE = (RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?.device as any)
 const nameFor = (a: string) => (a === ALICE ? "Alice" : shortAddr(a));
 
 export interface Vault { key: "mine" | "bridge" | "demo"; label: string; id: string }
-const OnChain = ({ href, hash }: { href: string; hash: string }) => <a className="on-chain" href={href} target="_blank" rel="noreferrer" title={hash}>On chain {Icons.ext}</a>;
+const OnChain = ({ href, hash, small }: { href: string; hash: string; small?: boolean }) => <a className={"on-chain" + (small ? " small" : "")} href={href} target="_blank" rel="noreferrer" title={hash} aria-label={small ? "On chain" : undefined}>{!small && "On chain "}{Icons.ext}</a>;
 
 // ------------------------------------------------------------------ overview
 /** What one key may still spend today: the ring is what is left. */
@@ -85,7 +85,7 @@ function Overview({ vault, acc, again }: { vault: Vault; acc: Live<AccountInfo>;
                 <b title={e.direction === "out" ? e.to : e.from}>{nameFor(e.direction === "out" ? e.to : e.from)}</b>
                 <time dateTime={e.at}>{new Date(e.at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</time>
                 <strong className={e.direction}>{e.direction === "out" ? "−" : "+"}{fmtXlm(e.amountXlm)}</strong>
-                <OnChain href={e.explorer} hash={e.tx} />
+                <OnChain href={e.explorer} hash={e.tx} small />
               </li>
             ))}
           </ul>
@@ -101,7 +101,7 @@ function Overview({ vault, acc, again }: { vault: Vault; acc: Live<AccountInfo>;
                 <b title={s.what}>{stepName(r, i)}</b>
                 <time dateTime={r.ranAt}>{new Date(r.ranAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
                 <strong className="word">{ended(s) === "landed" ? "Landed" : "Refused"}</strong>
-                <OnChain href={s.tx!.explorer} hash={s.tx!.hash} />
+                <OnChain href={s.tx!.explorer} hash={s.tx!.hash} small />
               </li>
             ))}
           </ul>
@@ -136,7 +136,7 @@ function Send({ mine }: { mine: boolean }) {
   const review = SCREENS.find((s) => s.file.includes("2-honest-review"));
   return (
     <div className="sending on-bone">
-      <Phone className="sending-orak soft-edge" dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
+      <Phone className={"sending-orak soft-edge" + (signer ? "" : " none")} dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
       <div className="sending-slip">
         {signer ? (
           <Slip to={to} amount={amount} onTo={setTo} onAmount={setAmount} friend={ALICE ? { name: "Alice", address: ALICE } : undefined} onSubmit={submit} busy={busy} label={busy ? "Asking the Orak" : "Ask the Orak"} error={err} />
