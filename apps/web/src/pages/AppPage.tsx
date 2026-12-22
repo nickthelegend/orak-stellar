@@ -371,7 +371,7 @@ export default function AppPage() {
             {!signer && !mine && <Link to="/start">Plug in</Link>}
           </div>
         </aside>
-        <main className={"app-content at-" + (view === "allowance" || view === "treasury" ? "send" : view)}>
+        <main className={"app-content at-" + (view === "allowance" || view === "treasury" ? "send long-h" : view)}>
           <h1 className={view === "overview" ? "sr" : "h-app"}>{title}</h1>
           <ViewFade id={view}>
             {view === "overview" && vault && <Overview key={vault.id} vault={vault} acc={acc} again={again} signs={vault.key === "mine" || (vault.key === "bridge" && !!signer)} />}

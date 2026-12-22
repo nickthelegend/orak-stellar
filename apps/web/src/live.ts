@@ -34,7 +34,10 @@ export function browserTreasury(): string | undefined {
   }
 }
 
-/** Reads now and then every `everyMs`. Good data stays on screen if a later read fails; the first failure is shown. */
+/** Sent by this browser's own Orak when a transaction landed: what the page shows of the account is old from then on. */
+export const MOVED = "orak:moved";
+
+/** Reads now and then every `everyMs`, and when this browser moved something. Good data stays on screen if a later read fails; the first failure is shown. */
 export function useLive<T>(read: (id: string) => Promise<T>, id: string | undefined, everyMs: number): [Live<T>, () => void] {
   const [s, set] = useState<Live<T> & { id?: string }>({ state: "loading" });
   const turn = useRef(0);
@@ -54,9 +57,11 @@ export function useLive<T>(read: (id: string) => Promise<T>, id: string | undefi
     set((old) => (old.id === id ? old : { state: "loading" }));
     void go();
     const t = setInterval(() => document.visibilityState === "visible" && void go(), everyMs);
+    addEventListener(MOVED, go);
     return () => {
       turn.current++;
       clearInterval(t);
+      removeEventListener(MOVED, go);
     };
   }, [go, id, everyMs]);
   return [s, go];
