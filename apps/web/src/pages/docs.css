@@ -1,5 +1,5 @@
 /* Docs. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
-.docs { display: grid; grid-template-columns: 260px minmax(0, 900px); gap: 88px; padding-top: 56px; padding-bottom: 104px; }
+.wrap.docs { display: grid; grid-template-columns: 260px minmax(0, 900px); gap: 88px; padding-top: 56px; padding-bottom: 120px; }
 .docs-toc { position: sticky; top: 100px; align-self: start; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px; box-shadow: var(--shadow); }
 .toc-h { font: 500 15px/1 var(--sans); color: var(--ink-3); padding: 6px 10px 10px; }
 .docs-toc a { color: var(--ink-2); min-height: 44px; display: flex; align-items: center; font-size: 16px; padding: 0 10px; border-radius: 10px; }
@@ -12,8 +12,14 @@
 .docs-body b { color: var(--ink); }
 .docs-body code { font-family: var(--mono); font-size: 14px; color: var(--copper-ink); background: var(--surface); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; word-break: break-word; }
 .code-block { font-family: var(--mono); font-size: 15px; line-height: 1.75; background: var(--deck); color: var(--on-deck); border-radius: 18px; padding: 20px 22px; overflow-x: auto; margin: 0; }
+.docs-body details { border-top: 1px solid var(--line-2); }
+.docs-body summary { cursor: pointer; min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font: 480 20px/1.3 var(--display); list-style: none; }
+.docs-body summary::-webkit-details-marker { display: none; }
+.docs-body summary::after { content: "+"; color: var(--copper); font-size: 26px; }
+.docs-body details[open] summary::after { content: "–"; }
+.docs-body details p { padding-bottom: 22px; }
 @media (max-width: 860px) {
-  .docs { grid-template-columns: 1fr; gap: 24px; padding-top: 32px; }
+  .wrap.docs { grid-template-columns: 1fr; gap: 24px; padding-top: 32px; }
   .docs-toc { position: static; grid-auto-flow: column; overflow-x: auto; padding: 8px; }
   .toc-h { display: none; }
   .docs-toc a { white-space: nowrap; padding: 0 12px; }
