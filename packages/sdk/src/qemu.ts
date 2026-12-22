@@ -161,12 +161,14 @@ function powerOn(name: string, port: number, opts: QemuOptions) {
   const ended = new Promise((r) => p.once("exit", (code, signal) => (running.delete(p), r(signal ?? code))));
   return { p, flash, sock, ended };
 }
-/** Power for this many ms, then the plug: a start that doesn't get to its end. */
-export async function powerFor(name: string, port: number, ms: number) {
-  const { p, ended } = powerOn(name, port, { as: true });
-  await new Promise((r) => setTimeout(r, ms));
+/** Power for this many ms, or until `done`, then the plug: a start that doesn't get to its end. Returns how long it had. */
+export async function powerFor(name: string, port: number, ms: number, done?: () => boolean): Promise<number> {
+  const { p, ended } = powerOn(name, port, { as: true }), t0 = Date.now();
+  while (Date.now() - t0 < ms && !done?.()) await new Promise((r) => setTimeout(r, done ? 5 : ms));
+  const had = Date.now() - t0;
   p.kill("SIGKILL");
   await ended;
+  return had;
 }
 
 /**

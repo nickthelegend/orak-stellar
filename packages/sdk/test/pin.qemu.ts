@@ -21,6 +21,8 @@ const check = (ok: boolean, what: string) => {
   if (!ok) throw new Error(`FAIL: ${what}`);
   console.log(`ok   ${what}`);
 };
+/** `n` moments to pull the plug, from before a change until after it. How long it takes is measured each time: computers differ. */
+const across = (from: number, to: number, n: number) => Array.from({ length: n }, (_, i) => Math.max(20, Math.round(from + ((to - from) * i) / (n - 1))));
 const at16 = (n: number[]) => Uint8Array.from(n.flatMap((x) => [x & 255, x >> 8]));
 /** Everything that would give the account away, in every form this firmware has it in. */
 const SECRETS: Record<string, Uint8Array> = {
@@ -109,12 +111,22 @@ async function update() {
   check(after.subarray(FLASH.nvs, FLASH.nvsEnd).equals(before.subarray(FLASH.nvs, FLASH.nvsEnd)) && after.subarray(FLASH.keys).equals(before.subarray(FLASH.keys)), "it changed no stored byte");
 
   // the whole update, with the plug pulled during its first starts
-  let cuts = 0;
-  for (const ms of [250, 400, 550, 700, 850, 1000, 1200, 1500]) {
+  const updated = () => {
     keep(before);
     if (updateFlash(FILE) !== "ours") throw new Error("FAIL: the install took it for a phone without keys of ours");
+  };
+  const isOld = (b = flash()) => b.subarray(0, FLASH.keys).indexOf(ent) >= 0, isMoved = (b = flash()) => b.indexOf(ent, FLASH.keys) >= 0;
+  updated();
+  const from = await powerFor(NAME, PORT, SLOW, () => isMoved());
+  updated();
+  const to = await powerFor(NAME, PORT, SLOW, () => !isOld());
+  const left = { before: 0, both: 0, after: 0 };
+  let cuts = 0;
+  for (const ms of across(from - 250, to + 250, 8)) {
+    updated();
     for (let i = 0; i < 2; i++) { // cut, and cut again while it puts things right
-      await powerFor(NAME, PORT, ms * (i + 1));
+      await powerFor(NAME, PORT, ms);
+      if (!i) left[!isMoved() ? "before" : isOld() ? "both" : "after"]++;
       cuts++;
     }
     await start();
@@ -124,7 +136,7 @@ async function update() {
     const b = flash();
     if (b.subarray(0, FLASH.keys).indexOf(ent) >= 0) throw new Error(`FAIL: the old copy is still there after a cut at ${ms} ms`);
   }
-  check(true, `the whole update keeps the same keys, with the plug pulled ${cuts} times in its first starts`);
+  check(left.before > 0 && left.after > 0, `the whole update keeps the same keys, with the plug pulled ${cuts} times in its first starts: ${left.before} times before they had moved, ${left.both} times with both copies there, ${left.after} times after`);
   const now = flash(), nvs = [...before.subarray(FLASH.nvs, FLASH.nvsEnd)].filter((x, i) => x !== now[FLASH.nvs + i]).length;
   check(within(now, ent, FLASH.keys, FLASH.keysEnd) && now.indexOf(ent, now.indexOf(ent) + 1) < 0, `they moved from NVS to the vault, and are nowhere else (${nvs} bytes of NVS changed)`);
 
@@ -175,6 +187,7 @@ async function pin() {
   const set = says("pin"), t0 = Date.now();
   await type(PIN);
   check((await set).pin === true, `the PIN is set, ${Date.now() - t0} ms after its last digits`);
+  const takes = Date.now() - t0;
   await shot("5-on");
   const r = record()!;
   check(r.pin && r.rounds >= 10_000, `${r.rounds.toLocaleString("en-US")} rounds: what this QEMU does in 1.5 s, not what the phone will`);
@@ -183,7 +196,7 @@ async function pin() {
 
   // the plug, while a PIN is being set
   let kept = 0, was = 0;
-  for (const ms of [100, 300, 600, 1000, 1600, 2400, 3400]) {
+  for (const ms of across(60, takes + 600, 7)) {
     await q.cut();
     keep(open);
     await start();
@@ -197,7 +210,7 @@ async function pin() {
     await on("home");
     if ((await q.link.keys()).address !== KEYS.address) throw new Error(`FAIL: keys lost by a cut ${ms} ms into setting a PIN`);
   }
-  check(true, `the plug pulled while it was being set: ${kept} times no PIN yet, ${was} times the PIN was on, and the same keys each time`);
+  check(kept > 0 && was > 0, `the plug pulled while it was being set: ${kept} times no PIN yet, ${was} times the PIN was on, and the same keys each time`);
 
   console.log("\nLocked:");
   await q.cut();
@@ -286,8 +299,14 @@ async function pin() {
   await shot("9-one-left");
   await q.cut();
   const last = flash();
+  await start();
+  const t2 = Date.now();
+  await type("111111");
+  while (record() && Date.now() - t2 < SLOW) await wait(10);
+  const wipe = Date.now() - t2;
+  await q.cut();
   let gone = 0;
-  for (const ms of [50, 400, 900, 1500, 2100, 2800]) {
+  for (const ms of across(20, wipe + 300, 6)) {
     keep(last);
     await start();
     await type("111111");
