@@ -23,7 +23,7 @@ export function Keys({ rig, looks, how, away = false }: KeysAt & { rig: Rig }) {
   const it = useMemo(() => {
     const hung = how === "hang" ? new Hung() : undefined, keys = hung?.keys ?? KINDS.map((k) => new Key3D(k, 3)), all = hung?.group ?? new THREE.Group();
     if (!hung) all.add(...keys.map((k) => k.group));
-    return { all, keys, hung, bad: [motionValue(0), motionValue(0)], show: motionValue(hung ? 1 : 0), swing: [new Swing(1.75, 0.5), new Swing(1.36), new Swing(1.18)], was: { x: NaN, v: 0 } };
+    return { all, keys, hung, bad: [motionValue(0), motionValue(0)], show: motionValue(hung ? 1 : 0), swing: [new Swing(1.75, 1.05), new Swing(1.36), new Swing(1.18)], was: { x: NaN, v: 0 } };
   }, [how]);
   useEffect(() => () => (it.hung ? it.hung.dispose() : it.keys.forEach((k) => k.dispose())), [it]);
   const [ring, lattice] = looks;

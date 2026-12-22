@@ -212,7 +212,7 @@ export class Hung {
 export class Swing {
   at = 0;
   private v = 0;
-  constructor(private slow: number, private drag = 0.42) {}
+  constructor(private slow: number, private drag = 0.95) {}
   /** `shove`: how fast its peg changed speed sideways, in millimetres a second. True while it still moves. */
   step(dt: number, shove: number): boolean {
     this.v = THREE.MathUtils.clamp(this.v - shove * 0.012, -2, 2);
@@ -222,7 +222,7 @@ export class Swing {
       this.v += (-w * w * Math.sin(this.at) - this.drag * this.v) * h;
       this.at = THREE.MathUtils.clamp(this.at + this.v * h, -0.7, 0.7);
     }
-    if (Math.abs(this.at) + Math.abs(this.v) / w > 0.0025) return true;
+    if (Math.abs(this.at) + Math.abs(this.v) / w > 0.004) return true;
     this.at = this.v = 0;
     return false;
   }
