@@ -16,7 +16,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { toB64, toHex } from "./bytes.js";
-import { FEE_LIMIT, SentError, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
+import { FEE_LIMIT, SentError, feeMargin, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
 import { EACH, MOST, topUp, topUpsUsed } from "./top-up.js";
 
@@ -29,7 +29,7 @@ const XLM = 10_000_000, INCLUSION = 10_000;
 const FAUCET = 9_999, TOP_UP = Number(EACH) / XLM;
 /** The price of storage moves with every ledger, so what a transaction lands on can cost more than what was simulated.
  *  This much is offered on top (stroops in, stroops out), and the network gives back what it doesn't use. */
-const margin = (cost: number) => Math.max(10 * XLM, Math.ceil(cost * 0.02));
+const margin = (cost: number) => Math.max(10 * XLM, feeMargin(cost));
 
 /** The payer can't bring this much together, not even with every top-up it may still have. */
 export class FeeTooHighError extends Error {
@@ -49,11 +49,11 @@ export interface FeeWatch {
   /** true while the payer is getting more test XLM from the faucet (see top-up.ts) */
   topUp?(now: boolean): void;
 }
-/** A fee may end up this much over the one shown before somebody has to be asked. */
-const DRIFT = 1.25;
+/** A fee may end up this much over the one shown before somebody has to be asked: a quarter, or 0.1 XLM for a small one. */
+const agreed = (shown: number) => Math.max(shown * 1.25, shown + 0.1);
 /** With nothing shown yet, anything over this is worth asking about: a payment costs under 0.01 XLM. */
 const UNSEEN = 1;
-export const mustAsk = (xlm: number, shown?: number) => xlm > (shown === undefined ? UNSEEN : shown * DRIFT);
+export const mustAsk = (xlm: number, shown?: number) => xlm > (shown === undefined ? UNSEEN : agreed(shown));
 
 export class FeeRoseError extends Error {
   constructor(readonly xlm: number, readonly was?: number) {
@@ -88,7 +88,7 @@ async function fill(s: rpc.Server, payer: Keypair, short: number, fee?: FeeWatch
  *  somebody who was shown a fee has agreed to: what isn't offered can't be charged. A fee that fits a normal transaction
  *  stays in one; see fee-bump.ts for the rest. */
 export function withFee(payer: Keypair, tx: Transaction, sim: rpc.Api.SimulateTransactionSuccessResponse, { spare = 1, shown = Infinity, has = Infinity } = {}): Payable {
-  const least = Number(sim.minResourceFee), most = Math.min(has * XLM, shown * DRIFT * XLM, least + INCLUSION > FEE_LIMIT ? Infinity : FEE_LIMIT) - INCLUSION;
+  const least = Number(sim.minResourceFee), most = Math.min(has * XLM, agreed(shown) * XLM, least + INCLUSION > FEE_LIMIT ? Infinity : FEE_LIMIT) - INCLUSION;
   return payWith(payer, tx, sim, Math.max(least, Math.min(least + spare * margin(least), Math.floor(most))));
 }
 /** The network's own words for a storage price that rose past the fee on offer. */

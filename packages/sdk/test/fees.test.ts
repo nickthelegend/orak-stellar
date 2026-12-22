@@ -4,7 +4,7 @@
 import http from "node:http";
 import { Account, FeeBumpTransaction, Keypair, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { FEE_LIMIT, FeeRoseError, FeeTooHighError, SentError, TESTNET, follow, hashesOf, mustAsk, ranShort, withFee, type Payable } from "../src/index.js";
+import { FEE_LIMIT, FeeRoseError, FeeTooHighError, SentError, TESTNET, feeMargin, follow, hashesOf, mustAsk, ranShort, withFee, type Payable } from "../src/index.js";
 
 /** A TransactionResult as the network sends it: fee, txFAILED, one invokeHostFunction with this result code. */
 const failed = (code: number) => {
@@ -28,10 +28,19 @@ describe("network fees", () => {
     for (const other of [-1, -2, -3, -4]) expect(ranShort(failed(other))).toBe(false); // malformed, trapped, over budget, archived
     expect(ranShort(undefined)).toBe(false);
   });
-  it("offers 10 XLM on top of the simulation, or 2% when that is more", () => {
+  it("offers 10 XLM on top of the simulation, or 5% when that is more", () => {
     expect(Number(withFee(payer, tx(), sim(29_000)).fee)).toBe(29_000 + 100_000_000 + 10_000);
-    expect(Number(withFee(payer, tx(), sim(400_000_000_000)).fee)).toBe(408_000_000_000 + 10_000);
-    expect(Number(withFee(payer, tx(), sim(400_000_000_000), { spare: 3 }).fee)).toBe(424_000_000_000 + 10_000); // the one retry
+    expect(Number(withFee(payer, tx(), sim(400_000_000_000)).fee)).toBe(420_000_000_000 + 10_000);
+    expect(Number(withFee(payer, tx(), sim(400_000_000_000), { spare: 3 }).fee)).toBe(460_000_000_000 + 10_000); // the one retry
+  });
+  it("has room for a small fee that is seven times higher one ledger later", () => {
+    const [simulated, charged] = [0.005 * 1e7, 0.035 * 1e7]; // seen on testnet, in a contract that extends its storage on every call
+    expect(feeMargin(simulated)).toBe(1_000_000);
+    expect(feeMargin(100 * 1e7)).toBe(5 * 1e7);
+    expect(simulated + feeMargin(simulated)).toBeGreaterThan(charged);
+    expect(Number(withFee(payer, tx(), sim(simulated), { shown: 0.006 }).fee)).toBeGreaterThan(charged + 10_000);
+    expect(mustAsk(0.036, 0.006)).toBe(false); // and nobody is asked about three hundredths of an XLM
+    expect(mustAsk(0.107, 0.006)).toBe(true);
   });
   it("asks again when a fee is more than 25% over the one shown", () => {
     expect(mustAsk(124.9, 100)).toBe(false);
@@ -42,7 +51,7 @@ describe("network fees", () => {
   });
   it("never offers more than 25% over the fee that was shown", () => {
     const [shown, asked] = [0.004, 30_000]; // a payment: 0.004 XLM with the inclusion bid
-    expect(Number(withFee(payer, tx(), sim(asked), { shown }).fee)).toBe(50_000); // not 0.004 + 10 XLM
+    expect(Number(withFee(payer, tx(), sim(asked), { shown }).fee)).toBe(1_040_000); // 0.1 XLM over a small one, not 10
     expect(Number(withFee(payer, tx(), sim(1_320_000_000), { shown: 132.001 }).fee)).toBe(1_320_000_000 + 100_000_000 + 10_000); // room for the margin
   });
 });
@@ -69,7 +78,7 @@ describe("fees past 429 XLM", () => {
     const asked = FEE_LIMIT - 10_000 + 1, plain = tx(), t = withFee(payer, plain, sim(asked)) as FeeBumpTransaction;
     expect(t).toBeInstanceOf(FeeBumpTransaction);
     const inner = t.innerTransaction;
-    expect([Number(inner.fee), named(inner), Number(t.fee)]).toEqual([0, asked + 100_000_000, asked + 100_000_000 + 10_000]);
+    expect([Number(inner.fee), named(inner), Number(t.fee)]).toEqual([0, asked + feeMargin(asked), asked + feeMargin(asked) + 10_000]);
     expect([signedBy(t), signedBy(inner)]).toEqual([true, true]);
     expect([inner.sequence, inner.timeBounds, JSON.stringify(inner.operations)]).toEqual([plain.sequence, plain.timeBounds, JSON.stringify(plain.operations)]);
     const back = TransactionBuilder.fromXDR(t.toXDR(), TESTNET.passphrase) as FeeBumpTransaction;

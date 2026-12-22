@@ -55,8 +55,8 @@ describe("a new visitor when storage is dear", () => {
   });
   it("a wallet never asks for a top-up it doesn't need, and never past the limit", () => {
     expect(missing(5_000, 9_999, 0)).toBe(0);
-    expect(missing(5_000, 4_900, 0)).toBeCloseTo(200); // the fee and 2% on top
-    expect(missing(9_998, 9_997, 3)).toBeCloseTo(200.96);
+    expect(missing(5_000, 4_900, 0)).toBeCloseTo(350); // the fee and 5% on top
+    expect(missing(9_998, 9_997, 3)).toBeCloseTo(500.9);
     expect(() => missing(9_998, 9_997, 4)).toThrow("Testnet is too dear now: 9,998 XLM. We can get 9,997.");
     expect(missing(19_990, 9_999, 3)).toBeCloseTo(ONE); // no room for the whole margin: all that is left
   });

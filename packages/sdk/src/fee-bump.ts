@@ -7,13 +7,18 @@
 // Nothing here belongs to one project: it needs @stellar/stellar-sdk 17 and nothing else, so copy the file.
 //   const sim = await server.simulateTransaction(tx);
 //   if (BigInt(sim.minResourceFee) > await spendable(server, payer.publicKey())) ...  // say so, send nothing
-//   const { hash, got } = await sendOnce(server, payWith(payer, tx, sim, Number(sim.minResourceFee) + margin));
+//   const fee = Number(sim.minResourceFee);
+//   const { hash, got } = await sendOnce(server, payWith(payer, tx, sim, fee + feeMargin(fee)));
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { Transaction, TransactionBuilder, rpc, xdr, type FeeBumpTransaction, type Keypair } from "@stellar/stellar-sdk";
 
 /** What a normal transaction can offer, in stroops. */
 export const FEE_LIMIT = 4_294_967_295;
 export type Payable = Transaction | FeeBumpTransaction;
+/** What to offer on top of a simulated fee, in stroops: 5%, or 0.1 XLM when that is more. Storage has a new price in every
+ *  ledger, and a call that extends its own storage can cost 0.005 XLM in the simulation and 0.035 one ledger later. The
+ *  network gives back what it doesn't use. */
+export const feeMargin = (fee: number) => Math.max(1_000_000, Math.ceil(fee * 0.05));
 
 /** The simulated transaction, offering `resourceFee` stroops on top of its own inclusion fee, signed and ready to send.
  *  It is wrapped only when that doesn't fit. `payer` is its source and pays for it either way. */
