@@ -112,7 +112,7 @@ pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 min
 
 | For | You also need |
 |---|---|
-| `pnpm test:contract`, `pnpm build:contract` | Rust with `wasm32v1-none` (1.94.0 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
+| `pnpm test:contract`, `pnpm build:contract` | Rust with `wasm32v1-none` (1.94.0 on macOS arm64 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
 | `pnpm test:firmware` | a C/C++ compiler with ASan, and `git submodule update --init` for mldsa-native |
 | `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
@@ -209,7 +209,7 @@ answered `409 Plug in your Orak`.
 | Treasury (2 of 3 Oraks) | [`CBSKEKYR…YPPRXS7EN`](https://stellar.expert/explorer/testnet/contract/CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN) |
 | Key swap test account (demo 5) | [`CB7Y5JCO…CB6D564Q`](https://stellar.expert/explorer/testnet/contract/CB7Y5JCOQP2NQWF4ICLEEL42NWT4XEGIKX4CNI7GQWO7C4VNCB6D564Q) |
 | Browser account (demo 9) | [`CAEVNKE5…DVB4A`](https://stellar.expert/explorer/testnet/contract/CAEVNKE527EBJXDVLT75RAVTCYIDBIRHVLHZU5VY4YNCV43X3PLDVB4A) |
-| Account Wasm | 20,646 bytes, sha256 `09e85ed0…3fd0967c`; `pnpm build:contract` with Rust 1.94.0 gives the same file |
+| Account Wasm | 20,646 bytes, sha256 `09e85ed0…3fd0967c`; `pnpm build:contract` gives the same file on macOS arm64 with Rust 1.94.0 (on Linux: the same size, another hash) |
 
 A first treasury (`CDQ4K7XH…OOTJY`) was retired: Espressif QEMU forgets the ESP32's storage on restart, so its virtual Oraks came
 back with new keys. They are now restored from their backup cards on every boot.
