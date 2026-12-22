@@ -3,7 +3,9 @@
 #pragma once
 #include "esp_flash.h"
 #include "esp_partition.h"
+#include "nvs_flash.h"
 extern "C" {
+#include "src/core/settings.h"
 #include "src/core/vault.h"
 }
 
@@ -49,34 +51,36 @@ static bool v_tidy(void) {
 
 /* Before the vault the 32 bytes were an NVS blob, "ent" in our own namespace. */
 #define NVS_SPACE "orak-xlm"
-static bool v_old_load(kv_keys *k) {
+#define NVS_ENT "ent"
+static const esp_partition_t *nvs_part(void) { return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NULL); }
+static bool n_read(uint32_t at, void *to, size_t n) { return reads_right() && esp_partition_read(nvs_part(), at, to, n) == ESP_OK; }
+static bool n_write(uint32_t at, const void *from, size_t n) { return esp_partition_write(nvs_part(), at, from, n) == ESP_OK; }
+static st_port nvs_port(void) { return {n_read, n_write, nvs_part() ? nvs_part()->size : 0}; }
+static int OLD = ST_UNSURE;  /* is there an old wallet? Looked at before NVS started, which clears what it can't read (settings.h) */
+static bool NVS_OFF;         /* so it wasn't started, and nothing can write there */
+static int v_old_load(kv_keys *k) {
+  if (OLD == ST_NONE) return 0;
   k->kind = OA_KEYS_WORDS, k->n = 32;
-  return prefs.isKey("ent") && prefs.getBytes("ent", k->b, 32) == 32;
+  return OLD == ST_THERE && prefs.isKey(NVS_ENT) && prefs.getBytes(NVS_ENT, k->b, 32) == 32 ? 1 : -1;
 }
-/* NVS only marks a removed blob as erased and leaves its bytes in the flash until it needs the page. So its bytes are
- * overwritten with zeros here, today's and every older copy's, and nothing else in NVS is touched: another edition's
- * wallet may live there. A page is a header of 32 bytes, 2 bits for each entry (3 empty, 2 written, 0 erased), then 126
- * entries of 32 bytes: namespace, type, how many entries it spans, chunk, CRC, key[16], data[8]. */
 static bool v_old_erase(void) {
-  const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_NVS, NULL);
-  static uint8_t page[KV_SECTOR], zero[32];
-  if (!p || (prefs.isKey("ent") && !prefs.remove("ent"))) return false;
-  int space = -1;
-  for (int pass = 0; pass < 2; pass++) /* first the number that NVS gave our namespace, then its blobs */
-    for (uint32_t at = 0; at < p->size; at += sizeof page) {
-      if (esp_partition_read(p, at, page, sizeof page) != ESP_OK) return false;
-      for (int i = 0; i < 126; i++) {
-        const uint8_t *e = page + 64 + i * 32;
-        int state = page[32 + i / 4] >> i % 4 * 2 & 3;
-        if (state == 3) continue;
-        bool ours = pass ? e[0] == space && e[1] == 0x42 && !strncmp((const char *)e + 8, "ent", 16)
-                         : state == 2 && e[0] == 0 && e[1] == 0x01 && !strncmp((const char *)e + 8, NVS_SPACE, 16);
-        if (!pass && ours) space = e[24];
-        for (int k = 1; pass && ours && !state && k < e[2] && i + k < 126; k++)
-          if (esp_partition_write(p, at + 64 + (i + k) * 32, zero, 32) != ESP_OK) return false;
-      }
-    }
-  return true;
+  const st_port p = nvs_port();
+  return p.size && !NVS_OFF && !(prefs.isKey(NVS_ENT) && !prefs.remove(NVS_ENT)) && st_clear(&p, NVS_SPACE, NVS_ENT);
 }
 
 static const kv_port VAULT = {v_read, v_write, v_erase, v_rng, v_now, v_tidy, v_old_load, nullptr, nullptr, v_old_erase};
+
+/* The Arduino core starts NVS before setup(). The linker puts this in its place (-Wl,--wrap=nvs_flash_init in tools/build.sh). */
+#ifndef ORAK_NVS_WRAPPED
+#error "Build this with firmware/tools/build.sh: without its linker flag, a start could erase an old wallet that it can't read"
+#endif
+extern "C" esp_err_t __real_nvs_flash_init(void);
+extern "C" esp_err_t __wrap_nvs_flash_init(void) {
+  const st_port p = nvs_port();
+  OLD = p.size ? st_look(&p, NVS_SPACE, NVS_ENT) : ST_UNSURE;
+  NVS_OFF = OLD == ST_UNSURE && !kv_there(&VAULT);
+  if (NVS_OFF) return ESP_FAIL;
+  esp_err_t e = __real_nvs_flash_init();
+  /* the core answers these two by erasing the whole partition, and another edition's wallet may be in it */
+  return e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND ? ESP_FAIL : e;
+}

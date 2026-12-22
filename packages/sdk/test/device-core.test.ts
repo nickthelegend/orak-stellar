@@ -7,47 +7,15 @@ import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Address, Keypair, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, agentPolicy, orak as orakScVal } from "../src/index.js";
 import { USDC, swapCall, tokenId } from "../src/swap.js";
 import { payTo, parsePay } from "../src/sep7.js";
-import { ABANDON, WASM, blank, deviceOf, enc, links, wasmOrak, type Hands } from "./hands.js";
+import { ABANDON, ACCOUNT, WASM, XLM, blank, deviceOf, enc, links, preimage, transferInvocation, wasmOrak, type Hands } from "./hands.js";
 import { SEP5_24, SEP5_24_ACCOUNT0, independentKeys, matches, presses, typeAll } from "./backup-words.js";
 
 const A_TO = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
-const XLM: string = TESTNET.xlmSac;
-
-function transferInvocation(from: string, to: string, stroops: bigint, token = XLM) {
-  return new xdr.SorobanAuthorizedInvocation({
-    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-      new xdr.InvokeContractArgs({
-        contractAddress: new Address(token).toScAddress(),
-        functionName: "transfer",
-        args: [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(stroops, { type: "i128" })],
-      }),
-    ),
-    subInvocations: [],
-  });
-}
-const ACCOUNT = StrKey.encodeContract(Buffer.alloc(32, 7));
-function preimage(inv: xdr.SorobanAuthorizedInvocation, withAddress = true) {
-  const networkId = hash(Buffer.from(TESTNET.passphrase));
-  const p = withAddress
-    ? xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
-        new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
-          networkId,
-          nonce: 42n,
-          signatureExpirationLedger: 6_300_000,
-          address: new Address(ACCOUNT).toScAddress(),
-          invocation: inv,
-        }),
-      )
-    : xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
-        new xdr.HashIdPreimageSorobanAuthorization({ networkId, nonce: 42n, signatureExpirationLedger: 6_300_000, invocation: inv }),
-      );
-  return p.toXdr() as Uint8Array;
-}
 
 describe.each(["host", "wasm"])("%s build", (build) => {
 const device = (words?: string) => deviceOf(build, words);

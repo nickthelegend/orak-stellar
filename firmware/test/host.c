@@ -8,12 +8,18 @@
  *   !det       deterministic ML-DSA (rnd = 0), for byte-for-byte vectors
  * Flash: the file named by ORAK_HOST_FLASH is the vault's two sectors (absent = an empty device). A file of 32 bytes is what
  * firmware from before the vault kept: the keys as they are. With ORAK_HOST_DROPPED set, its voltage had fallen before this start.
+ * With ORAK_HOST_HIDDEN, it can't tell whether older firmware left keys. With ORAK_HOST_FULL, it has no memory left to work out the
+ * quantum-safe key.
  * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 #include "../orak_stellar/src/app/oa.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
+
+#undef malloc
+void *malloc(size_t n);
+void *host_malloc(size_t n) { return n == OA_MLDSA_SK && getenv("ORAK_HOST_FULL") ? NULL : malloc(n); }
 
 static void send(const char *line) {
   fputs(line, stdout);
@@ -53,11 +59,12 @@ static bool f_write(uint32_t at, const void *from, size_t n) {
   return keep();
 }
 static bool f_erase(uint32_t at) { return memset(MEM + at, 0xff, KV_SECTOR) && keep(); }
-static bool old_load(kv_keys *k) {
-  if (OLD_N != 32) return false;
+static int old_load(kv_keys *k) {
+  if (getenv("ORAK_HOST_HIDDEN")) return -1;
+  if (OLD_N != 32) return 0;
   k->kind = OA_KEYS_WORDS, k->n = 32;
   memcpy(k->b, OLD, 32);
-  return true;
+  return 1;
 }
 static bool old_erase(void) { return !(OLD_N = 0); } /* the file was overwritten when they moved in */
 static bool job(void (*fn)(void *), void *arg) {

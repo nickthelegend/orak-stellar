@@ -2,8 +2,9 @@
 // plug pulled again and again, a crash with the opened keys in memory, and the wipe. After each step the whole 4 MB flash is
 // searched for the keys and the words.
 //   pnpm test:pin:qemu     after firmware/tools/get-qemu.sh and firmware/tools/build.sh qemu
-//   pnpm test:pin:qemu set locked   only those parts, of: update, set, locked, crash, ten. Each passes or fails on its own; the last three
-//                          start from the phone that `set` locked, and only if it has the same firmware
+//   pnpm test:pin:qemu set locked   only those parts, of: update, unread, set, locked, crash, ten. Each passes or fails on its own; the last
+//                          three start from the phone that `set` locked, and only if it has the same firmware
+//   PIN_IMAGE=<merged.bin> another image than the one that was just built, to see a part fail on it
 //   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update. Without it that part can't run, and the test fails
 //   SHOTS=<folder>         keeps its screens
 // The words are SEP-0005's published test phrase. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -16,7 +17,7 @@ import { wordlist } from "@scure/bip39/wordlists/english.js";
 import { FLASH, PANEL, QEMU_IMAGE, QEMU_STATE, powerFor, startQemuOrak, firmwareOf, updateFlash, type QemuOrak } from "../src/index.js";
 import { SEP5_24, independentKeys, typeAll } from "./backup-words.js";
 
-const PORT = 7473, NAME = "pin", FILE = path.join(QEMU_STATE, `${NAME}.bin`), PIN = "271828", KEYS = independentKeys(SEP5_24);
+const IMAGE = process.env.PIN_IMAGE || QEMU_IMAGE, PORT = 7473, NAME = "pin", FILE = path.join(QEMU_STATE, `${NAME}.bin`), PIN = "271828", KEYS = independentKeys(SEP5_24);
 const SLOW = 60_000; // GitHub's two cores need 5 s and more where a Mac needs one
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const check = (ok: boolean, what: string) => {
@@ -192,6 +193,59 @@ async function update() {
   await q.stop();
   const then = flash(), gone = [...other.subarray(FLASH.nvs, FLASH.nvsEnd)].map((x, i) => [x, then[FLASH.nvs + i], i]).filter(([x, y]) => x !== 0xff && x !== y);
   check(gone.every(([, , i]) => i % 4096 >= 32 && i % 4096 < 64) && within(then, ent, FLASH.nvs, FLASH.nvsEnd), `with keys and a PIN of its own on it, that wallet still has every byte it had (${gone.length} bytes of NVS's own bookkeeping changed)`);
+}
+
+/** An Orak with keys from before the vault, and a part of its settings that can't be read. Older firmware took itself for a new phone
+ *  there, and ESP-IDF erased what it couldn't read before any of our code ran. */
+async function unread() {
+  console.log("\nAn update onto settings that can't be read:");
+  const file = path.join(QEMU_STATE, "old.bin");
+  if (!fs.existsSync(file)) throw new Error("FAIL: no old Orak yet. Run the part `update` first");
+  const old = fs.readFileSync(file), page = old.indexOf("orak-xlm\0", FLASH.nvs) & ~4095;
+  const at = old.indexOf("ent\0", page + 32) - 8, stored = (b: Buffer) => Buffer.concat([b.subarray(FLASH.nvs, FLASH.nvsEnd), b.subarray(FLASH.keys)]);
+  if (page < FLASH.nvs || page >= FLASH.nvsEnd || at < page) throw new Error("FAIL: that old Orak has no wallet in its settings");
+  const phone = () => {
+    keep(old);
+    if (updateFlash(FILE, fs.readFileSync(IMAGE)) !== "ours") throw new Error("FAIL: the install took it for a phone without keys of ours");
+    return flash();
+  };
+  const hurt: [string, (b: Buffer) => void][] = [
+    ["one wrong bit in the header of its page", (b) => (b[page + 4] ^= 1)],
+    ["one wrong bit in the wallet's own entry", (b) => (b[at + 9] ^= 1)],
+    ["one wrong bit in the wallet itself", (b) => (b[at + 32] ^= 1)],
+    ["one wrong bit in the name of its space", (b) => (b[page + 64 + 8] ^= 1)],
+  ];
+  for (const [what, damage] of hurt) {
+    const b = phone();
+    damage(b);
+    keep(b);
+    for (let i = 0; i < 2; i++) { // and at the start after it
+      await start();
+      if (!(await on("no_keys"))) throw new Error(`FAIL: ${what}: it shows ${await q.link.screen(SLOW)}`);
+      for (const ask of ["new_keys", "restore"]) {
+        const no = q.link.wait((m) => m.t === "error", 15_000, "a refusal").catch(() => null);
+        q.link.send({ t: ask });
+        const m = await no;
+        if (!m || !/may be keys on this Orak/.test(m.error)) throw new Error(`FAIL: ${what}: asked for ${ask}, it ${m ? `says "${m.error}"` : `shows ${await q.link.screen(SLOW)}`}`);
+      }
+      if (!i && what === hurt[0][0]) await shot("1b-settings-unread");
+      await q.stop();
+      if (!stored(flash()).equals(stored(b))) throw new Error(`FAIL: ${what}: it changed the settings or the vault`);
+    }
+    check(true, `${what}: it makes no new keys and takes no words, and two starts change no stored byte`);
+  }
+  // the same phone without damage, and one that never had a wallet: neither is stopped by this
+  phone();
+  await start();
+  check((await on("home")) && (await q.link.keys()).address === KEYS.address, "without damage the same phone has its keys");
+  await q.stop();
+  const bare = phone();
+  bare.fill(0xff, FLASH.nvs, FLASH.nvsEnd);
+  keep(bare);
+  await start();
+  await on("no_keys");
+  q.link.send({ t: "new_keys" });
+  check(await on("words"), "and a phone with empty settings makes new keys");
 }
 
 async function set() {
@@ -384,7 +438,7 @@ async function ten() {
   check(!stored.includes("OVK1"), "nor any trace of the vault's record");
 }
 
-const PARTS = { update, set, locked, crash, ten }, asked = process.argv.slice(2) as (keyof typeof PARTS)[];
+const PARTS = { update, unread, set, locked, crash, ten }, asked = process.argv.slice(2) as (keyof typeof PARTS)[];
 try {
   const wrong = asked.find((x) => !(x in PARTS));
   if (wrong) throw new Error(`There is no part called ${wrong}. There are: ${Object.keys(PARTS).join(", ")}`);

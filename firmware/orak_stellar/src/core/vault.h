@@ -53,8 +53,9 @@ typedef struct {
   /* The rest may be NULL. Clears anything else that could hold a piece of the keys, such as a crash dump: at every start,
    * and before a wipe. */
   bool (*tidy)(void);
-  /* Keys that firmware from before the vault left somewhere else, not locked. They move in at the start. */
-  bool (*old_load)(kv_keys *keys);
+  /* Keys that firmware from before the vault left somewhere else, not locked. They move in at the start. 1: here they are. 0: there
+   * are none, for certain. -1: it can't tell, and then a start without keys of its own opens nothing and changes nothing. */
+  int (*old_load)(kv_keys *keys);
   /* Or keys there that are locked with a PIN of their own. They can only move in once that PIN is typed; until then the
    * vault counts the tries and limits them, as for its own. */
   int (*old_locked)(void);
@@ -66,8 +67,14 @@ enum { KV_OK, KV_WRONG, KV_WIPED /* that was the last try */, KV_WAIT /* too ear
        KV_FLASH /* the flash refused: nothing was checked */ };
 
 /* At every start, before anything else: finishes what a power cut stopped, and brings in keys from older firmware.
- * false: the flash didn't do as it was told. What can't be read is never cleared. */
+ * false: the flash didn't do as it was told. What can't be read is never cleared, and never taken for "there is none": no keys then
+ * means that nobody knows, and kv_trouble() says why. */
 bool kv_begin(const kv_port *port);
+enum { KV_FINE, KV_SILENT /* the flash doesn't answer, or has no place for the vault */, KV_HIDDEN /* older firmware's keys may be there, and can't be read */,
+       KV_DAMAGED /* a record that was whole once. Only new keys clear it: kv_save() with words that a person typed */ };
+int kv_trouble(void);
+/* Is there a whole record? Changes nothing, and may be asked before kv_begin(). */
+bool kv_there(const kv_port *port);
 bool kv_has_keys(void);
 bool kv_has_pin(void);
 bool kv_words_checked(void);

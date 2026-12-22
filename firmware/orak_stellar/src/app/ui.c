@@ -18,9 +18,13 @@ static const char *NOT_DEVICE(void) { return WHERE == UI_ON_WEB ? "Web - not the
 static uint32_t SHOWN_AT;
 static bool KEY_HOLD; /* the keypad's # is what is holding the button */
 
+/* A hold ends with the button it was on. And a finger that is down now meant the screen before: nothing here takes it until it has
+ * lifted. LVGL sees to that only when what it was on goes away; on an empty place it would press whatever is drawn there next. */
 static void clear(void) {
   ou_hold_reset();
   KEY_HOLD = false;
+  for (lv_indev_t *i = NULL; (i = lv_indev_get_next(i));)
+    if (lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) lv_indev_wait_release(i);
   lv_obj_clean(OU_ROOT);
   lv_obj_set_style_bg_color(OU_ROOT, lv_color_hex(C_BG), 0);
   lv_obj_set_style_bg_opa(OU_ROOT, LV_OPA_COVER, 0);
@@ -59,11 +63,23 @@ static void draw_boot(void) {
 
 static void draw_nokeys(void) {
   ui_status();
-  if (oa_trouble()) {
-    ou_empty_state(110, NULL, "Orak's memory doesn't answer",
-                   WHERE == UI_ON_WEB ? "This browser doesn't let the page keep anything, so it can't hold keys."
-                                      : "Nothing was changed. This update went on without its new flash layout: put all of it on, with pnpm phone flash.");
-    return;
+  switch (oa_trouble()) { /* it isn't sure that there are none: then it says so, and offers no new ones */
+    case KV_FINE: break;
+    case KV_HIDDEN:
+      ou_empty_state(110, NULL, "Orak can't read its settings", "An older wallet may still be there, so nothing was changed. Start it again. If it stays like this, see the update guide.");
+      return;
+    case OA_SHUT:
+      ou_empty_state(110, NULL, "Orak can't open its keys", "They are still there, and nothing was changed. Start it again.");
+      return;
+    case KV_DAMAGED:
+      ou_empty_state(110, NULL, "The keys here are damaged", "Nothing was changed. Your 24 backup words bring the account back.");
+      ou_key_button(16, 412, 288, "I have my 24 words", false, true, '#');
+      return;
+    default:
+      ou_empty_state(110, NULL, "Orak's memory doesn't answer",
+                     WHERE == UI_ON_WEB ? "This browser doesn't let the page keep anything, so it can't hold keys."
+                                        : "Nothing was changed. This update went on without its new flash layout: put all of it on, with pnpm phone flash.");
+      return;
   }
   ou_empty_state(110, NULL, "No keys on this Orak",
                  "Restore from your 24 backup words, or make new ones from the laptop app. The words never leave this "
