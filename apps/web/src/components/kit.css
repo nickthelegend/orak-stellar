@@ -12,38 +12,6 @@
 .hold svg { flex: none; }
 .hold[disabled] { opacity: 0.4; cursor: not-allowed; }
 
-/* TrackRail: one copper track, a via per step; the Orak's own steps are filled */
-.track { list-style: none; margin: 0; padding: 0; position: relative; display: grid; }
-.track::before {
-  content: ""; position: absolute; left: 15px; top: 26px; bottom: 26px; width: 2px; border-radius: 2px;
-  background: linear-gradient(var(--copper), var(--copper-hi)); transform-origin: top; transform: scaleY(0); transition: transform 1.4s var(--ease);
-}
-.track.on::before { transform: scaleY(1); }
-.track-step {
-  display: grid; grid-template-columns: 32px 44px minmax(0, 1fr) auto; gap: 18px; align-items: start; padding: 20px 0;
-  border-bottom: 1px solid var(--line); position: relative; opacity: 0.35; transition: opacity 0.6s var(--ease);
-}
-.track.on .track-step { opacity: 1; }
-.track-step:last-child { border-bottom: 0; }
-.track-via { width: 32px; height: 32px; border-radius: 50%; background: var(--surface); border: 2px solid var(--copper); position: relative; z-index: 1; display: grid; place-items: center; }
-.track-via::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); border: 2px solid var(--copper); }
-.track-step.orak .track-via { background: var(--copper); }
-.track-step.orak .track-via::after { background: #ffe3cf; border-color: #ffe3cf; }
-.track-n { font: 460 22px/32px var(--display); color: var(--ink-3); }
-.track-step h3 { font-size: 21px; margin: 4px 0 6px; }
-.track-step p { font-size: 16px; max-width: 46em; }
-.where { font: 600 13px/1 var(--sans); padding: 8px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); margin-top: 4px; }
-.where.orak { background: var(--deck); border-color: var(--deck); color: var(--copper-on-deck); }
-@media (max-width: 720px) {
-  .track-step { grid-template-columns: 32px minmax(0, 1fr); gap: 8px 16px; }
-  .track-n { display: none; }
-  .track-step .where { grid-column: 2; justify-self: start; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .track::before { transform: none; transition: none; }
-  .track-step { opacity: 1; transition: none; }
-}
-
 /* DecodedBytes: the fields the Orak read, joined by a copper track */
 .decoded { color: var(--ink); text-align: left; border-radius: var(--r-in); background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
 .decoded-head { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); font: 600 15px/1.2 var(--sans); }
@@ -189,17 +157,9 @@
 .stat-l { font-size: 15px; color: var(--ink-2); line-height: 1.35; }
 .stat-s { font-size: 14px; color: var(--ink-3); }
 
-/* More 3D renders (Dec 18): a small render per TrackRail step, and per "Who approved" row */
-.track.has-art .track-step { grid-template-columns: 32px 108px minmax(0, 1fr) auto; }
-.track.has-art .track-n { display: none; }
-.track-art { width: 108px; height: 108px; object-fit: contain; }
+/* A small render per "Who approved" row */
 .cost-who { display: inline-flex; align-items: center; gap: 10px; }
 .cost-who img { width: 40px; height: 40px; object-fit: contain; flex: none; }
-@media (max-width: 720px) {
-  .track.has-art .track-step { grid-template-columns: 32px minmax(0, 1fr) 84px; }
-  .track.has-art .track-art { grid-column: 3; grid-row: 1; width: 84px; height: 84px; }
-  .track.has-art .track-body { grid-column: 2; grid-row: 1; }
-}
 @media (max-width: 560px) { .cost-who img { display: none; } }
 
 @media (max-width: 760px) {

@@ -15,15 +15,15 @@ const LINKS: [string, string][] = [
   ["/app", "App"],
 ];
 
-export function TopBar() {
+export function TopBar({ tone, cta = true }: { tone?: "deck"; cta?: boolean }) {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname, loc.hash]);
   return (
-    <header className="top">
+    <header className={"top" + (tone ? ` ${tone}` : "")}>
       <div className="wrap">
         <Link to="/" className="logo" aria-label="Orak Stellar home">
-          <Mark /> Orak <small>Stellar</small>
+          <Mark tone={tone} /> Orak <small>Stellar</small>
         </Link>
         <nav className={"nav has-pill" + (open ? " open" : "")} aria-label="Main">
           {LINKS.map(([to, label]) =>
@@ -38,8 +38,7 @@ export function TopBar() {
         </nav>
         <div className="top-right">
           <span className="chip net"><span className="dot" style={{ background: "var(--up)" }} /> Testnet</span>
-          <Link to="/start" className="btn sm cta plug">Plug in your Orak</Link>
-          <Link to="/try" className="btn primary sm has-disc cta">Try an Orak <span className="btn-disc">{Icons.arrow}</span></Link>
+          {cta && <Link to="/try" className="btn primary sm has-disc cta">Try an Orak <span className="btn-disc">{Icons.arrow}</span></Link>}
         </div>
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -67,7 +66,6 @@ export function Footer() {
       <div className="wrap">
         <div className="foot-col foot-brand" style={{ gap: 14, maxWidth: 380 }}>
           <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>
-          <p>A post-quantum hardware signer for Stellar smart accounts. Testnet only, unaudited. Built for Stellar Hacks: Full Orbit.</p>
         </div>
         <div className="foot-col">
           <h4>Product</h4>
@@ -90,7 +88,6 @@ export function Footer() {
         </div>
         <div className="foot-base">
           <span>MIT licensed, © 2026 Nivesh Gajengi</span>
-          <span>No board has signed yet: every Orak signature here came from its firmware in Espressif QEMU or in a browser.</span>
         </div>
       </div>
     </footer>
@@ -115,14 +112,14 @@ export function Reveal({ children, delay = 0, as: As = "div", className = "" }: 
   );
 }
 
-export function Page({ children }: { children: ReactNode }) {
+export function Page({ children, tone, cta }: { children: ReactNode; tone?: "deck"; cta?: boolean }) {
   // A block body: window.scrollTo returns a Promise in current Chrome, and React would call it as the cleanup.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
   return (
     <>
-      <TopBar />
+      <TopBar tone={tone} cta={cta} />
       <main>{children}</main>
       <Footer />
     </>

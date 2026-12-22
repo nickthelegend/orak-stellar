@@ -1,7 +1,6 @@
 // Orak Stellar UI kit, v2. The signature components, each taken from a reference (design-references/picks/orak-stellar-v2.md):
 //  DeviceScreen  the Orak's real screen (QEMU frame buffer) in a cast casing (w151-04's hardware frame), always labelled
 //  HoldButton    the device's 1.2 s hold as a copper arc that fills under the thumb (m07-02's one decision at the thumb)
-//  TrackRail     how a payment gets out: one copper track with a via per step, Orak steps filled
 //  DecodedBytes  what the Orak read from the bytes: mono fields joined by a copper track, mismatch rows in red
 //  VaultCard     w130-02's balance card: big figure with a dimmed unit, link chips, stat cards nested in its lower edge
 //  ApprovalCard  Safe{Wallet}'s queue row: meta, status, title, decoded fields, the action at the right
@@ -63,40 +62,6 @@ export function HoldButton({ onDone, label = "Hold to sign", ms = 1200, disabled
     </button>
   );
 }
-
-export interface RailStep { n: string; title: string; detail: string; where: string; art?: { src: string; alt: string } }
-export function TrackRail({ steps }: { steps: RailStep[] }) {
-  const ref = useRef<HTMLOListElement>(null);
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !("IntersectionObserver" in window)) return setOn(true);
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (setOn(true), io.disconnect()), { rootMargin: "0px 0px -15% 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <ol ref={ref} className={"track" + (on ? " on" : "") + (steps.some((s) => s.art) ? " has-art" : "")}>
-      {steps.map((s, i) => {
-        const orak = s.where === "Orak";
-        return (
-          <li key={s.n} className={"track-step" + (orak ? " orak" : "")} style={{ transitionDelay: `${i * 120}ms` }}>
-            <span className="track-via" aria-hidden="true" />
-            <span className="track-n">{s.n}</span>
-            {s.art && <img className="track-art float" src={s.art.src} alt={s.art.alt} width={64} height={64} loading="lazy" />}
-            <div className="track-body">
-              <h3>{s.title}</h3>
-              <p className="muted">{s.detail}</p>
-            </div>
-            <span className={"where" + (orak ? " orak" : "")}>{s.where}</span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-/** Kept for older imports. */
-export const StepRail = TrackRail;
 
 export function DecodedBytes({ title, rows, foot, tone }: { title: string; rows: [string, ReactNode, ("ok" | "bad")?][]; foot?: ReactNode; tone?: "bad" }) {
   return (
@@ -315,15 +280,16 @@ export function Addr({ a, full }: { a: string; full?: boolean }) {
   return <span className="addr" title={a}>{full ? a : shortAddr(a)}</span>;
 }
 
-/** The Orak mark: the pocket signer seen from the front, a copper via on its track. */
+/** The Orak, open: lid, hinge, keypad. */
 export function Mark({ size = 26, tone = "ink" }: { size?: number; tone?: "ink" | "deck" }) {
   const c = tone === "deck" ? "#e3ece6" : "currentColor";
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="mark">
-      <rect x="7" y="2.5" width="18" height="27" rx="5" fill="none" stroke={c} strokeWidth="2.2" />
-      <rect x="10.5" y="6.5" width="11" height="12" rx="1.8" fill={c} opacity=".9" />
-      <path d="M16 22.2v3.3" stroke="var(--copper)" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="16" cy="22.4" r="2.5" fill="var(--copper)" />
+      <rect x="9" y="1.6" width="14" height="13.4" rx="3" fill="none" stroke={c} strokeWidth="2" />
+      <rect x="12" y="4.8" width="8" height="7" rx="1" fill={c} />
+      <path d="M8 16.6h16" stroke="var(--copper)" strokeWidth="2.4" strokeLinecap="round" />
+      <rect x="9" y="18.2" width="14" height="12.2" rx="3" fill="none" stroke={c} strokeWidth="2" />
+      <path d="M13 22.6h.01M16 22.6h.01M19 22.6h.01M13 26.2h.01M16 26.2h.01M19 26.2h.01" stroke={c} strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
