@@ -28,7 +28,7 @@ export default function Start() {
   };
   const rows: [string, "done" | "now" | "todo", string, string?][] = [
     ["Bridge", ok ? "done" : "now", ok ? "Running" : st.state === "loading" ? "Looking" : "Not running", ok?.bridge],
-    ["Orak", signer ? "done" : ok ? "now" : "todo", signer ? shortAddr(signer.address) : looking ? "Looking" : "None on USB", signer ? `ed25519 ${signer.address}, ML-DSA-65 ${signer.pqFingerprint}` : undefined],
+    ["Orak", signer ? "done" : ok ? "now" : "todo", signer ? shortAddr(signer.address) : looking ? "Looking" : "None on USB", signer ? `Today’s key (ed25519) ${signer.address}, quantum-safe key (ML-DSA-65) ${signer.pqFingerprint}` : undefined],
     ["Account", signer && ok?.account ? "done" : signer ? "now" : "todo", signer && ok?.account ? shortAddr(ok.account) : signer ? "Setup required" : "Waiting", ok?.account ?? undefined],
   ];
   return (

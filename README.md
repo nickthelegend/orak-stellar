@@ -19,7 +19,7 @@ pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops
    account on testnet, funded by friendbot (about 15 seconds).
 2. Press **Ask the Orak**, check the amount on its screen, and **hold** "Hold to sign" (or the phone's `#` key). 25 XLM lands on testnet, about
    30 seconds after you opened the page.
-3. **Attack it**: steal the classic key, fake the second signature, reuse an approval, swap the address. Each one runs for
+3. **Attack it**: steal today's key, forge the quantum-safe one, reuse an approval, swap the address. Each one runs for
    real and links to its failed transaction.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
 
@@ -40,7 +40,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 | Claim | On testnet | Code |
 |---|---|---|
 | A payment needs both signatures, ed25519 and ML-DSA-65 | [`2d5a69a5…`](https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7) landed | [`lib.rs:361`](contracts/orak-account/src/lib.rs#L361-L368) |
-| A stolen classic key alone moves nothing | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:352`](contracts/orak-account/src/lib.rs#L352-L354) |
+| Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:352`](contracts/orak-account/src/lib.rs#L352-L354) |
 | A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:367`](contracts/orak-account/src/lib.rs#L367) |
 | An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:361`](contracts/orak-account/src/lib.rs#L361-L368): both signatures cover the exact payment |
 | The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:331`](firmware/orak_stellar/src/app/oa.c#L323-L340) |
