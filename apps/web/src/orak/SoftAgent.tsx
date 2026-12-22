@@ -40,7 +40,7 @@ export default function SoftAgent() {
   const [task, setTask] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => void boot(), []);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [t.lines.length, t.busy]);
+  useEffect(() => void end.current?.scrollIntoView({ block: "nearest" }), [t.lines.length, t.busy]); // void: Chrome gives a Promise back, and React would call it on the way out
   const a = o.info?.agent, mine = !!a && agentIs(a.key), left = a && Math.max(0, a.perDay - o.info!.spentToday.agent);
   const send = (what: string) => (setTask(""), void give(what));
   const ask = (e: FormEvent) => (e.preventDefault(), task.trim() && send(task.trim()));

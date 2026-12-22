@@ -93,6 +93,7 @@ try {
 } catch (e) {
   failed = e;
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "agent-failed.png"), fullPage: true });
+  if (errors.length) console.error(`the page said: ${[...new Set(errors)].join(" | ")}`);
 }
 for (const x of txs.reverse()) {
   const r = await fetch(`https://horizon-testnet.stellar.org/transactions/${x.hash}`), j = r.ok ? await r.json() : {};
