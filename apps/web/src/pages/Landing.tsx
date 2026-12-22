@@ -63,7 +63,7 @@ function Board() {
 
 export default function Landing() {
   return (
-    <Page tone="deck" cta={false}>
+    <Page tone="deck" cta={false} foot="big">
       <section className="hero">
         <Suspense fallback={<Still className="hero-orak" pose={heroShut} shut />}>
           <HeroOrak />
@@ -112,8 +112,8 @@ export default function Landing() {
           <h2>Big money needs the Orak.</h2>
         </div>
         <ul>
-          <li className="s-agent"><img src="/art/agent-puck.webp" alt="" loading="lazy" /><b>AI agent</b><strong>5 <small>XLM a payment</small></strong></li>
-          <li className="s-passkey"><img src="/art/signer-passkey.webp" alt="" loading="lazy" /><b>Passkey</b><strong>50 <small>XLM a day</small></strong></li>
+          <li className="s-agent"><b>AI agent</b><strong>5 <small>XLM a payment</small></strong></li>
+          <li className="s-passkey"><b>Passkey</b><strong>50 <small>XLM a day</small></strong></li>
           <li className="s-orak"><img src="/orak/phone-shut.webp" alt="" loading="lazy" /><b>Orak</b><strong>Any amount</strong></li>
         </ul>
       </section>

@@ -3,7 +3,7 @@
 .nav.has-pill a.on { background: transparent; box-shadow: none; }
 .nav.has-pill .m-pill { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: inherit; }
 .side-nav.has-pill a.active { background: transparent; box-shadow: none; }
-.side-nav.has-pill .m-pill { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; }
+.side-nav.has-pill .m-pill { background: rgba(14, 21, 18, 0.06); border-radius: 13px; }
 .seg.has-pill button.on { background: transparent; border-color: transparent; box-shadow: none; }
-.seg.has-pill .m-pill { background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--line-2); border-radius: 999px; inset: -1px; }
+.seg.has-pill .m-pill { background: var(--surface); border-radius: 999px; }
 .m-pill { position: absolute; inset: 0; z-index: -1; pointer-events: none; }

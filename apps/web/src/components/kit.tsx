@@ -1,17 +1,6 @@
-// Orak Stellar UI kit, v2. The signature components, each taken from a reference (design-references/picks/orak-stellar-v2.md):
-//  DeviceScreen  the Orak's real screen (QEMU frame buffer) in a cast casing (w151-04's hardware frame), always labelled
-//  HoldButton    the device's 1.2 s hold as a copper arc that fills under the thumb (m07-02's one decision at the thumb)
-//  DecodedBytes  what the Orak read from the bytes: mono fields joined by a copper track, mismatch rows in red
-//  VaultCard     w130-02's balance card: big figure with a dimmed unit, link chips, stat cards nested in its lower edge
-//  ApprovalCard  Safe{Wallet}'s queue row: meta, status, title, decoded fields, the action at the right
-//  SignerList    the account's Orak slots with both keys (Trezor Suite's device chip, Safe's owners list)
-//  LimitMeter    a segmented copper bar for the daily limit and the agent cap, real spend over cap
-//  CostTable     who approved, median instructions as a share of the 100 M budget, median fee, an example tx
-//  ProofStat     Ledger's proof figures, from the recorded testnet runs
-//  CompareTable  Ledger's "why settle for less" table
-// Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// The small kit: the hold (the device's own 1.2 seconds, as an arc that fills under the thumb), the comparison table of
+// the docs, the mark and the icons. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { fmtXlm, shortAddr } from "../data";
 import "./kit.css";
 
 export function HoldButton({ onDone, label = "Hold to sign", ms = 1200, disabled }: { onDone: () => void; label?: string; ms?: number; disabled?: boolean }) {
@@ -63,162 +52,12 @@ export function HoldButton({ onDone, label = "Hold to sign", ms = 1200, disabled
   );
 }
 
-export function DecodedBytes({ title, rows, foot, tone }: { title: string; rows: [string, ReactNode, ("ok" | "bad")?][]; foot?: ReactNode; tone?: "bad" }) {
-  return (
-    <div className={"decoded" + (tone === "bad" ? " bad" : "")}>
-      <div className="decoded-head">
-        <span>{title}</span>
-        <span className="decoded-src">read from the bytes</span>
-      </div>
-      <div className="decoded-rows">
-        {rows.map(([k, v, t]) => (
-          <div className={"decoded-row " + (t ?? "")} key={k}>
-            <span className="via" aria-hidden="true" />
-            <span className="k">{k}</span>
-            <span className={"v mono " + (t ?? "")}>{v}</span>
-          </div>
-        ))}
-      </div>
-      {foot && <div className="decoded-foot">{foot}</div>}
-    </div>
-  );
-}
 
-export function VaultCard({ label, id, balance, unit, sub, actions, children }: {
-  label: string; id: string; balance: ReactNode; unit?: string; sub?: ReactNode;
-  actions: { label: string; icon: ReactNode; onClick?: () => void; href?: string }[]; children?: ReactNode;
-}) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="vault">
-      <div className="vault-face">
-      <div className="vault-top"><b>{label}</b></div>
-      <div className="vault-bal">
-        <span className="fig">{balance}</span>
-        {unit && <span className="unit">{unit}</span>}
-      </div>
-      {sub && <div className="vault-sub">{sub}</div>}
-      <div className="vault-acts">
-        {actions.map((a) =>
-          a.href ? (
-            <a key={a.label} className="act" href={a.href} target="_blank" rel="noreferrer">{a.icon}{a.label}</a>
-          ) : (
-            <button key={a.label} className="act" onClick={a.onClick}>{a.icon}{a.label}</button>
-          ),
-        )}
-      </div>
-      <div className="vault-id">
-        <span className="addr" title={id}>{id}</span>
-        <button className="copy" aria-label="Copy account address" onClick={() => { navigator.clipboard?.writeText(id); setCopied(true); setTimeout(() => setCopied(false), 1400); }}>
-          {copied ? Icons.check : Icons.copy}
-        </button>
-      </div>
-      </div>
-      {children && <div className="vault-cells">{children}</div>}
-    </div>
-  );
-}
 
-export function StatCell({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="cell">
-      <span className="cell-l">{label}</span>
-      {children}
-    </div>
-  );
-}
 
-export function ApprovalCard({ meta, status, tone, title, children, actions, shot }: {
-  meta: ReactNode; status: string; tone: "ok" | "bad" | "wait"; title: ReactNode; children?: ReactNode; actions?: ReactNode; shot?: ReactNode;
-}) {
-  return (
-    <article className={"approval " + tone}>
-      <span className="approval-ic" aria-hidden="true">{tone === "ok" ? Icons.check : tone === "bad" ? Icons.cross : Icons.dots}</span>
-      <div className="approval-main">
-        <header>
-          <span className="approval-meta">{meta}</span>
-          <span className={"pill " + tone}>{status}</span>
-        </header>
-        <h3>{title}</h3>
-        {children && <div className="approval-body">{children}</div>}
-        {actions && <footer>{actions}</footer>}
-      </div>
-      {shot && <div className="approval-shot">{shot}</div>}
-    </article>
-  );
-}
 
-export interface SignerSlot { slot: number; address: string; pqFingerprint: string }
-export function SignerList({ slots, threshold, connected }: { slots: SignerSlot[]; threshold: number; connected?: string | null }) {
-  return (
-    <div className="signers">
-      <div className="signers-head">
-        <span className="thr"><b>{threshold}</b> of {slots.length}</span>
-        <span className="muted">Orak{slots.length > 1 ? "s" : ""} must sign a large payment, each with ed25519 and ML-DSA-65.</span>
-      </div>
-      <ul>
-        {slots.map((o) => {
-          const here = connected && connected === o.address;
-          return (
-            <li key={o.slot} className={here ? "here" : ""}>
-              <span className="slot-ic" aria-hidden="true"><Mark size={20} /></span>
-              <div className="slot-main">
-                <b>Slot {o.slot}{here ? " · connected" : ""}</b>
-                <span className="mono" title={o.address}>ed25519 {shortAddr(o.address)}</span>
-                <span className="mono" title={o.pqFingerprint}>ML-DSA-65 {o.pqFingerprint}</span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
 
-export function LimitMeter({ used, cap, label, segments = 12 }: { used: number; cap: number; label: string; segments?: number }) {
-  const ratio = cap > 0 ? Math.min(1, used / cap) : 0;
-  const lit = Math.round(ratio * segments);
-  return (
-    <div className="meter">
-      <div className="meter-top">
-        <span className="meter-v"><b>{fmtXlm(used)}</b> of {fmtXlm(cap)} XLM</span>
-        <span className="muted">{label}</span>
-      </div>
-      <div className="meter-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={cap} aria-valuenow={used}>
-        {Array.from({ length: segments }, (_, i) => <i key={i} className={i < lit ? "on" : ""} />)}
-      </div>
-    </div>
-  );
-}
 
-export interface CostRow { k: string; n: number; ins: number; fee: number; href: string; hash: string; art?: string }
-export function CostTable({ rows, budget = 100_000_000 }: { rows: CostRow[]; budget?: number }) {
-  if (!rows.length) return <div className="state center"><h3>No approvals recorded yet</h3><p className="muted">Run <code>pnpm demo</code> to fill this table from testnet.</p></div>;
-  return (
-    <div className="scroll-x">
-      <table className="table cost">
-        <thead><tr><th>Who approved</th><th className="num">Txs</th><th>Median instructions</th><th className="num">Median fee</th><th>Example</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.k}>
-              <td>{r.art ? <span className="cost-who"><img src={r.art} alt="" width={40} height={40} loading="lazy" /><b>{r.k}</b></span> : <b>{r.k}</b>}</td>
-              <td className="num">{r.n}</td>
-              <td>
-                <div className="cost-ins">
-                  <span className="cost-v">{r.ins.toLocaleString("en-US")}</span>
-                  <span className="cost-bar" style={{ width: `${Math.max(2, (r.ins / budget) * 100)}%` }} title={`${((r.ins / budget) * 100).toFixed(1)}% of the ${budget / 1e6} M budget`} />
-                  <span className="sub">{((r.ins / budget) * 100).toFixed(1)}% of the {budget / 1e6} M per-tx budget</span>
-                </div>
-              </td>
-              <td className="num">{fmtXlm(r.fee)} XLM</td>
-              <td><a className="mono" href={r.href} target="_blank" rel="noreferrer">{r.hash} {Icons.ext}</a></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 export function CompareTable({ cols, rows }: { cols: string[]; rows: { label: string; cells: ("yes" | "no" | "part")[]; notes: string[] }[] }) {
   const icon = (c: string) =>
@@ -245,39 +84,6 @@ export function CompareTable({ cols, rows }: { cols: string[]; rows: { label: st
       </table>
     </div>
   );
-}
-
-/** `plain`: a page that already says where its screens came from doesn't repeat it under each one (the screen says it too). */
-export function DeviceScreen({ src, alt, caption, live, size, plain }: { src: string; alt: string; caption?: string; live?: boolean; size?: "sm"; plain?: boolean }) {
-  return (
-    <figure className={"dev" + (size === "sm" ? " sm" : "")}>
-      <div className="dev-case">
-        <span className="dev-port" aria-hidden="true" />
-        <span className="dev-key" aria-hidden="true" />
-        <div className="dev-bezel">
-          <img src={src} alt={alt} width={320} height={480} loading="lazy" />
-        </div>
-      </div>
-      <figcaption>
-        {!plain && <span className={"chip " + (live ? "ok" : "qemu")}><span className="dot" /> {live ? "Live" : "Recorded"}, Espressif QEMU, not the device</span>}
-        {caption && <span className="faint dev-cap">{caption}</span>}
-      </figcaption>
-    </figure>
-  );
-}
-
-export function ProofStat({ value, label, sub }: { value: ReactNode; label: string; sub?: ReactNode }) {
-  return (
-    <div className="stat">
-      <div className="stat-v">{value}</div>
-      <div className="stat-l">{label}</div>
-      {sub && <div className="stat-s">{sub}</div>}
-    </div>
-  );
-}
-
-export function Addr({ a, full }: { a: string; full?: boolean }) {
-  return <span className="addr" title={a}>{full ? a : shortAddr(a)}</span>;
 }
 
 /** The Orak, open: lid, hinge, keypad. */

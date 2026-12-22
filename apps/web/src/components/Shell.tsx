@@ -38,6 +38,7 @@ export function TopBar({ tone, cta = true }: { tone?: "deck"; cta?: boolean }) {
         </nav>
         <div className="top-right">
           <span className="chip net"><span className="dot" style={{ background: "var(--up)" }} /> Testnet</span>
+          <Link to="/start" className="btn sm cta plug">Plug in your Orak</Link>
           {cta && <Link to="/try" className="btn primary sm has-disc cta">Try an Orak <span className="btn-disc">{Icons.arrow}</span></Link>}
         </div>
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -59,13 +60,20 @@ function FootTrack() {
   );
 }
 
-export function Footer() {
+const Brand = () => <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>;
+export function Footer({ big }: { big?: boolean }) {
+  if (!big)
+    return (
+      <footer className="foot small">
+        <div className="wrap"><Brand /><nav aria-label="More"><Link to="/device">Device</Link><Link to="/costs">Costs</Link><Link to="/docs">Docs</Link></nav></div>
+      </footer>
+    );
   return (
     <footer className="foot">
       <FootTrack />
       <div className="wrap">
         <div className="foot-col foot-brand" style={{ gap: 14, maxWidth: 380 }}>
-          <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>
+          <Brand />
         </div>
         <div className="foot-col">
           <h4>Product</h4>
@@ -112,7 +120,7 @@ export function Reveal({ children, delay = 0, as: As = "div", className = "" }: 
   );
 }
 
-export function Page({ children, tone, cta }: { children: ReactNode; tone?: "deck"; cta?: boolean }) {
+export function Page({ children, tone, cta, foot }: { children: ReactNode; tone?: "deck"; cta?: boolean; foot?: "big" }) {
   // A block body: window.scrollTo returns a Promise in current Chrome, and React would call it as the cleanup.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -121,7 +129,7 @@ export function Page({ children, tone, cta }: { children: ReactNode; tone?: "dec
     <>
       <TopBar tone={tone} cta={cta} />
       <main>{children}</main>
-      <Footer />
+      <Footer big={foot === "big"} />
     </>
   );
 }

@@ -216,10 +216,10 @@ function AttackPanel({ o, x, keys, up }: { o: State; x: ReturnType<typeof useAtt
       )}
       <div className="arms">
         <div className="weapons" role="radiogroup" aria-label="Attacks">
-          {ATTACKS.map((y, i) => (
+          {ATTACKS.map((y) => (
             <button key={y.k} role="radio" aria-checked={x.sel === y.k} aria-label={y.h} disabled={busy} onClick={() => x.pick(y.k)}>
-              <kbd aria-hidden="true">{i + 1}</kbd>{y.i}<span>{y.t}</span>
-              {outcome(y.k) && <em className={outcome(y.k) === "landed" ? "bad" : ""} aria-label={outcome(y.k) === "landed" ? "worked" : "stopped"}>{outcome(y.k) === "landed" ? Icons.cross : Icons.check}</em>}
+              {y.i}
+              <span>{outcome(y.k) && <em className={outcome(y.k) === "landed" ? "bad" : ""} role="img" aria-label={outcome(y.k) === "landed" ? "worked" : "stopped"}>{outcome(y.k) === "landed" ? Icons.cross : Icons.check}</em>}{y.t}</span>
             </button>
           ))}
         </div>
@@ -339,6 +339,7 @@ export default function Try() {
   const open = !!o.account && (!o.opening || o.opening.step === "done");
 
   // which Orak is in front: the one with something to show, else the one the person picked
+  const nameOf = (k: "device" | "other") => ((k === "other") === (o.otherIs === "new") ? "New Orak" : "Old Orak");
   const w1 = useWaiting(o.device), w2 = useWaiting(o.other);
   const two = view === "rotate" && !!o.other;
   const wants = two ? (w2 ? "other" : w1 ? "device" : null) : "device";
@@ -368,6 +369,7 @@ export default function Try() {
     <Page tone={between ? "deck" : undefined} cta={false}>
       <section ref={stage} className={`bench ${between ? "deck" : "on-bone"}${up ? " risen" : ""}`}>
         <Phone
+          chipSide="under"
           className="bench-orak"
           dev={dev}
           shut={shut}
@@ -378,7 +380,12 @@ export default function Try() {
           describe={describe}
           onDigit={onDigit}
           onOpen={shut && !between ? clearRun : undefined}
+          chip={two ? `${nameOf(front)}, software` : undefined}
         />
+        {two && !up && (() => {
+          const k = front === "other" ? "device" : "other";
+          return <button className="rest" disabled={!!wants} onClick={() => setPick(k)}><i aria-hidden="true" /><b>{nameOf(k)}</b></button>;
+        })()}
         <div className="wrap bench-ui">
           <div className="bench-bar">
             <nav className="stage-tabs" aria-label="Try Orak">
@@ -393,7 +400,7 @@ export default function Try() {
               <RotatePanel o={o} keys={keys}>
                 {two && (
                   <div className="which" role="group" aria-label="Which Orak">
-                    {(["device", "other"] as const).map((k) => <button key={k} aria-pressed={front === k} disabled={!!wants && wants !== k} onClick={() => setPick(k)}>{(k === "other") === (o.otherIs === "new") ? "New Orak" : "Old Orak"}</button>)}
+                    {(["device", "other"] as const).map((k) => <button key={k} aria-pressed={front === k} disabled={!!wants && wants !== k} onClick={() => setPick(k)}>{nameOf(k)}</button>)}
                   </div>
                 )}
               </RotatePanel>

@@ -1,4 +1,6 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import "./styles.css"; // first: the pages' own styles build on it
+import "./components/motion.css";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -9,8 +11,6 @@ import Docs from "./pages/Docs";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
 import Start from "./pages/Start";
-import "./styles.css";
-import "./components/motion.css";
 // The browser Orak and the Stellar SDK load only on the pages that sign or read the chain.
 const Try = lazy(() => import("./pages/Try"));
 import { MotionRoot, RouteFade } from "./components/motion";
