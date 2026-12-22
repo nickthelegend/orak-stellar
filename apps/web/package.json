@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test:testnet": "node e2e/testnet.mjs",
-    "test:pages": "node e2e/pages.mjs"
+    "test:pages": "node e2e/pages.mjs",
+    "test:shared": "node e2e/shared.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fustat": "^5.3.1",

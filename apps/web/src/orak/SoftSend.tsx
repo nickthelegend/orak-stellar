@@ -60,7 +60,7 @@ export default function SoftSend({ team }: { team?: boolean }) {
   const outcome =
     rose ? <div className="slip-out"><b>{feeXlm(rose.xlm)} XLM fee</b>{rose.was !== undefined && <span>It was {feeXlm(rose.was)}</span>}<button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn big" onClick={() => rose.answer(false)}>Stop</button></div>
     : r?.phase === "landed" && r.tx ? <div className="slip-out ok"><b>Landed</b><OnChain tx={r.tx} />{again}</div>
-    : r?.phase === "stopped" ? <div className="slip-out"><b>Nothing signed</b>{again}</div>
+    : r?.phase === "stopped" ? <div className="slip-out"><b>{team ? "Nothing sent" : "Nothing signed"}</b>{again}</div>
     : r?.phase === "refused" ? <div className="slip-out bad"><b title={r.error && why(r.error)}>Refused on chain</b>{r.tx && <OnChain tx={r.tx} />}{again}</div>
     : undefined;
   return (

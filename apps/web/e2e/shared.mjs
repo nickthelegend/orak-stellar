@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+// Demo 10, on Stellar testnet in a real Chrome: an agent's allowance, then a treasury of three Oraks.
+//   the Orak approves the allowance, the agent pays alone, the account refuses it over each cap, the Orak ends it;
+//   two more Oraks make their keys, the treasury opens, money moves in, any two pay, and one alone sends nothing.
+//   pnpm start                     (in one terminal)
+//   pnpm test:browser:shared       (in another; about three minutes)
+// SHOTS=dir saves each state at 1440 and 390. Every hash is checked on Horizon before it counts. New accounts, faucet money only.
+// Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { BASE, chrome, cutOff, finger, reachable, screen } from "./lib.mjs";
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const ALICE = JSON.parse(fs.readFileSync(path.join(repo, "demos/results/2-address-swap.json"), "utf8")).steps[1].device[0].review.to;
+await reachable();
+const b = await chrome();
+const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const p = await ctx.newPage();
+const errors = [];
+p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+p.on("pageerror", (e) => errors.push(e.message));
+const { hold, reject } = finger(p);
+/** What testnet says about an account, asked by the bridge and not by the page under test. */
+const onChain = async (id) => {
+  const r = await fetch(`${BASE}/api/account?id=${id}`);
+  if (!r.ok) throw new Error(`/api/account: ${await r.text()}`);
+  return r.json();
+};
+const T0 = Date.now(), say = (m) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ${m}`);
+const button = (name) => p.getByRole("button", { name }).first();
+const said = (t, ms = 90_000) => p.getByText(t, { exact: true }).first().waitFor({ timeout: ms });
+const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}"));
+/** The Orak's screen, as the page describes it. */
+const shows = (re) => p.waitForFunction((r) => new RegExp(r).test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), re.source, { timeout: 60_000 }).then(() => p.waitForTimeout(500));
+const must = (ok, what) => {
+  if (!ok) throw new Error(what);
+  say(`ok       ${what}`);
+};
+const cuts = [];
+/** Both widths of this state. The narrow one is also where words get cut off first. */
+const snap = async (name) => {
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(1300);
+    const cut = await p.evaluate(cutOff), wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (cut.length || wide > 0) cuts.push(`${name} at ${width}: ${cut.join(", ")}${wide > 0 ? ` scrolls sideways by ${wide}px` : ""}`);
+    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
+  }
+};
+const onOrak = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `orak-${name}.png`), await screen(p));
+const txs = [];
+const last = async (kind, result, why) => {
+  const row = (await saved()).log[0];
+  if (row.kind !== kind || row.result !== result || (why && !why.test(row.why ?? ""))) throw new Error(`expected ${kind} ${result}, got ${row.kind} ${row.result} (${row.why ?? ""})`);
+  if (row.tx) txs.push({ what: row.what, hash: row.tx.hash, landed: result === "landed" });
+  say(`${result.padEnd(8)} ${row.what}${row.why ? ` (${row.why})` : ""}${row.tx ? `  ${row.tx.hash}` : ""}`);
+};
+
+let failed;
+try {
+  await p.goto(BASE + "/try");
+  await button(/Make my keys/).click({ timeout: 60_000 });
+  await p.getByRole("heading", { name: /Your keys are made/ }).waitFor({ timeout: 60_000 });
+  await p.waitForTimeout(400);
+  await hold();
+  await p.getByRole("heading", { name: /^Send$/ }).waitFor({ timeout: 120_000 });
+  await last("open", "landed");
+  const account = (await saved()).account;
+
+  // ---- an allowance
+  await p.goto(BASE + "/app");
+  await p.getByRole("link", { name: "AI agent" }).waitFor({ timeout: 30_000 });
+  await snap("overview");
+  await p.getByRole("link", { name: "AI agent" }).click();
+  await button("Ask the Orak").waitFor();
+  await p.waitForFunction(() => !document.querySelector(".slip .btn.primary")?.disabled, null, { timeout: 30_000 });
+  await snap("allow-form");
+  await button("Ask the Orak").click();
+  await shows(/Set the agent allowance, only to G/);
+  await onOrak("allow");
+  await snap("allow-asked");
+  await hold();
+  await said("It’s set");
+  await last("allow", "landed");
+  const info = await onChain(account);
+  must(info.agent?.perPayment === 5 && info.agent.perDay === 12 && info.agent.asset === "XLM" && info.agent.recipients.join() === ALICE, "the account on testnet has it: 5 XLM each time, 12 a day, only to Alice");
+  await button("Done").click();
+  await said("Left today");
+  await snap("allow-set");
+  const agentPays = async (amount, result) => {
+    await p.getByLabel("Agent pays").fill(amount);
+    await button("Let it pay").click();
+    await said(result);
+    await last("agent", result === "Paid" ? "landed" : "refused", result === "Paid" ? undefined : /OverAgentCap/);
+  };
+  await agentPays("5", "Paid");
+  await button("Again").click();
+  await agentPays("6", "Over its limit"); // more than one payment may be
+  await snap("allow-over");
+  await button("Again").click();
+  await agentPays("5", "Paid");
+  await button("Again").click();
+  await agentPays("5", "Over its limit"); // 15 in a day
+  await button("Again").click();
+  await p.waitForFunction(() => document.querySelector(".slip-amount strong")?.textContent === "2", null, { timeout: 30_000 });
+  must(true, "2 of the 12 XLM are left on the page");
+  await p.goto(BASE + "/app");
+  await said("AI agent");
+  await p.getByText("XLM left today").first().waitFor({ timeout: 30_000 });
+  await snap("overview-agent");
+  await p.getByRole("link", { name: "AI agent" }).click();
+  await button("Turn it off").click();
+  await shows(/Turn the agent off/);
+  await onOrak("allow-off");
+  await hold();
+  await said("It’s off");
+  await last("disallow", "landed");
+  must((await onChain(account)).agent === null, "the account on testnet has no agent any more");
+
+  // ---- a treasury
+  await p.goto(BASE + "/app");
+  await p.getByRole("radio", { name: /Treasury/ }).click();
+  await p.getByText(/Opening costs/).waitFor({ timeout: 30_000 });
+  await snap("treasury-none");
+  for (const n of [2, 3]) {
+    await button(`Make Orak ${n}`).click();
+    await shows(/24 words/);
+    if (n === 2) await snap("treasury-making");
+    await hold();
+    await button(n === 2 ? "Make Orak 3" : "Open the treasury").waitFor({ timeout: 30_000 });
+  }
+  await snap("treasury-ready");
+  await button("Open the treasury").click();
+  await said("It’s open");
+  await last("treasury", "landed");
+  const { treasury } = await saved(), t = await onChain(treasury);
+  must(t.threshold === 2 && t.oraks.length === 3 && new Set(t.oraks.map((o) => o.pqFingerprint)).size === 3, `the treasury on testnet has three Oraks and takes two: ${treasury}`);
+  await snap("treasury-open");
+  await button("Move money in").click();
+  await button("Ask the Orak").click();
+  await shows(/Send 100 XLM to C/);
+  await onOrak("treasury-in");
+  await hold();
+  await said("It’s in");
+  await last("pay", "landed");
+  await button("Pay from it").click();
+  const two = async (a, c, amount, end = "Landed") => {
+    await button(`Ask Oraks ${a} and ${c}`).waitFor({ timeout: 30_000 });
+    await p.getByLabel(/^Amount in/).fill(amount);
+    await button(`Ask Oraks ${a} and ${c}`).click();
+    await button(`Hold on Orak ${a}`).waitFor({ timeout: 60_000 });
+    await shows(new RegExp(`Send ${amount} XLM`));
+    if (amount === "10") await snap("treasury-first");
+    await hold();
+    await button(`Hold on Orak ${c}`).waitFor({ timeout: 60_000 });
+    await shows(new RegExp(`Send ${amount} XLM`));
+    if (amount === "10") await snap("treasury-second");
+    await (end === "Landed" ? hold : reject)();
+    await said(end);
+    await last("pay", end === "Landed" ? "landed" : "stopped");
+  };
+  await snap("treasury-send");
+  await two(1, 2, "10");
+  await snap("treasury-landed");
+  await button("Send another").click();
+  await two(1, 2, "7", "Nothing sent"); // the first held, the second said no
+  await button("Send another").click();
+  await button("Orak 3").click();
+  await two(2, 3, "5"); // without yours
+  await p.waitForTimeout(3000);
+  must((await onChain(treasury)).balanceXlm === 85, "85 of the 100 XLM are left in the treasury");
+  await p.goto(BASE + "/app");
+  await p.getByRole("radio", { name: /Treasury/ }).click();
+  await p.getByText("2 of 3 sign").waitFor({ timeout: 30_000 });
+  await snap("overview-treasury");
+} catch (e) {
+  failed = e;
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "failed.png"), fullPage: true });
+}
+for (const x of txs) {
+  const r = await fetch(`https://horizon-testnet.stellar.org/transactions/${x.hash}`), j = r.ok ? await r.json() : {};
+  if (!r.ok || j.successful !== x.landed) failed ??= new Error(`${x.hash}: Horizon says ${r.ok ? `successful ${j.successful}` : `HTTP ${r.status}`}`);
+}
+if (cuts.length) failed ??= new Error(cuts.join(" | "));
+if (errors.length) failed ??= new Error(`console: ${[...new Set(errors)].join(" | ")}`);
+await b.close();
+if (failed) {
+  console.error(`\nFAIL ${failed.message}`);
+  process.exit(1);
+}
+say(`PASS     ${txs.filter((x) => x.landed).length} transactions landed and ${txs.filter((x) => !x.landed).length} were refused, all on Horizon`);
