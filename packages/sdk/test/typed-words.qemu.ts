@@ -21,10 +21,9 @@ const on = async (screen: string, ms = 60_000) => {
 let count = 0;
 const type = async (keys: string) => {
   for (const k of keys) {
-    const done = link.wait((m) => m.t === "keyed" && m.k === k, 10_000, `the ${k} key`);
+    const up = link.wait((m) => m.t === "key_up", 10_000, `the ${k} key`);
     link.send({ t: "key", k, ms: 90 });
-    await done;
-    await wait(200); // it has to come up again before the next one counts
+    await up;
     count++;
   }
 };

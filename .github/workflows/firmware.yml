@@ -44,13 +44,14 @@ jobs:
         id: old
         with:
           path: old-image
-          key: orak-stellar-qemu-8c6be19
+          key: orak-stellar-qemu-dio-8c6be19
       - name: The firmware before the PIN, for the update test
         if: steps.old.outputs.cache-hit != 'true'
         run: |
           git fetch --depth 1 origin 8c6be19e14b6c62686b6d21ab17f1cd1358d426b
           git worktree add "$RUNNER_TEMP/old" FETCH_HEAD
           git -C "$RUNNER_TEMP/old" submodule update --init
+          sed -i 's/PartitionScheme=huge_app/PartitionScheme=huge_app,FlashMode=dio/' "$RUNNER_TEMP/old/firmware/tools/build.sh" # as build.sh does now: QEMU can't do quad reads
           "$RUNNER_TEMP/old/firmware/tools/build.sh" qemu
           mkdir -p old-image && cp "$RUNNER_TEMP/old/firmware/build/qemu/orak_stellar.ino.merged.bin" old-image/
       - uses: actions/upload-artifact@v4

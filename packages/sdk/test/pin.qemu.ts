@@ -58,10 +58,9 @@ const on = async (screen: string, ms = 90_000) => {
 const shot = async (name: string) => process.env.SHOTS && void (await q.screenshot(path.join(process.env.SHOTS, `${name}.png`)));
 const type = async (keys: string) => {
   for (const k of keys) {
-    const done = q.link.wait((m) => m.t === "keyed" && m.k === k, 10_000, `the ${k} key`);
-    q.link.send({ t: "key", k, ms: 80 });
-    await done;
-    await wait(170); // it has to come up again before the next one counts
+    const up = q.link.wait((m) => m.t === "key_up", 10_000, `the ${k} key`);
+    q.link.send({ t: "key", k, ms: 60 });
+    await up;
   }
 };
 const says = (...t: string[]) => q.link.wait((m) => t.includes(m.t), 120_000, t.join(" or "));

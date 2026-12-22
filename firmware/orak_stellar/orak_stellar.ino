@@ -76,9 +76,16 @@ static const uint8_t WIRES[GK_KP_KEYS] = {1 * 8 + 2, 0 * 8 + 1, 1 * 8 + 4, 2 * 8
                                           2 * 8 + 5, 0 * 8 + 5, 4 * 8 + 5, 2 * 8 + 3, 0 * 8 + 3, 3 * 8 + 4};
 static uint64_t K_LINKS;
 static uint32_t K_UNTIL;
+static uint8_t K_DOWN, K_UP; /* scans */
 static struct {
   bool there() { return true; }
-  uint64_t links() { return (int32_t)(K_UNTIL - millis()) > 0 ? K_LINKS : 0; }
+  /* down for its time and for three scans at least, then up for three before it says so: a slow computer scans less often */
+  uint64_t links() {
+    if (!K_LINKS) return 0;
+    if ((int32_t)(K_UNTIL - millis()) > 0 || K_DOWN < 3) return K_DOWN += K_DOWN < 3, K_LINKS;
+    if (++K_UP == 3) K_LINKS = 0, Serial.print("{\"t\":\"key_up\"}\n");
+    return 0;
+  }
 } pad;
 static bool qemu_key(const char *line) {
   const char *k = strstr(line, "\"k\":\"");
@@ -87,6 +94,7 @@ static bool qemu_key(const char *line) {
   if (!at) return false;
   long ms = jnum(line, "\"ms\":");
   K_LINKS = 1ull << WIRES[at - GK_KP_CHARS];
+  K_DOWN = K_UP = 0;
   K_UNTIL = millis() + (uint32_t)(ms > 0 ? ms : 80);
   Serial.printf("{\"t\":\"keyed\",\"k\":\"%c\",\"ms\":%ld,\"note\":\"QEMU: injected over serial\"}\n", *at, ms > 0 ? ms : 80);
   return true;
