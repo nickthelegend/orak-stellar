@@ -1,0 +1,32 @@
+name: The browser story, on testnet
+# A new visitor's whole story in Chrome on Stellar testnet: opens an account, pays, attacks it, asks for a key swap. It uses
+# throwaway faucet accounts only. Not on every push: branches named side/testnet-*, or by hand.
+on:
+  push:
+    branches: ["side/testnet-**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  story:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm start > start.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://localhost:7457/ && break; sleep 1; done
+          mkdir -p shots && SHOTS=$PWD/shots pnpm test:browser:testnet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: story
+          retention-days: 7
+          path: shots
