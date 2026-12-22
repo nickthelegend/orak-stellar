@@ -61,6 +61,12 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   real chip will choose aren't known yet: QEMU's choice says nothing about it, because its clock isn't the chip's.
   So a lost Orak is a stolen one, with a PIN or without: replace it with the passkey or another Orak, or move the money with the
   restored words, the same day. An Orak without a PIN keeps those 32 bytes readable in its flash.
+- **Not sure is not "none".** A part of the flash that can't be read never makes the Orak take itself for a new one. Before anything else
+  starts it looks at the older firmware's settings itself, byte by byte, because ESP-IDF erases what it can't read as it starts them. If it
+  can't tell whether a wallet is there, or the vault's record is damaged, or its count of tries can't be read, it says so, opens nothing,
+  makes no new keys and erases nothing. Damaged keys are only replaced by 24 words that a person types.
+- **A hold counts only on what was on the screen when it began.** A finger or a key that was down before the question came signs nothing until it
+  has been lifted, and a hold ends when its button goes: by Del, a digit, or a request from the laptop.
 - **No flash encryption and no secure boot.** Both would close that gap, and both burn eFuses in the chip, which can never be undone. This
   firmware and its scripts never do that.
 - **Crash dumps.** The Arduino core's usual layout has a partition where a crash writes the memory of every task, and an opened key can be

@@ -3,8 +3,10 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 90 passed | 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native) and 24 on its PIN, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
-| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 628,917 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)) |
+| Firmware logic + SDK | `pnpm test:firmware` | 109 passed | 41 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 12 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 19 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 667,530 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
+| Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 125,043 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
+| The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones | settings.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use and power cuts |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
@@ -205,12 +207,32 @@ flash that writes nothing, or reads wrong for a moment, never costs the keys.
 **The whole firmware, `packages/sdk/test/pin.test.ts`**, on the native build and the browser's: ten wrong tries across restarts, the tries starting again only
 after the keys opened, the old PIN being dead after a change, no PIN before the words were checked, locking after ten minutes.
 
+### Holds (Dec 23 2026)
+
+`packages/sdk/test/holds.test.ts` starts every hold there is (to sign, to check a PIN on the last tries, to take new keys, to erase) with a finger and with `#`,
+and ends it halfway: with Del, a digit, `*`, `#`, a request from the laptop, and by letting go. Nothing is signed, checked or erased, and the Orak goes on
+working. **It found a real fault:** a finger that already rested on an empty place at the bottom of the home screen signed a payment that arrived under it, after
+1.2 seconds and without a new press. Now what was down before the question came counts for nothing until it is lifted.
+
+### Keys that can't be read (Dec 23 2026)
+
+Until then, settings of the older firmware that couldn't be read counted as "no wallet", and so did a record in the vault with one wrong bit: the Orak offered new
+keys over the old ones. Now "can't tell" is an answer of its own, and with it nothing is opened, made or erased.
+
+- **The old settings.** ESP-IDF erases what it can't read when its settings store starts, which is before a sketch runs. So `settings.c` looks at the raw pages before
+  that, and with any doubt the store isn't started. One wrong bit anywhere in a real wallet's page: found 6 times, "can't tell" 1,530 times, never "there is none".
+- **Few false alarms.** Beside ESP-IDF's own store, 3,000 simulated phones: after a clean stop always the same answer (13,000 of 13,000). After a power cut in the middle of
+  a write it couldn't tell 74 times in 6,500, and it never said "none" when a wallet was there.
+- **The vault.** One wrong bit in the record: not erased, no new keys, and only 24 typed words take its place. Tries that can't be read count as tries, and never
+  erase the keys. The right PIN on an Orak without the memory to work out its keys, twelve times in a row, isn't ten wrong ones.
+
 **The ESP32 image, `packages/sdk/test/pin.qemu.ts`**, in CI on every change to the firmware. After each step it searches all 4 MB of flash for the
 32 bytes behind the words, both private keys, and the words:
 
 - **Updating an Orak that has keys**, from the older firmware with its older partition table. The same keys afterwards, moved, with no copy left where they
   were, and the plug pulled again and again during the first starts. With only half of the update written it opens nothing, makes nothing and changes no
   stored byte. A wallet that another firmware keeps on the phone stays, byte for byte.
+- **An update onto settings that can't be read:** one wrong bit in four places, each time two starts. No new keys, no words taken, and no stored byte changed.
 - **The plug pulled at the worst moments.** How long each change takes is measured first, then the emulator is killed at moments from before it until after it.
   In the run of Dec 22, 19:40 UTC: 24 times in the update's first starts (of the 12 first cuts, 6 fell before the keys had moved, 2 with both copies there, 4 after), 7 times
   while a PIN was being saved, 4 times while a wrong one was checked, 3 times while the right one was, and 6 times during the wipe. The keys were the same each
@@ -228,7 +250,7 @@ that waits for an interrupt, with interrupts allowed and two of them already wai
 emulator, which ran its clock on while it left that core out. Now its clock follows the instructions it runs (`-icount`, in `qemu.ts`): 220 first starts with the
 words put on, and no restart; before, two in about 120 on a busy Mac. That is a setting of the emulator: the watchdog is on in every image, as on the phone. **Whether the phone ever restarts by itself for another reason is not checked**; it is on
 [the list for that day](docs/PHONE-DAY.md#2-look-at-these), and the script watches for it. A restart at any moment is what the power cuts above test: the keys stay,
-a try that was being checked stays counted, and only an opened key clears the count.
+a try that was being checked stays counted, and only the right PIN clears the count.
 
 How long the PIN holds against a copy of the flash: `python3 firmware/test/guess.py <flash>` finds it, on all cores. Measured for a minute each on an Apple M4 with ten
 cores: 128,280 tries at 10,000 rounds, the least the firmware ever uses (2,138 a second, all million in 8 minutes), and 103,550 at 15,000 (1,723 a second, 10 minutes).
