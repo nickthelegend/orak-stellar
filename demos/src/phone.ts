@@ -20,7 +20,7 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, hash, xdr } from "@stellar/stellar-sdk";
 import {
   OrakLink, PANEL, REPO, STROOPS, SerialTransport, TESTNET, TcpTransport, addr, deployContract, friendbot, i128, invokeAuthorized, none, orak as orakVal, orakSigner, payloadOf, server,
-  startQemuOrak, u32, updateParts, u64, uploadWasm, vec, verifyOrak, type FeeWatch, type QemuOrak, type TxRecord,
+  install, startQemuOrak, u32, u64, uploadWasm, vec, verifyOrak, type FeeWatch, type QemuOrak, type TxRecord,
 } from "orak-stellar-sdk";
 
 const OUT = path.join(REPO, "demos/results/phone.json");
@@ -104,25 +104,19 @@ async function saveCopy() {
   say(`Saved: ${file}\nIt holds ${was ?? "a firmware this script doesn't know"} and everything that phone had stored, its old wallet too. Keep it private.`);
 }
 
-/** What a phone has stored stays when it already runs Orak Stellar: its keys, its PIN, the touch and keypad setup. Then only the
- *  firmware is written. Any other phone gets the whole image, which leaves nothing of it. */
-function put(p: string, image: string): boolean {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "orak-flash-"));
+/** Writes a firmware, and leaves what the phone has stored where it is (packages/sdk/src/flash.ts says when it can't). */
+function put(p: string, image: string) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "orak-flash-")), clean = () => fs.rmSync(tmp, { recursive: true, force: true });
+  process.once("exit", clean); // also when it stops: what was read can hold old keys
+  const f = (at: number) => path.join(tmp, `${at.toString(16)}.bin`);
   try {
-    // our partition table names the vault, and our NVS space is there from the first start on
-    const seen = path.join(tmp, "seen.bin");
-    esp(p, ["read-flash", "0x8000", "0x6000", seen], true);
-    const b = fs.readFileSync(seen), has = b.includes("orak-xlm") || (b.includes("keys\0") && b.includes("olddump\0"));
-    if (!has) return esp(p, ["write-flash", "0x0", image]), false; // the whole 4 MB: esptool checks it after writing
-    const parts = updateParts(fs.readFileSync(image)).flatMap(({ at, bytes }) => {
-      const f = path.join(tmp, `${at.toString(16)}.bin`);
-      fs.writeFileSync(f, bytes);
-      return [`0x${at.toString(16)}`, f];
-    });
-    esp(p, ["write-flash", ...parts]);
-    return true;
+    const { parts, was } = install((at, n) => (esp(p, ["read-flash", String(at), String(n), f(at)], true), fs.readFileSync(f(at))), fs.readFileSync(image));
+    esp(p, ["write-flash", ...parts.flatMap((x) => (fs.writeFileSync(f(x.at), x.bytes), [String(x.at), f(x.at)]))]); // esptool checks it after writing
+    return was;
+  } catch (e) {
+    return stop((e as Error).message);
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    clean();
   }
 }
 
@@ -177,7 +171,8 @@ async function flash() {
   step("Put Orak Stellar on the phone (about a minute)");
   needCopy();
   build();
-  say(put(await port(), IMAGE) ? "Updated. Its keys, its PIN and its setup are as they were." : "Orak Stellar is on the phone. It starts empty: no keys, no touch setup.");
+  const was = put(await port(), IMAGE);
+  say(was === "ours" ? "Updated. Its keys, its PIN and its setup are as they were." : `Orak Stellar is on the phone. It starts without keys.${was === "other" ? " What the phone had stored before is still on it, untouched." : ""}`);
 }
 
 async function back() {

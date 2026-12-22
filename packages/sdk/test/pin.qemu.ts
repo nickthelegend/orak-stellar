@@ -8,9 +8,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { mnemonicToEntropy, mnemonicToSeedSync } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
-import { FLASH, PANEL, QEMU_IMAGE, QEMU_STATE, powerFor, startQemuOrak, updateFlash, updateParts, type QemuOrak } from "../src/index.js";
+import { FLASH, PANEL, QEMU_IMAGE, QEMU_STATE, powerFor, startQemuOrak, firmwareOf, updateFlash, type QemuOrak } from "../src/index.js";
 import { SEP5_24, independentKeys, typeAll } from "./backup-words.js";
 
 const PORT = 7473, NAME = "pin", FILE = path.join(QEMU_STATE, `${NAME}.bin`), PIN = "271828", KEYS = independentKeys(SEP5_24);
@@ -94,7 +95,7 @@ async function update() {
   fs.writeFileSync(path.join(QEMU_STATE, "old.bin"), before);
 
   // only the app, onto the old partition table
-  const [, app] = updateParts(fs.readFileSync(QEMU_IMAGE)), half = Buffer.from(before);
+  const [, app] = firmwareOf(fs.readFileSync(QEMU_IMAGE)), half = Buffer.from(before);
   half.set(app.bytes.subarray(FLASH.app - FLASH.nvsEnd), FLASH.app);
   keep(half);
   await start();
@@ -111,7 +112,7 @@ async function update() {
   let cuts = 0;
   for (const ms of [250, 400, 550, 700, 850, 1000, 1200, 1500]) {
     keep(before);
-    updateFlash(FILE);
+    if (updateFlash(FILE) !== "ours") throw new Error("FAIL: the install took it for a phone without keys of ours");
     for (let i = 0; i < 2; i++) { // cut, and cut again while it puts things right
       await powerFor(NAME, PORT, ms * (i + 1));
       cuts++;
@@ -126,6 +127,30 @@ async function update() {
   check(true, `the whole update keeps the same keys, with the plug pulled ${cuts} times in its first starts`);
   const now = flash(), nvs = [...before.subarray(FLASH.nvs, FLASH.nvsEnd)].filter((x, i) => x !== now[FLASH.nvs + i]).length;
   check(within(now, ent, FLASH.keys, FLASH.keysEnd) && now.indexOf(ent, now.indexOf(ent) + 1) < 0, `they moved from NVS to the vault, and are nowhere else (${nvs} bytes of NVS changed)`);
+
+  // The same phone, but its wallet is another firmware's: that NVS page, with the name of the space it is in changed.
+  const other = Buffer.from(before), e = other.indexOf("orak-xlm\0", FLASH.nvs) - 8, crc = () => zlib.crc32(Buffer.concat([other.subarray(e, e + 4), other.subarray(e + 8, e + 32)]), 0xffffffff);
+  if (crc() !== other.readUInt32LE(e + 4)) throw new Error("FAIL: that isn't an NVS entry as this test knows them");
+  other.write("orak-sol", e + 8, "latin1");
+  other.writeUInt32LE(crc(), e + 4);
+  keep(other);
+  check(updateFlash(FILE) === "other", "a phone with another firmware's wallet: the install says so");
+  await start();
+  check(await on("no_keys"), "Orak Stellar starts on it without keys");
+  const made = says("restored");
+  await type("#" + typeAll(SEP5_24));
+  await on("restore");
+  await wait(3000);
+  await holdUntil("restore", "#");
+  await made;
+  await on("home");
+  await type("*#" + PIN);
+  const set = says("pin");
+  await type(PIN);
+  await set;
+  await q.stop();
+  const then = flash(), gone = [...other.subarray(FLASH.nvs, FLASH.nvsEnd)].map((x, i) => [x, then[FLASH.nvs + i], i]).filter(([x, y]) => x !== 0xff && x !== y);
+  check(gone.every(([, , i]) => i % 4096 >= 32 && i % 4096 < 64) && within(then, ent, FLASH.nvs, FLASH.nvsEnd), `with keys and a PIN of its own on it, that wallet still has every byte it had (${gone.length} bytes of NVS's own bookkeeping changed)`);
 }
 
 async function pin() {

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { install } from "./flash.js";
 import { OrakLink, TcpTransport } from "./link.js";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -113,24 +114,16 @@ process.on("exit", () => {
   for (const p of running) p.kill();
 });
 
-/** Where an Orak keeps what isn't firmware (firmware/orak_stellar/partitions.csv). */
-export const FLASH = { nvs: 0x9000, nvsEnd: 0xe000, app: 0x10000, keys: 0x310000, keysEnd: 0x312000, dump: 0x3f0000, end: 0x400000 };
-/** The parts of a whole image that an update writes: the boot loader with the partition table, then the app. NVS and the
- *  vault stay as they are. */
-export function updateParts(image: Uint8Array): { at: number; bytes: Uint8Array }[] {
-  let end = FLASH.keys;
-  while (image[end - 1] === 0xff) end--;
-  end = Math.ceil(end / 4096) * 4096;
-  return [[0x1000, FLASH.nvs], [FLASH.nvsEnd, end]].map(([at, to]) => ({ at, bytes: image.subarray(at, to) }));
-}
-/** The same update as `pnpm phone flash` makes over USB, on a virtual flash. */
+/** The same install as `pnpm phone flash` makes over USB, on a virtual flash. */
 export function updateFlash(flash: string, image: Uint8Array = fs.readFileSync(QEMU_IMAGE)) {
+  const now = fs.readFileSync(flash), { parts, was } = install((at, n) => now.subarray(at, at + n), image);
   const fd = fs.openSync(flash, "r+");
   try {
-    for (const p of updateParts(image)) fs.writeSync(fd, p.bytes, 0, p.bytes.length, p.at);
+    for (const p of parts) fs.writeSync(fd, p.bytes, 0, p.bytes.length, p.at);
   } finally {
     fs.closeSync(fd);
   }
+  return was;
 }
 
 export interface QemuOptions { fresh?: boolean; as?: boolean; once?: boolean; args?: string[] }
