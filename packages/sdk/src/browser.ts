@@ -11,3 +11,5 @@ export * from "./signers.js";
 export * from "./software.js";
 export * from "./words.js";
 export * from "./read.js";
+export * from "./sep7.js";
+export * from "./swap.js";

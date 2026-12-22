@@ -13,3 +13,5 @@ export * from "./flash.js";
 export * from "./qemu.js";
 export * from "./device.js";
 export * from "./read.js";
+export * from "./sep7.js";
+export * from "./swap.js";
