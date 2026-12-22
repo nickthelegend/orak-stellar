@@ -37,7 +37,7 @@ export function useLive<T>(read: (id: string) => Promise<T>, id: string | undefi
       if (mine === turn.current) set({ state: "ok", data, id });
     } catch (e) {
       const m = (e as Error).message;
-      const error = /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach Stellar testnet from this browser." : m;
+      const error = /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : m;
       if (mine === turn.current) set((old) => (old.state === "ok" && old.id === id ? old : { state: "error", error, id }));
     }
   }, [read, id]);

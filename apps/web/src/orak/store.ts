@@ -156,7 +156,7 @@ const failed = (e: unknown, phase: Phase = "error") => {
 };
 const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
-  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can't reach Stellar testnet from this browser. Check the connection and try again." : m;
+  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : m;
 };
 
 // ------------------------------------------------------------------ starting up

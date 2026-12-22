@@ -32,8 +32,25 @@ export function useShared(view: View) {
   return { ...SHOWN[view], items, item, pick, account: item?.account, picture: item?.file && shotUrl(item.file) };
 }
 
-export function SharedPanel({ o, x }: { o: State; x: ReturnType<typeof useShared> }) {
+type Shared = ReturnType<typeof useShared>;
+
+/** Whose account this is and what it holds, read from testnet now. */
+export function SharedHead({ x }: { x: Shared }) {
   const [acc] = useLive(readAccount, x.account, 30000);
+  return (
+    <>
+      <span className="soft-chip">{x.chip}</span>
+      <h1>{x.title}</h1>
+      <div className="holds">
+        {acc.state !== "error" && <strong>{acc.state === "ok" ? fmtXlm(Math.floor(acc.data.balanceXlm)) : "…"} <small>XLM</small></strong>}
+        <a className="on-chain" href={`https://stellar.expert/explorer/testnet/contract/${x.account}`} target="_blank" rel="noreferrer" title={x.account}>On chain {Icons.ext}</a>
+      </div>
+    </>
+  );
+}
+
+/** What it did, why nobody can open an account of their own, and the way to try again. */
+export function SharedList({ o, x }: { o: State; x: Shared }) {
   const [asking, setAsking] = useState(false);
   const again = () => {
     setAsking(true);
@@ -41,14 +58,7 @@ export function SharedPanel({ o, x }: { o: State; x: ReturnType<typeof useShared
   };
   const sent = o.opening?.error && o.opening.step !== "done" ? o.opening.txs[o.opening.step] : undefined;
   return (
-    <div className="ask shared">
-      <span className="soft-chip">{x.chip}</span>
-      <h1>{x.title}</h1>
-      <p className="hint" role="status">{o.opening?.error ?? o.tooDear ?? "Testnet didn’t answer."}{sent && <> <a className="on-chain" href={sent.explorer} target="_blank" rel="noreferrer" title={sent.hash}>On chain {Icons.ext}</a></>}</p>
-      <div className="holds">
-        <strong>{acc.state === "ok" ? fmtXlm(Math.floor(acc.data.balanceXlm)) : "…"} <small>XLM</small></strong>
-        <a className="on-chain" href={`https://stellar.expert/explorer/testnet/contract/${x.account}`} target="_blank" rel="noreferrer" title={x.account}>On chain {Icons.ext}</a>
-      </div>
+    <>
       <ul>
         {x.items.map((it, i) => (
           <li key={it.name} className={it === x.item ? "on" : ""}>
@@ -65,6 +75,7 @@ export function SharedPanel({ o, x }: { o: State; x: ReturnType<typeof useShared
         <Link to="/app" className="btn primary big has-disc go">See the vault <span className="btn-disc">{Icons.arrow}</span></Link>
         <button type="button" className="quiet" disabled={asking} onClick={again}>{asking ? "Checking" : "Try opening mine"}</button>
       </div>
-    </div>
+      <p className="hint" role="status">{o.opening?.error ?? o.tooDear ?? "Testnet didn’t answer."}{sent && <> <a className="on-chain" href={sent.explorer} target="_blank" rel="noreferrer" title={sent.hash}>On chain {Icons.ext}</a></>}</p>
+    </>
   );
 }

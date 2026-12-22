@@ -100,14 +100,14 @@ await flat.close();
 const t = await chrome();
 const cut = /Failed to load resource|net::ERR_/; // Chrome's own note about a request this test cut
 const TESTNET = /stellar\.org/;
-/** Real answers from testnet, with every write cut: no friendbot, no sendTransaction. `price` also raises the storage price in its reply. */
+/** Real answers from testnet, with every write cut: no friendbot, no sendTransaction. `price` replaces what opening an account costs in its reply, so these checks don't depend on the day's price. */
 const noWrites = (price) => (ctx) =>
   ctx.route(TESTNET, async (route) => {
     const req = route.request(), body = req.postData() ?? "";
     if (/friendbot/.test(req.url()) || /"sendTransaction"/.test(body)) return route.abort();
-    if (!price || !/"simulateTransaction"/.test(body)) return route.continue();
+    if (!/"simulateTransaction"/.test(body)) return route.continue();
     const res = await route.fetch(), j = await res.json();
-    if (Number(j.result?.minResourceFee) > 1e8) j.result.minResourceFee = String(price); // only the opening is that dear
+    if (Number(j.result?.minResourceFee) > 1e7) j.result.minResourceFee = String(price); // opening is the only thing here over 1 XLM
     return route.fulfill({ response: res, json: j });
   });
 const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
@@ -121,10 +121,11 @@ const vault = async (name, setup, says, { live, act } = {}) => {
     try {
       await p.goto(BASE + "/try");
       await act?.(p);
-      const panel = p.locator(".shared");
+      const panel = p.locator("main, body").first(); // the list sits under the phone on a small screen
       await panel.getByText("Shared demo vault").waitFor({ timeout: 45_000 });
       await panel.getByText(says).waitFor();
       if (live) await p.waitForFunction(() => /\d/.test(document.querySelector(".shared .holds strong")?.textContent ?? ""), null, { timeout: 30_000 });
+      else await panel.locator(".holds strong").waitFor({ state: "detached", timeout: 60_000 }); // no answer, so no number
       if (process.env.SHOTS) await p.waitForTimeout(1500), await p.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, "-")}-${width}.png` });
       const links = () => panel.locator('li a[href*="stellar.expert/explorer/testnet/tx/"]').count();
       if ((await links()) !== 3) throw new Error(`${await links()} payments with an explorer link, not 3`);
@@ -139,12 +140,13 @@ const vault = async (name, setup, says, { live, act } = {}) => {
     } catch (e) {
       fail(`${at}: ${e.message.split("\n")[0]}`);
     }
+    await ctx.unrouteAll({ behavior: "ignoreErrors" }); // a reply may still be on its way
     await ctx.close();
   }
 };
-await vault("opening over the fee limit", noWrites(5_120_000_000), /This needs 513 XLM, the limit is 429/, { live: true });
+await vault("opening over the fee limit", noWrites(5_120_000_000), /Testnet is too dear now: 513 XLM, limit 429/, { live: true });
 await vault("testnet cut off", offline, /Testnet didn’t answer/);
-await vault("writes blocked", noWrites(), /./, {
+await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
   live: true,
   act: async (p) => {
     await p.getByRole("button", { name: /Make my keys/ }).click({ timeout: 45_000 });

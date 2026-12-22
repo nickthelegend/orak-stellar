@@ -45,6 +45,6 @@ describe("network fees", () => {
   });
   it("says so plainly when the network asks for more than that", () => {
     expect(() => withFee(tx(), sim(5_120_000_000))).toThrow(FeeTooHighError);
-    expect(() => withFee(tx(), sim(5_120_000_000))).toThrow(/This needs 513 XLM, the limit is 429/);
+    expect(() => withFee(tx(), sim(5_120_000_000))).toThrow(/too dear now: 513 XLM, limit 429/);
   });
 });

@@ -29,6 +29,9 @@ export const putDown: PoseFor = (w, h) => {
   return { fold: SHUT, rx: -30, ry: -24, rz: -15, s, x: narrow(w) ? w / 2 + 12 * s : w * (ASIDE + 0.045), y: narrow(w) ? 566 : h * 0.21 };
 };
 
+/** The shared vault on a phone: the case lies under the balance, above the list. */
+export const sharedShut: PoseFor = (w, h) => (narrow(w) ? { ...putDown(w, h), y: 262 } : putDown(w, h));
+
 // /try/attack: folded between the two keys
 export const underAttack: PoseFor = (w, h) => {
   const s = narrow(w) ? Math.min(w / 176, 3.4) : Math.min(h / 262, w / 400);

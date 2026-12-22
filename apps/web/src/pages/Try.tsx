@@ -12,8 +12,8 @@ import type { SoftDevice } from "../orak/engine";
 import { KeyGlyph, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
-import { attackRead, besideForm, putDown, toRead, underAttack } from "../orak/poses";
-import { SharedPanel, blocked, useShared } from "../orak/Shared";
+import { attackRead, besideForm, putDown, sharedShut, toRead, underAttack } from "../orak/poses";
+import { SharedHead, SharedList, blocked, useShared } from "../orak/Shared";
 import { NARROW, OnChain, lightOf, useMedia, useWaiting } from "../orak/Stage";
 import {
   ALICE, ATTACKER, TIMELOCK, addPasskey, attackFakePq, attackReplay, attackStolenKey, attackSwap, boot, cancelSwap, clearRun, finishSwap, hasLast,
@@ -392,15 +392,15 @@ export default function Try() {
   const describe = screen === "review" && review ? `${review.title}${review.to ? ` to ${review.to}` : ""}${review.mismatch ? ". Won't sign: the laptop showed something else" : ""}` : undefined;
   return (
     <Page tone={between ? "deck" : undefined} cta={false}>
-      <section ref={stage} className={`bench ${between ? "deck" : "on-bone"}${up ? " risen" : ""}`}>
+      <section ref={stage} className={`bench ${between ? "deck" : "on-bone"}${up ? " risen" : ""}${none ? " none" : ""}`}>
         <Phone
           chipSide="under"
           className="bench-orak"
           dev={none ? null : dev}
           picture={none ? shared.picture : undefined}
           shut={none ? !shared.picture : shut}
-          open={between ? attackRead : up ? toRead : besideForm}
-          closed={between ? underAttack : putDown}
+          open={between ? attackRead : up || (none && narrow) ? toRead : besideForm}
+          closed={between ? underAttack : none ? sharedShut : putDown}
           ground={between ? "#0b231d" : "#e4e9e3"}
           light={lightOf(run, waiting)}
           describe={none ? shared.item?.what : describe}
@@ -422,7 +422,7 @@ export default function Try() {
             {open && <Balance o={o} />}
           </div>
           <m.div key={open ? view : "open"} className="bench-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : none ? <SharedPanel o={o} x={shared} /> : !open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
+            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : none ? <div className="ask shared"><SharedHead x={shared} />{!narrow && <SharedList o={o} x={shared} />}</div> : !open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
               <RotatePanel o={o} keys={keys}>
                 {two && (
                   <div className="which" role="group" aria-label="Which Orak">
@@ -434,6 +434,7 @@ export default function Try() {
           </m.div>
         </div>
       </section>
+      {none && narrow && <section className="shared shared-below on-bone"><div className="wrap"><SharedList o={o} x={shared} /></div></section>}
       <Mine o={o} />
     </Page>
   );

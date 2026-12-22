@@ -31,7 +31,7 @@ const MARGIN = 10 * XLM;
 
 export class FeeTooHighError extends Error {
   constructor(readonly xlm: number) {
-    super(`Testnet is too dear right now. This needs ${Math.ceil(xlm)} XLM, the limit is ${Math.floor(FEE_LIMIT / XLM)}.`);
+    super(`Testnet is too dear now: ${Math.ceil(xlm)} XLM, limit ${Math.floor(FEE_LIMIT / XLM)}.`);
   }
 }
 /** What the network asks for a simulated transaction, in XLM. Throws when no transaction could offer that much. */
