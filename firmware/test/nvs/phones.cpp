@@ -1,5 +1,6 @@
 /* The look at older firmware's settings (src/core/settings.c) against ESP-IDF 5.5.4's own NVS, on flash in memory: 3,000 phones, up to
- * twelve sessions each, with random writes and removals by other firmware, Wi-Fi and us, and power cuts in the middle of a write.
+ * twelve sessions each, with random writes and removals by other firmware, Wi-Fi and us, and power cuts in the middle of a write. Then
+ * the same phones with one wrong bit: whenever the look says that NVS may start, NVS must still have the wallet afterwards.
  *   firmware/test/nvs/run.sh        Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 #include "nvs_storage.hpp"
 #include <cstdio>
@@ -43,12 +44,16 @@ struct Flash : nvs::Partition {
 static bool f_read(uint32_t at, void *to, size_t n) { memcpy(to, F + at, n); return true; }
 static bool f_write(uint32_t at, const void *b, size_t n) { for (size_t i = 0; i < n; i++) F[at + i] &= ((const uint8_t *)b)[i]; return true; }
 static const st_port P = {f_read, f_write, sizeof F};
+static bool KEPT;
 static int look() { return st_look(&P, "orak-xlm", "ent"); }
+static bool STARTED; // NVS did, the last time it was asked
 static bool nvs_says() { // on a copy: a start of NVS changes the flash
   uint8_t keep[sizeof F], out[32]; memcpy(keep, F, sizeof F);
   long c = CUT; CUT = -1;
   Flash f; nvs::Storage s(&f); uint8_t ns; size_t n = 0;
-  bool there = s.init(0, 5) == ESP_OK && s.createOrOpenNamespace("orak-xlm", false, ns) == ESP_OK && s.readItem(ns, nvs::ItemType::BLOB, "ent", out, 32) == ESP_OK;
+  STARTED = s.init(0, 5) == ESP_OK;
+  bool there = STARTED && s.createOrOpenNamespace("orak-xlm", false, ns) == ESP_OK && s.readItem(ns, nvs::ItemType::BLOB, "ent", out, 32) == ESP_OK;
+  if (!STARTED) KEPT = look() != ST_NONE; // our nvs_flash_init (board_vault.h) then lets nobody erase it
   memcpy(F, keep, sizeof F); CUT = c;
   return there;
 }
@@ -77,6 +82,21 @@ static void session(bool with_wallet, int work, bool cut) {
   } catch (Off) {}
   CUT = -1;
 }
+// One wrong bit in a phone that has a wallet: every bit of each page's state, which no checksum covers, and `more` bits anywhere.
+static long DAMAGED, LOST, ASKED, SHUT;
+static void damage(int more) {
+  if (!nvs_says()) return;
+  for (int i = 0; i < 5 * 32 + more; i++) {
+    int at = i < 160 ? i / 32 * 4096 + i / 8 % 4 : (int)(rnd() % sizeof F), bit = i % 8;
+    F[at] ^= 1 << bit;
+    int says = look();
+    // sure: NVS starts, and the app moves the wallet out right then. Or NVS gives up, and the wallet stays where it is
+    bool lost = says == ST_NONE || (says == ST_THERE && !nvs_says() && (STARTED || !KEPT));
+    DAMAGED++, ASKED += says == ST_UNSURE, SHUT += says == ST_THERE && !STARTED;
+    if (lost && ++LOST <= 5) printf("LOST: byte %d of page %d, bit %d: the look says %s\n", at % 4096, at / 4096, bit, says == ST_NONE ? "none" : "there");
+    F[at] ^= 1 << bit;
+  }
+}
 int main() {
   long n[2][2][3] = {}, pages[6] = {};
   for (int phone = 0; phone < 3000; phone++) {
@@ -85,6 +105,7 @@ int main() {
       bool cut = rnd() % 3 == 0;
       session(phone % 2, 1 + rnd() % 40, cut);
       n[cut][nvs_says()][look()]++;
+      if (phone % 8 == 7) damage(40);
       int used = 0;
       for (int p = 0; p < 5; p++) {
         bool blank = true;
@@ -98,7 +119,8 @@ int main() {
     for (int has = 0; has < 2; has++)
       printf("%-18s NVS %-14s the look says: none %4ld, there %4ld, unsure %4ld\n", cut ? "after a power cut:" : "after a clean stop:", has ? "has a wallet," : "has none,", n[cut][has][ST_NONE], n[cut][has][ST_THERE], n[cut][has][ST_UNSURE]);
   printf("pages in use, 1 to 5: %ld %ld %ld %ld %ld\n", pages[1], pages[2], pages[3], pages[4], pages[5]);
-  bool ok = !n[0][1][ST_NONE] && !n[1][1][ST_NONE] /* never "none" over a wallet */ && !n[0][0][ST_UNSURE] && !n[0][1][ST_UNSURE] && !n[0][0][ST_THERE];
+  printf("one wrong bit in a phone with a wallet: %ld times, not sure %ld times, NVS itself doesn't start %ld times, the wallet lost %ld times\n", DAMAGED, ASKED, SHUT, LOST);
+  bool ok = !LOST && !n[0][1][ST_NONE] && !n[1][1][ST_NONE] /* never "none" over a wallet */ && !n[0][0][ST_UNSURE] && !n[0][1][ST_UNSURE] && !n[0][0][ST_THERE] && !n[1][0][ST_THERE] /* nor "there", and then NVS loses it */;
   puts(ok ? "PASS" : "FAIL");
   return !ok;
 }

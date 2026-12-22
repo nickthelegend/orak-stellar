@@ -119,6 +119,65 @@ int main(void) {
     CHECK(look() != ST_NONE, "nothing can follow a free entry (%d)", st);
   }
 
+  /* a page that is being freed: NVS erases the newest one and copies again */
+  phone(0), F[0] = 0xf8;
+  memcpy(F + PAGE, REAL, sizeof REAL), F[PAGE + 4] = 1; /* the copy, on page number 1 */
+  for (int i = 0, c = (int)crc(0xffffffff, F + PAGE + 4, 24); i < 4; i++) F[PAGE + 28 + i] = (uint8_t)((uint32_t)c >> 8 * i);
+  CHECK(look() == ST_THERE, "a wallet that is being moved to another page is there");
+  memset(F + PAGE + STATES, 0xff, 32), memset(F + PAGE + SPACE, 0xff, 128);
+  CHECK(look() == ST_THERE, "also before its copy is");
+  phone(0), F[0] = 0xf8;
+  memcpy(F + PAGE, F, PAGE), memcpy(F + PAGE, REAL, 4), F[PAGE + 4] = 1;
+  for (int i = 0, c = (int)crc(0xffffffff, F + PAGE + 4, 24); i < 4; i++) F[PAGE + 28 + i] = (uint8_t)((uint32_t)c >> 8 * i);
+  for (int i = 1; i < 4; i++) set_state(F, i, ERASED);
+  CHECK(look() == ST_UNSURE, "a wallet only on the page that NVS is about to erase: don't start it");
+  F[0] = 0xfc;
+  CHECK(look() == ST_THERE, "without that it is there");
+  F[0] = 0xf8, F[SPACE + 9] ^= 4;
+  CHECK(look() == ST_UNSURE, "nor when the page that is being freed is damaged as well");
+  F[SPACE + 9] ^= 4;
+  for (int i = 1; i < 4; i++) set_state(F + PAGE, i, ERASED);
+  CHECK(look() == ST_NONE, "and with none on either there is none");
+  phone(1), F[PAGE + 4] = 1; /* and its namespace's name is only there, too */
+  memcpy(F, F + PAGE, 32), F[4] = 0, F[0] = 0xf8;
+  for (int k = 0; k < 2; k++)
+    for (uint32_t i = 0, c = crc(0xffffffff, F + k * PAGE + 4, 24); i < 4; i++) F[k * PAGE + 28 + i] = (uint8_t)(c >> 8 * i);
+  CHECK(look() == ST_UNSURE, "a wallet and its namespace only on that page");
+  phone(2), F[2 * PAGE] = 0xfc, F[2 * PAGE + 4] = 1; /* the wallet on a full page, while the name of its namespace is only on the newest */
+  memcpy(F, F + 2 * PAGE, PAGE), memcpy(F + PAGE, F + 2 * PAGE, PAGE), F[4] = 0, F[0] = 0xf8, F[PAGE + 4] = 2, F[PAGE] = 0xfe;
+  for (int i = 0; i < 4; i++) set_state(F, i, ERASED), set_state(F + PAGE, i, i ? ERASED : WRITTEN), i ? (void)0 : set_state(F + 2 * PAGE, i, ERASED);
+  for (int k = 0; k < 3; k++)
+    for (uint32_t i = 0, c = crc(0xffffffff, F + k * PAGE + 4, 24); i < 4; i++) F[k * PAGE + 28 + i] = (uint8_t)(c >> 8 * i);
+  CHECK(look() == ST_UNSURE, "a wallet whose namespace is about to lose its name");
+  F[0] = 0xfc;
+  CHECK(look() == ST_THERE, "without that it is there");
+  phone(0), F[0] = 0xfc; /* a new wallet was just written, and the power went before the old one was removed: NVS removes that first */
+  memcpy(F + PAGE, REAL, sizeof REAL), F[PAGE + 4] = 2;
+  memcpy(F + 2 * PAGE, REAL, 32), F[2 * PAGE + 4] = 1, F[2 * PAGE] = 0xfc, F[2 * PAGE + STATES] = 0xfc, memset(F + 2 * PAGE + SPACE, 0, 32);
+  for (int k = 0; k < 3; k++)
+    for (uint32_t i = 0, c = crc(0xffffffff, F + k * PAGE + 4, 24); i < 4; i++) F[k * PAGE + 28 + i] = (uint8_t)(c >> 8 * i);
+  CHECK(look() == ST_UNSURE, "two copies: which one NVS keeps, or if it does, nobody knows");
+  F[2 * PAGE] = 0xf8;
+  CHECK(look() == ST_UNSURE, "least of all when it is about to remove the older one and to erase the page of the newer");
+  printf("ok   a page that is being freed\n");
+  /* the same cut, a moment earlier: the new one's bytes are in, their index isn't. If they are the last thing on the page in use, NVS takes
+   * the old one's bytes for their double, and then has neither. It does that without any damage. */
+  phone(0);
+  memcpy(F + DATA + 96, F + DATA, 64), F[DATA + 96 + 3] = 0x80, seal(F + DATA + 96);
+  set_state(F, 4, WRITTEN), set_state(F, 5, WRITTEN);
+  CHECK(look() == ST_UNSURE, "a new wallet half written after the old one");
+  phone(0), F[0] = 0xfc; /* or on the next page, where one wrong bit in the new one's bytes makes NVS drop them and remove the old one's index */
+  memcpy(F + PAGE, REAL, sizeof REAL), F[PAGE + 4] = 1, F[PAGE + DATA + 3] = 0x80, seal(F + PAGE + DATA), F[PAGE + IDX + 29] = 0x80, seal(F + PAGE + IDX);
+  memset(F + PAGE + SPACE, 0, 32), set_state(F + PAGE, 0, ERASED);
+  for (int k = 0; k < 2; k++)
+    for (uint32_t i = 0, c = crc(0xffffffff, F + k * PAGE + 4, 24); i < 4; i++) F[k * PAGE + 28 + i] = (uint8_t)(c >> 8 * i);
+  CHECK(look() == ST_UNSURE, "an old and a new one, on two pages");
+  F[PAGE + DATA + 5] ^= 0x80;
+  CHECK(look() == ST_UNSURE, "also when the new one's page is damaged");
+  memset(F + PAGE + DATA, 0, 96), set_state(F + PAGE, 1, ERASED), set_state(F + PAGE, 2, ERASED), set_state(F + PAGE, 3, WRITTEN);
+  CHECK(look() == ST_THERE, "damage in what isn't ours doesn't shut anybody out");
+  printf("ok   a wallet that was being replaced\n");
+
   /* clearing: its bytes go wherever they are, and nothing else does */
   for (int how = 0; how < 4; how++) {
     phone(0);

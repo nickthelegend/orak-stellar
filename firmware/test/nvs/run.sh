@@ -12,5 +12,6 @@ for f in src/{nvs.hpp,compressed_enum_table.hpp,intrusive_list.h,partition.hpp,n
   [ -s "$OUT/src/${f##*/}" ] || curl -sSf --retry 3 -o "$OUT/src/${f##*/}" "$IDF/$f"
 done
 cc -O1 -g -Wall -c ../../orak_stellar/src/core/settings.c -o $OUT/settings.o
-c++ -std=c++20 -O1 -g -w -I stub -I $OUT/src -o $OUT/phones phones.cpp $OUT/src/*.cpp $OUT/settings.o
+# NO_DEBUG_STORAGE: without it NVS checks itself after every write on a computer, and gives up on a damaged phone. The ESP32's doesn't.
+c++ -std=c++20 -O2 -DNO_DEBUG_STORAGE -w -I stub -I $OUT/src -o $OUT/phones phones.cpp $OUT/src/*.cpp $OUT/settings.o
 $OUT/phones

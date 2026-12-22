@@ -61,7 +61,7 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
 
 ## Faults found in our own firmware (Dec 23 2026)
 
-A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and found one more. No phone ever ran this
+A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and found two more on the way. No phone ever ran this
 firmware, so nobody was affected.
 
 - **A resting finger could sign.** *What was wrong:* a finger that already lay on an empty place at the bottom of the home screen signed a payment that
@@ -73,6 +73,12 @@ firmware, so nobody was affected.
   looks before ESP-IDF starts its settings store, which erases what it can't read. Damaged keys are only replaced by 24 words that a person types.
   *Guarded by* `firmware/test/test_settings.c` (every single bit of a real wallet's page wrong in turn), `test_vault.c`,
   `packages/sdk/test/unsure.test.ts`, and the part `unread` of `pin.qemu.ts` on the ESP32 image.
+- **A wallet could go while the settings started.** *What was wrong:* older firmware kept the wallet in ESP-IDF's settings store, which tidies up at
+  every start. One wrong bit, which no checksum of it covers, makes a full page look as if it was being cleared, and then the store erases its
+  newest page. And if the power went while one wallet was written over another, the store can drop both, without any damage. The Orak saw a whole
+  wallet and let the store start. *Now:* it works out what the store is about to erase. If that could be the wallet, or if two copies lie side by
+  side, the store isn't started: the Orak says that it can't read the old wallet, and erases nothing. *Guarded by* `firmware/test/test_settings.c`,
+  and by `firmware/test/nvs`, which runs ESP-IDF's own code: with one wrong bit it lost the wallet 3,349 times in 549,600 before, and never now.
 - **Del during a hold.** *In Orak Solana* it removed the button that was being held, and the phone crashed when the hold ended. *Here* it didn't: a hold ends
   with its button. *Guarded by* `holds.test.ts`: Del, a digit, `*`, `#`, a request from the laptop and letting go, during every hold there is.
 

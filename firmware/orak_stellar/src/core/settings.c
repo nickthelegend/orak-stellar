@@ -54,12 +54,15 @@ static void add(spaces *s, int n) { s->is[n / 32] |= 1u << n % 32; }
 static bool in(const spaces *s, int n) { return s->is[n / 32] >> n % 32 & 1; }
 static bool ours(const uint8_t *e, const spaces *mine, const char *name) { return in(mine, e[0]) && !strncmp((const char *)e + 8, name, 16); }
 
+static bool header(const uint8_t *page) { /* one that NVS takes for a page in use: its checksum doesn't cover the state */
+  uint32_t s = u32(page);
+  return (s == 0xfffffffe || s == 0xfffffffc || s == 0xfffffff8) && page[8] >= 0xfe && crc(0xffffffff, page + 4, 24) == u32(page + 28);
+}
 /* A page that is in use and in order, or never was used. A header that a power cut stopped has nothing after it. */
 static bool in_order(const uint8_t *page, bool *used) {
-  uint32_t s = u32(page);
   *used = false;
   if (all(page + 32, PAGE - 32, 0xff)) return true;
-  if ((s != 0xfffffffe && s != 0xfffffffc && s != 0xfffffff8) || page[8] < 0xfe || crc(0xffffffff, page + 4, 24) != u32(page + 28)) return false;
+  if (!header(page)) return false;
   *used = true;
   bool rest = false;
   for (int i = 0, n; i < ENTRIES; i += n) {
@@ -70,33 +73,63 @@ static bool in_order(const uint8_t *page, bool *used) {
   return true;
 }
 
+/* A page that is being freed was copied into the newest one. NVS takes that for cut short, erases the newest page and copies again. With
+ * one wrong bit a full page looks like that too, and then the newest page's items are nowhere else. SIZE_MAX: nothing will be erased.
+ * And before that it removes the last item of the newest page from the other pages, unless they are being freed. */
+static size_t doomed(const st_port *p, uint8_t *page) {
+  bool freeing = false, active = false;
+  uint32_t last = 0;
+  size_t newest = SIZE_MAX;
+  for (uint32_t at = 0; at < p->size; at += PAGE) {
+    if (!p->read(at, page, 32) || !header(page)) continue;
+    freeing |= u32(page) == 0xfffffff8;
+    if (newest == SIZE_MAX || u32(page + 4) >= last) newest = at, last = u32(page + 4), active = u32(page) == 0xfffffffe;
+  }
+  return freeing && active ? newest : SIZE_MAX;
+}
+
 int st_look(const st_port *p, const char *space, const char *name) {
   uint8_t *page = malloc(PAGE);
-  spaces mine = {{0}}, known = {{1}};
+  spaces mine = {{0}}, known = {{1}}, fading = {{0}};
   bool sure = page != NULL, used;
+  size_t lost = page ? doomed(p, page) : SIZE_MAX;
+  bool twice = false, beside = false, hidden = false; /* ours is on the page that will be erased; on one that isn't being freed; on a damaged one */
   uint8_t data = 0, index = 0; /* which of a blob's two versions are there: NVS writes the other one beside it before it removes one */
+  int blobs = 0, indexes = 0;
   for (int pass = 0; page && pass < 2; pass++) /* first the number of our namespace, then what is in it */
     for (uint32_t at = 0; at < p->size; at += PAGE) {
-      if (!p->read(at, page, PAGE) || !in_order(page, &used)) sure = false;
-      else
+      bool read = p->read(at, page, PAGE);
+      if (!read || !in_order(page, &used)) {
+        sure = false;
+        for (int i = 0; read && pass && i < ENTRIES; i++) { /* NVS may take what is in here for the newer one, and remove the one that is whole */
+          const uint8_t *e = entry(page, i);
+          hidden |= state(page, i) == WRITTEN && (e[1] == BLOB || e[1] == INDEX) && ours(e, &mine, name);
+        }
+      } else
         for (int i = 0, n; used && i < ENTRIES; i += n) {
           const uint8_t *e = entry(page, i);
           if (item(page, i, &n) != WHOLE) continue;
           if (!pass) {
             if (e[0] || e[1] != 1) continue;
             add(&known, e[24]);
-            if (!strncmp((const char *)e + 8, space, 16)) add(&mine, e[24]);
-          } else if (!in(&known, e[0])) sure = false; /* whose is this? Its namespace has lost its name */
+            if (!strncmp((const char *)e + 8, space, 16)) add(at == lost ? &fading : &mine, e[24]);
+          } else if (at == lost) { /* only what is somewhere else, too, will stay */
+            twice |= ours(e, &mine, name) || ours(e, &fading, name);
+            sure &= in(&known, e[0]) && !twice;
+          } else if (!in(&known, e[0]) || (in(&fading, e[0]) && !in(&mine, e[0]))) sure = false; /* whose is this? Its namespace has lost its name */
           else if (ours(e, &mine, name)) {
             size_t size = e[24] | (size_t)e[25] << 8;
-            if (e[1] == INDEX) index |= e[29] & 0x80 ? 2 : 1;
-            else if (e[1] == BLOB && size <= (size_t)(n - 1) * 32 && crc(0xffffffff, e + 32, size) == u32(e + 28)) data |= e[3] & 0x80 ? 2 : 1;
+            beside |= u32(page) != 0xfffffff8;
+            if (e[1] == INDEX) index |= e[29] & 0x80 ? 2 : 1, indexes++;
+            else if (e[1] == BLOB && size <= (size_t)(n - 1) * 32 && crc(0xffffffff, e + 32, size) == u32(e + 28)) data |= e[3] & 0x80 ? 2 : 1, blobs++;
             else sure = false;
           }
         }
     }
   if (page) kv_zero(page, PAGE);
   free(page);
+  /* Two of them: the power went while a new one was written over this one. NVS clears up at its start, and sometimes that leaves neither. */
+  if (blobs > 1 || indexes > 1 || hidden || (twice && beside)) return ST_UNSURE;
   /* one half alone is a write that was cut short, or damage: it can't be told */
   return data & index ? ST_THERE : sure && !(data | index) ? ST_NONE : ST_UNSURE;
 }
