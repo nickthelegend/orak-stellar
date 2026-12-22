@@ -430,6 +430,14 @@ export async function agentPay(to: string, amount: string, asset: string, label?
   }
 }
 
+/** What an agent's tools need from this browser: the account, the agent's own key, and the fee payer. No Orak, and no limit: the contract has that. */
+export const agentHands = () => ({ s, account: saved!.account!, key: agentSecret(), payer: payer(), fee: { show: () => {}, ask: askFee, topUp } satisfies FeeWatch });
+/** A payment the agent made, or was refused, for the account's own list. */
+export const agentPaid = (what: string, hash: string, landed: boolean) => {
+  log({ kind: "agent", what, by: "the agent", result: landed ? "landed" : "refused", tx: { hash, explorer: txUrl(hash) }, ...(!landed && { why: "the account said OverAgentCap" }) });
+  return refresh();
+};
+
 // ------------------------------------------------------------------ the treasury: three Oraks, any two pay
 /** Orak 1 is yours; 2 and 3 are software Oraks of their own, each with its own 24 words. After a key swap on your own account the
  *  treasury still knows the Orak it was opened with: while this browser has that one, it signs; once it is gone, 2 and 3 do. */

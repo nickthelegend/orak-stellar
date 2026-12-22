@@ -1,10 +1,12 @@
 // The account app: the accounts and their screens at the left, one screen at the right.
 //   /app            what it holds, what each key may still spend today, and what moved, from the public testnet RPC
 //   /app/send       a payment the Orak must approve: a USB or QEMU Orak through the bridge, or this browser's software Orak
+//   /app/allowance  what an agent may pay, whom, and how much; /app/agent gives this browser's own agent something to do
+//   /app/treasury   an account three Oraks share
 //   /app/approvals  the approval in progress, what this browser's Orak did, and every story from the recorded testnet runs
 // Accounts are read straight from the RPC, so nothing here waits for the bridge. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill, ViewFade } from "../components/motion";
 import { TopBar } from "../components/Shell";
@@ -21,6 +23,7 @@ import "./app.css";
 
 const SoftSend = lazy(() => import("../orak/SoftSend"));
 const SoftAllow = lazy(() => import("../orak/SoftAllow"));
+const SoftAgent = lazy(() => import("../orak/SoftAgent"));
 const Treasury = lazy(() => import("../orak/Treasury"));
 const BONE = "#e4e9e3", DECK = "#0b231d";
 const ALICE = (RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?.device as any)?.[0]?.review?.to as string | undefined;
@@ -188,7 +191,7 @@ function CableAllow({ signer, acc }: { signer: Status["signer"] | null; acc: Liv
       setBusy(false);
     }
   };
-  const info = acc.state === "ok" ? acc.data : null, friend = ALICE ? { name: "Alice", address: ALICE } : undefined, review = SCREENS.find((s) => s.file.includes("2-honest-review"));
+  const info = acc.state === "ok" ? acc.data : null, friends = ALICE ? [{ name: "Alice", address: ALICE }] : [], review = SCREENS.find((s) => s.file.includes("2-honest-review"));
   return (
     <div className="sending on-bone">
       <Phone className={"sending-orak soft-edge" + (signer ? "" : " none")} dev={null} picture={signer || !review ? undefined : shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip={signer ? signer.label : "Recorded"} />
@@ -199,8 +202,8 @@ function CableAllow({ signer, acc }: { signer: Status["signer"] | null; acc: Liv
             <Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>
             <Link to="/start" className="btn big">Plug yours in</Link>
           </div>
-        ) : info?.agent ? <AllowSet info={info} friend={friend} busy={busy} onOff={() => void ask({ off: true })} error={err} />
-        : <AllowForm draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} friend={friend} busy={busy} ready={!!info} label={busy ? "Asking the Orak" : "Ask the Orak"} error={err ?? (acc.state === "error" ? acc.error : null)} onSubmit={() => void ask({ ...draft, label: draft.to === ALICE ? "Alice" : undefined })} />}
+        ) : info?.agent ? <AllowSet info={info} friends={friends} busy={busy} onOff={() => void ask({ off: true })} error={err} />
+        : <AllowForm draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} friends={friends} busy={busy} ready={!!info} label={busy ? "Asking the Orak" : "Ask the Orak"} error={err ?? (acc.state === "error" ? acc.error : null)} onSubmit={() => void ask({ ...draft, label: draft.to === ALICE ? "Alice" : undefined })} />}
       </div>
     </div>
   );
@@ -340,8 +343,8 @@ export default function AppPage() {
   const vault = vaults.find((v) => v.key === picked) ?? vaults[0];
   const [acc, again] = useLive(readAccount, vault?.id, 20000);
   const at = loc.pathname.split("/")[2];
-  const view = at === "send" || at === "approvals" || at === "allowance" || at === "treasury" ? at : "overview";
-  const title = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", treasury: "Treasury" }[view];
+  const view = at === "send" || at === "approvals" || at === "allowance" || at === "agent" || at === "treasury" ? at : "overview";
+  const title = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury" }[view];
   const nav = useNavigate(), shared = vault?.key === "treasury";
   const signer = ok?.signer;
   const [tone, says] = signer ? (signer.kind === "qemu" ? ["q", "QEMU Orak"] : ["d", "Orak on USB"]) : mine ? ["q", "Software Orak"] : ["x", "No Orak"];
@@ -353,7 +356,7 @@ export default function AppPage() {
         <aside className="side" aria-label="Account">
           <div className="side-accts" role="radiogroup" aria-label="Which account">
             {vaults.map((v) => (
-              <button key={v.key} role="radio" aria-checked={v === vault} className={"side-acct" + (v === vault && !(view === "treasury" && !team) ? " on" : "")} onClick={() => (pick(v.key), (view === "allowance" || view === "treasury") && nav("/app"))} title={v.id}>
+              <button key={v.key} role="radio" aria-checked={v === vault} className={"side-acct" + (v === vault && !(view === "treasury" && !team) ? " on" : "")} onClick={() => (pick(v.key), (view === "allowance" || view === "agent" || view === "treasury") && nav("/app"))} title={v.id}>
                 <b>{v.label}</b>
                 <small>{v === vault && acc.state === "ok" ? `${fmtXlm(Math.floor(acc.data.balanceXlm))} XLM` : shortAddr(v.id)}</small>
               </button>
@@ -371,12 +374,13 @@ export default function AppPage() {
             {!signer && !mine && <Link to="/start">Plug in</Link>}
           </div>
         </aside>
-        <main className={"app-content at-" + (view === "allowance" || view === "treasury" ? "send" : view)}>
+        <main className={"app-content at-" + (view === "allowance" || view === "agent" || view === "treasury" ? "send" : view)}>
           <h1 className={view === "overview" ? "sr" : "h-app"}>{title}</h1>
           <ViewFade id={view}>
             {view === "overview" && vault && <Overview key={vault.id} vault={vault} acc={acc} again={again} signs={vault.key === "mine" || (vault.key === "bridge" && !!signer)} />}
             {view === "send" && !shared && <Send mine={!!mine} />}
             {view === "allowance" && <Allow mine={!!mine} acc={acc} />}
+            {view === "agent" && (mine ? <Suspense fallback={<div className="sending" aria-busy="true" />}><SoftAgent /></Suspense> : <Navigate to="/app/allowance" replace />)}
             {(view === "treasury" || (view === "send" && shared)) && <Suspense fallback={<div className="sending" aria-busy="true" />}><Treasury onOpened={() => (setTeam(browserTreasury()), pick("treasury"))} /></Suspense>}
             {view === "approvals" && <Approvals />}
           </ViewFade>
