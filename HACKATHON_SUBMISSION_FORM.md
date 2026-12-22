@@ -22,7 +22,8 @@ it shows WON'T SIGN.
 
 The same account carries the rules people need day to day, all enforced on chain. They are our own, in our own contract, not Stellar's: a
 passkey daily limit for small payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
-and a timelocked key swap the old Orak can cancel. Eight demos ran on testnet with 45 Horizon-checked transactions,
+and a timelocked key swap the old Orak can cancel. It also pays a shop's SEP-7 payment link: opened, pasted or scanned, checked against the shop's own
+domain, and paid in USDC through Soroswap when that is what the shop wants. Eight demos ran on testnet with 45 Horizon-checked transactions,
 including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
 Anyone can try it with `pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account
@@ -32,7 +33,7 @@ That browser Orak is software and is labelled so.
 ## How it was built
 
 soroban-sdk 30 contract (26 tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang (60 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
+Orak v3 look), also compiled to WebAssembly with clang (85 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
 
 ## Honest status
 
