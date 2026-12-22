@@ -96,7 +96,10 @@ const wi_state *oa_entry(void);       /* only while words are being typed */
 const pin_entry *oa_pin(void);        /* only while a PIN is being typed */
 bool oa_has_pin(void);
 const char *oa_pin_note(void);        /* what went wrong with the last change, or nothing */
-bool oa_trouble(void);                /* the flash doesn't answer: nothing can be kept here */
+/* Why "no keys" isn't the whole truth: one of the vault's reasons (../core/vault.h), or keys that are there and didn't come up. No
+ * new keys are made then. Only words typed on a KV_DAMAGED Orak take the place of what is there. 0: there are none, for certain. */
+#define OA_SHUT 10
+int oa_trouble(void);
 
 /* ---- what the screens do */
 bool oa_pin_menu(void);      /* from home */

@@ -123,7 +123,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
     const a = animate(rig.plug, to, { type: "spring", stiffness: 70, damping: 15 });
     return () => a.stop();
   }, [rig, cable, calm, live]);
-  useEffect(() => () => (dev?.touch(), void dev?.key("#", false)), [dev]);
+  useEffect(() => () => (dev?.touch(), void dev?.key("#", false)), [dev, shut]); // folding it shut lets go of it too
   const settled = useRef(onSettled);
   settled.current = onSettled;
   useEffect(() => void (mode !== "loading" && settled.current?.()), [mode]);

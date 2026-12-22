@@ -17,14 +17,19 @@ Copy `src/core/vault.{c,h}` (the store) and `src/app/pin.{c,h}` (the steps) as t
 | Length byte | `kv_keys.n` | How many bytes the keys take, up to 96. Nothing assumes Stellar's 32 |
 | Kind byte | `kv_keys.kind` | What those bytes are, a number of your own. The PIN's check covers it, so it can't be changed in flash |
 | "May wipe" flag | `words_checked` in `kv_save()`, later `kv_mark_words()` | Only true once the person has typed words back from their own copy. Without it ten wrong tries never erase: from the fourth on they wait |
-| Old keys | `old_load`, `old_erase`; for keys with a PIN of their own also `old_locked`, `old_try`, then `kv_move_in()` in place of `kv_opened()` | Keys that earlier firmware kept elsewhere move in. The old copy is erased only after the new one has been opened again |
+| Old keys | `old_load` (1: here they are, 0: there are none for certain, -1: can't tell), `old_erase`; for keys with a PIN of their own also `old_locked`, `old_try`, then `kv_move_in()` in place of `kv_opened()` | Keys that earlier firmware kept elsewhere move in. The old copy is erased only after the new one has been opened again |
 
 And three that an owner sees, all in `pin.c` and `oa.c`: `kv_cut_short()` is true when the last try never got its answer; `kv_rehearse()` does the work of
 a try on nothing, before a PIN is taken after such a start or after a brown-out (`power_dropped` in `oa_hal`); and from `PIN_FEW` tries left each one
 takes a hold (`pin_held()`).
 
+**Never take "can't read it" for "there is none".** `src/core/settings.{c,h}` looks at an older wallet in NVS on the raw pages. It has to run before NVS starts,
+because `nvs_flash_init()` erases a page whose header is damaged, reading a damaged blob erases it, and the Arduino core erases the whole partition when
+NVS says that it has no free page. The core starts NVS before `setup()`, so `board_vault.h` takes the place of `nvs_flash_init()` with a linker flag that
+`tools/build.sh` sets. Without the flag the firmware doesn't compile. When `kv_trouble()` isn't `KV_FINE`, show why and offer no new keys.
+
 `partitions.csv` gives the vault two sectors where the Arduino core's `huge_app` layout has room that nothing used, and no crash-dump partition. Check that
-your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vault.c`, `packages/sdk/test/pin.test.ts` and `pin.qemu.ts`.
+your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vault.c`, `test/test_settings.c`, and in `packages/sdk/test` `pin.test.ts`, `holds.test.ts`, `unsure.test.ts` and `pin.qemu.ts`.
 
 ## What is built, and how to get it back
 

@@ -38,7 +38,7 @@ static bool CAND_TYPED; /* every one of them, here */
 
 /* ---- the PIN */
 static bool LOCKED;     /* there are keys, and they are encrypted: nobody typed the PIN yet */
-static bool TROUBLE;    /* the flash doesn't answer */
+static int TROUBLE;     /* oa_trouble() */
 static bool SHAKY, DROPPED; /* no PIN before the power was tried out; and the chip says its voltage had fallen */
 static pin_entry PIN;
 static kv_keys HELD;    /* the keys, while the vault opens them or locks them anew */
@@ -437,12 +437,13 @@ static bool words_to_entropy(const char *s, uint8_t ent[32]) {
   return ok;
 }
 
-/* The laptop asks for other keys: not while these are locked, or nothing could be kept. */
-static bool may_replace(void) {
+/* The laptop asks for other keys: not while these are locked, or there may be some that can't be read. */
+static bool may_replace(bool words) {
   if (busy()) send_error("", "busy: another request is on the screen");
   else if (SCREEN == OA_SCR_BOOT) send_error("", "busy: still starting");
   else if (LOCKED) send_error("", IS_LOCKED);
-  else if (TROUBLE) send_error("", "this Orak's memory doesn't answer, so it can't keep keys");
+  else if (TROUBLE == KV_SILENT) send_error("", "this Orak's memory doesn't answer, so it can't keep keys");
+  else if (TROUBLE && !(words && TROUBLE == KV_DAMAGED)) send_error("", "there may be keys on this Orak that it can't read, so it makes no new ones");
   else return true;
   return false;
 }
@@ -463,7 +464,7 @@ static void begin_candidate(bool is_new) {
 
 /* ---- typing the 24 words here */
 bool oa_enter_words(void) {
-  if (busy() || LOCKED || TROUBLE || SCREEN == OA_SCR_BOOT) return false;
+  if (busy() || LOCKED || (TROUBLE && TROUBLE != KV_DAMAGED) || SCREEN == OA_SCR_BOOT) return false;
   wi_start(&IN);
   set_screen(OA_SCR_ENTRY);
   return true;
@@ -538,7 +539,7 @@ void oa_entry_edit(int i) {
 }
 
 static void handle_restore(const char *line) {
-  if (!may_replace()) return;
+  if (!may_replace(true)) return;
   if (!strstr(line, "\"words\"")) {
     if (!oa_enter_words()) send_error("", "busy: still starting");
     return;
@@ -564,7 +565,7 @@ static void handle_restore(const char *line) {
 }
 
 static void handle_new_keys(void) {
-  if (!may_replace()) return;
+  if (!may_replace(false)) return;
   H->rng(C_ENT, 32);
   bip39_from_entropy(C_ENT, 32, WORDS);
   SHOW_WORDS = true;
@@ -628,11 +629,12 @@ void oa_approve(void) {
     memcpy(ADDR, C_ADDR, sizeof ADDR);
     memcpy(FP, C_FP, sizeof FP);
     HAVE_KEYS = PQ_PK != NULL;
+    TROUBLE = HAVE_KEYS ? KV_FINE : OA_SHUT;
     forget_candidate();
     snprintf(OUT, sizeof OUT, "{\"t\":\"%s\",\"address\":\"%s\",\"pq_fp\":\"%s\"}",
              CAND_IS_NEW ? "new_keys" : "restored", ADDR, FP);
     H->send(OUT);
-    set_screen(OA_SCR_HOME);
+    set_screen(resting());
   }
 }
 
@@ -722,7 +724,8 @@ static void tried(void) { /* the vault has answered */
     set_screen(OA_SCR_WIPED);
     return;
   }
-  if (TRY == KV_OK && JOB_RC != 0) { /* the PIN is right and the keys didn't come up: this try stays counted */
+  if (TRY == KV_OK && JOB_RC != 0) { /* the PIN is right and the keys didn't come up: ten of these must not erase them */
+    kv_opened();
     kv_forget_try();
     forget_keys();
     TRY = KV_FLASH;
@@ -780,7 +783,8 @@ void oa_poll(void) {
   } else if (kind == JOB_PK) {
     if (JOB_RC == 0) fingerprint(PQ_PK, FP);
     HAVE_KEYS = JOB_RC == 0;
-    set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
+    if (!HAVE_KEYS) TROUBLE = OA_SHUT;
+    set_screen(resting());
   } else if (kind == JOB_CAND_PK) {
     if (JOB_RC == 0) fingerprint(C_PQ_PK, C_FP);
     else {
@@ -813,7 +817,7 @@ void oa_poll(void) {
 void oa_init(const oa_hal *hal) {
   H = hal;
   kv_keys k;
-  TROUBLE = !kv_begin(H->vault) && !kv_has_keys();
+  TROUBLE = kv_begin(H->vault) || kv_has_keys() ? KV_FINE : kv_trouble();
   PQ_PK = (uint8_t *)malloc(OA_MLDSA_PK);
   if (kv_has_pin() && PQ_PK) {
     LOCKED = true;
@@ -832,6 +836,7 @@ void oa_init(const oa_hal *hal) {
       return;
     }
   }
+  if (kv_has_keys()) TROUBLE = OA_SHUT;
   set_screen(OA_SCR_NOKEYS);
 }
 
@@ -851,6 +856,6 @@ const wi_state *oa_entry(void) { return SCREEN == OA_SCR_ENTRY ? &IN : NULL; }
 const pin_entry *oa_pin(void) { return SCREEN == OA_SCR_PIN ? &PIN : NULL; }
 bool oa_has_pin(void) { return kv_has_pin(); }
 const char *oa_pin_note(void) { return NOTE; }
-bool oa_trouble(void) { return TROUBLE; }
+int oa_trouble(void) { return TROUBLE; }
 const char *oa_signer(void) { return H ? H->signer : ""; }
 void oa_set_deterministic(bool on) { DETERMINISTIC = on; }
