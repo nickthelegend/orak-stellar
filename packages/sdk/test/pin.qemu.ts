@@ -15,6 +15,7 @@ import { FLASH, PANEL, QEMU_IMAGE, QEMU_STATE, powerFor, startQemuOrak, firmware
 import { SEP5_24, independentKeys, typeAll } from "./backup-words.js";
 
 const PORT = 7473, NAME = "pin", FILE = path.join(QEMU_STATE, `${NAME}.bin`), PIN = "271828", KEYS = independentKeys(SEP5_24);
+const SLOW = 60_000; // GitHub's two cores need 5 s and more where a Mac needs one
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const check = (ok: boolean, what: string) => {
   if (!ok) throw new Error(`FAIL: ${what}`);
@@ -52,20 +53,20 @@ function record(b = flash()) {
 let q!: QemuOrak;
 const start = async (opts: Parameters<typeof startQemuOrak>[2] = {}) => (q = await startQemuOrak(NAME, PORT, { as: true, ...opts }));
 const on = async (screen: string, ms = 90_000) => {
-  for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(250)) if ((await q.link.screen()) === screen) return true;
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(250)) if ((await q.link.screen(SLOW)) === screen) return true;
   return false;
 };
 const shot = async (name: string) => process.env.SHOTS && void (await q.screenshot(path.join(process.env.SHOTS, `${name}.png`)));
 const type = async (keys: string) => {
   for (const k of keys) {
-    const up = q.link.wait((m) => m.t === "key_up", 10_000, `the ${k} key`);
+    const up = q.link.wait((m) => m.t === "key_up", SLOW, `the ${k} key`);
     q.link.send({ t: "key", k, ms: 60 });
     await up;
   }
 };
 const says = (...t: string[]) => q.link.wait((m) => t.includes(m.t), 120_000, t.join(" or "));
 const holdUntil = async (screen: string, key: string) => {
-  for (let i = 0; i < 8 && (await q.link.screen()) === screen; i++) {
+  for (let i = 0; i < 8 && (await q.link.screen(SLOW)) === screen; i++) {
     q.link.send({ t: "key", k: key, ms: PANEL.holdMs + 200 });
     await wait(3000);
   }
@@ -202,7 +203,7 @@ async function pin() {
   await q.cut();
   keep(locked);
   await start();
-  check((await q.link.screen()) === "pin" && q.link.hello!.locked === true && !q.link.hello!.address, "it starts locked and names no address");
+  check((await q.link.screen(SLOW)) === "pin" && q.link.hello!.locked === true && !q.link.hello!.address, "it starts locked and names no address");
   await shot("6-locked");
   for (let n = 1; n <= 4; n++) {
     await type("000000");
@@ -264,7 +265,7 @@ async function pin() {
   await start();
   for (let i = 0; i < 9; i++) {
     await type("111111");
-    for (const t0 = Date.now(); record()!.open < i + 1 && Date.now() - t0 < 20_000; ) await wait(50);
+    for (const t0 = Date.now(); record()!.open < i + 1 && Date.now() - t0 < SLOW; ) await wait(50);
     await wait(2500);
   }
   await shot("9-one-left");

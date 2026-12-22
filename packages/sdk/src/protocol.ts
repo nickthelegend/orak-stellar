@@ -197,8 +197,8 @@ export class OrakLink extends Emitter {
     await p;
   }
 
-  async screen(): Promise<string> {
-    const p = this.wait((m) => m.t === "screen", 5000, "screen");
+  async screen(ms = 5000): Promise<string> {
+    const p = this.wait((m) => m.t === "screen", ms, "screen");
     this.send({ t: "screen" });
     return (await p).screen;
   }
