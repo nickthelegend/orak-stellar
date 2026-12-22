@@ -316,6 +316,15 @@ export async function invokeAuthorized(s: rpc.Server, o: InvokeOptions): Promise
   return { simulation: { ok: true, instructions }, tx: rec, requests };
 }
 
+/** What the account says to a signed call, without sending it: nothing when it accepts, else its error, e.g. "Error(Contract, #7)". */
+export async function whyRefused(s: rpc.Server, o: InvokeOptions): Promise<string | undefined> {
+  const sim1 = await s.simulateTransaction(await build(s, o.payer, Operation.invokeContractFunction({ contract: o.contract, function: o.fn, args: o.args })));
+  if (rpc.Api.isSimulationError(sim1)) throw new Error(`recording simulation failed: ${sim1.error}`);
+  const { signed } = await signEntries(s, o, sim1.result!.auth);
+  const sim2 = await s.simulateTransaction(await build(s, o.payer, Operation.invokeHostFunction({ func: hostFn(o), auth: signed })));
+  return rpc.Api.isSimulationError(sim2) ? contractErrorIn(sim2) ?? sim2.error : undefined;
+}
+
 /** The account's own error code from a refused simulation's diagnostic events, e.g. "Error(Contract, #1)". */
 function contractErrorIn(sim: rpc.Api.SimulateTransactionErrorResponse): string | undefined {
   const json = JSON.stringify((sim.events ?? []).map((e: any) => e.toXdrObject?.() ?? e), (_k, v) =>
