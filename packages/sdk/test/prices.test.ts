@@ -53,6 +53,24 @@ describe("a new visitor when storage is dear", () => {
     expect(visit(4600).rows[0][2]).toBe("4 top-ups");
     expect(visit(4700).rows[0][2]).toBe("past run");
   });
+  // Opening the treasury, straight after the account: both were charged within half a minute of each other on Dec 22 2026, 22:20 UTC
+  // (9260a5ab..., 1.9676388 XLM; 9672bc85..., 5.3222122), so the treasury costs what 2.7 accounts do at any price.
+  const treasury = (price: number) => {
+    const open = (STEPS[0][1] * price) / THEN, first = topUpsFor(BigInt(Math.floor(missing(open, START, 0) * 1e7)))!;
+    const cost = (open * 5.3222122) / 1.9676388, has = START + first * ONE - open;
+    try {
+      return { cost: Math.ceil(cost), topUps: first + topUpsFor(BigInt(Math.floor(missing(cost, has, first) * 1e7)), first)! };
+    } catch (e) {
+      if (!(e instanceof FeeTooHighError)) throw e;
+      return { cost: Math.ceil(cost), says: e.message };
+    }
+  };
+  it("the treasury: opens at 500 per KB with two top-ups; at 1,500 and 4,000 the page says it's too dear before anybody makes a key", () => {
+    expect(treasury(500)).toEqual({ cost: 14_508, topUps: 2 });
+    expect(treasury(1500)).toEqual({ cost: 43_524, says: "Testnet is too dear now: 43,524 XLM. We can get 33,904." });
+    expect(treasury(4000)).toEqual({ cost: 116_062, says: "Testnet is too dear now: 116,062 XLM. We can get 7,086." });
+    expect([1200, 1300].map((p) => "says" in treasury(p))).toEqual([false, true]); // the most it can cost
+  });
   it("a wallet never asks for a top-up it doesn't need, and never past the limit", () => {
     expect(missing(5_000, 9_999, 0)).toBe(0);
     expect(missing(5_000, 4_900, 0)).toBeCloseTo(350); // the fee and 5% on top
