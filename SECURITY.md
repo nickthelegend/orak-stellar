@@ -43,9 +43,28 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   To restore, they are typed on the Orak itself. The laptop can ask for them, but the board refuses words sent to it, and while they are
   typed it answers every other request with "busy". What was typed is wiped from memory when it is done with. Only the QEMU and
   test builds take words over the line, for test keys.
-- **No PIN, no flash encryption.** This edition has no PIN (Orak Solana does), and the 32 bytes behind the words sit unencrypted in the
-  ESP32's flash. Whoever holds the phone can sign with it, or copy its flash over USB. Treat a lost Orak as a stolen one: replace it
-  with the passkey or another Orak, or move the money with the restored words.
+- **The PIN: what it does.** Six digits, typed on the Orak, and only offered once the 24 words were typed on it, or three of them typed
+  back. It encrypts the 32 bytes behind the words: PBKDF2-HMAC-SHA512 over the PIN and 32 random bytes, then an encryption key and a
+  separate key that checks it. While it is locked the Orak can't sign and doesn't know its own address. Every try is written to flash and
+  read back before it is checked, so pulling the plug gives no free ones; the tenth wrong one in a row overwrites and erases the keys, and
+  the 24 words bring them back. A check that never ends counts too, even of the right PIN: ten power cuts or restarts in a row, each during a
+  check, erase the keys as well. The tries start again only after the keys have really opened. Changing or removing it takes the old
+  one, and no older copy of the keys stays behind. It locks again after ten idle minutes, or from its menu.
+- **The PIN: what it can't do.** It slows down somebody who holds the phone. **It does not stop somebody who copies the chip's flash**,
+  which takes a USB cable and about a minute. On their own computer nothing counts the tries, and a million PINs aren't many. The phone's
+  chip decides how much work one try is: as many rounds as it does in 1.5 seconds, measured when the PIN is set, and
+  never fewer than 10,000. **Measured on a laptop** (Apple M4, ten cores, `firmware/test/guess.py`): 2,138 tries a second at 10,000 rounds, so
+  every six-digit PIN in 8 minutes; 1,723 at 15,000, so 10 minutes. On average it takes half that, and a graphics card takes less. The rounds the
+  real chip will choose aren't known yet: QEMU's choice says nothing about it, because its clock isn't the chip's.
+  So a lost Orak is a stolen one, with a PIN or without: replace it with the passkey or another Orak, or move the money with the
+  restored words, the same day. An Orak without a PIN keeps those 32 bytes readable in its flash.
+- **No flash encryption and no secure boot.** Both would close that gap, and both burn eFuses in the chip, which can never be undone. This
+  firmware and its scripts never do that.
+- **Crash dumps.** The Arduino core's usual layout has a partition where a crash writes the memory of every task, and an opened key can be
+  in it. This firmware has none, and clears what an older one left there at every start. A test crashes it on the ESP32 image with the keys
+  in memory and searches the whole flash ([TESTING.md](TESTING.md#the-pin-dec-22-2026)).
+- **The PIN in the browser** keeps the page's own storage from being read, which is what "Steal today's key" does. A script on the page
+  could still try the million, or wait until it is unlocked.
 - **Testnet CPU limits.** One ML-DSA-65 verify costs about 2.77 M of the 100 M per-transaction instruction budget; a
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can

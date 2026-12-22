@@ -23,8 +23,9 @@ pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops
    real and links to its failed transaction.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
 
-**Opening can cost over 1,000 test XLM.** It pays for 120 days of storage, as the deployed contract says, at a price that moves; you see it before
-you press. A plain transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
+**Opening costs about 2.2 test XLM today, and it has cost over 1,000.** It pays for 120 days of storage, at a price that moves; you see it before
+you press. On December 22, 2026 testnet held more than its storage target, and 1 KB for 30 days went from 10 to 190 XLM in hours. At 18:40 UTC the network
+raised the target and it fell to 0.20. It can come back when testnet fills up again, so the app is ready for it. A plain transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
 ([fee-bump.ts](packages/sdk/src/fee-bump.ts)). If the faucet's first 10,000 XLM runs out, the app gets more from it, up to four times
 ([top-up.ts](packages/sdk/src/top-up.ts)). Both are single files, yours to copy. [What works at which price](TESTING.md#at-500-1500-and-4000-xlm-per-kb).
 
@@ -91,7 +92,8 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
 | The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but no board has been plugged in: no flashing, no measured sign time, no physical hold. `pnpm phone` will do all of it in one go ([the day the phone is plugged in](docs/PHONE-DAY.md)) |
-| A PIN on the Orak | **None** in this edition, and its flash isn't encrypted: whoever holds the phone can use it, and could copy its keys |
+| A PIN on the Orak | **Real**, and optional: six digits that encrypt its keys, ten wrong tries erase them, the 24 words bring them back ([vault.c](firmware/orak_stellar/src/core/vault.c)). It slows down somebody who holds the phone. **It doesn't stop somebody who copies the chip's flash and tries every PIN on a computer**: all million took a laptop 8 to 10 minutes, measured ([SECURITY.md](SECURITY.md)). Tested with the power cut at every flash write, and in Espressif QEMU; not on the phone |
+| How it connects | **USB only.** This edition has no Wi-Fi and no Bluetooth |
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
@@ -104,7 +106,7 @@ Your account is a Soroban contract. Its `__check_auth` lets a large payment out 
 the same authorization: ed25519 and **ML-DSA-65** (FIPS 204, verified by Protocol 30's `ml_dsa_65_verify`). The laptop can
 ask, but the Orak decodes the authorization bytes itself, shows what it read, and signs only while you hold its button.
 
-Daily life gets its own rules, all checked by the contract: a passkey for small payments under a daily limit, an AI agent with
+Daily life gets its own rules, all checked by the contract. They are ours, not Stellar's: a passkey for small payments under a daily limit, an AI agent with
 an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restored from 24 words or replaced behind a clock.
 
 | Path | What |
@@ -130,16 +132,18 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Checking one ML-DSA-65 signature | 2,772,270 | |
 | Signing on the ESP32 | **BLOCKED**, no board; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
-Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves. On Dec 22 2026, with
-testnet's storage past its target size, one cost 115 XLM in the morning and over 1,100 in the afternoon; a payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
+Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves: about 2.2 XLM
+now, over 1,100 on the afternoon of Dec 22 2026, before testnet raised its storage target. A payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
+What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:storage`](demos/src/extend-storage.ts) shows it).
 
 ## Run the rest
 
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 41 tests of the firmware logic, 18 of typing the words, 20 of the keypad, 18 of fees and prices
+pnpm test:firmware           # 41 tests of the firmware logic, 19 of its PIN, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
+pnpm test:pin:qemu           # its PIN there: power cuts, an update, and a crash whose flash is searched for the keys
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 ```
@@ -151,7 +155,7 @@ pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 min
 | `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
 | `pnpm build:firmware` | `arduino-cli`, then `arduino-cli core install esp32:esp32@3.3.10` and `arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0` |
-| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 only (`brew install pixman libgcrypt sdl2-compat`) |
+| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu`, `pnpm test:pin:qemu` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 (`brew install pixman libgcrypt sdl2-compat`) and Linux x86-64; and the image: `pnpm build:firmware`, or the `esp32-images` file of a "Firmware images" run on GitHub ([firmware/README.md](firmware/README.md)) |
 
 `pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 
@@ -245,8 +249,8 @@ answered `409 Plug in your Orak`.
 | Browser account (demo 9) | [`CAEVNKE5…DVB4A`](https://stellar.expert/explorer/testnet/contract/CAEVNKE527EBJXDVLT75RAVTCYIDBIRHVLHZU5VY4YNCV43X3PLDVB4A) |
 | Account Wasm | 20,646 bytes, sha256 `09e85ed0…3fd0967c`; `pnpm build:contract` gives the same file on macOS arm64 with Rust 1.94.0 (on Linux: the same size, another hash) |
 
-A first treasury (`CDQ4K7XH…OOTJY`) was retired: Espressif QEMU forgets the ESP32's storage on restart, so its virtual Oraks came
-back with new keys. They are now restored from their backup cards on every boot.
+A first treasury (`CDQ4K7XH…OOTJY`) was retired: in those runs Espressif QEMU lost the ESP32's storage on restart, so its virtual Oraks came
+back with new keys. They were then restored from their backup cards on every boot.
 
 More: [JUDGES.md](JUDGES.md), [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md),
 [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md).
