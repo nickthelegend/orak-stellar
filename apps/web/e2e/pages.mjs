@@ -138,7 +138,7 @@ const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
 
 // ------------------------------------------------------------------ the connection goes while a part of the app loads
 for (const [width, height] of TWO) {
-  const ctx = await b.newContext({ viewport: { width, height }, reducedMotion: "reduce" }), p = await ctx.newPage(), at = `${width} a page that can't be loaded`;
+  const ctx = await t.newContext({ viewport: { width, height }, reducedMotion: "reduce" }), p = await ctx.newPage(), at = `${width} a page that can't be loaded`;
   try {
     await p.goto(BASE + "/costs");
     await ctx.route(/\/assets\/Try-/, (r) => r.abort());
