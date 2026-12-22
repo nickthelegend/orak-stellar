@@ -14,16 +14,23 @@
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
+| Every server starts, answers and stops | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, 10 of its 11 routes asked once, and the web app's dev server; no key, no Orak, nothing sent |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
 phone itself is only tested on a computer that can draw it.
 
 CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
-checks, the web build and the page checks. A last job builds the Docker image with the README's
+checks, one start of every server, the web build and the page checks. A last job builds the Docker image with the README's
 command, checks that it runs as a normal user on this computer only, and runs the page checks against it. `.github/workflows/firmware.yml` builds the
 ESP32 images and runs the words, the PIN and the phone script's checks on them in Espressif QEMU. The testnet suites are run by hand: they
 depend on friendbot.
+
+The server test exists because of a mistake on a side branch: a commit cut off the end of the bridge's file, and type checks still passed. On that
+same cut the server test fails.
+
+`pnpm test:pin:qemu` has five parts, `update set locked crash ten`, and runs all of them, or the ones you name. `update` needs the firmware from
+before the PIN (`OLD_IMAGE=<merged.bin>`, which CI builds); without it the whole test fails, and says why.
 
 No test that proves something on a chain uses a mocked client or a stub RPC. The page checks do break the network on purpose, to see what the app
 shows then: next section. The contract tests use the Soroban test host; every

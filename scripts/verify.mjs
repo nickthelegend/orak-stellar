@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-command check for judges: `pnpm verify` (or `node scripts/verify.mjs`).
+// One-command check for judges: `pnpm verify`, which first starts every server once (scripts/servers.mjs) and then does this.
 // Reads every recorded transaction in demos/results/*.json, fetches it from Horizon testnet and checks that
 // the ones recorded as SUCCESS landed and the ones recorded as FAILED (refused by the account) failed on chain.
 // Needs network access only; no keys. Copyright (c) 2026 Nivesh Gajengi. MIT License.

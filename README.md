@@ -55,7 +55,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 | A treasury needs 2 of 3 Oraks | one: [`70bfe00b…`](https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2) failed, two: [`f52f904a…`](https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b) landed | [`lib.rs:357`](contracts/orak-account/src/lib.rs#L357-L359) |
 | An Orak approval costs about 0.0018 XLM and 4.6% of a transaction's compute | median of 10 landed approvals | [COSTS.md](demos/results/COSTS.md) |
 
-**`pnpm verify`** checks all 45 recorded transactions against Horizon in about a minute: 33 landed, 12 refused on chain.
+**`pnpm verify`** starts every server once, then checks all 45 recorded transactions against Horizon in about a minute: 33 landed, 12 refused on chain.
 `pnpm test:browser:testnet` runs the whole browser story again on new accounts.
 
 | The Orak won't sign a swapped address | A stolen key, refused on chain |
@@ -147,11 +147,11 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ## Run the rest
 
 ```sh
-pnpm verify                  # every recorded transaction against Horizon
+pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
 pnpm test:firmware           # 61 tests of the firmware logic, 24 of its PIN, 32 of payment links, 18 of typing the words, 20 of the keypad, 6 of installing, 19 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
-pnpm test:pin:qemu           # its PIN there: power cuts, an update, and a crash whose flash is searched for the keys
+pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM

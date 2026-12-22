@@ -41,7 +41,7 @@ export const sharedShut: PoseFor = (w, h) => (bench(w) ? { ...putDown(w, h), y: 
 // /try/attack: folded between the two keys
 const between = (notice: number): PoseFor => (w, h) => {
   const y = w > 600 ? 262 : 214; // under the title
-  const room = Math.max(640, window.innerHeight - 70); // the bench's own height there: this box runs on past it
+  const room = Math.max(640 + notice, window.innerHeight - 70); // the bench's own height there: this box runs on past it
   const s = bench(w) ? Math.min(w / 176, 3.4, (room - y - 204 - notice) / 137) : Math.min(h / 262, w / 400); // and above the weapons
   return { fold: SHUT, rx: -16, ry: -17, rz: -6, s, x: w / 2 + 3 * s, y: bench(w) ? y : h * 0.255 };
 };
