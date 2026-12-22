@@ -4,7 +4,7 @@
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { MLDSA65_PK, MLDSA65_SIG } from "./network.js";
 
-export const bytes = (b: Uint8Array) => xdr.ScVal.scvBytes(Buffer.from(b));
+export const bytes = (b: Uint8Array) => xdr.ScVal.scvBytes(Uint8Array.from(b));
 export const sym = (s: string) => xdr.ScVal.scvSymbol(s);
 export const u32 = (n: number) => xdr.ScVal.scvU32(n);
 export const u64 = (n: bigint | number) => nativeToScVal(BigInt(n), { type: "u64" });

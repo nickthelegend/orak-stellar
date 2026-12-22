@@ -2,10 +2,13 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { Networks } from "@stellar/stellar-sdk";
 
+// a browser has no process: the defaults apply there
+const env: Record<string, string | undefined> = (globalThis as any).process?.env ?? {};
+
 export const TESTNET = {
   name: "testnet",
-  rpc: process.env.ORAK_RPC ?? "https://soroban-testnet.stellar.org",
-  horizon: process.env.ORAK_HORIZON ?? "https://horizon-testnet.stellar.org",
+  rpc: env.ORAK_RPC ?? "https://soroban-testnet.stellar.org",
+  horizon: env.ORAK_HORIZON ?? "https://horizon-testnet.stellar.org",
   friendbot: "https://friendbot.stellar.org",
   passphrase: Networks.TESTNET,
   explorer: "https://stellar.expert/explorer/testnet",

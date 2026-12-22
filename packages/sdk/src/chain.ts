@@ -14,6 +14,7 @@ import {
   xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import { toB64, toHex } from "./bytes.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
 
 export const server = () => new rpc.Server(TESTNET.rpc);
@@ -91,7 +92,7 @@ async function sendAndWait(s: rpc.Server, tx: Transaction, instructions?: number
   if (sent.status === "ERROR" || sent.status === "DUPLICATE" || sent.status === "TRY_AGAIN_LATER")
     throw new Error(
       `sendTransaction ${sent.status}: ${(sent.errorResult as any)?.result?.type ?? ""} ${
-        (sent as any).diagnosticEvents?.map((e: any) => JSON.stringify(e.toXdrObject?.() ?? e, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? Buffer.from(v).toString("hex") : v))).join(" ; ") ?? ""
+        (sent as any).diagnosticEvents?.map((e: any) => JSON.stringify(e.toXdrObject?.() ?? e, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? toHex(v) : v))).join(" ; ") ?? ""
       }`,
     );
   const got = await waitFor(s, sent.hash);
@@ -268,7 +269,7 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   const built = data.build();
   const res = built.resources;
   // the recording simulation may already list some of these (P30 lists the account instance); every key once, RW wins
-  const k = (x: xdr.LedgerKey) => Buffer.from(x.toXdr()).toString("base64");
+  const k = (x: xdr.LedgerKey) => toB64(x.toXdr());
   const rwMap = new Map([...res.footprint.readWrite, fp.instanceKey, fp.nonceKey].map((x) => [k(x), x]));
   const roMap = new Map([...res.footprint.readOnly, fp.codeKey].filter((x) => !rwMap.has(k(x))).map((x) => [k(x), x]));
   const ro = [...roMap.values()];
@@ -299,7 +300,7 @@ export async function friendbot(pub: string) {
   if (!r.ok && r.status !== 400) throw new Error(`friendbot: HTTP ${r.status}`);
 }
 
-export async function uploadWasm(s: rpc.Server, payer: Keypair, wasm: Buffer): Promise<{ wasmHash: Uint8Array; tx?: TxRecord }> {
+export async function uploadWasm(s: rpc.Server, payer: Keypair, wasm: Uint8Array): Promise<{ wasmHash: Uint8Array; tx?: TxRecord }> {
   const wasmHash = hash(wasm);
   try {
     await s.getLedgerEntries(xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: wasmHash }))).then((r) => {

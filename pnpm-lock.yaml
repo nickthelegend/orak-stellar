@@ -112,6 +112,9 @@ importers:
       '@noble/post-quantum':
         specifier: ^0.8.0
         version: 0.8.0
+      '@scure/bip39':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
@@ -119,9 +122,6 @@ importers:
         specifier: ^13.0.0
         version: 13.0.0
     devDependencies:
-      '@scure/bip39':
-        specifier: ^2.5.0
-        version: 2.5.0
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5

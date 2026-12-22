@@ -1,5 +1,6 @@
 // The three kinds of approval the Orak account accepts, as AuthSigners for chain.ts:
-//   orakSigner    an Orak (the physical device, or the firmware in Espressif QEMU) signs ed25519 + ML-DSA-65
+//   orakSigner    an Orak (the physical device, the firmware in Espressif QEMU, or the software Orak in a page) signs
+//                 ed25519 + ML-DSA-65
 //   agentSigner   an AI agent's own ed25519 key (software, by design: it is the agent's allowance key)
 //   passkeySigner a P-256 WebAuthn assertion (the web app uses the browser's passkey; the CLI uses a software P-256
 //                 key in WebAuthn format, labelled as such)
@@ -10,8 +11,9 @@ import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import type { xdr } from "@stellar/stellar-sdk";
+import { toB64Url, toHex } from "./bytes.js";
 import type { AuthRequest, AuthSigner } from "./chain.js";
-import { OrakLink, PANEL, type Claim, type Keys, type Review, type Signed, type SignerKind } from "./link.js";
+import { OrakLink, PANEL, type Claim, type Keys, type Review, type Signed, type SignerKind } from "./protocol.js";
 import { AGENT_CONTEXT, ORAK_CONTEXT } from "./network.js";
 import { proofAgent, proofOrak, proofPasskey, type OrakSignature } from "./scval.js";
 
@@ -64,8 +66,8 @@ export async function orakApprove(o: OrakSignerOptions, req: AuthRequest): Promi
   const signer = o.link.hello?.signer;
   if (signer === "host-test") throw new Error("refusing a host-test harness signature for a network transaction");
   const { id, review } = await o.link.request(req.preimage, o.claim);
-  if (review.payload !== Buffer.from(req.payload).toString("hex"))
-    throw new Error(`the Orak hashed a different payload (${review.payload}) than the laptop (${Buffer.from(req.payload).toString("hex")})`);
+  if (review.payload !== toHex(req.payload))
+    throw new Error(`the Orak hashed a different payload (${review.payload}) than the laptop (${toHex(req.payload)})`);
   await o.onReview?.(review);
   if (signer === "qemu" && o.qemuAction !== "manual") {
     const act = o.qemuAction ?? "hold";
@@ -103,8 +105,6 @@ export function agentSigner(secret: Uint8Array): AuthSigner {
   return async (req) => proofAgent(ed25519.sign(cat(utf8(AGENT_CONTEXT), req.payload), secret));
 }
 
-const b64url = (b: Uint8Array) => Buffer.from(b).toString("base64url");
-
 /**
  * A WebAuthn assertion made by a SOFTWARE P-256 key, in exactly the browser's format (authenticatorData ||
  * sha256(clientDataJSON), challenge = base64url(payload)). The web app uses a real passkey instead; demos that use
@@ -114,7 +114,7 @@ export function softwarePasskeySigner(secret: Uint8Array, rpId = "orak.local", o
   return async (req) => {
     const ad = cat(sha256(utf8(rpId)), new Uint8Array([0x05, 0, 0, 0, 1]));
     const cdj = utf8(
-      JSON.stringify({ type: "webauthn.get", challenge: b64url(req.payload), origin, crossOrigin: false }),
+      JSON.stringify({ type: "webauthn.get", challenge: toB64Url(req.payload), origin, crossOrigin: false }),
     );
     const msg = sha256(cat(ad, sha256(cdj)));
     const sig = p256.sign(msg, secret, { prehash: false, lowS: true });
