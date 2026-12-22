@@ -18,7 +18,7 @@ pnpm start        # prints http://localhost:7457; Ctrl-C stops everything
 
 1. Open **http://localhost:7457/try**, press **Make my keys**, then hold **I wrote them** on the Orak. It opens your own
    account on testnet, funded by friendbot (about 15 seconds).
-2. Press **Ask the Orak to sign**, check the amount on its screen, and **hold** "Hold to sign". 25 XLM lands on testnet, about
+2. Press **Ask the Orak**, check the amount on its screen, and **hold** "Hold to sign" (or the phone's `#` key). 25 XLM lands on testnet, about
    30 seconds after you opened the page.
 3. **Attack it**: steal the classic key, fake the second signature, reuse an approval, swap the address. Each one runs for
    real and links to its failed transaction.
@@ -60,7 +60,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap | **Real**, on testnet, 26 contract tests |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
-| The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py)), with the firmware's live picture on its screen. The keys go straight to the firmware: `#` holds, `*` goes back or rejects. The Stellar firmware has not run on the real phone |
+| The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py); the site loads a compressed copy, [model/ship.py](model/ship.py)), with the firmware's live picture on its screen. The device page shows a photo of the real one beside it. The keys go straight to the firmware: `#` holds, `*` goes back or rejects. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
 | The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but no board has been plugged in: no flashing, no measured sign time, no physical hold |
