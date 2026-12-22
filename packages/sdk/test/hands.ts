@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach } from "vitest";
-import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, memoryFlash } from "../src/index.js";
+import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, memoryFlash, packFlash, unpackFlash } from "../src/index.js";
 import { typeAll } from "./backup-words.js";
 
 export const HOST = path.join(REPO, "firmware/test/build/orak-host");
@@ -42,6 +42,8 @@ export interface Hands {
   reject(wide?: boolean): void;
   det(): void;
   key(k: string): void;
+  /** `#` held until the ring is full */
+  hold(): void;
   /** "I have my 24 words" */
   enter(): void;
   /** the PIN's menu */
@@ -51,8 +53,20 @@ export interface Hands {
   idle?(ms: number): void;
   /** every byte of its flash */
   flash(): Uint8Array;
-  /** its power goes, and it starts again with what the flash has */
-  again(): Promise<Hands>;
+  /** its power goes, and it starts again with what the flash has; `dropped`: its chip says the voltage had fallen (host only) */
+  again(dropped?: boolean): Promise<Hands>;
+  /** the same, and the plug was pulled in the middle of its last try: nothing says what came of that one */
+  cut(): Promise<Hands>;
+}
+/** What a power cut during the last try leaves: "tried", and nothing after it. test_vault.c gets there with real cuts. */
+function unanswered(flash: Uint8Array) {
+  const b = Buffer.from(flash), heads = [0, 4096].filter((a) => b.toString("latin1", a, a + 4) === "OVK1");
+  const s = heads.sort((x, y) => b.readUInt32LE(y + 4) - b.readUInt32LE(x + 4))[0];
+  let last = -1;
+  for (let at = s + 0x200; at < s + 4096; at += 8) if (b.readUInt32LE(at) !== 0xffffffff) last = at;
+  if (last < 0) throw new Error("no try in the log");
+  b.writeUInt32LE(0xffffffff, last + 4);
+  return Uint8Array.from(b);
 }
 /** An Orak with this in its flash: nothing, or 32 bytes from firmware that had no vault. */
 export async function blank(build: string, had: Uint8Array | null = null): Promise<Hands> {
@@ -75,14 +89,16 @@ async function software(flash: ReturnType<typeof memoryFlash>): Promise<Hands> {
     idle: run,
     flash: () => flash.load() ?? new Uint8Array(0),
     again: () => software(memoryFlash(flash.load()?.slice())),
+    cut: () => software(memoryFlash(packFlash(unanswered(unpackFlash(flash.load()))))),
+    hold: () => (o.key("#", true), run(1300), o.key("#", false), run(400)),
     tap: (at) => press(at, 60),
     approve: () => press(PANEL.hold, PANEL.holdMs),
     reject: (wide) => press(wide ? PANEL.rejectWide : PANEL.reject, 120),
     det: () => o.deterministic(true),
   };
 }
-async function host(file: string): Promise<Hands> {
-  const t = new ProcessTransport(HOST, { ORAK_HOST_FLASH: file });
+async function host(file: string, env: Record<string, string> = {}): Promise<Hands> {
+  const t = new ProcessTransport(HOST, { ORAK_HOST_FLASH: file, ...env });
   const link = new OrakLink(t);
   links.push(link);
   await link.getHello(5000);
@@ -90,7 +106,9 @@ async function host(file: string): Promise<Hands> {
   return {
     link, key: (k) => t.write(`!k ${k}`), enter: say("!enter"), menu: say("!menu"), approve: say("!approve"), reject: say("!reject"), det: say("!det"),
     flash: () => fs.readFileSync(file),
-    again: async () => (await link.close(), host(file)),
+    again: async (dropped) => (await link.close(), host(file, dropped ? { ORAK_HOST_DROPPED: "1" } : {})),
+    cut: async () => (await link.close(), fs.writeFileSync(file, unanswered(fs.readFileSync(file))), host(file)),
+    hold: say("!approve"),
   };
 }
 export async function deviceOf(build: string, words = ABANDON) {

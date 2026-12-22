@@ -436,7 +436,8 @@ bool ui_key(char k, bool down) {
     if (down) entry_key(k);
     return true;
   }
-  if (oa_screen() == OA_SCR_PIN || oa_screen() == OA_SCR_PIN_MENU || oa_screen() == OA_SCR_WIPED) return !down || ui_pin_key(oa_screen(), k);
+  bool hold = k == '#' && oa_pin() && (oa_pin()->hold || KEY_HOLD); /* the hold on the PIN pad is the one every screen has */
+  if (!hold && (oa_screen() == OA_SCR_PIN || oa_screen() == OA_SCR_PIN_MENU || oa_screen() == OA_SCR_WIPED || oa_screen() == OA_SCR_PIN_POWER)) return !down || ui_pin_key(oa_screen(), k);
   if (k == '#' && down && oa_screen() == OA_SCR_NOKEYS) return oa_enter_words();
   if (k == '*' && down && oa_screen() == OA_SCR_HOME && WHERE != UI_ON_WEB) return oa_pin_menu(); /* a page types amounts with this key */
   if (k == '*') return down && back();

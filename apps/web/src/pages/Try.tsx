@@ -85,7 +85,7 @@ function OnPin({ screen }: { screen: string }) {
   return (
     <div className="ask">
       <h1>{wiped ? "Keys erased." : "Your PIN."}</h1>
-      <p className="hint">{wiped ? "Your 24 words bring them back." : screen === "pin" ? "Type it on the phone." : "Choose on the phone."}</p>
+      <p className="hint">{wiped ? "Your 24 words bring them back." : screen === "pin" ? "Type it on the phone." : screen === "pin_power" ? "It went off. Read the phone." : "Choose on the phone."}</p>
     </div>
   );
 }

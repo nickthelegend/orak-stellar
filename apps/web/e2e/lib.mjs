@@ -11,7 +11,8 @@ export async function chrome(args = []) {
   try {
     return await chromium.launch({ args, ...(at ? { executablePath: at } : { channel: "chrome" }) });
   } catch (e) {
-    console.error(`Setup required: Google Chrome, or PLAYWRIGHT_CHROME=/path/to/chrome\n${e.message.split("\n")[0]}`);
+    const why = e.message.split("\n")[0];
+    console.error(/doesn't exist|is not found|not installed/i.test(why) ? `Setup required: Google Chrome, or PLAYWRIGHT_CHROME=/path/to/chrome\n${why}` : `Chrome is there and didn't start. Try again.\n${why}`);
     process.exit(1);
   }
 }

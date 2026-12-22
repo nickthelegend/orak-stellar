@@ -20,8 +20,8 @@ requires an ed25519 signature and an ML-DSA-65 signature (Protocol 30's `ml_dsa_
 shows destination and amount, and signs only while you hold its button; if the laptop's claim differs from the bytes,
 it shows WON'T SIGN.
 
-The same account carries the rules people need day to day, all enforced on chain: a passkey daily limit for small
-payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
+The same account carries the rules people need day to day, all enforced on chain. They are our own, in our own contract, not Stellar's: a
+passkey daily limit for small payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
 and a timelocked key swap the old Orak can cancel. Eight demos ran on testnet with 45 Horizon-checked transactions,
 including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
@@ -32,9 +32,10 @@ That browser Orak is software and is labelled so.
 ## How it was built
 
 soroban-sdk 30 contract (26 tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang (41 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
+Orak v3 look), also compiled to WebAssembly with clang (60 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
 
 ## Honest status
 
 The board is not plugged in yet, so flashing, on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). Every Orak signature
-came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so.
+came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. This edition talks over USB only.
+The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.

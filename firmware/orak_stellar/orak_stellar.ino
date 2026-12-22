@@ -197,12 +197,14 @@ static void hal_crash(void) { if (CRASH) abort(); }
 static void (*const hal_crash)(void) = nullptr;
 #endif
 
+static bool hal_power_dropped(void) { return esp_reset_reason() == ESP_RST_BROWNOUT; }
+
 #define PIN_MS 1500 /* how long checking a PIN takes: the chip measures its own rounds when one is set */
 static const oa_hal HAL = {hal_send, hal_rng, &VAULT, PIN_MS, hal_big_job, hal_now, hal_screen,
                            ORAK_QEMU ? "qemu" : "device",
                            ORAK_QEMU ? "Espressif QEMU esp32 (not the device)" : "HW-951 ESP32-WROOM-32",
                            ORAK_QEMU, /* only a QEMU build takes words from the laptop, for its test keys */
-                           hal_crash};
+                           hal_crash, hal_power_dropped};
 
 /* ------------------------------------------------------------------ setup / loop */
 static char LINE[OA_LINE_MAX];

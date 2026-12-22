@@ -1,9 +1,9 @@
 {
   "file": "orak.wasm",
-  "sha256": "497074a395a0b6e96b58a5769d4bd125e3c241bdf3c4a8e48b44eb1041e4e8b4",
-  "bytes": 541372,
+  "sha256": "f2c67fd3ceb1e754995ab0aea05880c983e20617924ce71c4e7b96f06a1f5f3f",
+  "bytes": 544944,
   "compiler": "Homebrew clang version 20.1.8",
   "lvgl": "9.2.2",
-  "mldsaNative": "dc29c50",
+  "mldsaNative": "bb0d579",
   "from": ["firmware/orak_stellar/src", "firmware/web"]
 }
