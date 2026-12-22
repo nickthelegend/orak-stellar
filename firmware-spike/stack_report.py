@@ -16,10 +16,16 @@ import re
 import subprocess
 import sys
 
-TOOLS = os.environ.get(
-    "ORAK_XTENSA_BIN",
-    "/Volumes/Extreme SSD/.arduino15/packages/esp32/tools/esp-x32/2601/bin",
-)
+def tools():
+    """The ESP32 core's own binutils, wherever arduino-cli keeps them (ORAK_XTENSA_BIN: somewhere else)."""
+    data = subprocess.run(["arduino-cli", "config", "get", "directories.data"], capture_output=True, text=True, check=True).stdout.strip()
+    found = sorted(glob.glob(os.path.join(data, "packages/esp32/tools/esp-x32/*/bin")))
+    if not found:
+        sys.exit("Setup required: arduino-cli core install esp32:esp32@3.3.10")
+    return found[-1]
+
+
+TOOLS = os.environ.get("ORAK_XTENSA_BIN") or tools()
 NM = os.path.join(TOOLS, "xtensa-esp32-elf-nm")
 SIZE = os.path.join(TOOLS, "xtensa-esp32-elf-size")
 
