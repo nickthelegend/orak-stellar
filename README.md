@@ -102,12 +102,15 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Checking one ML-DSA-65 signature | 2,772,270 | |
 | Signing on the ESP32 | **BLOCKED**, no board; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
+Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves. On Dec 22 2026, with
+testnet's storage past its target size, one cost 115 XLM and a payment 0.0025 XLM. A separate fee key pays both, not the account.
+
 ## Run the rest
 
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 34 tests of the firmware logic and 20 of the keypad: this computer's build and the browser build
+pnpm test:firmware           # 34 tests of the firmware logic, 6 of the fee rules, 20 of the keypad: this computer's build and the browser build
 pnpm test:browser            # 12 pages at 2 sizes in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 ```

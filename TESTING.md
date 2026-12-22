@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 34 passed | the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
+| Firmware logic + SDK | `pnpm test:firmware` | 40 passed | 6 on the network fee rules (real XDR, no chain), 34 on the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Every page in Chrome | `pnpm test:browser` | 24 page checks + 6 without WebGL + 8 phone checks | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS, 14 transactions + 2 attacks stopped on the Orak, 177 s (Dec 22) | live testnet from an empty browser; each hash checked on Horizon |
@@ -45,6 +45,24 @@ rotation on the account shows the new key's fingerprint; bytes it can't read in 
 off the button, signs nothing, and a finger that slid off must lift before it can hold again. The keypad: `#` held for 1.2 s signs and a
 short press doesn't; a `#` already down when the request arrives signs nothing; `*` rejects; `#` can't get past WON'T SIGN; digits mean
 nothing to a request. Most tests run twice, on the native build and on the browser's WebAssembly.
+
+## When storage gets dearer (Dec 22 2026)
+
+Testnet's storage price moves with every ledger, so a transaction can need more than its simulation said. The rules, in
+`packages/sdk/src/chain.ts`:
+
+- A payment shows no fee before it is signed. The network's unsigned simulation is about 1,000 times too high: it prices the approval's
+  one-time number at the longest life storage can have, 180 days, because its expiry isn't known yet (72 bytes: 3.505 XLM by the network's
+  formula, 3.505 measured). After the signature it is simulated again and shown. Once it lands, the page shows what Horizon says was charged.
+- What is offered is the simulation plus up to 10 XLM, and never more than 25% over the fee shown. Past that somebody is asked again, and "no"
+  sends nothing. With nothing shown yet, anything over 1 XLM is asked about.
+- One retry, only for "insufficient refundable fee". A failed transaction uses up no approval, so nobody signs twice.
+- A transaction that would pass Stellar's limit of 429 XLM stops before anyone signs.
+
+On testnet, with the first fee cut short on purpose and one approval from the Orak:
+[`171e1781…`](https://stellar.expert/explorer/testnet/tx/171e17811c1e89304ed0c92331413c70d38d289acd4c37f7eadc3573fc582b31) refused, then [`e0fbcb48…`](https://stellar.expert/explorer/testnet/tx/e0fbcb485f4e328437a4ff145a8a66d8aa3f327226a5112625e8e2d424b5efff) landed.
+The same for opening an account: [`c8d09f4c…`](https://stellar.expert/explorer/testnet/tx/c8d09f4c621b4f042f7aba9885f15596ea214bee5f3afce50abe1d70342e1a3e) refused, then
+[`3551fddf…`](https://stellar.expert/explorer/testnet/tx/3551fddf5b37ea28394c347543ba7e0acf5fd9dcb515e4031b2faabffd33807a) landed.
 
 ## Keypad tests (firmware/test/test_keypad.c)
 
