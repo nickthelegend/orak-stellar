@@ -17,7 +17,7 @@ export interface SlipProps {
   busy?: boolean;
   ready?: boolean;
   label: string;
-  error?: string | null;
+  error?: ReactNode;
   /** what became of it, in place of the button */
   outcome?: ReactNode;
 }

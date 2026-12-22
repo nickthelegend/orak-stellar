@@ -24,6 +24,7 @@ export interface Pending {
   tx?: { hash: string; status: string; explorer: string; ledger?: number; feeCharged?: string; instructions?: number };
   error?: string;
   signer?: string;
+  cost?: number;
 }
 
 export class BridgeError extends Error {

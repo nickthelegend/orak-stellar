@@ -3,15 +3,19 @@
 // Orak; it can never spend the account's money by itself. Everything here talks to the public testnet RPC, Horizon and
 // friendbot, and a failure is shown, never papered over. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useSyncExternalStore } from "react";
-import { Keypair, Operation, type xdr } from "@stellar/stellar-sdk";
+import { Keypair, Operation, hash, type xdr } from "@stellar/stellar-sdk";
 import {
+  FeeTooHighError,
+  MLDSA65_PK,
   OrakError,
+  SentError,
   TESTNET,
   accountInfo,
   addr,
   bytes,
   contractIdFor,
   deployContract,
+  deployCost,
   ed25519FromEntropy,
   ed25519Half,
   ed25519OnlySigner,
@@ -36,6 +40,7 @@ import {
   type AccountInfo,
   type AuthSigner,
   type Claim,
+  type FeeWatch,
   type InvokeOutcome,
   type Review,
   type TxRecord,
@@ -51,7 +56,10 @@ const swap = RUNS.find((r) => r.id.startsWith("2-"));
 export const ALICE: string = (swap?.steps[1]?.device as any)?.[0]?.review?.to ?? "";
 export const ATTACKER: string = (swap?.steps[0]?.device as any)?.to ?? "";
 
-export interface TxRef { hash: string; explorer: string }
+/** `fee`: what the network really charged, in XLM, from Horizon */
+export interface TxRef { hash: string; explorer: string; fee?: number }
+/** A fee that rose, or is worth a look: nothing is sent until somebody answers. */
+export interface FeeAsk { xlm: number; was?: number; answer(yes: boolean): void }
 export interface LogRow { at: number; kind: string; what: string; by: string; result: "landed" | "refused" | "stopped"; tx?: TxRef; why?: string }
 export type OpenStep = "payer" | "deploy" | "fund";
 export interface Opening { step: OpenStep | "done"; txs: Partial<Record<OpenStep, TxRef>>; error?: string }
@@ -66,6 +74,8 @@ export interface Run {
   halves?: { ed: boolean; pq: boolean };
   review?: Review;
   signMs?: number;
+  /** network fee in XLM, simulated once it is signed. The page's own fee payer pays it, not the account */
+  cost?: number;
   tx?: TxRef;
   instructions?: number;
   error?: string;
@@ -94,6 +104,10 @@ export interface State {
   info: AccountInfo | null;
   infoError?: string;
   opening: Opening | null;
+  /** what opening an account costs right now, in XLM (null: testnet didn't say), or why it can't be done */
+  openCost?: number | null;
+  tooDear?: string;
+  feeAsk?: FeeAsk;
   run: Run | null;
   passkey?: SavedPasskey;
   log: LogRow[];
@@ -117,7 +131,7 @@ const log = (row: Omit<LogRow, "at">) => {
   save({ log: [{ ...row, at: Date.now() }, ...(saved?.log ?? [])].slice(0, 60) });
   set({ log: saved!.log });
 };
-const ref = (t: TxRecord): TxRef => ({ hash: t.hash, explorer: t.explorer });
+const ref = (t: TxRecord): TxRef => ({ hash: t.hash, explorer: t.explorer, fee: t.feeCharged ? Number(t.feeCharged) / 1e7 : undefined });
 
 export const useOrak = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state);
 export const stroops = (x: string) => {
@@ -135,6 +149,11 @@ export function why(error = ""): string {
   if (n) return `the account said ${NAMES[n] ?? `error ${n}`}`;
   return /Crypto|Auth/.test(error) ? "the network's own signature check failed" : error.split("\n")[0].slice(0, 200);
 }
+/** A request that failed. If it had already been sent, the page keeps the link to it and asks the account what is true. */
+const failed = (e: unknown, phase: Phase = "error") => {
+  setRun({ phase, error: readable(e), ...(e instanceof SentError && { tx: { hash: e.hash, explorer: txUrl(e.hash) } }) });
+  if (e instanceof SentError) void refresh();
+};
 const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
   return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can't reach Stellar testnet from this browser. Check the connection and try again." : m;
@@ -151,6 +170,7 @@ export function boot() {
       const other = saved?.previous && hasDevice(saved.previous) ? await SoftDevice.start(browserFlash(saved.previous)) : null;
       set({ ready: true, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, log: saved?.log ?? [], bootError: undefined });
       if (saved?.account) void refresh();
+      else void priceOpening();
     } catch (e) {
       booting = undefined;
       set({ bootError: readable(e) });
@@ -175,7 +195,7 @@ export function startOver() {
   state.other?.stop();
   saved = null;
   booting = undefined;
-  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, run: null, passkey: undefined, log: [] });
+  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, openCost: undefined, tooDear: undefined, feeAsk: undefined, run: null, passkey: undefined, log: [] });
   return boot();
 }
 
@@ -190,6 +210,24 @@ export async function makeKeys() {
   funding.catch(() => {}); // reported when open() awaits it
   await state.device!.makeKeys();
   await open();
+}
+
+/** The account contract's code, and what its constructor gets: this Orak, one signature, 50 XLM a day, a 60 s timelock. */
+const code = () =>
+  fetch("/orak/orak_account.wasm").then(async (r) => {
+    if (!r.ok) throw new Error(`the account contract's code did not load (HTTP ${r.status})`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+const rules = (keys: { ed: Uint8Array; pq: Uint8Array }) => [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(TIMELOCK)];
+
+/** Asks the network what an account costs before anyone makes one: keys of the right size are all it needs. */
+export async function priceOpening() {
+  try {
+    const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error("testnet took too long")), 15_000));
+    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code()), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) }))]), tooDear: undefined });
+  } catch (e) {
+    set({ openCost: null, tooDear: e instanceof FeeTooHighError ? e.message : undefined }); // anything else: opening says it
+  }
 }
 
 /** Step two: deploy the account contract with this Orak as its only signer, and fund it. Safe to run again. */
@@ -209,18 +247,8 @@ export async function open() {
     const id = contractIdFor(payer().publicKey(), salt);
     const fund = friendbot(id); // a contract address can hold XLM before its code is deployed
     fund.catch(() => {});
-    const wasm = await fetch("/orak/orak_account.wasm").then(async (r) => {
-      if (!r.ok) throw new Error(`the account contract's code did not load (HTTP ${r.status})`);
-      return new Uint8Array(await r.arrayBuffer());
-    });
-    const { wasmHash } = await uploadWasm(s, payer(), wasm); // already on testnet: uploads only if it has expired
-    const d = await deployContract(
-      s,
-      payer(),
-      wasmHash,
-      [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(TIMELOCK)],
-      salt,
-    );
+    const { wasmHash } = await uploadWasm(s, payer(), await code()); // already on testnet: uploads only if it has expired
+    const d = await deployContract(s, payer(), wasmHash, rules(keys), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee });
     if (d.contractId !== id) throw new Error(`the account landed at ${d.contractId}, not ${id}`);
     txs.deploy = ref(d.tx);
     at((step = "fund"));
@@ -233,6 +261,7 @@ export async function open() {
     at("done");
   } catch (e) {
     funding = undefined;
+    if (e instanceof SentError) txs[step] = { hash: e.hash, explorer: txUrl(e.hash) };
     at(step, readable(e));
   }
 }
@@ -240,6 +269,9 @@ export async function open() {
 // ------------------------------------------------------------------ asking the Orak
 interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: SoftDevice; claim?: Claim; amount?: string; to?: string; expectRefusal?: boolean; keep?: boolean }
 
+const askFee: NonNullable<FeeWatch["ask"]> = (xlm, was) =>
+  new Promise((done) => set({ feeAsk: { xlm, was, answer: (yes) => (set({ feeAsk: undefined }), done(yes)) } }));
+const fee: FeeWatch = { show: (cost) => setRun({ cost }), ask: askFee };
 const busy = () => !!state.run && ["asking", "review", "signed", "sent"].includes(state.run.phase);
 
 async function ask(a: Ask): Promise<TxRecord | null> {
@@ -262,11 +294,11 @@ async function ask(a: Ask): Promise<TxRecord | null> {
   ]);
   const go = a.expectRefusal ? submitRefused : invokeAuthorized;
   try {
-    const out = await go(s, { payer: payer(), account: saved!.account!, contract: a.contract, fn: a.fn, args: a.args, sign, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
+    const out = await go(s, { payer: payer(), account: saved!.account!, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
     return finish(a, out);
   } catch (e) {
     const stopped = e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused");
-    setRun({ phase: stopped ? "stopped" : "error", error: readable(e) });
+    failed(e, stopped ? "stopped" : "error");
     if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak" });
     return null;
   }
@@ -318,7 +350,7 @@ async function forge(kind: string, title: string, amount: string, halves: Run["h
     const out = await submitRefused(s, { payer: payer(), account: saved!.account!, contract, fn, args, sign, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
     finish({ kind, title, by: "the attacker" }, out);
   } catch (e) {
-    setRun({ phase: "error", error: readable(e) });
+    failed(e);
   }
 }
 
@@ -379,10 +411,10 @@ export async function proposeSwap(by: "orak" | "passkey") {
   const title = "Ask for the key swap, with the passkey";
   set({ run: { kind: "propose", title, phase: "asking" } });
   try {
-    const out = await invokeAuthorized(s, { payer: payer(), account: saved!.account!, contract: base.contract, fn: base.fn, args: base.args, sign: passkeySigner(saved!.passkey!), onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
+    const out = await invokeAuthorized(s, { payer: payer(), account: saved!.account!, contract: base.contract, fn: base.fn, args: base.args, sign: passkeySigner(saved!.passkey!), fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
     finish({ kind: "propose", title, by: "your passkey" }, out);
   } catch (e) {
-    setRun({ phase: "error", error: readable(e) });
+    failed(e);
   }
 }
 
@@ -405,7 +437,7 @@ export async function finishSwap() {
         await new Promise((r) => setTimeout(r, 2500));
       }
     }
-    const tx = await submitSimple(s, payer(), Operation.invokeContractFunction({ contract: id, function: "finish_rotation", args: [] }));
+    const tx = await submitSimple(s, payer(), Operation.invokeContractFunction({ contract: id, function: "finish_rotation", args: [] }), fee);
     if (tx.status !== "SUCCESS") throw new Error(`the swap did not finish: ${tx.hash}`);
     const [now, before] = [saved!.previous!, saved!.current];
     save({ current: now, previous: before, otherIs: "old", last: undefined });
@@ -414,7 +446,7 @@ export async function finishSwap() {
     log({ kind: "finish", what: "The new Orak took the old one's place", by: "anyone, after the timelock", result: "landed", tx: ref(tx) });
     await refresh();
   } catch (e) {
-    setRun({ phase: "error", error: readable(e) });
+    failed(e);
   }
 }
 

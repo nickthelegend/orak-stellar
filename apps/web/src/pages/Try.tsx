@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Page } from "../components/Shell";
-import { Icons } from "../components/kit";
+import { Fee, Icons, feeXlm } from "../components/kit";
 import { m, Pill, useCountUp } from "../components/motion";
 import { fmtXlm, shortAddr } from "../data";
 import type { SoftDevice } from "../orak/engine";
@@ -13,10 +13,11 @@ import { KeyGlyph, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
 import { attackRead, besideForm, putDown, toRead, underAttack } from "../orak/poses";
+import { SharedPanel, blocked, useShared } from "../orak/Shared";
 import { NARROW, OnChain, lightOf, useMedia, useWaiting } from "../orak/Stage";
 import {
   ALICE, ATTACKER, TIMELOCK, addPasskey, attackFakePq, attackReplay, attackStolenKey, attackSwap, boot, cancelSwap, clearRun, finishSwap, hasLast,
-  makeKeys, newOrak, open, pay, proposeSwap, startOver, tryOldOrak, useOrak, type State,
+  makeKeys, newOrak, open, pay, proposeSwap, startOver, tryOldOrak, useOrak, type FeeAsk, type State,
 } from "../orak/store";
 
 const VIEWS = { "/try": "send", "/try/attack": "attack", "/try/rotate": "rotate" } as const;
@@ -33,6 +34,9 @@ function Cue({ children, k }: { children: ReactNode; k: "#" | "*" }) {
   return k === "#" && <span className="cue">{children} <i className="knob" aria-hidden /></span>;
 }
 const Err = ({ children }: { children?: ReactNode }) => (children ? <p className="note-err" role="alert">{children}</p> : null);
+
+/** What went wrong with the request at hand. One that was already sent comes with its link. */
+const RunErr = ({ o, err }: { o: State; err?: string | null }) => <Err>{err ?? (o.run?.phase === "error" ? <>{o.run.error}{o.run.tx && <> <OnChain tx={o.run.tx} /></>}</> : null)}</Err>;
 
 /** Runs an action and keeps its error next to the button that caused it. */
 function useAct(): [string | null, (f: () => unknown) => void] {
@@ -59,6 +63,22 @@ function Balance({ o }: { o: State }) {
   );
 }
 
+// ------------------------------------------------------------------ what the network charges
+/** Seen before anyone makes an account. Storage is paid for up front, so this is the one big fee here. */
+function OpenCost({ o }: { o: State }) {
+  return o.openCost ? <p className="hint">Opening costs {feeXlm(o.openCost)} test XLM. The faucet pays.</p> : null;
+}
+function FeeRose({ a }: { a: FeeAsk }) {
+  return (
+    <div className="ask" role="alertdialog" aria-labelledby="fee-h">
+      <h1 id="fee-h">{a.was === undefined ? "This one costs more." : "The network fee rose."}</h1>
+      <div className="figure count"><span>{feeXlm(a.xlm)}</span><b>XLM</b></div>
+      <p className="hint">{a.was === undefined ? "Network fee. Test money." : `It was ${feeXlm(a.was)} XLM.`}</p>
+      <div className="deed"><Go onClick={() => a.answer(true)}>Pay it</Go><button type="button" className="quiet" onClick={() => a.answer(false)}>Stop</button></div>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ opening the account
 const OPEN: [keyof NonNullable<State["opening"]>["txs"], string][] = [["payer", "Fees"], ["deploy", "Account"], ["fund", "10,000 XLM"]];
 function OpenAccount({ o }: { o: State }) {
@@ -77,7 +97,7 @@ function OpenAccount({ o }: { o: State }) {
     const now = op ? OPEN.findIndex(([k]) => k === op.step) : 0;
     return (
       <div className="ask">
-        <h1>{op?.error ? "Testnet didn’t answer." : "Opening your account."}</h1>
+        <h1>{op?.error ? "Not open yet." : "Opening your account."}</h1>
         <ol className="opening">
           {OPEN.map(([k, label], i) => {
             const st = op?.step === "done" || i < now ? "done" : i === now && !op?.error && op ? "now" : "todo";
@@ -85,7 +105,8 @@ function OpenAccount({ o }: { o: State }) {
             return <li key={k} className={st}><i aria-hidden="true">{st === "done" ? Icons.check : null}</i>{tx && st === "done" ? <a href={tx.explorer} target="_blank" rel="noreferrer" title={tx.hash}>{label}</a> : <span>{label}</span>}</li>;
           })}
         </ol>
-        <Err>{op?.error}</Err>
+        <Err>{op?.error && <>{op.error}{op.step !== "done" && op.txs[op.step] && <> <OnChain tx={op.txs[op.step]!} /></>}</>}</Err>
+        {!op && <OpenCost o={o} />}
         {(op?.error || !op) && <Go onClick={() => act(open)}>{op?.error ? "Try again" : "Open my account"}</Go>}
       </div>
     );
@@ -93,8 +114,9 @@ function OpenAccount({ o }: { o: State }) {
   return (
     <div className="ask">
       <h1>First, your keys.</h1>
-      <Err>{err ?? o.bootError}</Err>
-      {o.bootError ? <Go onClick={() => act(boot)}>Try again</Go> : <Go disabled={!o.device} onClick={() => act(makeKeys)}>Make my keys</Go>}
+      <OpenCost o={o} />
+      <Err>{err ?? o.bootError ?? o.tooDear}</Err>
+      {o.bootError ? <Go onClick={() => act(boot)}>Try again</Go> : <Go disabled={!o.device || !!o.tooDear || o.openCost === undefined} onClick={() => act(makeKeys)}>Make my keys</Go>}
     </div>
   );
 }
@@ -141,8 +163,9 @@ function SendPanel({ o, d, keys }: { o: State; d: Draft; keys: [KeyLook, KeyLook
           </>
         )}
       </div>
+      {r && <Fee xlm={r.cost} paid={["landed", "refused"].includes(r.phase) ? r.tx?.fee : undefined} />}
       {!r && d.who === "other" && <input className="address" aria-label="Address" placeholder="G… or C… address" value={d.other} onChange={(e) => d.setOther(e.target.value)} spellCheck={false} autoComplete="off" autoFocus />}
-      <Err>{d.err ?? (o.run?.phase === "error" ? o.run.error : null)}</Err>
+      <RunErr o={o} err={d.err} />
       <div className="deed">
         {!r || r.phase === "asking" ? (
           <Go type="submit" disabled={!d.ok || !!r}>Ask the Orak</Go>
@@ -199,7 +222,7 @@ function AttackPanel({ o, x, keys, up }: { o: State; x: ReturnType<typeof useAtt
         {r?.phase === "review" && <Cue k="*">Reject</Cue>}
         {r?.phase === "landed" && <p className="hint">The Orak showed the thief’s address.</p>}
         {x.needLast && <Link className="hint" to="/try">Send one payment first</Link>}
-        <Err>{x.err ?? (r?.phase === "error" ? r.error : null)}</Err>
+        <RunErr o={o} err={x.err} />
       </div>
       {(["ring", "lattice"] as const).map((kind, i) => (
         <div key={kind} className={`hud-key ${kind} ${keys[i].state}`}>
@@ -288,8 +311,9 @@ function RotatePanel({ o, keys, children }: { o: State; keys: [KeyLook, KeyLook]
       <ol className="swaps" aria-label={`Step ${step + 1} of 5`}>{Array.from({ length: 5 }, (_, i) => <li key={i} className={i < step ? "done" : i === step ? "now" : ""} />)}</ol>
       <h1 aria-live="polite">{head}</h1>
       {step === 3 && !busy && <div className="figure count" role="timer" aria-label={`${left} seconds left`}><span>{left}</span><b>seconds</b><i style={{ transform: `scaleX(${1 - left / Math.max(1, o.info?.timelockSecs ?? TIMELOCK)})` }} /></div>}
-      <Err>{err ?? (r?.phase === "error" ? r.error : null)}</Err>
+      <RunErr o={o} err={err} />
       <div className="deed">{body}</div>
+      {r && (busy || r.phase === "landed") && <Fee xlm={r.cost} paid={busy ? undefined : r.tx?.fee} />}
       {r?.tx && ["landed", "refused"].includes(r.phase) && <p className="said">{said} <OnChain tx={r.tx} /></p>}
       {children}
     </div>
@@ -311,7 +335,7 @@ function Mine({ o }: { o: State }) {
               <li key={l.at} title={l.why ? `${l.what}: ${l.why}` : l.what}>
                 <i className={good ? "ok" : "bad"} aria-hidden="true">{good ? Icons.check : Icons.cross}</i>
                 <b>{ROW[l.kind] ?? l.what}</b>
-                <span>{l.result === "landed" ? "Landed" : l.result === "refused" ? "Refused" : "Never signed"}</span>
+                <span>{l.result === "landed" ? "Landed" : l.result === "refused" ? "Refused" : "Never signed"}{l.tx?.fee !== undefined && <small>fee {feeXlm(l.tx.fee)}</small>}</span>
                 {l.tx ? <OnChain tx={l.tx} /> : <span />}
               </li>
             );
@@ -363,6 +387,7 @@ export default function Try() {
   const attack = useAttack(o);
   const onDigit = useCallback((k: string) => (!open ? undefined : view === "send" ? !o.run && draft.key(k) : view === "attack" ? attack.key(k) : undefined), [open, view, o.run, draft, attack]);
 
+  const none = blocked(o), shared = useShared(view); // no account can be opened: show one that exists
   const review = run?.review;
   const describe = screen === "review" && review ? `${review.title}${review.to ? ` to ${review.to}` : ""}${review.mismatch ? ". Won't sign: the laptop showed something else" : ""}` : undefined;
   return (
@@ -371,16 +396,17 @@ export default function Try() {
         <Phone
           chipSide="under"
           className="bench-orak"
-          dev={dev}
-          shut={shut}
+          dev={none ? null : dev}
+          picture={none ? shared.picture : undefined}
+          shut={none ? !shared.picture : shut}
           open={between ? attackRead : up ? toRead : besideForm}
           closed={between ? underAttack : putDown}
           ground={between ? "#0b231d" : "#e4e9e3"}
           light={lightOf(run, waiting)}
-          describe={describe}
+          describe={none ? shared.item?.what : describe}
           onDigit={onDigit}
           onOpen={shut && !between ? clearRun : undefined}
-          chip={two ? `${nameOf(front)}, software` : undefined}
+          chip={none ? "Recorded" : two ? `${nameOf(front)}, software` : undefined}
         />
         {two && !up && (() => {
           const k = front === "other" ? "device" : "other";
@@ -396,7 +422,7 @@ export default function Try() {
             {open && <Balance o={o} />}
           </div>
           <m.div key={open ? view : "open"} className="bench-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-            {!open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
+            {o.feeAsk ? <FeeRose a={o.feeAsk} /> : none ? <SharedPanel o={o} x={shared} /> : !open ? <OpenAccount o={o} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
               <RotatePanel o={o} keys={keys}>
                 {two && (
                   <div className="which" role="group" aria-label="Which Orak">

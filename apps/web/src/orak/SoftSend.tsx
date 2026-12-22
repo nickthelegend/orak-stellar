@@ -1,6 +1,7 @@
 // Send from the account this browser opened: the slip is the laptop, the software Orak beside it does the approving.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState } from "react";
+import { Fee, feeXlm } from "../components/kit";
 import { Slip } from "../components/Slip";
 import { fmtXlm } from "../data";
 import { Phone } from "./phone/Phone";
@@ -27,8 +28,10 @@ export default function SoftSend() {
     pay(to, amount, to === ALICE ? "Alice" : undefined).catch((x) => setErr((x as Error).message));
   };
   const again = <button type="button" className="btn big" onClick={() => void clearRun()}>Send another</button>;
+  const rose = o.feeAsk;
   const outcome =
-    r?.phase === "landed" && r.tx ? <div className="slip-out ok"><b>Landed</b><OnChain tx={r.tx} />{again}</div>
+    rose ? <div className="slip-out"><b>{feeXlm(rose.xlm)} XLM fee</b>{rose.was !== undefined && <span>It was {feeXlm(rose.was)}</span>}<button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn big" onClick={() => rose.answer(false)}>Stop</button></div>
+    : r?.phase === "landed" && r.tx ? <div className="slip-out ok"><b>Landed</b><OnChain tx={r.tx} />{again}</div>
     : r?.phase === "stopped" ? <div className="slip-out"><b>Nothing signed</b>{again}</div>
     : r?.phase === "refused" ? <div className="slip-out bad"><b title={r.error && why(r.error)}>Refused on chain</b>{r.tx && <OnChain tx={r.tx} />}{again}</div>
     : undefined;
@@ -46,10 +49,10 @@ export default function SoftSend() {
           busy={busy}
           ready={!!o.device?.keys}
           label={!o.device?.keys ? "Starting the Orak" : busy ? SAY[r!.phase] : "Ask the Orak"}
-          error={err ?? o.bootError ?? (r?.phase === "error" ? r.error : null)}
+          error={err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           outcome={outcome}
         />
-        {o.info && <p className="sending-left">{fmtXlm(o.info.balanceXlm)} XLM to spend</p>}
+        {r?.cost !== undefined || r?.tx?.fee !== undefined ? <Fee xlm={r.cost} paid={busy ? undefined : r.tx?.fee} /> : o.info && <p className="sending-left">{fmtXlm(o.info.balanceXlm)} XLM to spend</p>}
       </div>
     </div>
   );

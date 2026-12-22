@@ -56,6 +56,8 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
 .address { width: min(100%, 560px); margin-top: 14px; min-height: 56px; border-radius: 16px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); padding: 0 18px; font: 16px var(--mono); }
 .address:focus { outline: none; border-color: var(--copper); box-shadow: 0 0 0 4px var(--copper-12); }
 .ask .note-err { margin-top: 16px; }
+.ask .fee { margin-top: 18px; }
+.rotate .fee { margin-top: 0; }
 .deed { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; min-height: 118px; margin-top: 34px; align-content: start; }
 
 /* opening the account: three vias on one track */
@@ -125,6 +127,21 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
 .rest i { display: block; width: 194px; height: 262px; margin-left: 20px; background: url("/orak/phone-shut.webp") -4px -65px / 210px auto no-repeat; }
 .rest b { font: 480 20px/1 var(--display); }
 
+/* the shared demo vault, when no account can be opened */
+.shared .soft-chip { margin-bottom: 18px; }
+.shared .holds { margin-top: 22px; }
+.shared .holds strong { font-size: 40px; }
+.shared ul { list-style: none; width: 100%; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line-2); }
+.shared li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; border-bottom: 1px solid var(--line-2); }
+.shared li button { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 58px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.shared li i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(22, 122, 81, 0.13); color: var(--up); }
+.shared li i.bad { background: rgba(196, 48, 47, 0.12); color: var(--down); }
+.shared li svg { width: 15px; }
+.shared li b { font: 480 19px/1.2 var(--display); }
+.shared li:not(.on) b { color: var(--ink-2); }
+.shared li button span { font-size: 16px; color: var(--ink-2); }
+.shared li .on-chain { justify-content: center; }
+
 /* what you did */
 .did { padding: 64px 0 88px; background: var(--surface); }
 .did ul { list-style: none; margin: 0 0 20px; padding: 0; }
@@ -133,6 +150,7 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
 .did li i.bad { background: rgba(196, 48, 47, 0.12); color: var(--down); }
 .did b { font: 480 20px/1.2 var(--display); }
 .did li > span { color: var(--ink-2); }
+.did li small { display: block; font-size: 14px; color: var(--ink-3); }
 .forget { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 
 @media (max-width: 1024px) {
@@ -172,6 +190,7 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
   .risen .who i { display: none; }
   .risen .deed { position: absolute; right: var(--pad); top: 129px; width: auto; margin: 0; }
   .risen .pair { display: none; }
+  .risen .payform .fee { grid-row: 1; grid-column: 1 / -1; justify-self: end; align-self: center; margin: 0; font-size: 16px; }
   .risen .cue { font-size: 20px; }
   .risen .knob { width: 24px; height: 24px; }
 

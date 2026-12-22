@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Every page in a real Chrome, at 1440 and 390: no sideways scroll, no console errors, nothing to press under 44 px.
 // Then the landing page's live Orak: a short hold signs nothing, a full hold gives two signatures that verify.
+// Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -15,13 +16,14 @@ const fail = (m) => {
   console.log(`FAIL  ${m}`);
 };
 /** One h1, no sideways scroll, no small targets, no console errors. */
-async function look(b, routes, how = "") {
+async function look(b, routes, how = "", setup, expected) {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     const ctx = await b.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
+    await setup?.(ctx);
     for (const route of routes) {
       const p = await ctx.newPage();
       const errors = [];
-      p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      p.on("console", (m) => m.type() === "error" && !expected?.test(m.text()) && errors.push(m.text()));
       p.on("pageerror", (e) => errors.push(e.message));
       await p.goto(BASE + route, { waitUntil: "load" });
       await p.locator("h1").first().waitFor({ timeout: 15_000 });
@@ -93,5 +95,63 @@ await asked(q);
 await finger(q).hold();
 await signed(q, "without WebGL, a full hold");
 await flat.close();
+// ------------------------------------------------------------------ testnet can't be written to, or can't be reached
+// The app must open all the same, and /try must show the shared demo vault instead of an account nobody could open.
+const t = await chrome();
+const cut = /Failed to load resource|net::ERR_/; // Chrome's own note about a request this test cut
+const TESTNET = /stellar\.org/;
+/** Real answers from testnet, with every write cut: no friendbot, no sendTransaction. `price` also raises the storage price in its reply. */
+const noWrites = (price) => (ctx) =>
+  ctx.route(TESTNET, async (route) => {
+    const req = route.request(), body = req.postData() ?? "";
+    if (/friendbot/.test(req.url()) || /"sendTransaction"/.test(body)) return route.abort();
+    if (!price || !/"simulateTransaction"/.test(body)) return route.continue();
+    const res = await route.fetch(), j = await res.json();
+    if (Number(j.result?.minResourceFee) > 1e8) j.result.minResourceFee = String(price); // only the opening is that dear
+    return route.fulfill({ response: res, json: j });
+  });
+const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
+await look(t, ROUTES, "  (testnet cut off)", offline, cut);
+
+const vault = async (name, setup, says, { live, act } = {}) => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const ctx = await t.newContext({ viewport: { width, height } });
+    await setup(ctx);
+    const p = await ctx.newPage(), at = `${width} ${name}`;
+    try {
+      await p.goto(BASE + "/try");
+      await act?.(p);
+      const panel = p.locator(".shared");
+      await panel.getByText("Shared demo vault").waitFor({ timeout: 45_000 });
+      await panel.getByText(says).waitFor();
+      if (live) await p.waitForFunction(() => /\d/.test(document.querySelector(".shared .holds strong")?.textContent ?? ""), null, { timeout: 30_000 });
+      if (process.env.SHOTS) await p.waitForTimeout(1500), await p.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, "-")}-${width}.png` });
+      const links = () => panel.locator('li a[href*="stellar.expert/explorer/testnet/tx/"]').count();
+      if ((await links()) !== 3) throw new Error(`${await links()} payments with an explorer link, not 3`);
+      for (const [tab, title, n] of [["Attack it", "Recorded attacks.", 2], ["Lose it", "A recorded swap.", 4]]) {
+        await p.getByRole("link", { name: tab }).click();
+        await p.getByRole("heading", { name: title }).waitFor();
+        if ((await links()) !== n) throw new Error(`${title} ${await links()} explorer links, not ${n}`);
+      }
+      const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (wide > 0) throw new Error(`scrolls sideways by ${wide}px`);
+      console.log(`ok    ${at}: the shared demo vault, with its real transactions`);
+    } catch (e) {
+      fail(`${at}: ${e.message.split("\n")[0]}`);
+    }
+    await ctx.close();
+  }
+};
+await vault("opening over the fee limit", noWrites(5_120_000_000), /This needs 513 XLM, the limit is 429/, { live: true });
+await vault("testnet cut off", offline, /Testnet didn’t answer/);
+await vault("writes blocked", noWrites(), /./, {
+  live: true,
+  act: async (p) => {
+    await p.getByRole("button", { name: /Make my keys/ }).click({ timeout: 45_000 });
+    await p.getByRole("heading", { name: /Your keys are made/ }).waitFor({ timeout: 30_000 });
+    await finger(p).hold();
+  },
+});
+await t.close();
 console.log(bad ? `\n${bad} problem${bad === 1 ? "" : "s"}` : "\nall pages pass");
 process.exit(bad ? 1 : 0);

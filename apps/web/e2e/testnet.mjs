@@ -5,6 +5,7 @@
 //   pnpm start                      (in one terminal)
 //   pnpm test:browser:testnet       (in another; about three and a half minutes, a minute of it the timelock)
 // --record writes demos/results/9-browser-orak.json and the Orak's screens for `pnpm verify` and the site.
+// SHOTS=dir saves the whole page at the moments that matter.
 // The passkey comes from Chrome's virtual authenticator. Every hash is checked on Horizon before it counts.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
@@ -31,7 +32,26 @@ const { hold, reject, letGoEarly } = finger(p);
 const T0 = Date.now();
 const say = (m) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ${m}`);
 const button = (re) => p.getByRole("button", { name: re }).first();
-const heading = (re, ms = 90_000) => p.getByRole("heading", { name: re }).first().waitFor({ timeout: ms });
+const snap = (name) => process.env.SHOTS && p.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) });
+/** Waits for a heading. If the page asks about a network fee on the way, it reads the figure and pays. */
+const heading = async (re, ms = 90_000) => {
+  const dialog = p.getByRole("alertdialog");
+  for (;;) {
+    const want = p.getByRole("heading", { name: re }).first();
+    await want.or(dialog).first().waitFor({ timeout: ms });
+    if (!(await dialog.count())) return;
+    say(`asked    ${(await dialog.innerText()).replace(/\s+/g, " ")}`);
+    await snap("fee-asked");
+    await dialog.getByRole("button", { name: /Pay it/ }).click();
+    await dialog.waitFor({ state: "detached" });
+  }
+};
+/** What the page says a payment cost, once it landed. */
+const feePaid = async () => {
+  const shown = Number((await p.locator(".fee", { hasText: "Fee paid" }).innerText()).match(/[\d.]+/)[0]), real = (await saved()).log[0].tx.fee;
+  if (Math.abs(shown - real) > real * 0.05) throw new Error(`the page says the fee was ${shown} XLM, the network charged ${real}`);
+  say(`fee paid ${shown} XLM on the page, ${real} charged`);
+};
 const text = (re, ms = 60_000) => p.getByText(re).first().waitFor({ timeout: ms });
 const settle = (ms = 400) => p.waitForTimeout(ms);
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}"));
@@ -61,6 +81,8 @@ const attack = async (label) => {
 let failed;
 try {
   await p.goto(BASE + "/try");
+  await text(/Opening costs \d+/); // the price is there before anyone agrees to it
+  await snap("open-cost");
   await button(/Make my keys/).click();
   await heading(/Your keys are made/);
   await settle();
@@ -84,6 +106,8 @@ try {
   await settle();
   await shoot("pay", "browser-signed");
   await expect("pay", "landed");
+  await feePaid();
+  await snap("landed");
   say(`first payment ${((Date.now() - T0) / 1000).toFixed(0)} s after the page opened (${((Date.now() - first) / 1000).toFixed(0)} s after the account did)`);
 
   await p.goto(BASE + "/try/attack");
@@ -123,7 +147,8 @@ try {
   await settle();
   await hold();
   await heading(/Ask to switch/);
-  await settle();
+  await settle(1500);
+  await snap("ask-to-switch");
   await button(/Use my passkey/).click();
   await heading(/clock is running/);
   await expect("propose", "landed");
@@ -163,6 +188,9 @@ try {
   await hold();
   await text(/^Landed$/);
   await expect("pay", "landed");
+  await feePaid();
+  await settle();
+  await snap("app-send-landed");
 } catch (e) {
   failed = e.message.split("\n")[0];
   await p.screenshot({ path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
@@ -198,6 +226,7 @@ for (const r of rows) {
   if (r.tx) {
     const h = await onHorizon(r.tx.hash);
     const want = r.result === "landed";
+    if (r.tx.fee !== undefined && r.tx.fee !== Number(h.fee_charged) / 1e7) throw new Error(`${r.what}: the page kept a fee of ${r.tx.fee} XLM, Horizon says ${Number(h.fee_charged) / 1e7}`);
     if (h.successful !== want) throw new Error(`${r.what}: the page said ${r.result}, Horizon says successful=${h.successful}`);
     const ext = xdr.TransactionEnvelope.fromXdr(h.envelope_xdr, "base64").v1?.tx?.ext;
     const instructions = ext?.sorobanData && Number(ext.sorobanData.resources.instructions); // the budget the transaction declared

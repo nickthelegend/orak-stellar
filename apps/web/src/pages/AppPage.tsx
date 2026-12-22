@@ -9,7 +9,7 @@ import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { AnimatePresence, CountUp, EASE_OUT, m, Pill, ViewFade } from "../components/motion";
 import { TopBar } from "../components/Shell";
 import { Slip } from "../components/Slip";
-import { HoldButton, Icons, Mark } from "../components/kit";
+import { Fee, HoldButton, Icons, Mark } from "../components/kit";
 import { RUNS, STATS, SCREENS, ended, fmtXlm, isOrak, nameOf, reason, shortAddr, shotUrl, signerKind, stepName } from "../data";
 import { browserAccount, readAccount, readActivity, useLive, type AccountInfo, type Live } from "../live";
 import { Phone } from "../orak/phone/Phone";
@@ -178,6 +178,7 @@ function Now({ d, qemu }: { d: Pending; qemu: boolean }) {
       <span>{STAGE[d.stage]}</span>
       <h2>{r ? `${r.amount} ${r.asset}` : "Reading the payment"}{r && <small title={r.to}>to {nameFor(r.to)}</small>}</h2>
       {r?.mismatch && <p>The laptop asked for something else.</p>}
+      <Fee xlm={d.cost} paid={d.stage === "done" && d.tx?.feeCharged ? Number(d.tx.feeCharged) / 1e7 : undefined} />
       <div className="asking-do">
         {d.stage === "review" && qemu && !r?.mismatch && <HoldButton label="Hold to sign" onDone={() => go("/api/qemu/hold")} />}
         {d.stage === "review" && qemu && <button className="btn big" onClick={() => go("/api/reject")}>Reject</button>}
@@ -276,7 +277,7 @@ export default function AppPage() {
   const vaults: Vault[] = [
     mine && { key: "mine", label: "Your account", id: mine },
     ok?.account && ok.account !== mine && { key: "bridge", label: "Orak vault", id: ok.account },
-    STATS.vault && ok?.account !== STATS.vault && { key: "demo", label: "Demo vault", id: STATS.vault },
+    STATS.vault && ok?.account !== STATS.vault && { key: "demo", label: "Shared demo vault", id: STATS.vault },
   ].filter(Boolean) as Vault[];
   const [picked, pick] = useState<Vault["key"] | null>(null);
   const vault = vaults.find((v) => v.key === picked) ?? vaults[0];

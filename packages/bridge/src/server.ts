@@ -80,6 +80,8 @@ interface Pending {
   tx?: unknown;
   error?: string;
   signer?: string;
+  /** network fee in XLM, simulated once the Orak has signed; the laptop's fee payer pays it */
+  cost?: number;
   at: number;
 }
 let pending: Pending | null = null;
@@ -134,6 +136,12 @@ async function send(body: { to?: string; amount?: string; label?: string }) {
             },
           },
         ]),
+        fee: {
+          show: (xlm) => {
+            p.stage = "submitting";
+            p.cost = xlm;
+          },
+        },
       });
       p.stage = "submitting";
       if (!out.tx) throw new Error(`the account refused it: ${out.simulation.error}`);

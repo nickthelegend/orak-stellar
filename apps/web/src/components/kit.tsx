@@ -116,3 +116,11 @@ export const Icons = {
   cost: <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>,
   screen: <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="2.5" width="10" height="15" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8.5 14.5h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>,
 };
+
+/** XLM the way a fee is read: 0.0031, 2.45, 133. */
+export const feeXlm = (x: number) => (x < 1 ? String(Number(x.toPrecision(2))) : x < 10 ? x.toFixed(2) : String(Math.ceil(x)));
+/** What the network asks for a signed transaction, then what it really charged. A separate fee key pays, never the account. */
+export function Fee({ xlm, paid }: { xlm?: number; paid?: number }) {
+  if (paid === undefined && xlm === undefined) return null;
+  return <p className="fee" title="Paid by a separate testnet fee key, not by the account">{paid === undefined ? "Network fee" : "Fee paid"} {feeXlm(paid ?? xlm!)} XLM</p>;
+}
