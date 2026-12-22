@@ -148,6 +148,10 @@ try {
     await p.getByRole("radio", { name: /Treasury/ }).click();
     await p.getByText(/Opening costs/).waitFor({ timeout: 30_000 });
     await snap("treasury-none");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(600);
+    const [tile, strip] = [await p.locator(".side-acct.on").boundingBox(), await p.locator(".side-accts").boundingBox()];
+    must(tile.x >= strip.x - 1 && tile.x + tile.width <= strip.x + strip.width + 1, "the chosen account is in view on a phone");
     await apart("treasury-none");
     for (const n of [2, 3]) {
       await button(`Make Orak ${n}`).click();
