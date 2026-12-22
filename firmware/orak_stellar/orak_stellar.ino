@@ -153,10 +153,7 @@ static void hal_send(const char *line) {
   Serial.print("\n");
 }
 static void hal_rng(uint8_t *b, size_t n) { esp_fill_random(b, n); }
-static bool hal_load(uint8_t ent[32]) {
-  return prefs.isKey("ent") && prefs.getBytes("ent", ent, 32) == 32;
-}
-static void hal_save(const uint8_t ent[32]) { prefs.putBytes("ent", ent, 32); }
+#include "board_vault.h"
 
 static void (*JOB_FN)(void *);
 static void *JOB_ARG;
@@ -183,10 +180,21 @@ static bool hal_big_job(void (*fn)(void *), void *arg) {
 static uint32_t hal_now(void) { return millis(); }
 static void hal_screen(int s) { ui_show(s); }
 
-static const oa_hal HAL = {hal_send, hal_rng, hal_load, hal_save, hal_big_job, hal_now, hal_screen,
+#if ORAK_QEMU
+/* {"t":"crash"}: the next time keys are worked out, it crashes with them on the stack. For the test that looks for them in
+ * the flash afterwards. */
+static bool CRASH;
+static void hal_crash(void) { if (CRASH) abort(); }
+#else
+static void (*const hal_crash)(void) = nullptr;
+#endif
+
+#define PIN_MS 1500 /* how long checking a PIN takes: the chip measures its own rounds when one is set */
+static const oa_hal HAL = {hal_send, hal_rng, &VAULT, PIN_MS, hal_big_job, hal_now, hal_screen,
                            ORAK_QEMU ? "qemu" : "device",
                            ORAK_QEMU ? "Espressif QEMU esp32 (not the device)" : "HW-951 ESP32-WROOM-32",
-                           ORAK_QEMU}; /* only a QEMU build takes words from the laptop, for its test keys */
+                           ORAK_QEMU, /* only a QEMU build takes words from the laptop, for its test keys */
+                           hal_crash};
 
 /* ------------------------------------------------------------------ setup / loop */
 static char LINE[OA_LINE_MAX];
@@ -197,7 +205,7 @@ void setup() {
   Serial.setRxBufferSize(8192);
   Serial.begin(115200);
   bootloader_random_enable(); /* a true RNG with no radio on: the gate's finding */
-  prefs.begin("orak-xlm", false);
+  prefs.begin(NVS_SPACE, false);
 #if !ORAK_QEMU
   tft.init();
   tft.setRotation(ORAK_ROTATION);
@@ -239,7 +247,8 @@ void loop() {
       if (LINE_N && !LINE_LONG) {
         LINE[LINE_N] = 0;
 #if ORAK_QEMU
-        if (!qemu_touch(LINE) && !qemu_key(LINE))
+        if (strstr(LINE, "\"t\":\"crash\"")) CRASH = true;
+        else if (!qemu_touch(LINE) && !qemu_key(LINE))
 #endif
           oa_line(LINE);
       } else if (LINE_LONG) {
