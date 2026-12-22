@@ -8,7 +8,7 @@
 .load { background: var(--deck); color: var(--on-deck); padding: 88px 0; }
 .load h2, .ledger h2 { font-size: clamp(40px, 4.8vw, 72px); line-height: 1; letter-spacing: -0.035em; margin-bottom: 40px; }
 .load table { width: 100%; border-collapse: collapse; }
-.load tbody th { width: 250px; text-align: left; font: 480 21px/1.2 var(--display); color: var(--on-deck-2); padding: 0; height: 62px; white-space: nowrap; }
+.load tbody th { width: 300px; text-align: left; font: 480 21px/1.2 var(--display); color: var(--on-deck-2); padding: 0; height: 62px; white-space: nowrap; }
 .load td { padding: 0; }
 .load td:nth-child(2) i { display: inline-block; height: 26px; border-radius: 0 6px 6px 0; background: #37584c; vertical-align: middle; }
 .load td:nth-child(2) b { margin-left: 14px; font: 480 20px/1 var(--display); vertical-align: middle; color: var(--on-deck-2); }

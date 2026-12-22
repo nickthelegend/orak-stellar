@@ -186,6 +186,7 @@ section { padding: 104px 0; }
 .foot-base { grid-column: 1 / -1; border-top: 1px solid var(--deck-line); padding-top: 20px; font-size: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
 .foot.small .wrap { grid-template-columns: none; display: flex; align-items: center; justify-content: space-between; padding-top: 14px; padding-bottom: 14px; min-height: 84px; }
 .foot.small nav { display: flex; gap: 28px; font-size: 16px; }
+@media (max-width: 480px) { .foot.small nav { gap: 18px; } .foot.small .logo small { display: none; } }
 @media (max-width: 860px) { .foot:not(.small) .wrap { grid-template-columns: 1fr 1fr; } .foot .foot-brand { grid-column: 1 / -1; } }
 
 /* reveal on scroll (off under reduced motion) */

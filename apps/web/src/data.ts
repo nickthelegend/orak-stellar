@@ -41,9 +41,9 @@ const NAMES: Record<string, [string, string[]]> = {
   "3-daily-limit": ["Daily limit", ["Passkey, 20 XLM", "Passkey, 40 XLM", "Orak, 40 XLM"]],
   "4-agent-allowance": ["AI agent", ["4 XLM to the shop", "6 XLM, over its cap", "1 XLM to a stranger", "4 XLM to the shop", "1 XLM, day used up", "6 XLM, with the Orak"]],
   "5-restore-rotate": ["Lost Orak", ["10 XLM, restored", "Test account", "50 XLM in", "Thief asks to swap", "Owner cancels", "Owner asks to swap", "Too early", "Swapped", "5 XLM, new Orak", "5 XLM, old Orak"]],
-  "6-two-of-three": ["Two of three", ["100 XLM, one Orak", "100 XLM, two Oraks"]],
+  "6-two-of-three": ["Treasury", ["100 XLM, one Orak", "100 XLM, two Oraks"]],
   "7-sep7-merchant": ["Shop order", ["7.5 XLM, two coffees"]],
-  "9-browser-orak": ["In a browser", ["Account opened", "10,000 XLM in", "25 XLM to Alice", "Swapped address", "Stolen key", "Forged key", "Replay", "Lie", "Passkey added", "Asks to swap", "Cancelled", "Asks again", "New Orak in", "5 XLM, old Orak", "5 XLM, new Orak", "10 XLM to Alice"]],
+  "9-browser-orak": ["Browser", ["Account opened", "10,000 XLM in", "25 XLM to Alice", "Swapped address", "Stolen key", "Forged key", "Replay", "Lie", "Passkey added", "Asks to swap", "Cancelled", "Asks again", "New Orak in", "5 XLM, old Orak", "5 XLM, new Orak", "10 XLM to Alice"]],
 };
 export const nameOf = (r: Run) => NAMES[r.id]?.[0] ?? r.title;
 export const stepName = (r: Run, i: number) => NAMES[r.id]?.[1][i] ?? r.steps[i].what;

@@ -132,13 +132,13 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
       rig.w = w;
       rig.h = h;
       const p = pose(w, h);
-      rig.go(live ? p : asStill(p, shut), jump || calm || !live || wired);
+      rig.go(live ? p : asStill(p, shut, dev ? undefined : { w, h: wired && w > 1024 ? h * 0.66 : h }), jump || calm || !live || wired);
     };
     place(false);
     const ro = new ResizeObserver(() => (seen++ ? place(true) : undefined));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [rig, pose, calm, live, shut, wired]);
+  }, [rig, pose, calm, live, shut, wired, !dev]);
   // the page's screen and keys follow it
   useLayoutEffect(() => {
     let q = 0;
