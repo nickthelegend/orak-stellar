@@ -83,7 +83,7 @@ export default function HeroOrak() {
         <div className="on-lattice"><KeyGlyph kind="lattice" look={lattice} /></div>
       </div>
       {said ? (
-        <div className="hero-said" {...pin(44, 8, 0, "bottom")}>
+        <div className="hero-said" {...pin(44, 24, 0, "bottom")}>
           <Landed className="hero-word" role="status">
             {typeof said === "object" ? <p>{said.error}</p> : <p>{said === "signed" ? "Signed twice." : "Nothing signed."}</p>}
             {dev && <button className="again" onClick={() => void ask(dev)}>Again</button>}

@@ -26,7 +26,7 @@ export const toRead: PoseFor = (w, h) => {
 };
 export const putDown: PoseFor = (w, h) => {
   const s = narrow(w) ? Math.min(w / 98, 5) : Math.min(h / 205, w / 290);
-  return { fold: SHUT, rx: -30, ry: -24, rz: -15, s, x: narrow(w) ? w / 2 + 12 * s : w * (ASIDE + 0.03), y: narrow(w) ? 470 : h * 0.21 };
+  return { fold: SHUT, rx: -30, ry: -24, rz: -15, s, x: narrow(w) ? w / 2 + 12 * s : w * (ASIDE + 0.045), y: narrow(w) ? 566 : h * 0.21 };
 };
 
 // /try/attack: folded between the two keys
@@ -63,8 +63,8 @@ export const atRest: PoseFor = (w, h) => {
 };
 // /app/approvals: sat on the desk, its lid up, so the recorded screen reads
 export const showing: PoseFor = (w, h) => {
-  const s = Math.min((h - 50) / 215, w / 102);
-  return { fold: 80, rx: -62, ry: -7, rz: 3, s, x: w / 2, y: 30 + 122 * s };
+  const s = Math.min((h - 62) / 240, w / 100);
+  return { fold: 56, rx: -46, ry: -7, rz: 3, s, x: w / 2, y: 30 + 125 * s };
 };
 export const setDown: PoseFor = (w, h) => {
   const s = Math.min((h - 60) / 150, w / 134);

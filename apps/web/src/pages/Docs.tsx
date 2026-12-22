@@ -130,7 +130,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
           <ul>
             <li><b>Hardware:</b> HW-951: ESP32-WROOM-32, no PSRAM, 3.5″ ST7796 touch, in a frosted flip-phone case with a 12-key keypad. About $15.</li>
             <li><b>Signing:</b> ML-DSA-65 hedged, in its own 20 KB task; 14.2 KB peak stack in QEMU.</li>
-            <li><b>Firmware:</b> 715 KB device build, 625 KB QEMU build; arduino-cli, ESP32 core 3.3.10.</li>
+            <li><b>Firmware:</b> 742 KB device build, 628 KB QEMU build; arduino-cli, ESP32 core 3.3.10.</li>
             <li><b>The 3D phone on this site</b> is a model made from photos of the real one (<code>model/build.py</code>), with the firmware’s live picture on its screen.</li>
           </ul>
 

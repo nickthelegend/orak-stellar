@@ -123,7 +123,7 @@ export default function Landing() {
           <h2>Lose it. <br />Keep the money.</h2>
           <Link to="/try/rotate" className="btn on-deck big">Practise losing it</Link>
         </div>
-        <img src="/orak/phone-shut.webp" alt="" width={840} height={1500} loading="lazy" />
+        <img src="/orak/phone-shut.webp" alt="" width={840} height={1560} loading="lazy" />
       </section>
     </Page>
   );
