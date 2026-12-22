@@ -21,12 +21,14 @@ typedef struct {
   bool miss;               /* the last digit fits no word, so it wasn't taken */
   bool list;               /* all 24 are in and don't add up: the list, to pick the wrong one */
   int tens;                /* on the list: the first digit of a word's number, or -1 */
+  uint32_t asked;          /* a check of the written copy: only these words are typed. 0: all 24 */
 } wi_state;
 
 /* what a key did */
 enum { WI_NOTHING, WI_CHANGED, WI_FULL /* the 24th word went in */, WI_LEAVE /* back out of the first word, or off the list */ };
 
 void wi_start(wi_state *w);
+void wi_check(wi_state *w, uint32_t words); /* a bit for each word to ask for */
 void wi_wipe(wi_state *w);
 /* The i-th word that fits the digits, as an index into the list (-1: none). Words that are complete come first. */
 int wi_match(const wi_state *w, int i);

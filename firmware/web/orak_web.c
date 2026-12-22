@@ -17,8 +17,12 @@
 
 IMPORT(send) void js_send(const char *line, uint32_t n);
 IMPORT(random) void js_random(uint8_t *buf, uint32_t n);
-IMPORT(flash_load) int js_flash_load(uint8_t ent[32]);
-IMPORT(flash_save) void js_flash_save(const uint8_t ent[32]);
+/* the vault's two sectors, in the page's storage */
+IMPORT(flash_read) int js_flash_read(uint32_t at, void *to, uint32_t n);
+IMPORT(flash_write) int js_flash_write(uint32_t at, const void *from, uint32_t n);
+IMPORT(flash_erase) int js_flash_erase(uint32_t at);
+/* 32 bytes that a page from before the vault kept there: the keys as they are. They are gone once the vault has written */
+IMPORT(flash_old) int js_flash_old(uint8_t ent[32]);
 IMPORT(now) uint32_t js_now(void);
 
 #define W 320
@@ -50,8 +54,13 @@ static void touch_read(lv_indev_t *i, lv_indev_data_t *data) {
 
 static void hal_send(const char *line) { js_send(line, (uint32_t)strlen(line)); }
 static void hal_rng(uint8_t *b, size_t n) { js_random(b, (uint32_t)n); }
-static bool hal_load(uint8_t ent[32]) { return js_flash_load(ent) == 1; }
-static void hal_save(const uint8_t ent[32]) { js_flash_save(ent); }
+static bool v_read(uint32_t at, void *to, size_t n) { return js_flash_read(at, to, (uint32_t)n) == 1; }
+static bool v_write(uint32_t at, const void *from, size_t n) { return js_flash_write(at, from, (uint32_t)n) == 1; }
+static bool v_erase(uint32_t at) { return js_flash_erase(at) == 1; }
+static bool v_old(kv_keys *k) {
+  k->kind = OA_KEYS_WORDS, k->n = 32;
+  return js_flash_old(k->b) == 1;
+}
 static uint32_t hal_now(void) { return js_now(); }
 static void hal_screen(int s) { ui_show(s); }
 
@@ -69,8 +78,10 @@ static bool hal_big_job(void (*fn)(void *), void *arg) {
   return true;
 }
 
-static const oa_hal HAL = {hal_send, hal_rng, hal_load, hal_save, hal_big_job, hal_now, hal_screen,
-                           "software", "WebAssembly in a browser (not the device)", false};
+static const kv_port VAULT = {.read = v_read, .write = v_write, .erase = v_erase, .rng = hal_rng, .now_ms = hal_now, .old_load = v_old};
+#define PIN_MS 250 /* the page stands still for that long, twice when a PIN is set */
+static const oa_hal HAL = {hal_send, hal_rng, &VAULT, PIN_MS, hal_big_job, hal_now, hal_screen,
+                           "software", "WebAssembly in a browser (not the device)", false, NULL};
 
 EXPORT(boot) void boot(void) {
   lv_init();

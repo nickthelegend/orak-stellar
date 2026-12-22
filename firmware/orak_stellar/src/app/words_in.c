@@ -15,6 +15,13 @@ void wi_start(wi_state *w) {
   w->tens = -1;
 }
 
+void wi_check(wi_state *w, uint32_t words) {
+  wi_start(w);
+  w->asked = words & ALL;
+  w->have = ALL & ~w->asked;
+  while (w->have >> w->at & 1 && w->at < WI_WORDS - 1) w->at++;
+}
+
 /* does the word start with these digits? 2 when they are all of it */
 static int fits(const char *word, const char *code) {
   while (*code && *word && key_of(*word) == *code) word++, code++;
@@ -90,7 +97,8 @@ int wi_key(wi_state *w, char k) {
       w->code[n - 1] = 0;
       w->matches = count(w->code);
       w->pick = 0;
-    } else if (w->have == ALL) wi_wrong(w); /* it was picked from the list: back to it, unchanged */
+    } else if (w->asked) return WI_LEAVE;
+    else if (w->have == ALL) wi_wrong(w); /* it was picked from the list: back to it, unchanged */
     else if (!w->at) return WI_LEAVE;
     else {
       retype(w, w->at - 1);

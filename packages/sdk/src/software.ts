@@ -6,18 +6,51 @@ import { Emitter, type Transport } from "./protocol.js";
 
 export const PANEL_W = 320;
 export const PANEL_H = 480;
-export const SCREENS = ["boot", "home", "review", "signing", "signed", "rejected", "refused", "restore", "words", "no_keys", "entry"] as const;
+export const SCREENS = ["boot", "home", "review", "signing", "signed", "rejected", "refused", "restore", "words", "no_keys", "entry", "pin", "pin_menu", "wiped"] as const;
 export type ScreenName = (typeof SCREENS)[number];
 
-/** Where the 32 bytes of entropy live: the page's storage stands in for the ESP32's flash. */
+/** Where the keys live: the page's storage stands in for the two flash sectors of firmware/orak_stellar/src/core/vault.h. */
 export interface Flash {
+  /** what save() was last given. 32 bytes: keys as they were kept before there was a vault, which take them in at the start */
   load(): Uint8Array | null;
-  save(entropy: Uint8Array): void;
+  save(saved: Uint8Array): void;
 }
-export const memoryFlash = (entropy: Uint8Array | null = null): Flash => ({
-  load: () => entropy,
-  save: (e) => void (entropy = e),
+export const memoryFlash = (saved: Uint8Array | null = null): Flash => ({
+  load: () => saved,
+  save: (s) => void (saved = s),
 });
+
+const SECTOR = 4096, SECTORS = 2, DAMAGED = "the saved Orak keys are damaged";
+/** The sectors without their blank ends, each after its length. */
+function packed(flash: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  for (let at = 0; at < flash.length; at += SECTOR) {
+    let n = SECTOR;
+    while (n && flash[at + n - 1] === 0xff) n--;
+    out.push(n & 255, n >> 8, ...flash.subarray(at, at + n));
+  }
+  return Uint8Array.from(out);
+}
+function unpacked(saved: Uint8Array | null): Uint8Array {
+  const flash = new Uint8Array(SECTOR * SECTORS).fill(0xff);
+  if (!saved || saved.length === 32) return flash;
+  let at = 0;
+  for (let s = 0; s < SECTORS; s++) {
+    const n = saved[at] | (saved[at + 1] << 8);
+    if (!(n <= SECTOR && at + 2 + n <= saved.length)) throw new Error(DAMAGED);
+    flash.set(saved.subarray(at + 2, at + 2 + n), s * SECTOR);
+    at += 2 + n;
+  }
+  if (at !== saved.length) throw new Error(DAMAGED);
+  return flash;
+}
+/** What anybody who reads the storage gets: the 32 bytes the backup words stand for, or null when a PIN encrypts them. */
+export function readKeys(saved: Uint8Array | null): Uint8Array | null {
+  if (!saved || saved.length === 32) return saved;
+  const flash = unpacked(saved), v = new DataView(flash.buffer);
+  const at = [0, SECTOR].filter((s) => v.getUint32(s, true) === 0x314b564f).sort((a, b) => v.getUint32(b + 4, true) - v.getUint32(a + 4, true))[0];
+  return at === undefined || v.getUint32(at + 8, true) & 1 ? null : flash.slice(at + 56, at + 56 + flash[at + 21]);
+}
 
 interface Exports {
   memory: WebAssembly.Memory;
@@ -53,6 +86,15 @@ export class SoftwareOrak extends Emitter implements Transport {
     const now = o.now ?? (() => performance.now());
     const mem = (p: number, n: number) => new Uint8Array(x.memory.buffer, p, n);
     const early: string[] = [];
+    const old = o.flash.load(), flash = unpacked(old);
+    const keep = () => {
+      try {
+        o.flash.save(packed(flash));
+        return 1;
+      } catch {
+        return 0; // a page that may not store anything: the vault says so
+      }
+    };
     const imports = {
       orak: {
         send: (p: number, n: number) => {
@@ -61,14 +103,11 @@ export class SoftwareOrak extends Emitter implements Transport {
           else early.push(line);
         },
         random: (p: number, n: number) => void globalThis.crypto.getRandomValues(mem(p, n)),
-        flash_load: (p: number) => {
-          const e = o.flash.load();
-          if (!e) return 0;
-          if (e.length !== 32) throw new Error("the saved Orak keys are damaged");
-          mem(p, 32).set(e);
-          return 1;
-        },
-        flash_save: (p: number) => o.flash.save(mem(p, 32).slice()),
+        flash_read: (at: number, p: number, n: number) => (mem(p, n).set(flash.subarray(at, at + n)), 1),
+        // as on the chip: a write only clears bits, an erase sets them all
+        flash_write: (at: number, p: number, n: number) => (mem(p, n).forEach((b, i) => (flash[at + i] &= b)), keep()),
+        flash_erase: (at: number) => (flash.fill(0xff, at, at + SECTOR), keep()),
+        flash_old: (p: number) => (old?.length === 32 ? (mem(p, 32).set(old), 1) : 0),
         now: () => now() >>> 0,
       },
     };

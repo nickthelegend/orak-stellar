@@ -109,6 +109,7 @@ export class ProcessTransport extends EventEmitter implements Transport {
     this.child.stdin.write(line + "\n");
   }
   async close() {
+    if (this.child.exitCode !== null || this.child.signalCode) return;
     this.child.stdin.end();
     await new Promise((r) => this.child.once("exit", r));
   }

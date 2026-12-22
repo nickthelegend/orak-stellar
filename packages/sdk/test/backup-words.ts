@@ -28,7 +28,7 @@ export function independentKeys(words: string) {
   const edSecret = slip10(seed, [44, 148, 0]);
   const xi = hmac(sha512, enc.encode("Orak ML-DSA-65 seed v1"), seed).slice(0, 32);
   const pq = ml_dsa65.keygen(xi);
-  return { address: Keypair.fromRawEd25519Seed(Buffer.from(edSecret)).publicKey(), edSecret, pq };
+  return { address: Keypair.fromRawEd25519Seed(Buffer.from(edSecret)).publicKey(), edSecret, xi, pq };
 }
 
 /** Backup words as presses on the phone's twelve keys, from the word list alone: digits until the word is one of the four on the

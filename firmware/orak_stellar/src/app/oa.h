@@ -9,10 +9,13 @@
  *    "claim_to":"G...","claim_amount":"12.5","claim_label":"Alice"}   (claim_* optional: what the laptop says)
  *   {"t":"new_keys"}                               make fresh words on the device (shown on its screen only)
  *   {"t":"restore"}                                asks for the 24 backup words, typed on the Orak itself
+ *   {"t":"lock"}                                   forgets the opened keys until the PIN is typed (nothing without a PIN)
  *   {"t":"touch","x":160,"y":440,"ms":1500}        QEMU builds only: a finger on the virtual panel
  *   {"t":"screen"}                                 which screen is up
  * Orak -> laptop: {"t":"hello",...} {"t":"keys",...} {"t":"signed",...} {"t":"rejected",...} {"t":"refused",...}
- *   {"t":"restored",...} {"t":"error","error":"..."} {"t":"screen","screen":"review"}.
+ *   {"t":"restored",...} {"t":"error","error":"..."} {"t":"screen","screen":"review"}
+ *   {"t":"pin","pin":true} {"t":"locked"} {"t":"unlocked",...} {"t":"wiped"}.
+ * The PIN is typed on the Orak only: it never crosses this link, and no request gets around it.
  * The backup words never leave the device: no command returns them, and the board takes none from the laptop. Only the
  * QEMU and test builds do ({"t":"restore","words":"w1 ... w24"}), for test keys.
  * Copyright (c) 2026 Nivesh Gajengi. MIT License. */
@@ -21,6 +24,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "../core/stellar.h"
+#include "pin.h"
 #include "words_in.h"
 
 #ifdef __cplusplus
@@ -36,7 +40,8 @@ extern "C" {
 #define OA_LINE_MAX 8192
 
 enum { OA_SCR_BOOT, OA_SCR_HOME, OA_SCR_REVIEW, OA_SCR_SIGNING, OA_SCR_SIGNED, OA_SCR_REJECTED, OA_SCR_REFUSED,
-       OA_SCR_RESTORE, OA_SCR_WORDS, OA_SCR_NOKEYS, OA_SCR_ENTRY };
+       OA_SCR_RESTORE, OA_SCR_WORDS, OA_SCR_NOKEYS, OA_SCR_ENTRY, OA_SCR_PIN, OA_SCR_PIN_MENU, OA_SCR_WIPED };
+#define OA_KEYS_WORDS 1 /* what the vault holds here: the 32 bytes that 24 backup words stand for */
 
 typedef struct {
   char to[72];
@@ -50,9 +55,9 @@ typedef struct {
   void (*send)(const char *line);
   /* fills buf with true random bytes */
   void (*rng)(uint8_t *buf, size_t n);
-  /* the 32-byte entropy in flash: load returns false when the device is empty */
-  bool (*load_entropy)(uint8_t ent[32]);
-  void (*save_entropy)(const uint8_t ent[32]);
+  /* where the keys live */
+  const kv_port *vault;
+  uint32_t pin_ms; /* how long checking a PIN should take on this chip */
   /* runs job(arg) as the one "big job" (its own task, its own stack); done() is called from the UI loop after */
   bool (*big_job)(void (*job)(void *), void *arg);
   uint32_t (*now_ms)(void);
@@ -61,6 +66,7 @@ typedef struct {
   const char *signer; /* "qemu" (Espressif QEMU, not the device), "device" or "host-test" */
   const char *board;
   bool words_from_laptop; /* test builds only: take backup words over the link */
+  void (*crash_test)(void); /* QEMU builds only: called while the opened keys are on the stack. NULL everywhere else */
 } oa_hal;
 
 void oa_init(const oa_hal *hal);
@@ -85,7 +91,19 @@ const char *oa_words(int i);          /* only while the words screen is up */
 const char *oa_signer(void);
 const wi_state *oa_entry(void);       /* only while words are being typed */
 
+const pin_entry *oa_pin(void);        /* only while a PIN is being typed */
+bool oa_has_pin(void);
+const char *oa_pin_note(void);        /* what went wrong with the last change, or nothing */
+bool oa_trouble(void);                /* the flash doesn't answer: nothing can be kept here */
+
 /* ---- what the screens do */
+bool oa_pin_menu(void);      /* from home */
+void oa_pin_done(void);      /* and back there */
+void oa_pin_set(void);       /* asks for three of the 24 words first, unless they were typed here before */
+void oa_pin_change(void);
+void oa_pin_remove(void);
+void oa_pin_key(char k);
+void oa_lock(void);
 void oa_approve(void);  /* the hold completed on the review (or restore) screen */
 void oa_reject(void);   /* Reject tapped */
 void oa_dismiss(void);  /* back to home */

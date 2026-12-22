@@ -36,6 +36,9 @@ export interface Hello {
   signer: SignerKind;
   board: string;
   has_keys: boolean;
+  /** it has a PIN; and it waits for that PIN now, so it can't show or use its keys */
+  pin?: boolean;
+  locked?: boolean;
   address: string;
   pq_fp: string;
   context: string;

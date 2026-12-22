@@ -4,6 +4,8 @@
 #include "ui.h"
 #include "oa.h"
 #include "pad.h"
+#include "ui_parts.h"
+#include "ui_pin.h"
 #include "../core/bip39.h"
 #include "../ui/orak_ui.h"
 #include <stdio.h>
@@ -25,7 +27,7 @@ static void clear(void) {
 }
 
 /* the status bar names the signer: a QEMU or browser build says so on every screen */
-static void status(void) { ou_status_bar(SOFT ? NOT_DEVICE() : "Testnet", !SOFT); }
+void ui_status(void) { ou_status_bar(SOFT ? NOT_DEVICE() : "Testnet", !SOFT); }
 
 /* a 56-character StrKey as 4 lines of 14, so every character is on the screen */
 static void address_block(lv_obj_t *p, const char *s, int x, int y, uint32_t color) {
@@ -51,12 +53,18 @@ static void dismiss_click(lv_event_t *e) {
 
 /* ------------------------------------------------------------------ screens */
 static void draw_boot(void) {
-  status();
+  ui_status();
   ou_loading(200, "Opening your keys");
 }
 
 static void draw_nokeys(void) {
-  status();
+  ui_status();
+  if (oa_trouble()) {
+    ou_empty_state(110, NULL, "Orak's memory doesn't answer",
+                   WHERE == UI_ON_WEB ? "This browser doesn't let the page keep anything, so it can't hold keys."
+                                      : "Nothing was changed. This update went on without its new flash layout: put all of it on, with pnpm phone flash.");
+    return;
+  }
   ou_empty_state(110, NULL, "No keys on this Orak",
                  "Restore from your 24 backup words, or make new ones from the laptop app. The words never leave this "
                  "screen.");
@@ -66,7 +74,7 @@ static void draw_nokeys(void) {
 /* ---- typing the 24 backup words: the phone's own keys, drawn again for a finger */
 #define ENTRY_TAKE 'a' /* what a tap on match i sends */
 #define ENTRY_EDIT 'A' /* what a tap on word i of the list sends */
-static lv_obj_t *entry_box(int x, int y, int w, int h, uint32_t bg, int radius, char key) {
+lv_obj_t *ui_key_box(int x, int y, int w, int h, uint32_t bg, int radius, char key) {
   lv_obj_t *b = ou_box(OU_ROOT, x, y, w, h, bg, radius);
   if (!key) return b;
   lv_obj_set_style_bg_color(b, lv_color_hex(C_SURF3), LV_STATE_PRESSED);
@@ -83,7 +91,7 @@ static void draw_entry_pad(bool can_take) {
       ou_key_button(x, y, 92, SAYS[i], can_take, can_take, '#');
       continue;
     }
-    lv_obj_t *k = entry_box(x, y, 92, 50, K[i] == '1' ? C_SURF : C_SURF2, 16, K[i] == '1' ? 0 : K[i]);
+    lv_obj_t *k = ui_key_box(x, y, 92, 50, K[i] == '1' ? C_SURF : C_SURF2, 16, K[i] == '1' ? 0 : K[i]);
     char d[2] = {K[i], 0};
     if (K[i] != '*') ou_text_at(k, &gk_mono_12, C_DIM, d, 10, 6);
     lv_obj_center(ou_text(k, K[i] == '*' ? &lv_font_montserrat_20 : &gk_sans_20, K[i] == '*' || K[i] == '0' ? C_MUTED : C_TEXT, SAYS[i]));
@@ -101,7 +109,7 @@ static void draw_entry_word(const char *word, int typed) {
 static void draw_entry(void) {
   const wi_state *w = oa_entry();
   char s[32];
-  status();
+  ui_status();
   if (!w) return;
   if (w->list) { /* the words are in and don't add up */
     ou_eyebrow(OU_ROOT, "CHECK YOUR WORDS", 16, 44);
@@ -109,7 +117,7 @@ static void draw_entry(void) {
     ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "One of these is wrong", 16, 62);
     ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Tap it, or type its number.", 16, 90);
     for (int i = 0; i < WI_WORDS; i++) {
-      lv_obj_t *c = entry_box(16 + i / 8 * 98, 116 + i % 8 * 36, 92, 32, C_SURF2, 10, (char)(ENTRY_EDIT + i));
+      lv_obj_t *c = ui_key_box(16 + i / 8 * 98, 116 + i % 8 * 36, 92, 32, C_SURF2, 10, (char)(ENTRY_EDIT + i));
       snprintf(s, sizeof s, "%d", i + 1);
       ou_text_at(c, &gk_mono_12, C_DIM, s, 6, 9);
       ou_clip(ou_text_at(c, &gk_sans_14, C_TEXT, bip39_word(w->word[i]), 24, 7), 66);
@@ -119,7 +127,7 @@ static void draw_entry(void) {
   }
   snprintf(s, sizeof s, "WORD %d OF %d", w->at + 1, WI_WORDS);
   ou_eyebrow(OU_ROOT, s, 16, 44);
-  int typed = (int)strlen(w->code);
+  int typed = (int)strlen(w->code), done = w->at;
   if (w->miss) snprintf(s, sizeof s, "No such word");
   else snprintf(s, sizeof s, w->matches == 1 ? "1 word" : "%d words", w->matches);
   if (w->miss || typed) ou_text_right(OU_ROOT, &gk_mono_12, w->miss ? C_DOWN : C_MUTED, s, 16, 44);
@@ -128,15 +136,21 @@ static void draw_entry(void) {
     int from = w->pick / WI_SHOW * WI_SHOW;
     for (int i = from; i < from + WI_SHOW && i < w->matches; i++) {
       bool on = i == w->pick;
-      lv_obj_t *c = entry_box(16 + (i - from) % 2 * 147, 122 + (i - from) / 2 * 46, 141, 40, on ? C_GOLD_DIM : C_SURF2, 20, (char)(ENTRY_TAKE + i - from));
+      lv_obj_t *c = ui_key_box(16 + (i - from) % 2 * 147, 122 + (i - from) / 2 * 46, 141, 40, on ? C_GOLD_DIM : C_SURF2, 20, (char)(ENTRY_TAKE + i - from));
       if (on) ou_border(c, C_GOLD, 1);
       lv_obj_center(ou_text(c, &gk_sans_16, on ? C_GOLD : C_TEXT, bip39_word(wi_match(w, i))));
     }
   } else {
-    ou_text_at(OU_ROOT, &gk_sans_28, C_TEXT, "Type the word", 16, 70);
-    ou_text_at(OU_ROOT, &gk_sans_16, C_MUTED, "One press for each letter.", 16, 110);
+    if (w->asked) snprintf(s, sizeof s, "Word %d?", w->at + 1);
+    ou_text_at(OU_ROOT, &gk_sans_28, C_TEXT, w->asked ? s : "Type the word", 16, 70);
+    ou_text_at(OU_ROOT, &gk_sans_16, C_MUTED, w->asked ? "From the copy you wrote down." : "One press for each letter.", 16, 110);
   }
-  ou_meter(OU_ROOT, 16, 226, 288, w->at / (double)WI_WORDS);
+  int all = WI_WORDS;
+  if (w->asked) {
+    all = done = 0;
+    for (int i = 0; i < WI_WORDS; i++) all += w->asked >> i & 1, done += (w->asked & w->have) >> i & 1;
+  }
+  ou_meter(OU_ROOT, 16, 226, 288, done / (double)all);
   draw_entry_pad(typed > 0);
 }
 static void entry_key(char k) {
@@ -147,8 +161,9 @@ static void entry_key(char k) {
   else oa_entry_key(k);
 }
 
+#define HOME_PIN 'p' /* what a tap on it sends */
 static void draw_home(void) {
-  status();
+  ui_status();
   ou_eyebrow(OU_ROOT, "STELLAR ACCOUNT KEY", 16, 44);
   lv_obj_t *h = ou_hero(OU_ROOT, 16, 66, 288, 140);
   ou_text_at(h, &gk_sans_14, C_MUTED, "ed25519, the curve Stellar uses", 18, 14);
@@ -165,7 +180,7 @@ static void draw_home(void) {
   ou_box(w, 18, 31, 8, 8, C_UP, 4);
   ou_text_at(w, &gk_sans_16, C_TEXT, "Waiting for your laptop", 36, 14);
   ou_text_at(w, &gk_mono_12, C_MUTED, WHERE == UI_ON_WEB ? "this web page" : SOFT ? "USB serial (QEMU TCP)" : "USB serial", 36, 40);
-  ou_hint("Every approval: ed25519 + ML-DSA-65");
+  lv_obj_center(ou_text(ui_key_box(16, 430, 288, 40, C_SURF2, 20, HOME_PIN), &gk_sans_16, C_TEXT, oa_has_pin() ? "Lock, or change the PIN" : "Set a PIN"));
 }
 
 static void draw_review(void) {
@@ -225,7 +240,7 @@ static void draw_review(void) {
 }
 
 static void draw_signing(void) {
-  status();
+  ui_status();
   ou_spinner(150);
   lv_obj_t *t = ou_text(OU_ROOT, &gk_sans_20, C_TEXT, "Signing");
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 240);
@@ -237,7 +252,7 @@ static void draw_signing(void) {
 }
 
 static void draw_signed(void) {
-  status();
+  ui_status();
   ou_burst(160, 170);
   lv_obj_t *t = ou_text(OU_ROOT, &gk_sans_28, C_GOLD, "Signed");
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 250);
@@ -252,13 +267,13 @@ static void draw_signed(void) {
 }
 
 static void draw_rejected(void) {
-  status();
+  ui_status();
   ou_empty_state(110, NULL, "Rejected", "Nothing was signed. The laptop got a refusal, not a signature.");
   ou_button(16, 412, 288, "Done", false, true, dismiss_click);
 }
 
 static void draw_refused(void) {
-  status();
+  ui_status();
   lv_obj_t *v = ou_badge(OU_ROOT, "WON'T SIGN", 2);
   lv_obj_set_pos(v, 16, 60);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "Orak can't read this request", 16, 96), 288);
@@ -267,7 +282,7 @@ static void draw_refused(void) {
 }
 
 static void draw_restore(void) {
-  status();
+  ui_status();
   ou_eyebrow(OU_ROOT, "RESTORE FROM WORDS", 16, 44);
   ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "Use these keys?", 16, 68);
   lv_obj_t *h = ou_hero(OU_ROOT, 16, 104, 288, 120);
@@ -276,14 +291,14 @@ static void draw_restore(void) {
   ou_text_at(c, &gk_sans_14, C_MUTED, "ML-DSA-65 key", 18, 14);
   const char *fp = oa_pq_fingerprint();
   ou_text_at(c, &gk_sans_28, C_GOLD, fp[0] ? fp : "making...", 18, 36);
-  if (oa_has_keys()) ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_DOWN, "They replace the keys that are on this Orak now.", 16, 336), 288);
+  if (oa_has_keys()) ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_DOWN, oa_has_pin() ? "They replace the keys on this Orak, and its PIN." : "They replace the keys that are on this Orak now.", 16, 336), 288);
   else ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, "Same words, same keys: check the fingerprint against your account.", 16, 336), 288);
   ou_button(16, 412, 96, "Cancel", false, true, reject_click);
   ou_hold_button(120, 412, 184, "Hold to restore", NULL);
 }
 
 static void draw_words(void) {
-  status();
+  ui_status();
   ou_eyebrow(OU_ROOT, "WRITE THESE DOWN", 16, 44);
   for (int i = 0; i < 24; i++) {
     char w[24];
@@ -301,7 +316,7 @@ static void draw_words(void) {
 
 /* Which wires are which key: asked once, one key at a time (Orak Solana's Keypad setup). */
 static void draw_keypad(const gk_kp_learn *l) {
-  status();
+  ui_status();
   ou_eyebrow(OU_ROOT, "KEYPAD SETUP", 16, 44);
   int n = 0;
   for (int k = 0; k < GK_KP_KEYS; k++) n += l->map[k] != GK_KP_NONE;
@@ -342,6 +357,7 @@ void ui_show(int s) {
     draw_keypad(pad_learning());
     return;
   }
+  if (ui_pin_draw(s)) return;
   switch (s) {
     case OA_SCR_BOOT: draw_boot(); break;
     case OA_SCR_NOKEYS: draw_nokeys(); break;
@@ -370,6 +386,8 @@ static void on_key(char k) {
   if (!pad_learning()) {
     if (oa_screen() == OA_SCR_ENTRY) entry_key(k);
     else if (oa_screen() == OA_SCR_NOKEYS && k == '#') oa_enter_words();
+    else if (k == HOME_PIN) oa_pin_menu();
+    else if (ui_pin_key(oa_screen(), k)) return;
     else if (k == '*') back();
   }
   else if (k == '#') pad_skip();
@@ -381,7 +399,9 @@ bool ui_key(char k, bool down) {
     if (down) entry_key(k);
     return true;
   }
+  if (oa_screen() == OA_SCR_PIN || oa_screen() == OA_SCR_PIN_MENU || oa_screen() == OA_SCR_WIPED) return !down || ui_pin_key(oa_screen(), k);
   if (k == '#' && down && oa_screen() == OA_SCR_NOKEYS) return oa_enter_words();
+  if (k == '*' && down && oa_screen() == OA_SCR_HOME && WHERE != UI_ON_WEB) return oa_pin_menu(); /* a page types amounts with this key */
   if (k == '*') return down && back();
   if (k != '#') return false;
   lv_obj_t *button = OU_HOLD_ARC ? lv_obj_get_parent(OU_HOLD_ARC) : NULL;

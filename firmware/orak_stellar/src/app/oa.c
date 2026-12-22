@@ -34,6 +34,17 @@ static uint16_t WORDS[24];
 static bool SHOW_WORDS;
 static bool CAND_IS_NEW;
 static wi_state IN; /* the words being typed */
+static bool CAND_TYPED; /* every one of them, here */
+
+/* ---- the PIN */
+static bool LOCKED;     /* there are keys, and they are encrypted: nobody typed the PIN yet */
+static bool TROUBLE;    /* the flash doesn't answer */
+static pin_entry PIN;
+static kv_keys HELD;    /* the keys, while the vault opens them or locks them anew */
+static int TRY;
+static char NOTE[64];
+static uint32_t USED;   /* when somebody last did something here */
+#define IDLE_MS (10 * 60000u) /* with a PIN, that long without use locks it */
 
 /* ---- the request on screen */
 static char REQ_ID[40];
@@ -48,7 +59,7 @@ static char MISMATCH_WHY[96];
 static char REFUSAL[96];
 
 /* ---- the big job */
-enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN };
+enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN, JOB_TRY, JOB_SET_PIN };
 static volatile int JOB;
 static volatile bool JOB_DONE;
 static int JOB_RC;
@@ -138,9 +149,13 @@ static void send_error(const char *id, const char *why) {
   H->send(OUT);
 }
 
+static void redraw(void) {
+  USED = H->now_ms();
+  if (H->screen) H->screen(SCREEN);
+}
 static void set_screen(int s) {
   SCREEN = s;
-  if (H->screen) H->screen(s);
+  redraw();
 }
 
 static void fingerprint(const uint8_t *pk, char out[12]) {
@@ -163,9 +178,28 @@ static void derive_from_entropy(const uint8_t ent[32], uint8_t ed_secret[32], ui
   bip39_seed(idx, 24, "", seed);
   ok_derive(seed, ed_secret, xi);
   ok_ed_pub(ed_secret, ed_pub);
-  memset(seed, 0, sizeof seed);
-  memset(idx, 0, sizeof idx);
+  if (H->crash_test) H->crash_test();
+  kv_zero(seed, sizeof seed);
+  kv_zero(idx, sizeof idx);
 }
+/* the opened keys leave the memory */
+static void forget_keys(void) {
+  HAVE_KEYS = false;
+  kv_zero(ED_SECRET, 32);
+  kv_zero(ED_PUB, 32);
+  kv_zero(XI, 32);
+  kv_zero(ADDR, sizeof ADDR);
+  kv_zero(FP, sizeof FP);
+  if (PQ_PK) kv_zero(PQ_PK, OA_MLDSA_PK);
+}
+static void forget_candidate(void) {
+  kv_zero(C_ENT, 32);
+  kv_zero(C_ED_SECRET, 32);
+  kv_zero(C_XI, 32);
+  kv_zero(WORDS, sizeof WORDS);
+  SHOW_WORDS = CAND = CAND_TYPED = false;
+}
+static int resting(void) { return LOCKED ? OA_SCR_PIN : HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS; }
 
 /* ------------------------------------------------------------------ the big job */
 static void job_keygen(uint8_t *pk_out, const uint8_t xi[32]) {
@@ -216,12 +250,30 @@ out:
   free(pk);
 }
 
+/* One try at the PIN. To unlock, the keys are worked out here too: only when they are up do the tries start again. */
+static void job_try(void) {
+  TRY = kv_try(PIN.typed, &HELD);
+  if (TRY != KV_OK || PIN.step != PIN_UNLOCK) return;
+  if (HELD.kind == OA_KEYS_WORDS && HELD.n == 32) {
+    derive_from_entropy(HELD.b, ED_SECRET, ED_PUB, XI);
+    job_keygen(PQ_PK, XI);
+  } else JOB_RC = -3;
+  kv_zero(&HELD, sizeof HELD);
+}
+static void job_set_pin(void) {
+  bool ok = (kv_has_pin() || kv_read(&HELD)) && kv_set_pin(&HELD, PIN.typed, kv_rounds_for(H->pin_ms, H->now_ms));
+  kv_zero(&HELD, sizeof HELD);
+  JOB_RC = ok ? 0 : -1;
+}
+
 static void job_entry(void *arg) {
   (void)arg;
   switch (JOB) {
     case JOB_PK: job_keygen(PQ_PK, XI); break;
     case JOB_CAND_PK: job_keygen(C_PQ_PK, C_XI); break;
     case JOB_SIGN: job_sign(); break;
+    case JOB_TRY: job_try(); break;
+    case JOB_SET_PIN: job_set_pin(); break;
     default: break;
   }
   JOB_DONE = true;
@@ -244,16 +296,17 @@ static bool start_job(int kind) {
 static void send_hello(void) {
   snprintf(OUT, sizeof OUT,
            "{\"t\":\"hello\",\"fw\":\"orak-stellar " OA_FW_VERSION "\",\"edition\":\"Stellar\",\"signer\":\"%s\","
-           "\"board\":\"%s\",\"has_keys\":%s,\"address\":\"%s\",\"pq_fp\":\"%s\",\"context\":\"" OA_CONTEXT "\","
+           "\"board\":\"%s\",\"has_keys\":%s,\"pin\":%s,\"locked\":%s,\"address\":\"%s\",\"pq_fp\":\"%s\",\"context\":\"" OA_CONTEXT "\","
            "\"pq\":\"ML-DSA-65\",\"screen\":%d}",
-           H->signer, H->board, HAVE_KEYS ? "true" : "false", HAVE_KEYS ? ADDR : "", HAVE_KEYS && PQ_PK ? FP : "",
+           H->signer, H->board, HAVE_KEYS || LOCKED ? "true" : "false", kv_has_pin() ? "true" : "false", LOCKED ? "true" : "false", HAVE_KEYS ? ADDR : "", HAVE_KEYS && PQ_PK ? FP : "",
            SCREEN);
   H->send(OUT);
 }
 
+static const char IS_LOCKED[] = "locked: type the PIN on the Orak";
 static void send_keys(void) {
   if (!HAVE_KEYS || !PQ_PK) {
-    send_error("", HAVE_KEYS ? "keys still loading" : "no keys: set up or restore this Orak first");
+    send_error("", LOCKED ? IS_LOCKED : HAVE_KEYS ? "keys still loading" : "no keys: set up or restore this Orak first");
     return;
   }
   char edhex[65];
@@ -290,7 +343,8 @@ static void refuse(const char *why) {
 
 /* a person is in the middle of something here: nothing the laptop sends may change the screen under their finger */
 static bool busy(void) {
-  return SCREEN == OA_SCR_REVIEW || SCREEN == OA_SCR_SIGNING || SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS || SCREEN == OA_SCR_ENTRY;
+  return SCREEN == OA_SCR_REVIEW || SCREEN == OA_SCR_SIGNING || SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS || SCREEN == OA_SCR_ENTRY ||
+         SCREEN == OA_SCR_PIN_MENU || (SCREEN == OA_SCR_PIN && !LOCKED);
 }
 
 static void handle_sign(const char *line) {
@@ -301,7 +355,7 @@ static void handle_sign(const char *line) {
     return;
   }
   if (!HAVE_KEYS || !PQ_PK) {
-    send_error(REQ_ID, "no keys: set up or restore this Orak first");
+    send_error(REQ_ID, LOCKED ? IS_LOCKED : "no keys: set up or restore this Orak first");
     return;
   }
   if (!jget(line, "preimage", b64, sizeof b64)) {
@@ -377,6 +431,14 @@ static bool words_to_entropy(const char *s, uint8_t ent[32]) {
   return ok;
 }
 
+/* The laptop asks for other keys: not while these are locked, or nothing could be kept. */
+static bool may_replace(void) {
+  if (busy()) send_error("", "busy: another request is on the screen");
+  else if (LOCKED) send_error("", IS_LOCKED);
+  else if (TROUBLE) send_error("", "this Orak's memory doesn't answer, so it can't keep keys");
+  else return true;
+  return false;
+}
 static void begin_candidate(bool is_new) {
   derive_from_entropy(C_ENT, C_ED_SECRET, C_ED_PUB, C_XI);
   address_of(C_ED_PUB, C_ADDR);
@@ -385,7 +447,7 @@ static void begin_candidate(bool is_new) {
   CAND_IS_NEW = is_new;
   C_FP[0] = 0;
   if (!C_PQ_PK || !start_job(JOB_CAND_PK)) {
-    CAND = false;
+    forget_candidate();
     send_error("", "out of memory for the new key");
     return;
   }
@@ -394,29 +456,69 @@ static void begin_candidate(bool is_new) {
 
 /* ---- typing the 24 words here */
 bool oa_enter_words(void) {
-  if (busy() || SCREEN == OA_SCR_BOOT) return false;
+  if (busy() || LOCKED || TROUBLE || SCREEN == OA_SCR_BOOT) return false;
   wi_start(&IN);
   set_screen(OA_SCR_ENTRY);
   return true;
 }
+/* Three of the words, from the person's own copy: before a PIN that can erase the only other one. */
+static void check_words(void) {
+  uint32_t ask = 0;
+  for (int n = 0; n < 3;) {
+    uint8_t r;
+    H->rng(&r, 1);
+    if (r >= 240 || ask >> r % 24 & 1) continue; /* 240: every word as likely as the next */
+    ask |= 1u << r % 24;
+    n++;
+  }
+  wi_check(&IN, ask);
+  set_screen(OA_SCR_ENTRY);
+}
+static void words_checked(void) {
+  uint16_t want[24];
+  kv_keys k;
+  bool ok = kv_read(&k) && k.n == 32;
+  if (ok) bip39_from_entropy(k.b, 32, want);
+  for (int i = 0; ok && i < 24; i++) ok = !(IN.asked >> i & 1) || IN.word[i] == want[i];
+  kv_zero(&k, sizeof k);
+  kv_zero(want, sizeof want);
+  wi_wipe(&IN);
+  if (ok && kv_mark_words()) {
+    pin_start(&PIN, PIN_NEW);
+    set_screen(OA_SCR_PIN);
+    return;
+  }
+  snprintf(NOTE, sizeof NOTE, ok ? "Orak's memory didn't answer." : "Not your words. Look at your written copy.");
+  set_screen(OA_SCR_PIN_MENU);
+}
 static void entry_did(int what) {
+  if (what == WI_LEAVE && IN.asked) {
+    wi_wipe(&IN);
+    set_screen(OA_SCR_PIN_MENU);
+    return;
+  }
+  if (what == WI_FULL && IN.asked) {
+    words_checked();
+    return;
+  }
   if (what == WI_LEAVE) {
     wi_wipe(&IN);
     H->send("{\"t\":\"error\",\"error\":\"cancelled on the device\"}");
-    set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
+    set_screen(resting());
     return;
   }
   if (what == WI_FULL) {
     if (bip39_to_entropy(IN.word, WI_WORDS, C_ENT) == 32) {
       wi_wipe(&IN);
       SHOW_WORDS = false;
+      CAND_TYPED = true;
       begin_candidate(false);
       return;
     }
-    memset(C_ENT, 0, 32);
+    kv_zero(C_ENT, 32);
     wi_wrong(&IN);
   }
-  if (what != WI_NOTHING && H->screen) H->screen(SCREEN);
+  if (what != WI_NOTHING) redraw();
 }
 void oa_entry_key(char k) {
   if (SCREEN == OA_SCR_ENTRY) entry_did(wi_key(&IN, k));
@@ -429,10 +531,7 @@ void oa_entry_edit(int i) {
 }
 
 static void handle_restore(const char *line) {
-  if (busy()) {
-    send_error("", "busy: another request is on the screen");
-    return;
-  }
+  if (!may_replace()) return;
   if (!strstr(line, "\"words\"")) {
     if (!oa_enter_words()) send_error("", "busy: still starting");
     return;
@@ -453,18 +552,16 @@ static void handle_restore(const char *line) {
     send_error("", "those aren't 24 valid backup words (word list or checksum)");
     return;
   }
-  SHOW_WORDS = false;
+  SHOW_WORDS = CAND_TYPED = false;
   begin_candidate(false);
 }
 
 static void handle_new_keys(void) {
-  if (busy()) {
-    send_error("", "busy: another request is on the screen");
-    return;
-  }
+  if (!may_replace()) return;
   H->rng(C_ENT, 32);
   bip39_from_entropy(C_ENT, 32, WORDS);
   SHOW_WORDS = true;
+  CAND_TYPED = false;
   begin_candidate(true);
 }
 
@@ -476,9 +573,10 @@ void oa_line(const char *line) {
   else if (!strcmp(t, "sign")) handle_sign(line);
   else if (!strcmp(t, "restore")) handle_restore(line);
   else if (!strcmp(t, "new_keys")) handle_new_keys();
+  else if (!strcmp(t, "lock")) oa_lock();
   else if (!strcmp(t, "screen")) {
     static const char *NAMES[] = {"boot", "home", "review", "signing", "signed", "rejected", "refused", "restore",
-                                  "words", "no_keys", "entry"};
+                                  "words", "no_keys", "entry", "pin", "pin_menu", "wiped"};
     snprintf(OUT, sizeof OUT, "{\"t\":\"screen\",\"screen\":\"%s\"}", NAMES[SCREEN]);
     H->send(OUT);
   } else if (!strcmp(t, "touch")) {
@@ -497,7 +595,16 @@ void oa_approve(void) {
     }
     set_screen(OA_SCR_SIGNING);
   } else if ((SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS) && CAND && C_FP[0]) {
-    H->save_entropy(C_ENT);
+    kv_keys k = {OA_KEYS_WORDS, 32, {0}};
+    memcpy(k.b, C_ENT, 32);
+    bool kept = kv_save(&k, CAND_TYPED);
+    kv_zero(&k, sizeof k);
+    if (!kept) {
+      forget_candidate();
+      send_error("", "the Orak's memory refused the keys: nothing was changed");
+      set_screen(resting());
+      return;
+    }
     memcpy(ED_SECRET, C_ED_SECRET, 32);
     memcpy(ED_PUB, C_ED_PUB, 32);
     memcpy(XI, C_XI, 32);
@@ -506,12 +613,7 @@ void oa_approve(void) {
     memcpy(ADDR, C_ADDR, sizeof ADDR);
     memcpy(FP, C_FP, sizeof FP);
     HAVE_KEYS = PQ_PK != NULL;
-    memset(C_ENT, 0, 32);
-    memset(C_ED_SECRET, 0, 32);
-    memset(C_XI, 0, 32);
-    memset(WORDS, 0, sizeof WORDS);
-    SHOW_WORDS = false;
-    CAND = false;
+    forget_candidate();
     snprintf(OUT, sizeof OUT, "{\"t\":\"%s\",\"address\":\"%s\",\"pq_fp\":\"%s\"}",
              CAND_IS_NEW ? "new_keys" : "restored", ADDR, FP);
     H->send(OUT);
@@ -526,39 +628,140 @@ void oa_reject(void) {
     H->send(OUT);
     set_screen(OA_SCR_REJECTED);
   } else if (SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS) {
-    memset(C_ENT, 0, 32);
-    memset(C_ED_SECRET, 0, 32);
-    memset(C_XI, 0, 32);
-    memset(WORDS, 0, sizeof WORDS);
-    CAND = false;
-    SHOW_WORDS = false;
+    forget_candidate();
     H->send("{\"t\":\"error\",\"error\":\"cancelled on the device\"}");
-    set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
+    set_screen(resting());
   }
 }
 
 void oa_dismiss(void) {
-  if (SCREEN == OA_SCR_SIGNED || SCREEN == OA_SCR_REJECTED || SCREEN == OA_SCR_REFUSED)
-    set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
+  if (SCREEN == OA_SCR_SIGNED || SCREEN == OA_SCR_REJECTED || SCREEN == OA_SCR_REFUSED) set_screen(resting());
+}
+
+/* ------------------------------------------------------------------ the PIN */
+bool oa_pin_menu(void) {
+  if (SCREEN != OA_SCR_HOME) return false;
+  NOTE[0] = 0;
+  set_screen(OA_SCR_PIN_MENU);
+  return true;
+}
+void oa_pin_done(void) {
+  if (SCREEN == OA_SCR_PIN_MENU) set_screen(resting());
+}
+static void ask_pin(int step) {
+  if (SCREEN != OA_SCR_PIN_MENU) return;
+  NOTE[0] = 0;
+  pin_start(&PIN, step);
+  set_screen(OA_SCR_PIN);
+}
+void oa_pin_set(void) {
+  if (SCREEN != OA_SCR_PIN_MENU || kv_has_pin()) return;
+  NOTE[0] = 0;
+  if (kv_words_checked()) ask_pin(PIN_NEW);
+  else check_words();
+}
+void oa_pin_change(void) { if (kv_has_pin()) ask_pin(PIN_OLD); }
+void oa_pin_remove(void) { if (kv_has_pin()) ask_pin(PIN_OFF); }
+
+void oa_lock(void) {
+  if (LOCKED || JOB != JOB_NONE || !HAVE_KEYS || !kv_has_pin() || (busy() && SCREEN != OA_SCR_PIN_MENU)) return;
+  forget_keys();
+  LOCKED = true;
+  pin_start(&PIN, PIN_UNLOCK);
+  H->send("{\"t\":\"locked\"}");
+  set_screen(OA_SCR_PIN);
+}
+
+static void pin_leave(void) {
+  kv_forget_try();
+  kv_zero(&HELD, sizeof HELD);
+  pin_wipe(&PIN);
+  set_screen(OA_SCR_PIN_MENU);
+}
+void oa_pin_key(char k) {
+  if (SCREEN != OA_SCR_PIN) return;
+  int did = pin_key(&PIN, k);
+  if (did == PIN_LEAVE) {
+    pin_leave();
+    return;
+  }
+  if ((did == PIN_ASK || did == PIN_CHOSEN) && !start_job(did == PIN_ASK ? JOB_TRY : JOB_SET_PIN)) pin_answer(&PIN, KV_FLASH);
+  if (did != PIN_NOTHING) redraw();
+}
+
+static void tried(void) { /* the vault has answered */
+  int step = PIN.step;
+  if (TRY == KV_WIPED) {
+    forget_keys();
+    pin_wipe(&PIN);
+    LOCKED = false;
+    H->send("{\"t\":\"wiped\"}");
+    set_screen(OA_SCR_WIPED);
+    return;
+  }
+  if (TRY == KV_OK && JOB_RC != 0) { /* the PIN is right and the keys didn't come up: this try stays counted */
+    kv_forget_try();
+    forget_keys();
+    TRY = KV_FLASH;
+  }
+  if (TRY != KV_OK) {
+    pin_answer(&PIN, TRY);
+    set_screen(OA_SCR_PIN);
+    return;
+  }
+  kv_opened();
+  if (step == PIN_OLD) { /* HELD waits for the new one */
+    pin_start(&PIN, PIN_NEW);
+    set_screen(OA_SCR_PIN);
+  } else if (step == PIN_OFF) {
+    bool off = kv_remove_pin(&HELD);
+    if (off) H->send("{\"t\":\"pin\",\"pin\":false}");
+    else snprintf(NOTE, sizeof NOTE, "Orak's memory didn't answer. The PIN is still on.");
+    pin_leave();
+  } else {
+    kv_forget_try();
+    pin_wipe(&PIN);
+    address_of(ED_PUB, ADDR);
+    fingerprint(PQ_PK, FP);
+    HAVE_KEYS = true;
+    LOCKED = false;
+    snprintf(OUT, sizeof OUT, "{\"t\":\"unlocked\",\"address\":\"%s\",\"pq_fp\":\"%s\"}", ADDR, FP);
+    H->send(OUT);
+    set_screen(OA_SCR_HOME);
+  }
+}
+/* Nobody has touched it for a while, and there is a PIN: whatever was open is cancelled, and it locks. */
+static void lock_if_idle(void) {
+  if (JOB != JOB_NONE || !HAVE_KEYS || !kv_has_pin() || H->now_ms() - USED < IDLE_MS) return;
+  if (SCREEN == OA_SCR_REVIEW || SCREEN == OA_SCR_RESTORE || SCREEN == OA_SCR_WORDS) oa_reject();
+  else if (SCREEN == OA_SCR_ENTRY) entry_did(WI_LEAVE);
+  else if (SCREEN == OA_SCR_PIN) pin_leave();
+  oa_lock();
 }
 
 /* ------------------------------------------------------------------ poll */
 void oa_poll(void) {
+  lock_if_idle();
   if (JOB == JOB_NONE || !JOB_DONE) return;
   int kind = JOB;
   JOB = JOB_NONE;
-  if (kind == JOB_PK) {
+  if (kind == JOB_TRY) tried();
+  else if (kind == JOB_SET_PIN) {
+    if (JOB_RC) snprintf(NOTE, sizeof NOTE, "Orak's memory didn't answer. Nothing was changed.");
+    else H->send("{\"t\":\"pin\",\"pin\":true}");
+    pin_leave();
+  } else if (kind == JOB_PK) {
     if (JOB_RC == 0) fingerprint(PQ_PK, FP);
     HAVE_KEYS = JOB_RC == 0;
     set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
   } else if (kind == JOB_CAND_PK) {
     if (JOB_RC == 0) fingerprint(C_PQ_PK, C_FP);
     else {
-      CAND = false;
+      forget_candidate();
       send_error("", "ML-DSA key generation failed");
-      set_screen(HAVE_KEYS ? OA_SCR_HOME : OA_SCR_NOKEYS);
+      set_screen(resting());
     }
-    if (H->screen) H->screen(SCREEN); /* redraw with the fingerprint */
+    redraw(); /* with the fingerprint */
   } else if (kind == JOB_SIGN) {
     SIGN_MS = H->now_ms() - JOB_T0;
     if (JOB_RC != 0) {
@@ -582,12 +785,19 @@ void oa_poll(void) {
 /* ------------------------------------------------------------------ init and reads */
 void oa_init(const oa_hal *hal) {
   H = hal;
-  uint8_t ent[32];
-  if (H->load_entropy && H->load_entropy(ent)) {
-    derive_from_entropy(ent, ED_SECRET, ED_PUB, XI);
-    memset(ent, 0, sizeof ent);
+  kv_keys k;
+  TROUBLE = !kv_begin(H->vault) && !kv_has_keys();
+  PQ_PK = (uint8_t *)malloc(OA_MLDSA_PK);
+  if (kv_has_pin() && PQ_PK) {
+    LOCKED = true;
+    pin_start(&PIN, PIN_UNLOCK);
+    set_screen(OA_SCR_PIN);
+    return;
+  }
+  if (kv_read(&k) && k.kind == OA_KEYS_WORDS && k.n == 32) {
+    derive_from_entropy(k.b, ED_SECRET, ED_PUB, XI);
+    kv_zero(&k, sizeof k);
     address_of(ED_PUB, ADDR);
-    PQ_PK = (uint8_t *)malloc(OA_MLDSA_PK);
     if (PQ_PK && start_job(JOB_PK)) {
       set_screen(OA_SCR_BOOT);
       return;
@@ -609,5 +819,9 @@ uint32_t oa_last_sign_ms(void) { return SIGN_MS; }
 int oa_last_attempts(void) { return ATTEMPTS; }
 const char *oa_words(int i) { return SHOW_WORDS && i >= 0 && i < 24 ? bip39_word(WORDS[i]) : ""; }
 const wi_state *oa_entry(void) { return SCREEN == OA_SCR_ENTRY ? &IN : NULL; }
+const pin_entry *oa_pin(void) { return SCREEN == OA_SCR_PIN ? &PIN : NULL; }
+bool oa_has_pin(void) { return kv_has_pin(); }
+const char *oa_pin_note(void) { return NOTE; }
+bool oa_trouble(void) { return TROUBLE; }
 const char *oa_signer(void) { return H ? H->signer : ""; }
 void oa_set_deterministic(bool on) { DETERMINISTIC = on; }

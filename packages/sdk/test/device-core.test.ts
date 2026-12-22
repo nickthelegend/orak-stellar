@@ -2,91 +2,16 @@
 // implementations: "host" is firmware/test's native build under ASan/UBSan, "wasm" is the software Orak the site serves
 // (firmware/web), driven by a finger on its real screens. They are checked with backup-words.ts for the keys, stellar-sdk's
 // XDR for the preimages, noble for every signature. No network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, TESTNET, ed25519FromEntropy, memoryFlash, verifyOrak, orak as orakScVal } from "../src/index.js";
+import { describe, expect, it } from "vitest";
+import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, orak as orakScVal } from "../src/index.js";
+import { ABANDON, WASM, blank, deviceOf, enc, links, wasmOrak, type Hands } from "./hands.js";
 import { SEP5_24, SEP5_24_ACCOUNT0, independentKeys, matches, presses, typeAll } from "./backup-words.js";
-
-const HOST = path.join(REPO, "firmware/test/build/orak-host");
-// A public test vector: BIP39's all-"abandon" phrase.
-const ABANDON = [...Array(23).fill("abandon"), "art"].join(" ");
-
-const enc = new TextEncoder();
-const WASM = process.env.ORAK_WASM ?? path.join(REPO, "apps/web/public/orak/orak.wasm");
-let links: OrakLink[] = [];
-
-/** The software Orak on a virtual clock: 16 ms a tick, so a 1.2 s hold takes no real time. */
-async function wasmOrak(flash = memoryFlash()) {
-  let clock = 1000;
-  const o = await SoftwareOrak.start(fs.readFileSync(WASM), { flash, now: () => clock });
-  const run = (ms: number) => {
-    for (let t = 0; t < ms; t += 16) {
-      clock += 16;
-      o.tick();
-    }
-  };
-  const press = (at: { x: number; y: number }, ms: number) => {
-    run(200);
-    o.touch(at.x, at.y, true);
-    run(ms);
-    o.touch(at.x, at.y, false);
-    run(400);
-  };
-  run(200);
-  return { o, run, press };
-}
-
-interface Hands { link: OrakLink; approve(): void; reject(wide?: boolean): void; det(): void; key(k: string): void; enter(): void; tap?(at: { x: number; y: number }): void }
-async function blank(build: string): Promise<Hands> {
-  if (build === "wasm") {
-    const { o, run, press } = await wasmOrak();
-    const link = new OrakLink(o);
-    links.push(link);
-    await link.getHello(5000);
-    const key = (k: string) => (o.key(k, true), o.key(k, false), run(32));
-    return {
-      link,
-      key,
-      enter: () => key("#"), // "I have my 24 words"
-      tap: (at) => press(at, 60),
-      approve: () => press(PANEL.hold, PANEL.holdMs),
-      reject: (wide) => press(wide ? PANEL.rejectWide : PANEL.reject, 120),
-      det: () => o.deterministic(true),
-    };
-  }
-  const flash = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "orak-host-")), "flash.bin");
-  const t = new ProcessTransport(HOST, { ORAK_HOST_FLASH: flash });
-  const link = new OrakLink(t);
-  links.push(link);
-  await link.getHello(5000);
-  return { link, key: (k) => t.write(`!k ${k}`), enter: () => t.write("!enter"), approve: () => t.write("!approve"), reject: () => t.write("!reject"), det: () => t.write("!det") };
-}
-async function deviceOf(build: string, words = ABANDON) {
-  const h = await blank(build);
-  const done = h.link.wait((m) => m.t === "restored", 20000, "restore");
-  if (build === "wasm") { // it takes no words from the page, so they are typed
-    h.enter();
-    for (const k of typeAll(words)) h.key(k);
-  } else await h.link.restore(words);
-  h.approve();
-  await done;
-  return { ...h, keys: await h.link.keys() };
-}
-afterEach(async () => {
-  for (const l of links) await l.close();
-  links = [];
-});
-
-beforeAll(() => {
-  execFileSync("make", ["-C", path.join(REPO, "firmware/test")], { stdio: "inherit" });
-});
 
 const A_TO = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const XLM: string = TESTNET.xlmSac;
@@ -350,7 +275,11 @@ describe("the software Orak's hands", () => {
     expect(Keypair.fromRawEd25519Seed(Buffer.from(ed25519FromEntropy(entropy))).publicKey()).toBe(k.address);
     expect(link.hello!.signer).toBe("software");
     expect(link.hello!.board).toMatch(/not the device/);
-    expect(saved.length).toBe(0);
+    // these came from before the vault: it took them in, and the next start finds nothing left to do
+    expect(readKeys(saved.at(-1)!)).toEqual(entropy);
+    const again: Uint8Array[] = [];
+    await wasmOrak({ load: () => saved.at(-1)!, save: (e) => void again.push(e) });
+    expect(again.length).toBe(0);
   });
 
   it("a short hold, or a finger that slides off, signs nothing", async () => {
