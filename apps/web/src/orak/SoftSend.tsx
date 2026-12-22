@@ -7,7 +7,7 @@ import { Slip } from "../components/Slip";
 import { fmtXlm } from "../data";
 import { Phone } from "./phone/Phone";
 import { inBox } from "./poses";
-import { Cost, OnChain, lightOf, useWaiting } from "./Stage";
+import { Cost, OnChain, lightOf, useBringUp, useWaiting } from "./Stage";
 import { ALICE, boot, clearRun, pay, price, useOrak, why } from "./store";
 
 const SAY: Record<string, string> = { asking: "Building it", review: "Hold on the Orak", signed: "Sending", sent: "Sending" };
@@ -20,6 +20,7 @@ export default function SoftSend() {
   const link = usePayLink(), asked = link.asked;
   const [swap, setSwap] = useState<number>();
   const waiting = useWaiting(o.device);
+  useBringUp(waiting);
   useEffect(() => {
     void boot();
     return () => void clearRun();
