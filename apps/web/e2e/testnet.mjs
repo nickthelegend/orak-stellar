@@ -55,29 +55,32 @@ const shoot = async (kind, name) => {
 };
 const attack = async (label) => {
   await p.getByRole("radio", { name: label }).click();
-  await button(/Run this attack/).click();
+  await button(/^Attack$/).click();
 };
 
 let failed;
 try {
   await p.goto(BASE + "/try");
   await button(/Make my keys/).click();
-  await text(/The Orak made its keys/);
+  await heading(/Your keys are made/);
   await settle();
   await hold(); // "I wrote them"
-  await heading(/Send a payment/);
+  await heading(/^Send$/);
   await expect("open", "landed");
   const first = Date.now();
 
-  await button(/Ask the Orak to sign/).click();
-  await text(/Check it on the Orak/);
+  // the amount is typed on the phone's own keys
+  for (const k of ["2", "5"]) await p.getByRole("button", { name: k, exact: true }).click();
+  if ((await p.getByLabel("Amount in XLM").inputValue()) !== "25") throw new Error("the phone's keypad did not type the amount");
+  await button(/Ask the Orak/).click();
+  await heading(/Check the Orak/);
   await settle();
   await shoot("pay", "browser-review");
   await letGoEarly(); // letting go early must sign nothing
   await settle(300);
   if ((await saved()).log[0].kind !== "open") throw new Error("letting go early must not sign");
   await hold();
-  await text(/XLM landed/);
+  await heading(/^Landed$/);
   await settle();
   await shoot("pay", "browser-signed");
   await expect("pay", "landed");
@@ -85,23 +88,23 @@ try {
 
   await p.goto(BASE + "/try/attack");
   await attack(/Swap the address/);
-  await text(/It read a different address/);
+  await heading(/Different address/);
   await settle();
   await shoot("swap", "browser-wont-sign");
   await hold(); // there is no Sign button: holding there does nothing but press the wide Reject
   await heading(/Nothing was signed/);
   await expect("swap", "stopped", /would not sign/);
   for (const [label, kind, why] of [
-    [/Steal the ed25519/, "steal", /PqSignatureMissing/],
-    [/Fake the second/, "fake", /signature check failed/],
+    [/Steal the classic key/, "steal", /PqSignatureMissing/],
+    [/Forge the second key/, "fake", /signature check failed/],
     [/Reuse your last/, "replay", /signature check failed/],
   ]) {
     await attack(label);
     await heading(/Refused on chain/);
     await expect(kind, "refused", why);
   }
-  await attack(/Lie to both/);
-  await text(/The Orak shows the real address/);
+  await attack(/Lie to the Orak/);
+  await heading(/Is that Alice/);
   await settle();
   await reject();
   await heading(/Nothing was signed/);
@@ -116,37 +119,37 @@ try {
   await heading(/Unbox a new Orak/);
   await expect("passkey", "landed");
   await button(/Start the new Orak/).click();
-  await heading(/made its own keys/);
+  await heading(/It made its own keys/);
   await settle();
   await hold();
-  await heading(/Ask your account to switch/);
+  await heading(/Ask to switch/);
   await settle();
-  await button(/Ask with my passkey/).click();
+  await button(/Use my passkey/).click();
   await heading(/clock is running/);
   await expect("propose", "landed");
-  await button(/Cancel it with the old Orak/).click();
+  await button(/Cancel with the old Orak/).click();
   await heading(/Cancel the key rotation/);
   await settle();
   await shoot("cancel", "browser-cancel");
   await hold();
-  await heading(/Ask your account to switch/);
+  await heading(/Ask to switch/);
   await expect("cancel", "landed");
   await settle();
-  await button(/Ask with my passkey/).click();
+  await button(/Use my passkey/).click();
   await heading(/clock is running/);
   await expect("propose", "landed");
   await button(/Finish the swap/).waitFor({ timeout: 120_000 });
   await button(/Finish the swap/).click();
-  await heading(/listens to the new Orak/);
+  await heading(/The new Orak is in/);
   await expect("finish", "landed");
   const showing = (re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector(".orak-glass").getAttribute("aria-label")), re, { timeout: 30_000 });
-  await button(/Let the old Orak try/).click();
+  await button(/Let the old one try/).click();
   await showing("Send 5 XLM");
   await settle();
   await hold();
   await heading(/Refused on chain/);
   await expect("old", "refused", /signature check failed/);
-  await button(/Pay 5 XLM with the new one/).click();
+  await button(/Pay with the new one/).click();
   await showing("Send 5 XLM");
   await settle();
   await hold();
@@ -155,7 +158,7 @@ try {
 
   await p.goto(BASE + "/app/send");
   await button(/Use Alice/).click();
-  await button(/Ask the Orak to sign/).click();
+  await button(/Ask the Orak/).click();
   await button(/Now hold on the Orak/).waitFor({ timeout: 30_000 });
   await settle();
   await hold();

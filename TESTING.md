@@ -4,8 +4,8 @@
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
 | Firmware logic + SDK | `pnpm test:firmware` | 30 passed | the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
-| Every page in Chrome | `pnpm test:browser` | 24 page checks + 2 practice holds | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each |
-| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS, 14 transactions + 2 attacks stopped on the Orak, 204 s | live testnet from an empty browser; each hash checked on Horizon |
+| Every page in Chrome | `pnpm test:browser` | 24 page checks + 8 phone checks | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL |
+| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS, 14 transactions + 2 attacks stopped on the Orak, 192 s (Dec 22) | live testnet from an empty browser; each hash checked on Horizon |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS, 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |

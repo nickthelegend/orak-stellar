@@ -44,16 +44,49 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await ctx.close();
 }
 
+const asked = (p) => p.waitForFunction(() => /Send 25 XLM/.test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), null, { timeout: 30_000 });
+const signed = (p, how) => p.getByText(/Signed twice/).waitFor({ timeout: 10_000 }).then(() => console.log(`ok    ${how} signs with ed25519 and ML-DSA-65, both verified in the page`), () => fail(`${how} did not sign the practice payment`));
 const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 await p.goto(BASE + "/");
-await p.waitForFunction(() => /Send 25 XLM/.test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), null, { timeout: 20_000 });
-await p.waitForTimeout(500);
+await asked(p);
 const { hold, letGoEarly } = finger(p);
 await letGoEarly();
 await p.waitForTimeout(700);
 (await p.locator(".hero-said").count()) ? fail("letting go early signed the practice payment") : console.log("ok    letting go early signs nothing");
 await hold();
-await p.getByText(/Signed twice/).waitFor({ timeout: 10_000 }).then(() => console.log("ok    a full hold signs with ed25519 and ML-DSA-65, both verified in the page"), () => fail("a full hold did not sign the practice payment"));
+await signed(p, "a full hold on the screen");
+await p.locator(".phone[data-shut]").waitFor({ timeout: 5000 }).then(() => console.log("ok    the phone folds shut when it is done"), () => fail("the phone did not fold shut"));
+
+// the phone's own keys: # with a mouse on the keypad, then # on this computer's keyboard
+await p.getByRole("button", { name: "Open the Orak" }).click();
+await asked(p);
+await p.waitForTimeout(1500);
+const hash = await p.getByRole("button", { name: /^Hash/ }).boundingBox();
+await p.mouse.move(hash.x + hash.width / 2, hash.y + hash.height / 2);
+await p.mouse.down();
+await p.waitForTimeout(1500);
+await p.mouse.up();
+await signed(p, "holding # on the phone's keypad");
+await p.getByRole("button", { name: "Again" }).click();
+await asked(p);
+await p.keyboard.down("#");
+await p.waitForTimeout(1500);
+await p.keyboard.up("#");
+await signed(p, "holding # on the computer's keyboard");
+await p.getByRole("button", { name: "Again" }).click();
+await asked(p);
+await p.keyboard.press("*");
+await p.getByText(/Nothing signed/).waitFor({ timeout: 5000 }).then(() => console.log("ok    * rejects, and nothing is signed"), () => fail("* did not reject the practice payment"));
 await b.close();
+
+// no 3D: a still of the same phone, and it signs all the same
+const flat = await chrome(["--disable-3d-apis"]);
+const q = await (await flat.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+await q.goto(BASE + "/");
+await asked(q);
+(await q.locator(".phone.still .phone-still").count()) ? console.log("ok    without WebGL a still of the phone stands in") : fail("without WebGL there is no still");
+await finger(q).hold();
+await signed(q, "without WebGL, a full hold");
+await flat.close();
 console.log(bad ? `\n${bad} problem${bad === 1 ? "" : "s"}` : "\nall pages pass");
 process.exit(bad ? 1 : 0);

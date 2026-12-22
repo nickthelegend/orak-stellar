@@ -4,10 +4,10 @@
 import { chromium } from "playwright-core";
 
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
-export async function chrome() {
+export async function chrome(args = []) {
   const at = process.env.PLAYWRIGHT_CHROME;
   try {
-    return await chromium.launch(at ? { executablePath: at } : { channel: "chrome" });
+    return await chromium.launch({ args, ...(at ? { executablePath: at } : { channel: "chrome" }) });
   } catch (e) {
     console.error(`Setup required: Google Chrome, or PLAYWRIGHT_CHROME=/path/to/chrome\n${e.message.split("\n")[0]}`);
     process.exit(1);
@@ -23,9 +23,12 @@ export async function reachable() {
 export function finger(page) {
   const press = async (x, y, ms) => {
     const glass = page.locator(".orak-glass").first();
-    await glass.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(350);
-    const r = await glass.boundingBox();
+    let r = await glass.boundingBox(), was;
+    do {
+      was = r; // the phone moves on springs: wait until it stands
+      await page.waitForTimeout(150);
+      r = await glass.boundingBox();
+    } while (!r || Math.hypot(r.x - was.x, r.y - was.y, r.width - was.width) > 0.5);
     await page.mouse.move(r.x + (x / 320) * r.width, r.y + (y / 480) * r.height);
     await page.mouse.down();
     await page.waitForTimeout(ms);
