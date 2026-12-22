@@ -93,8 +93,11 @@ try {
     await p.goto(BASE + "/app");
     await p.getByRole("link", { name: "AI agent" }).waitFor({ timeout: 30_000 });
     await snap("overview");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.evaluate(() => scrollTo(0, 260));
     await p.getByRole("link", { name: "AI agent" }).click();
     await button("Ask the Orak").waitFor();
+    must((await p.evaluate(() => scrollY)) === 0, "the next screen starts at its top");
     await p.waitForFunction(() => !document.querySelector(".slip .btn.primary")?.disabled, null, { timeout: 30_000 });
     await snap("allow-form");
     await apart("allow-form");

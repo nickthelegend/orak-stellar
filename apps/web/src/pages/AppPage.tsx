@@ -349,6 +349,10 @@ export default function AppPage() {
   const nav = useNavigate(), shared = vault?.key === "treasury";
   const signer = ok?.signer;
   const [tone, says] = signer ? (signer.kind === "qemu" ? ["q", "QEMU Orak"] : ["d", "Orak on USB"]) : mine ? ["q", "Software Orak"] : ["x", "No Orak"];
+  // each screen starts at its top; a block body, because scrollTo gives a Promise back
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
   // on a phone the accounts are a strip that scrolls: the chosen one stays in view, however it was chosen
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
