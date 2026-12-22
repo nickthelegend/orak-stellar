@@ -10,8 +10,8 @@ Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an accou
 **Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
 Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen.
 
-Opening an account can cost hundreds of test XLM, as it did on December 22, 2026. The page shows the price first and the faucet pays it. If the
-faucet's 10,000 XLM isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
+Opening an account can cost over 1,000 test XLM, as it did on December 22, 2026. The page shows the price first and the faucet pays it, more than
+once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
 
 ## The chain, in one command
 
@@ -39,4 +39,4 @@ It fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Ho
 - **The physical board is BLOCKED** (none has been plugged in): no flashing, no measured sign time, no physical hold.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
 - Restoring an Orak from its words is typed on the laptop and sent over USB, not on the Orak's screen.
-- The Docker files are untested. Testnet only, unaudited.
+- Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.

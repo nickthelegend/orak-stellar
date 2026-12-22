@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 44 passed | 10 on the network fee rules (real XDR, no chain), 34 on the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
+| Firmware logic + SDK | `pnpm test:firmware` | 52 passed | 18 on the network fee, top-ups and storage prices (real XDR, no chain), 34 on the firmware's C/C++ (oa.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), once as a native build with ASan/UBSan and once as the browser's WebAssembly |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Every page in Chrome | `pnpm test:browser` | 68 passed: 24 page checks, 24 with testnet cut off, 6 without WebGL, 6 for the shared vault, 8 on the phone | the built app from `pnpm start`: 12 routes at 1440 and 390 px; no overflow, console errors or controls under 44 px, one h1 each. Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `14670d7`: every step ended as it should, then the script's own check stopped, [see below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
@@ -15,7 +15,9 @@ CI has no graphics card, so there the page checks run against the still picture 
 phone itself is only tested on a computer that can draw it.
 
 CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
-checks, the web build and the page checks. The testnet suites are run by hand: they depend on friendbot.
+checks, the web build and the page checks. A last job builds the Docker image with the README's
+command, checks that it runs as a normal user on this computer only, and runs the page checks against it. The testnet suites are run by hand: they
+depend on friendbot.
 
 No test that proves something on a chain uses a mocked client or a stub RPC. The page checks do break the network on purpose, to see what the app
 shows then: next section. The contract tests use the Soroban test host; every
@@ -55,10 +57,11 @@ Testnet's storage price moves with every ledger, so a transaction can need more 
 - A payment shows no fee before it is signed. The network's unsigned simulation is about 1,000 times too high: it prices the approval's
   one-time number at the longest life storage can have, 180 days, because its expiry isn't known yet (72 bytes: 3.505 XLM by the network's
   formula, 3.505 measured). After the signature it is simulated again and shown. Once it lands, the page shows what Horizon says was charged.
-- What is offered is the simulation plus up to 10 XLM, and never more than 25% over the fee shown. Past that somebody is asked again, and "no"
+- What is offered is the simulation plus 10 XLM, or 2% when that is more, and never more than 25% over the fee shown. Past that somebody is asked again, and "no"
   sends nothing. With nothing shown yet, anything over 1 XLM is asked about.
 - One retry, only for "insufficient refundable fee". A failed transaction uses up no approval, so nobody signs twice.
-- A transaction its payer can't cover stops before anything is sent.
+- A payer that can't cover a transaction gets more test XLM first ([below](#at-500-1500-and-4000-xlm-per-kb)). If even that isn't enough, it stops
+  before anything is sent.
 
 On testnet, with the first fee cut short on purpose and one approval from the Orak:
 [`171e1781…`](https://stellar.expert/explorer/testnet/tx/171e17811c1e89304ed0c92331413c70d38d289acd4c37f7eadc3573fc582b31) refused, then [`e0fbcb48…`](https://stellar.expert/explorer/testnet/tx/e0fbcb485f4e328437a4ff145a8a66d8aa3f327226a5112625e8e2d424b5efff) landed.
@@ -85,8 +88,39 @@ away after testnet answered. The outer and the inner hash are both followed, the
 | Open an account | 491.5536549 XLM | [`bb3ec2d5…`](https://stellar.expert/explorer/testnet/tx/bb3ec2d5fd40066343c8f7aafcae8d3bd22623b7223de433663922187d5da9d5) | [`261e0b7c…`](https://stellar.expert/explorer/testnet/tx/261e0b7cd2fae27fd96cecacba210c25462aef9368d3fe6ec0bdf2916bb98f61) |
 | Ask for a key swap | 456.1870473 XLM | [`abb6b76e…`](https://stellar.expert/explorer/testnet/tx/abb6b76ea99a75b8b7df580bfed5f990c72e00832b2d827104ca4aeab85fc39c) | [`7bd1b7d8…`](https://stellar.expert/explorer/testnet/tx/7bd1b7d8a45ee2465cca0964971cb0abda4ca02f085295e25d8c11efeed76410) |
 
-A key with 98 XLM to spend is stopped before anything is sent: "Testnet is too dear now: 588 XLM, we have 98." It costs about 950 test XLM a run.
-The offline tests cover a fee just under and just over the limit, the payer's balance, and sockets that really drop.
+It costs about 3,400 test XLM a run at the price of December 22, 15:40 UTC. The offline tests cover a fee just under and just over the limit, the payer's balance, and sockets that really drop.
+
+## At 500, 1,500 and 4,000 XLM per KB
+
+One new KB for 30 days cost 10 XLM on testnet on December 22 at 10:08 UTC, and 123 at 15:23. Opening an account stores what 10.7 KB for 30 days
+costs, because the deployed contract pays for 120 days ahead; the app can't make that shorter. Friendbot gives a new wallet 10,000 test XLM.
+When a step needs more, the app has Friendbot fund a throwaway account that merges into the wallet
+([`top-up.ts`](packages/sdk/src/top-up.ts)): one at a time, only as many as the step needs, four at most for one wallet, testnet only. The page
+says "Getting more test XLM".
+
+What a new visitor meets, in simulated XLM (the network then charged about 13% less):
+
+| Step | 500 per KB | 1,500 per KB | 4,000 per KB |
+|---|---|---|---|
+| Open an account | 5,364 | 16,091, 1 top-up | 42,908, 4 top-ups |
+| Pay, and the attacks | under 1 each | under 1 each | under 1 each |
+| Add a passkey | 162 | 485 | recorded one |
+| Ask for a key swap | 5,094, 1 top-up | 15,282, 2 top-ups | recorded one |
+| Cancel it, ask again | 4,789 | 14,366, 1 top-up | recorded one |
+| Finish it, pay with the new Orak | under 1 each | under 1 each | recorded one, and paying with the first Orak |
+
+Past about 4,660 per KB nobody can open an account, and `/try` shows the shared demo vault, with the price in one line. The recorded steps are
+labelled as recorded and link to their transactions.
+
+`packages/sdk/test/prices.test.ts` walks this with the app's own rules. The rest is real, on testnet:
+
+- `pnpm test:topup:testnet` brings a new wallet 15,000 XLM with the reply to every merge lost. Two merges, each landed once:
+  [`ea5587e3…`](https://stellar.expert/explorer/testnet/tx/ea5587e326aa2f9dd949a7f48f0fd37ee771447f75a0f95f4a4ac5fc6add65d5) and
+  [`856c496e…`](https://stellar.expert/explorer/testnet/tx/856c496e4f6d88f11b464f927560e1a849ee61f9d0a835ee1d32a483c75a7343).
+- `pnpm test:fees:testnet` opens an account with 98.99999 XLM in hand. It cost 1,161.0365438: one top-up
+  ([`42781560…`](https://stellar.expert/explorer/testnet/tx/427815601d5fd48f40dfcd262345c8390aec26a086f4a72998c3799e8d98aac7)), then the account
+  ([`4b55a330…`](https://stellar.expert/explorer/testnet/tx/4b55a330d001453b8d4162bb608224baa216df38d4b555a43993092e114853ee)). With testnet's price
+  scaled to 4,000 per KB, opening a second one from that wallet stops before anything is sent: "Testnet is too dear now: 42,908 XLM. We can get 38,934."
 
 ## The latest browser story (Dec 22 2026)
 
@@ -110,8 +144,8 @@ The page checks break the network in the browser, on purpose, in three ways:
 - **Cut off:** every request to stellar.org fails. All 12 routes still open at both widths, and `/try` shows the recorded transactions.
 - **Writes blocked:** testnet's own answers, but friendbot and sending fail, and the opening fee in the reply is set to 40 XLM so the check doesn't depend on the day. Making keys works, opening an account fails, and `/try` shows the
   shared demo vault with its balance read live.
-- **Too dear:** testnet's own answers, with the opening fee in the simulation's reply raised to 12,001 XLM, more than the faucet gives. The same vault, with
-  the price in one line.
+- **Too dear:** testnet's own answers, with the opening fee in the simulation's reply raised to 60,001 XLM, more than the faucet can
+  give. The same vault, with the price in one line. At 42,909 XLM, about 4,000 per KB, the page still offers to open one, and says the price first.
 
 In each, the three tabs of `/try` must show the recorded steps with their explorer links, and never an account that wasn't opened.
 

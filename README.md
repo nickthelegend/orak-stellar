@@ -23,11 +23,12 @@ pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops
    real and links to its failed transaction.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
 
-**Opening costs hundreds of test XLM some days.** It pays for 120 days of storage, at a price that moves; the faucet's 10,000 XLM covers it. A plain
-transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
-([packages/sdk/src/fee-bump.ts](packages/sdk/src/fee-bump.ts), one file, yours to copy).
+**Opening can cost over 1,000 test XLM.** It pays for 120 days of storage, as the deployed contract says, at a price that moves; you see it before
+you press. A plain transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
+([fee-bump.ts](packages/sdk/src/fee-bump.ts)). If the faucet's first 10,000 XLM runs out, the app gets more from it, up to four times
+([top-up.ts](packages/sdk/src/top-up.ts)). Both are single files, yours to copy. [What works at which price](TESTING.md#at-500-1500-and-4000-xlm-per-kb).
 
-**If the faucet's money isn't enough, or testnet is down**, the app still opens. `/try` says so and shows the shared demo vault: its balance read
+**If even that isn't enough, or testnet is down**, the app still opens. `/try` says so and shows the shared demo vault: its balance read
 live, and payments and attacks it really saw, each with its explorer link. The vault's keys aren't public, so nobody can sign for it there.
 
 That Orak is the same firmware compiled to WebAssembly. It is **software, for trying it**: its keys sit in your browser, with
@@ -93,7 +94,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
 | Restoring an Orak from its 24 words | Works, but the words are typed on the laptop and sent over USB, not on the Orak's own screen |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
-| Docker files | Written, **not tested**: no Docker daemon was running on the build machine |
+| Docker files | **Tested in CI**, on every push: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
 
 ## How it works
@@ -129,15 +130,15 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Signing on the ESP32 | **BLOCKED**, no board; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
 Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves. On Dec 22 2026, with
-testnet's storage past its target size, one cost 115 XLM and a payment 0.0025 XLM. A separate fee key pays both, not the account.
+testnet's storage past its target size, one cost 115 XLM in the morning and over 1,100 in the afternoon; a payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
 
 ## Run the rest
 
 ```sh
 pnpm verify                  # every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 34 tests of the firmware logic, 6 of the fee rules, 20 of the keypad: this computer's build and the browser build
-pnpm test:browser            # 12 pages at 2 sizes in Chrome, with `pnpm start` running
+pnpm test:firmware           # 34 tests of the firmware logic, 18 of fees and prices, 20 of the keypad: this computer's build and the browser build
+pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
 pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
 ```
 
@@ -153,7 +154,7 @@ pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 min
 `pnpm bridge` serves the app for an Orak on USB only. The demos' keys live in the gitignored `.demo/`.
 
 **Hosting it.** `vercel.json` builds the site as static files; the browser Orak and live reads need no server. `docker compose up
---build` is meant to run the app and bridge in one container. Neither has been deployed, and the container is untested.
+--build` runs the app and its bridge in one container, on this computer only; CI builds and tests it on every push. Neither has been deployed.
 
 ## The recorded demos
 
