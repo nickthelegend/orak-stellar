@@ -4,8 +4,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Cable } from "./cable";
+import { Floor, FLOOR } from "./floor";
+import { lamps, milk } from "./milk";
 import { CAMERA, GEO, KEYS } from "./pose";
 import type { Rig } from "./rig";
 
@@ -13,7 +17,7 @@ const MODEL = "/orak/orak-flip.glb";
 /** Reads the model's pictures as images. The loader's own way is to fetch() them from blob: addresses, which this site's
  *  security policy refuses (and should: nothing but Stellar is worth connecting to). */
 const asImages = (loader: GLTFLoader) =>
-  void loader.register((parser) => {
+  void loader.setMeshoptDecoder(MeshoptDecoder).register((parser) => {
     const read = new Map<number, Promise<THREE.Texture>>();
     parser.loadImageSource = async (i: number) => {
       const had = read.get(i);
@@ -33,6 +37,8 @@ const NODE: Record<string, string> = { "*": "star", "#": "hash" };
 const TRAVEL = 0.0013; // how far a key goes down, metres
 const MM = 0.001;
 const rad = THREE.MathUtils.degToRad;
+/** One key light, over your left shoulder. It lights the phone and throws its shadow. */
+const LIGHT = new THREE.Vector3(-0.22, 0.74, 0.6).normalize();
 
 /** The page behind the phone, for the frosted case to show. Only the pass that looks through the case may draw it: the
  *  canvas itself stays clear, so the page's own ground and type show around the phone. */
@@ -51,7 +57,7 @@ function Ground({ color }: { color: string }) {
   );
 }
 
-function Model({ rig, glass, onPaint, ground, onReady }: SceneProps) {
+function Model({ rig, cable, glass, onPaint, ground, onReady, onLost }: SceneProps) {
   const { gl, scene, camera, invalidate, size } = useThree();
   const gltf = useLoader(GLTFLoader, MODEL, asImages);
   const group = useRef<THREE.Group>(null);
@@ -72,15 +78,55 @@ function Model({ rig, glass, onPaint, ground, onReady }: SceneProps) {
     const screen = own("Screen").m;
     screen.emissiveMap = texture;
     screen.map = null;
+    // the case: frosted plastic, lit from inside by the lamps and the screen
+    const glow = lamps(), made: THREE.Material[] = [];
+    glow.screen.value = texture;
+    phone.updateMatrixWorld(true);
+    for (const half of ["Top", "Bottom"] as const) {
+      const at = phone.getObjectByName(half)!, up = at.matrixWorld.clone().invert();
+      at.traverse((o) => {
+        const x = o as THREE.Mesh, was = x.material as THREE.MeshPhysicalMaterial | undefined;
+        if (!was) return;
+        if (was.name.startsWith("Frost")) made.push((x.material = milk(was, half, up.clone().multiply(x.matrixWorld), glow)));
+        else if (was.name === "KeypadPanel") {
+          const p = was.clone();
+          p.map = p.normalMap = null;
+          p.color.set("#23282a");
+          p.roughness = 0.7;
+          made.push((x.material = p));
+        } else if (/^(Wire|Expander)/.test(was.name)) {
+          // seen only as colour through the plastic, where a strong one reads as a stain
+          const p = was.clone();
+          p.color.lerp(new THREE.Color("#66736f"), 0.82);
+          made.push((x.material = p));
+        } else if (was.name === "Key") {
+          const p = was.clone();
+          p.clearcoat = 0;
+          p.roughness = 0.52;
+          p.envMapIntensity = 0.45;
+          made.push((x.material = p));
+        }
+      });
+    }
+    // the cable meets the lid where it will stand; the lid of a phone on a cable doesn't move
+    const lid = phone.getObjectByName("Top")!, tilt = rad(cable ?? 0);
+    let lead: Cable | undefined;
+    if (cable !== undefined) {
+      const usb = find("Usb"), turn = new THREE.Matrix4().makeRotationX(tilt);
+      usb.geometry.computeBoundingBox();
+      const mouth = usb.geometry.boundingBox!.clone().applyMatrix4(usb.matrix);
+      lead = new Cable(new THREE.Vector3(0, mouth.max.y, (mouth.min.z + mouth.max.z) / 2).applyMatrix4(turn).add(lid.position).add(phone.position), new THREE.Vector3(0, 1, 0).transformDirection(turn), FLOOR);
+    }
+    const floor = new Floor(phone, lead?.group);
     const keys = KEYS.map((k) => ({ k, node: find(`Key_${NODE[k] ?? k}`) })).map((x) => ({ ...x, z: x.node.position.z }));
-    return { phone, top: find("Top"), texture, screen, orange: [own("LED_orange"), own("LED_orange_2")], red: own("LED_red"), keys };
-  }, [gltf, glass]);
+    return { phone, top: find("Top"), texture, screen, glow, made, floor, lead, orange: [own("LED_orange"), own("LED_orange_2")], red: own("LED_red"), keys };
+  }, [gltf, glass, cable, rig]);
 
   useLayoutEffect(() => {
     const pm = new THREE.PMREMGenerator(gl), room = new RoomEnvironment();
     const t = pm.fromScene(room, 0.03).texture;
     scene.environment = t;
-    scene.environmentIntensity = 0.6;
+    scene.environmentIntensity = 0.62;
     room.dispose();
     pm.dispose();
     return () => {
@@ -100,21 +146,31 @@ function Model({ rig, glass, onPaint, ground, onReady }: SceneProps) {
   useEffect(
     () => () => {
       parts.texture.dispose();
-      for (const m of [parts.screen, parts.red.m, ...parts.orange.map((x) => x.m)]) m.dispose();
+      parts.floor.dispose();
+      parts.lead?.dispose();
+      for (const m of [parts.screen, parts.red.m, ...parts.orange.map((x) => x.m), ...parts.made]) m.dispose();
     },
     [parts],
   );
 
-  useFrame(() => {
+  useLayoutEffect(() => parts.floor.ground(ground), [parts, ground]);
+  const slow = useRef(0);
+  useFrame((_, dt) => {
+    // a machine that needs a fifth of a second for every frame is better off with the still: the hold must stay honest
+    slow.current = dt > 0.2 && dt < 1.5 ? slow.current + 1 : 0;
+    if (slow.current > 7) return onLost();
     const p = rig.pose(), g = group.current;
     if (!g || !size.width || !p.s) return;
     const px = MM / p.s; // one CSS pixel at the hinge, in metres
     g.position.set((p.x - size.width / 2) * px, (size.height / 2 - p.y) * px, 0);
     g.rotation.set(rad(p.rx), rad(p.ry), rad(p.rz));
     parts.top.rotation.x = rad(p.fold);
+    parts.lead?.slide(rig.plug.get());
     for (const { k, node, z } of parts.keys) node.position.z = z - rig.keys[k].get() * TRAVEL;
     for (const { m, at } of parts.orange) m.emissiveIntensity = at * rig.orange.get();
     parts.red.m.emissiveIntensity = parts.red.at * rig.red.get();
+    parts.glow.orange.value = rig.orange.get();
+    parts.glow.red.value = rig.red.get();
     const c = camera as THREE.PerspectiveCamera, d = CAMERA * MM;
     c.position.set(0, 0, d);
     c.near = d * 0.4;
@@ -122,6 +178,8 @@ function Model({ rig, glass, onPaint, ground, onReady }: SceneProps) {
     c.fov = THREE.MathUtils.radToDeg(2 * Math.atan(((size.height / 2) * px) / d));
     c.aspect = size.width / size.height;
     c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+    parts.floor.draw(gl, c, g, parts.top.rotation.x, LIGHT);
     if (first.current) {
       first.current = false;
       requestAnimationFrame(onReady);
@@ -130,11 +188,12 @@ function Model({ rig, glass, onPaint, ground, onReady }: SceneProps) {
 
   return (
     <>
-      <directionalLight position={[0.25, 0.35, 0.45]} intensity={1.7} color="#fff4e6" />
-      <directionalLight position={[-0.4, 0.2, -0.25]} intensity={1.6} color="#bfe6ff" />
+      <directionalLight position={LIGHT} intensity={1.7} color="#fff8ef" />
       <Ground color={ground} />
       <group ref={group}>
         <primitive object={parts.phone} />
+        {parts.lead && <primitive object={parts.lead.group} />}
+        <primitive object={parts.floor.mesh} />
       </group>
     </>
   );
@@ -142,6 +201,8 @@ function Model({ rig, glass, onPaint, ground, onReady }: SceneProps) {
 
 export interface SceneProps {
   rig: Rig;
+  /** it has a cable, and its lid stands at this angle */
+  cable?: number;
   /** the 320x480 canvas the firmware paints */
   glass: HTMLCanvasElement;
   onPaint: (f: () => void) => () => void;
@@ -153,6 +214,7 @@ export interface SceneProps {
 export default function Scene(p: SceneProps) {
   return (
     <Canvas
+      className="phone-scene"
       frameloop="demand"
       dpr={[1, 2]}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance", toneMapping: THREE.NeutralToneMapping }}

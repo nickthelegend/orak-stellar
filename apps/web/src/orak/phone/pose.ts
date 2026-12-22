@@ -65,12 +65,6 @@ export function onto(w: number, h: number, q: [number, number][]): string | null
   const m = [(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w, 0, g / w, (x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h, 0, k / h, 0, 0, 1, 0, x0, y0, 0, 1];
   return `matrix3d(${m.map((v) => +v.toFixed(7)).join(",")})`;
 }
-/** Where the phone's long middle line falls on the page: its centre, length, tilt and width, for the shadow under it. */
-export function lies(p: Pose, h: number, w: number) {
-  const [ax, ay] = project(p, h, w, [0, GEO.top, 0], "top"), [hx, hy] = project(p, h, w, [0, 0, 0], "bottom"), [bx, by] = project(p, h, w, [0, GEO.bottom, 0], "bottom");
-  const top = p.fold > 110 ? [hx, hy] : [ax, ay], dx = bx - top[0], dy = by - top[1];
-  return { x: (bx + top[0]) / 2, y: (by + top[1]) / 2, length: Math.hypot(dx, dy), tilt: Math.atan2(-dx, dy), width: GEO.width * p.s };
-}
 const rect = (cx: number, cy: number, z: number, w: number, h: number): V3[] => [[cx - w / 2, cy + h / 2, z], [cx + w / 2, cy + h / 2, z], [cx + w / 2, cy - h / 2, z], [cx - w / 2, cy - h / 2, z]];
 const S = GEO.screen;
 export const SCREEN_AT = rect(S.x, S.y, S.z, S.w, S.h);

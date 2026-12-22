@@ -13,12 +13,14 @@ export class Rig {
   readonly leanY = motionValue(0);
   readonly orange = motionValue(1);
   readonly red = motionValue(1);
+  /** the cable: 0 is plugged in, 1 is a hand's width away */
+  readonly plug = motionValue(1);
   w = 0;
   h = 0;
   private live = new Set<() => void>();
   private placed = false;
   constructor() {
-    for (const v of [...Object.values(this.at), ...Object.values(this.keys), this.orange, this.red, this.leanX, this.leanY]) v.on("change", this.changed);
+    for (const v of [...Object.values(this.at), ...Object.values(this.keys), this.orange, this.red, this.plug, this.leanX, this.leanY]) v.on("change", this.changed);
   }
   changed = () => {
     for (const f of this.live) f();
@@ -31,10 +33,11 @@ export class Rig {
     const p = Object.fromEntries(PARTS.map((k) => [k, this.at[k].get()])) as unknown as Pose;
     return { ...p, ry: p.ry + this.leanX.get(), rx: p.rx + this.leanY.get() };
   }
-  /** Turns a few degrees after the pointer. */
-  lean(x: number, y: number) {
-    animate(this.leanX, x, { type: "spring", stiffness: 60, damping: 18 });
-    animate(this.leanY, y, { type: "spring", stiffness: 60, damping: 18 });
+  /** Turns a few degrees after the pointer; `firm` is a hand on it. */
+  lean(x: number, y: number, firm = false) {
+    const spring = firm ? { type: "spring", stiffness: 420, damping: 38 } as const : { type: "spring", stiffness: 60, damping: 18 } as const;
+    animate(this.leanX, x, spring);
+    animate(this.leanY, y, spring);
   }
   /** Moves there on springs. The first call only places it; `jump` (reduced motion, a resize) places it too. */
   go(p: Pose, jump: boolean) {

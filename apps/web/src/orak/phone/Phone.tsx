@@ -2,10 +2,10 @@
 // live screen and twelve keys exactly over it, so fingers, the computer's number keys and screen readers all reach the
 // real firmware. Until the model has loaded, and where there is no WebGL, a still of the same model stands in and
 // everything still works. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
 import type { SoftDevice } from "../engine";
-import { KEYS, KEY_AT, SCREEN_AT, asStill, lies, onto, project, projectStill, stillBox, type Key, type PoseFor, type V3 } from "./pose";
+import { KEYS, KEY_AT, SCREEN_AT, asStill, onto, project, projectStill, stillBox, type Key, type PoseFor, type V3 } from "./pose";
 import { Rig, type Light } from "./rig";
 import "./phone.css";
 
@@ -19,10 +19,10 @@ const SAYS: Record<string, string> = {
   rejected: "rejected", refused: "won't sign", restore: "restore keys", words: "24 new backup words", no_keys: "no keys yet",
 };
 let webgl: boolean | undefined;
-/** Asked once, and quietly: a browser without WebGL 2 gets the still. */
+/** Asked once, and quietly: a browser without WebGL 2, or one that would draw it on the processor, gets the still. */
 const hasWebGL = () => {
   if (webgl === undefined) {
-    const gl = document.createElement("canvas").getContext("webgl2");
+    const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
     webgl = !!gl;
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
     if (webgl) void loadScene().catch(() => {}); // Suspense reports it if it matters
@@ -33,6 +33,12 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
 
 export interface PhoneProps {
   dev: SoftDevice | null;
+  /** no firmware here: a recorded picture of its screen instead (an address), or none for a phone that is switched off */
+  picture?: string;
+  /** you can turn it in your hand */
+  turn?: boolean;
+  /** it has a USB cable, plugged in or not */
+  cable?: "in" | "out";
   /** folded shut: its screen and keys are out of reach */
   shut?: boolean;
   /** where it stands, open and shut. Keep these stable: a new function is a new place to go */
@@ -48,14 +54,23 @@ export interface PhoneProps {
   onOpen?: () => void;
   /** the model is on screen, or never will be */
   onSettled?: () => void;
+  /** says what this phone is, at the lid's shoulder. It never leaves the page without one */
+  chip?: string;
+  /** "under": on a phone, folded, there is no room at either side */
+  chipSide?: "left" | "right" | "under";
+  /** things that keep their place beside the phone: `pin(x, y, z, half)` puts an element's corner on that point of it, in
+   *  millimetres, and `--mm` is how large a millimetre is */
+  children?: ReactNode;
   className?: string;
 }
 
-export function Phone({ dev, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, className = "" }: PhoneProps) {
+export const pin = (x: number, y: number, z: number, half: "top" | "bottom") => ({ "data-pin": `${x},${y},${z},${half}` });
+
+export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", children, className = "" }: PhoneProps) {
   const box = useRef<HTMLDivElement>(null);
   const glass = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLImageElement>(null);
-  const shade = useRef<HTMLDivElement>(null);
+  const tag = useRef<HTMLSpanElement>(null);
   const keyEls = useRef<Partial<Record<Key, HTMLButtonElement | null>>>({});
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [mode, setMode] = useState<"still" | "loading" | "live">(() => (hasWebGL() ? "loading" : "still"));
@@ -80,13 +95,34 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
       for (const f of paints.current) f();
     });
   }, [dev]);
+  useEffect(() => {
+    const ctx = glass.current?.getContext("2d", { alpha: false });
+    if (dev || !ctx) return;
+    const show = (img?: HTMLImageElement) => {
+      ctx.fillStyle = "#07080a";
+      ctx.fillRect(0, 0, 320, 480);
+      if (img) ctx.drawImage(img, 0, 0, 320, 480);
+      for (const f of paints.current) f();
+    };
+    if (!picture) return show();
+    const img = new Image();
+    img.onload = () => show(img);
+    img.src = picture;
+    return () => void (img.onload = null);
+  }, [dev, picture]);
+  useEffect(() => {
+    const to = cable === "in" ? 0 : 1;
+    if (calm || !live) return rig.plug.jump(to);
+    const a = animate(rig.plug, to, { type: "spring", stiffness: 70, damping: 15 });
+    return () => a.stop();
+  }, [rig, cable, calm, live]);
   useEffect(() => () => (dev?.touch(), void dev?.key("#", false)), [dev]);
   const settled = useRef(onSettled);
   settled.current = onSettled;
   useEffect(() => void (mode !== "loading" && settled.current?.()), [mode]);
 
   // where it stands
-  const pose = shut ? closed : open;
+  const pose = shut ? closed : open, wired = !!cable;
   useLayoutEffect(() => {
     const el = box.current!;
     let seen = 0;
@@ -96,13 +132,13 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
       rig.w = w;
       rig.h = h;
       const p = pose(w, h);
-      rig.go(live ? p : asStill(p, shut), jump || calm || !live);
+      rig.go(live ? p : asStill(p, shut), jump || calm || !live || wired);
     };
     place(false);
     const ro = new ResizeObserver(() => (seen++ ? place(true) : undefined));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [rig, pose, calm, live, shut]);
+  }, [rig, pose, calm, live, shut, wired]);
   // the page's screen and keys follow it
   useLayoutEffect(() => {
     let q = 0;
@@ -120,8 +156,27 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
         const el = keyEls.current[k];
         if (el) set(el, out ? null : onto(60, 60, KEY_AT(k).map((v) => at(v, "bottom"))));
       }
-      const l = lies(p, rig.h, rig.w), W = l.width * 1.9, H = l.length * 1.22;
-      Object.assign(shade.current!.style, { width: `${W}px`, height: `${H}px`, transform: `translate(${l.x - W / 2 + l.width * 0.16}px, ${l.y - H / 2 + l.width * 0.3}px) rotate(${l.tilt}rad)` });
+      box.current!.style.setProperty("--mm", p.s.toFixed(3));
+      for (const el of box.current!.querySelectorAll<HTMLElement>("[data-pin]")) {
+        const [x, y, z, half] = el.dataset.pin!.split(","), [px, py] = at([+x, +y, +z], half as "top" | "bottom");
+        el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      }
+      if (tag.current) {
+        const right = chipSide !== "left", { offsetWidth: cw, offsetHeight: ch } = tag.current, low = chipSide === "under" && out && rig.w <= 1024;
+        let [x, y] = at([right ? 44 : -44, 74, 0], "top");
+        if (!right) x -= cw;
+        y -= ch / 2;
+        if (low) {
+          const [bx, by] = at([0, -134, -8], "bottom");
+          x = bx - cw / 2;
+          y = by + 16;
+        } else if (x + cw > rig.w - 6 || x < 6) { // no room beside the lid: over its corner
+          const over = [-38, 38].flatMap((a) => [at([a, 124, 0], "top"), at([a, -4, 0], "top")]);
+          x = rig.w - cw - 16;
+          y = Math.min(...over.map((v) => v[1])) - ch - 6;
+        }
+        tag.current.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      }
       if (still.current) {
         const b = stillBox(p);
         Object.assign(still.current.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
@@ -130,7 +185,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
     lay();
     const off = rig.onChange(() => (q ||= requestAnimationFrame(lay)));
     return () => (off(), cancelAnimationFrame(q));
-  }, [rig, live]);
+  }, [rig, live, dev, children, chip, chipSide]);
 
   // the lights in the case
   useEffect(() => {
@@ -144,7 +199,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
   // it turns a little after the mouse, and stands still under a finger
   const [touching, setTouching] = useState(false);
   useEffect(() => {
-    if (calm || !live || touching || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    if (turn || calm || !live || touching || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     const move = (e: PointerEvent) => {
       if (e.buttons) return;
       const r = box.current!.getBoundingClientRect();
@@ -152,7 +207,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
     };
     addEventListener("pointermove", move, { passive: true });
     return () => removeEventListener("pointermove", move);
-  }, [rig, calm, live, touching]);
+  }, [rig, turn, calm, live, touching]);
 
   // the keys go to the firmware; what it has no use for (or can't hear, folded shut) is the page's
   const now = useRef({ dev, shut, onDigit, calm });
@@ -184,6 +239,13 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
     return () => (drop(), removeEventListener("keydown", down), removeEventListener("keyup", up), removeEventListener("blur", drop));
   }, [key]);
 
+  const from = useRef({ x: 0, y: 0, yaw: 0, tip: 0 });
+  const swing = (yaw: number, tip: number) => {
+    const y = Math.max(-78, Math.min(78, yaw)), t = Math.max(-34, Math.min(40, tip));
+    from.current = { ...from.current, yaw: y, tip: t };
+    if (calm) rig.leanX.jump(y), rig.leanY.jump(t);
+    else rig.lean(y, t, true);
+  };
   const spot = (e: React.PointerEvent) => ({ x: Math.max(0, Math.min(319, e.nativeEvent.offsetX)), y: Math.max(0, Math.min(479, e.nativeEvent.offsetY)) });
   const lift = () => {
     setTouching(false);
@@ -191,11 +253,10 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
   };
   return (
     <div ref={box} className={`phone ${mode} ${className}`} data-shut={shut || undefined}>
-      <div ref={shade} className="phone-shade" aria-hidden="true" />
       {!live && <img ref={still} className="phone-still" src={`/orak/phone-${shut ? "shut" : "open"}.webp`} alt="" draggable={false} />}
       {mode !== "still" && canvas && (
         <Suspense fallback={null}>
-          <Scene rig={rig} glass={canvas} onPaint={onPaint} ground={ground} onReady={() => setMode("live")} onLost={() => setMode("still")} />
+          <Scene rig={rig} cable={wired ? open(innerWidth, innerHeight).fold : undefined} glass={canvas} onPaint={onPaint} ground={ground} onReady={() => setMode("live")} onLost={() => setMode("still")} />
         </Suspense>
       )}
       <canvas
@@ -204,8 +265,8 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
         height={480}
         className={"orak-glass" + (touching ? " down" : "")}
         role="img"
-        tabIndex={shut ? -1 : 0}
-        aria-label={shut ? "Software Orak, not the hardware. Folded shut." : `Software Orak, not the hardware. On its screen: ${(screen === "review" && describe) || SAYS[screen]}. Hold Space to approve, Escape to reject.`}
+        tabIndex={shut || !dev ? -1 : 0}
+        aria-label={!dev ? `${chip}: an Orak${picture && describe ? `, on its screen: ${describe}` : shut ? ", folded shut" : ""}` : shut ? "Software Orak, not the hardware. Folded shut." : `Software Orak, not the hardware. On its screen: ${(screen === "review" && describe) || SAYS[screen]}. Hold Space to approve, Escape to reject.`}
         onPointerDown={(e) => {
           if (!dev || !e.isPrimary || e.button) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -224,7 +285,7 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
         onKeyUp={(e) => (e.key === " " || e.key === "Enter") && dev?.key("#", false)}
         onBlur={() => (dev?.touch(), dev?.key("#", false))}
       />
-      <div role="group" aria-label="Keypad">
+      {dev && <div role="group" aria-label="Keypad">
         {KEYS.map((k) => (
           <button
             key={k}
@@ -244,9 +305,35 @@ export function Phone({ dev, shut = false, open, closed, light = "idle", ground 
             onContextMenu={(e) => e.preventDefault()}
           />
         ))}
-      </div>
+      </div>}
+      {turn && live && (
+        <button
+          type="button"
+          className="phone-turn"
+          aria-label="Turn the phone: drag it, or use the arrow keys"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            from.current = { x: e.clientX, y: e.clientY, yaw: rig.leanX.get(), tip: rig.leanY.get() };
+            setTouching(true);
+          }}
+          onPointerMove={(e) => {
+            if (!touching) return;
+            const f = from.current, yaw = f.yaw + (e.clientX - f.x) * 0.32, tip = f.tip + (e.clientY - f.y) * 0.2;
+            from.current = { ...f, x: e.clientX, y: e.clientY };
+            swing(yaw, tip);
+          }}
+          onPointerUp={() => setTouching(false)}
+          onPointerCancel={() => setTouching(false)}
+          onDoubleClick={() => swing(0, 0)}
+          onKeyDown={(e) => {
+            const by = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+            if (by) e.preventDefault(), swing(from.current.yaw + by[0], from.current.tip + by[1]);
+          }}
+        />
+      )}
       {shut && onOpen && <button type="button" className="phone-lid" aria-label="Open the Orak" onClick={onOpen} />}
-      <span className="soft-chip">Software</span>
+      {children}
+      <span ref={tag} className="soft-chip">{chip}</span>
     </div>
   );
 }
