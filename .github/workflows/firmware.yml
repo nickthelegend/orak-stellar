@@ -1,10 +1,11 @@
 name: Firmware images
-# The real ESP32 images, built from source: for Espressif QEMU, for the HW-951, and the signing-time image. Any side
-# branch builds them; the files are kept for a week. Nothing here can flash a phone.
+# The real ESP32 images, built from source: for Espressif QEMU, for the HW-951, and the signing-time image. Then the QEMU one runs:
+# words typed on its keypad, its PIN, power cuts, an update from the firmware before the PIN, and a crash whose flash is searched
+# for the keys. The files are kept for a week. Nothing here can flash a phone.
 on:
   push:
-    branches: ["side/**"]
-    paths: ["firmware/**", "firmware-spike/**", "third_party/**", ".github/workflows/firmware.yml"]
+    branches: [main, "side/**"]
+    paths: ["firmware/**", "firmware-spike/**", "third_party/**", "packages/sdk/**", "demos/src/phone.ts", ".github/workflows/firmware.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,6 +40,19 @@ jobs:
       - name: The signing-time image, 500 signatures
         run: ORAK_GATE_RUNS=500 firmware-spike/build.sh 65
       - run: sha256sum firmware/build/*/orak_stellar.ino.merged.bin firmware-spike/build/ml-dsa-65/*.merged.bin
+      - uses: actions/cache@v4
+        id: old
+        with:
+          path: old-image
+          key: orak-stellar-qemu-8c6be19
+      - name: The firmware before the PIN, for the update test
+        if: steps.old.outputs.cache-hit != 'true'
+        run: |
+          git fetch --depth 1 origin 8c6be19e14b6c62686b6d21ab17f1cd1358d426b
+          git worktree add "$RUNNER_TEMP/old" FETCH_HEAD
+          git -C "$RUNNER_TEMP/old" submodule update --init
+          "$RUNNER_TEMP/old/firmware/tools/build.sh" qemu
+          mkdir -p old-image && cp "$RUNNER_TEMP/old/firmware/build/qemu/orak_stellar.ino.merged.bin" old-image/
       - uses: actions/upload-artifact@v4
         with:
           name: esp32-images
@@ -49,3 +63,37 @@ jobs:
             firmware/build/*/boot_app0.bin
             firmware-spike/build/ml-dsa-65/*.bin
             firmware-spike/reports/ml-dsa-65.txt
+            old-image/*.bin
+
+  qemu:
+    name: The ESP32 image in Espressif QEMU
+    needs: esp32
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SHOTS: ${{ github.workspace }}/qemu-shots
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: sudo apt-get update && sudo apt-get install -y libpixman-1-0 libgcrypt20 libsdl2-2.0-0 libslirp0
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: esp32-images
+      - run: firmware/tools/get-qemu.sh
+      - name: 24 words, typed on its keypad
+        run: pnpm test:words:qemu
+      - name: The PIN, power cuts, the update, and a crash whose flash is searched for the keys
+        run: OLD_IMAGE="$PWD/old-image/orak_stellar.ino.merged.bin" pnpm test:pin:qemu
+      - name: What the phone day checks
+        run: pnpm phone check --qemu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemu-screens
+          retention-days: 7
+          path: qemu-shots
