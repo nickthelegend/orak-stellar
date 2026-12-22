@@ -342,7 +342,14 @@ export default function AppPage() {
   ].filter(Boolean) as Vault[];
   const [picked, pick] = useState<Vault["key"] | null>(null);
   const vault = vaults.find((v) => v.key === picked) ?? vaults[0];
-  const [acc, again] = useLive(readAccount, vault?.id, 20000);
+  // your own accounts keep their balance in the list, whichever one is open
+  const own = { mine: useLive(readAccount, mine, 20000), treasury: useLive(readAccount, mine && team, 20000) };
+  const other = useLive(readAccount, vault && !(vault.key in own) ? vault.id : undefined, 20000);
+  const of = (key?: Vault["key"]) => (key === "mine" || key === "treasury" ? own[key] : other), [acc, again] = of(vault?.key);
+  const holds = (v: Vault) => {
+    const [x] = of(v.key);
+    return (v === vault || v.key in own) && x.state === "ok" ? `${fmtXlm(Math.floor(x.data.balanceXlm))} XLM` : shortAddr(v.id);
+  };
   const at = loc.pathname.split("/")[2];
   const view = at === "send" || at === "approvals" || at === "allowance" || at === "treasury" ? at : "overview";
   const title = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", treasury: "Treasury" }[view];
@@ -374,7 +381,7 @@ export default function AppPage() {
             {vaults.map((v) => (
               <button key={v.key} role="radio" aria-checked={v === vault} className={"side-acct" + (v === vault && !(view === "treasury" && !team) ? " on" : "")} onClick={() => (pick(v.key), (view === "allowance" || view === "treasury") && nav("/app"))} title={v.id}>
                 <b>{v.label}</b>
-                <small>{v === vault && acc.state === "ok" ? `${fmtXlm(Math.floor(acc.data.balanceXlm))} XLM` : shortAddr(v.id)}</small>
+                <small>{holds(v)}</small>
               </button>
             ))}
             {mine && !team && <button role="radio" aria-checked={view === "treasury"} className={"side-acct new" + (view === "treasury" ? " on" : "")} onClick={() => nav("/app/treasury")}><b>Treasury</b><small>2 of 3 {Icons.plus}</small></button>}

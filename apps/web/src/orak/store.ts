@@ -84,6 +84,8 @@ export interface Run {
   of?: [number, number];
   /** the Orak it is on now: 0 is yours, 1 and 2 are the treasury's others */
   on?: number;
+  /** the treasury's Oraks whose signatures are here, both halves checked */
+  signedBy?: number[];
   /** the halves of the approval that were attached: true = genuine, false = missing or forged */
   halves?: { ed: boolean; pq: boolean };
   review?: Review;
@@ -335,6 +337,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
       waitMs: 9 * 60_000, // the authorization itself expires after about ten minutes
       onReview: (review) => setRun({ phase: "review", review, ...(a.team && { on: slot }) }),
       onSigned: (x) => {
+        if (a.team) setRun({ signedBy: [...(state.run?.signedBy ?? []), slot] });
         if (i < holders.length - 1) return; // the next Orak's turn
         setRun({ phase: "signed", halves: { ed: true, pq: true }, signMs: x.signMs });
         if (a.keep) save({ last: { ed: toB64(x.ed), pq: toB64(x.pq), amount: a.amount ?? "" } });

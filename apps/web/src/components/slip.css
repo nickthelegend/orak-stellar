@@ -21,7 +21,10 @@
 .slip-of { font: 480 20px/1 var(--display); color: var(--ink-3); }
 .slip-two { margin-left: auto; display: flex; gap: 8px; }
 .slip-two button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line-2); background: none; color: var(--ink-3); font: 500 18px/1 var(--display); cursor: pointer; }
-.slip-two button[aria-pressed="true"] { background: var(--deck); border-color: var(--deck); color: var(--on-deck); opacity: 1; cursor: default; }
+/* chosen: a dark ring. Waiting for its hold: an orange one. Filled only once that Orak's signature is here */
+.slip-two button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); opacity: 1; cursor: default; }
+.slip-two button.wait { border: 2.5px solid var(--copper); }
+.slip-two button.signed { background: var(--deck); border-color: var(--deck); color: var(--on-deck); }
 .crew i { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-3); font: 500 16px/1 var(--display); }
 .crew.has i { background: var(--deck); color: var(--on-deck); box-shadow: none; }
 .crew b { font: 600 17px/1.2 var(--sans); color: var(--ink-2); }
