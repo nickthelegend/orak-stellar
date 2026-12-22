@@ -136,7 +136,7 @@ p { margin: 0; }
 .top .wrap { display: flex; align-items: center; gap: 24px; height: 70px; }
 .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font: 500 21px/1 var(--display); letter-spacing: -0.01em; min-height: 44px; }
 .logo:hover { color: var(--ink); }
-.logo small { font: 600 11px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--copper-ink); background: #f3e5dc; padding: 4px 8px; border-radius: 999px; }
+.logo small { font: 600 13px/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--copper-ink); background: #f3e5dc; padding: 4px 8px; border-radius: 999px; }
 .nav { display: flex; gap: 2px; margin: 0 auto; }
 .nav a { color: var(--ink-2); padding: 0 14px; border-radius: 999px; font-size: 15.5px; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; }
 .nav a:hover { color: var(--ink); background: rgba(14, 21, 18, 0.05); }
