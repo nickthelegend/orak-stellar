@@ -34,7 +34,7 @@ export type Room = readonly [top: number, bottom: number, drop?: number];
 export const TALL = "(max-width: 1023px), (max-aspect-ratio: 112/100)";
 export function fit(w: number, h: number, [top, bottom, drop = 0]: Room = [0, 0]): Fit {
   const view: View = matchMedia(TALL).matches ? "tall" : "wide", f = frames[view], [l, t, pw, ph] = REST[view];
-  const scale = Math.max(h / f.h, w / f.w), x = (w - f.w * scale) / 2, y = (h - f.h * scale) / 2;
+  const scale = view === "tall" ? h / f.h : Math.max(h / f.h, w / f.w), x = (w - f.w * scale) / 2, y = (h - f.h * scale) / 2;
   if (view === "wide") {
     const z = Math.min(scale, (0.38 * w) / pw), right = w - 40 - (l + pw) * z; // a narrow window: the phone gives way to the words beside it
     return { view, scale, x, y: y + drop, rest: { scale: z, x: z < scale ? right : Math.min(x, right), y: y + (t + ph / 2) * (scale - z) } };
