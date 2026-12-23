@@ -28,10 +28,11 @@ const RULES: [string, string, string][] = [
 const QUESTIONS: [string, string][] = [
   ["Is this on mainnet?", "No. Orak Stellar is testnet only. The account contract, the firmware and the bridge are hackathon software, unaudited."],
   ["What are the two keys?", "Today’s key is ed25519, the kind Stellar uses now. The quantum-safe key is ML-DSA-65, the signature NIST standardised as FIPS 204. An Orak holds both, and the account asks for both."],
+  ["What did the quantum computer do?", "We played it: our own test on testnet, with a copy of our own ed25519 key. It signed for 5,000 XLM, its signature was genuine, and Stellar refused with PqSignatureMissing. The link is on the home page, and in the README."],
   ["Why isn’t today’s key enough?", "A large enough quantum computer could recover an ed25519 secret from its public key. The account then still refuses: it needs an ML-DSA-65 signature too, which Shor’s algorithm doesn’t break. Demo 1 shows the ed25519 key alone being refused on chain."],
   ["Does the laptop ever see my words?", "New words are made on the Orak and shown only on its screen; no message sends them out. To restore, you type them on the Orak too, three or four presses a word. An Orak takes no words from a laptop."],
   ["Is the Orak in the browser safe to use?", "It’s for trying, not for keeping. It runs the real firmware, but its keys sit in this browser’s storage, where malware could read them. The hardware exists so that they don’t."],
-  ["What did the board run?", "Nothing yet: it isn’t plugged in. The firmware is built for it. The recorded signatures came from the same code in Espressif QEMU, and the Orak on this site is that code compiled for the browser. Both say so on their screens."],
+  ["What did the board run?", "Nothing of ours yet: this firmware isn’t on the phone. It is built for it. The recorded signatures came from the same code in Espressif QEMU, and the Orak on this site is that code compiled for the browser. Both say so on their screens."],
   ["Do the keypad’s keys work?", "On this site, yes: # holds the button the Orak is showing, * rejects, and the digits type an amount or pick an attack. The keys go straight to the firmware. Its code for the phone’s own keypad is built and tested on a computer, not yet on the phone."],
   ["What does a passkey do here?", "Small payments under the daily limit, and starting a key swap that only lands after the timelock. Your Orak can cancel that swap."],
 ];
@@ -152,7 +153,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
           </ul>
 
           <h2 id="blocked">What is BLOCKED</h2>
-          <p>The physical board is not plugged in. Flashing, on-device sign time, stack and heap, and a physical hold-to-sign wait for it (<code>pnpm phone</code> does them all). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
+          <p>This firmware is not on the real phone yet. Its sign time, stack and heap there, and a physical hold-to-sign, wait for that (<code>pnpm phone</code> does them all). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
 
           <h2 id="questions">Questions</h2>
           {QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}

@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 190 passed | 85 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 6 on what an install writes to a phone in use; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| Firmware logic + SDK | `pnpm test:firmware` | 208 passed | 87 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain) |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 309,940 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
@@ -466,7 +466,7 @@ transaction on chain rather than only a simulation.
 
 Known limits of the recorded runs:
 
-- **Espressif QEMU or a browser, not the device.** The board is not plugged in; flashing, on-device sign time, stack and heap, and
+- **Espressif QEMU or a browser, not the device.** Our firmware is not on the phone yet; on-device sign time, stack and heap, and
   a physical hold are BLOCKED ([`pnpm phone`](docs/PHONE-DAY.md) does and measures them once it is).
 - In those runs QEMU did not keep what the ESP32 had stored across restarts (its flash reads were off by a byte, [above](#the-pin-dec-22-2026)).
   Virtual Oraks were restored from their backup cards (gitignored) on each boot, and the runner stops if a known Orak comes back with different

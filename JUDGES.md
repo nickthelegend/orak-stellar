@@ -1,5 +1,8 @@
 # For judges
 
+**The post-quantum hardware wallet.** A payment needs two signatures made on the phone, ed25519 and ML-DSA-65 (FIPS 204), and Stellar checks both. The home page
+rings with a quantum computer that has your old key. Its signature is genuine and [Stellar refuses it](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5): our own test, with our own key.
+
 ## The product, in three minutes
 
 ```sh
@@ -41,7 +44,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 
 ## What is not done
 
-- **The physical board is BLOCKED** (none has been plugged in): no flashing, no measured sign time, no physical hold.
+- **The real phone is BLOCKED**: our firmware isn't on it yet, so there is no measured sign time and no physical hold. Every time you see for signing is from an emulated chip.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.
@@ -51,5 +54,5 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 - Claude chose the agent's calls in four live runs ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-2026)). You need your own `ANTHROPIC_API_KEY` for that. Without one, and
   on the online copy, a script uses the same tools, and it says so.
 - The app's treasury runs its three Oraks in one browser. It shows the rule, not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)).
-- Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed. The online copy is the static site alone: no bridge, so
-  no Orak on USB. When its agent runs, Chrome's console shows stellar.org's "402" in red; that is how x402 names a price.
+- Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed. The online copy is the static site alone. It reaches an Orak on USB from
+  Chrome or Edge without anything installed; that was tested against the ESP32 firmware in Espressif QEMU, not with the real phone. When its agent runs, Chrome's console shows stellar.org's "402" in red; that is how x402 names a price.

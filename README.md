@@ -1,11 +1,25 @@
 # Orak Stellar
 
-**A pocket signer that keeps a hacked laptop from moving your money: every large payment from your Stellar account needs a
-classic signature and a post-quantum one, made only while you hold the Orak's button.**
+**The post-quantum hardware wallet. Every large payment from your Stellar account is signed twice on the phone, while you hold its
+button: with ed25519, and with ML-DSA-65 (FIPS 204), which is built to survive a quantum computer. Stellar checks both.**
 
 Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)**
 
 ![A payment of 25 XLM signed by both keys and landed on testnet](docs/media/try-landed.jpg)
+
+## A quantum computer that has your key
+
+A large enough quantum computer could work out the private key behind an ed25519 signature, the kind Stellar accounts use today. So we played one: our own test, on testnet, with
+a copy of our own key. Its signature was genuine, and [Stellar refused the payment](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5), because the second signature was missing.
+
+| | ed25519 | ML-DSA-65 |
+|---|---|---|
+| Size of a signature | 64 bytes | 3,309 bytes |
+| What checks it on Stellar | `ed25519_verify` | `ml_dsa_65_verify`, since Protocol 30 |
+| What the check uses of a transaction's compute | | 2.8% |
+
+An approval with both costs about 0.0018 XLM. Both keys are made from the 24 words on the Orak, and it reads the transaction's bytes itself before it signs.
+The account's approvals are what is post-quantum: Stellar's own transaction envelope is still ed25519 ([what's real](#whats-real-and-whats-not)).
 
 ## Try it in 60 seconds
 
@@ -38,7 +52,7 @@ raised the target and it fell to 0.20. It can come back when testnet fills up ag
 live, and payments and attacks it really saw, each with its explorer link. The vault's keys aren't public, so nobody can sign for it there.
 
 That Orak is the same firmware compiled to WebAssembly. It is **software, for trying it**: its keys sit in your browser, with
-no hardware protecting them. No physical board has signed yet (see [what's real](#whats-real-and-whats-not)).
+no hardware protecting them. The real phone has not signed yet (see [what's real](#whats-real-and-whats-not)).
 
 ## Proof
 
@@ -106,7 +120,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py); the site loads a compressed copy, [model/ship.py](model/ship.py)), with the firmware's live picture on its screen. The device page shows a photo of the real one beside it. The keys go straight to the firmware: `#` holds, `*` goes back or rejects. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
-| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but no board has been plugged in: no flashing, no measured sign time, no physical hold. `pnpm phone` will do all of it in one go ([the day the phone is plugged in](docs/PHONE-DAY.md)) |
+| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day the phone is plugged in](docs/PHONE-DAY.md)) |
 | A PIN on the Orak | **Real**, and optional: six digits that encrypt its keys, ten wrong tries erase them, the 24 words bring them back ([vault.c](firmware/orak_stellar/src/core/vault.c)). It slows down somebody who holds the phone. **It doesn't stop somebody who copies the chip's flash and tries every PIN on a computer**: all million took a laptop 8 to 10 minutes, measured ([SECURITY.md](SECURITY.md)). Tested with the power cut at every flash write, and in Espressif QEMU; not on the phone |
 | How it connects | **USB only**, straight from the web page in Chrome or Edge on a computer ([web-serial.ts](packages/sdk/src/web-serial.ts)), or through the bridge in any browser. Tested against the ESP32 firmware in Espressif QEMU, through its serial port, with bytes lost and the cable pulled; not with the real phone yet. No Wi-Fi and no Bluetooth in this edition |
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
@@ -151,7 +165,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Passkey under the daily limit | 4,393,249 | 0.0014 XLM |
 | Agent within its caps | 1,979,731 | 0.0013 XLM |
 | Checking one ML-DSA-65 signature | 2,772,270 | |
-| Signing on the ESP32 | **BLOCKED**, no board; in Espressif QEMU 14.7 M guest instructions (p50) | |
+| Signing on the ESP32 | **BLOCKED**, our firmware isn't on the phone yet; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
 Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves: 0.52 XLM
 on the morning of Dec 23 2026, over 1,100 the afternoon before, until testnet raised its storage target. A payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
@@ -162,7 +176,7 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 85 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 6 of installing, 20 of fees and prices
+pnpm test:firmware           # 87 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 186 checks. `pnpm start` has to be running

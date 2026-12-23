@@ -5,15 +5,18 @@ Deadline: Dec 29 2026 20:00 UTC.
 | Field | Answer |
 |---|---|
 | Project name | Orak Stellar |
-| One-liner | A post-quantum hardware signer for Stellar smart accounts: every large payment needs ed25519 and ML-DSA-65 from a device that reads the transaction bytes itself. |
+| One-liner | The post-quantum hardware wallet for Stellar: every large payment is signed twice on the phone, with ed25519 and ML-DSA-65 (FIPS 204), and Stellar checks both. |
 | Repository | https://github.com/nickthelegend/orak-stellar |
 | Demo video | Not recorded yet |
 | Live testnet contracts | Vault `CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG`, treasury `CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN` |
 
 ## Description
 
-Post-quantum vaults on Stellar keep the PQ key in a browser or a CLI, on the same internet-connected laptop an attacker
-would own. Orak Stellar puts both keys in an ESP32 handheld. The account is a Soroban contract whose `__check_auth`
+A large enough quantum computer could work out the key behind an ed25519 signature, the kind Stellar accounts use today. An Orak account asks for a
+second one, ML-DSA-65, NIST's FIPS 204, which is built to survive that. We played the quantum computer ourselves on testnet, with a copy of our own
+key: its signature was genuine, and Stellar refused the payment because the second was missing (https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5).
+
+Both keys live in an ESP32 flip phone, not on the laptop an attacker would own. The account is a Soroban contract whose `__check_auth`
 requires an ed25519 signature and an ML-DSA-65 signature (Protocol 30's `ml_dsa_65_verify`, context
 `"orak-stellar/v1"`) over the same authorization payload. The Orak parses the Soroban authorization preimage itself,
 shows destination and amount, and signs only while you hold its button; if the laptop's claim differs from the bytes,
@@ -33,10 +36,10 @@ That browser Orak is software and is labelled so.
 ## How it was built
 
 soroban-sdk 30 contract (26 tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 190 tests over the firmware and the SDK); local bridge; React web app (186 checks in Chrome).
+Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 208 tests over the firmware and the SDK); local bridge; React web app (186 checks in Chrome).
 
 ## Honest status
 
-The board is not plugged in yet, so flashing, on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). Every Orak signature
+Our firmware is not on the real phone yet, so on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). Every Orak signature
 came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. This edition talks over USB only.
 The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.
