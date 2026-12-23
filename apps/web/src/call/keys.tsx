@@ -1,7 +1,7 @@
 // The two keys that answer a call, as on the phone: # held signs, * rejects. A press goes straight to the firmware, and the fill
 // is the firmware's own 1.2 seconds. The computer's own # and * do the same. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { m, motionValue, useTransform } from "motion/react";
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { drawn, type Device } from "../orak/device";
 import { useScreen } from "../orak/phone/Phone";
 import "./call.css";
@@ -9,23 +9,52 @@ import "./call.css";
 const ZERO = motionValue(0);
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
 
-export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, wary }: { dev: Device | null; hold?: string; hang?: string; /** the phone won't sign this one */ lie?: boolean; /** better not: rejecting comes first */ wary?: boolean }) {
+/** While the Orak wants something typed (24 words, a PIN), this computer's number keys are its keys too. */
+export function CallTyping({ dev, children }: { dev: Device | null; children: ReactNode }) {
   const soft = drawn(dev), screen = useScreen(dev);
-  const fill = useTransform(dev?.hold ?? ZERO, (v) => `inset(${(100 * (1 - v)).toFixed(1)}% 0 0 0)`);
-  const held = useRef(0);
   useEffect(() => {
     if (!soft) return;
     const go = (down: boolean) => (e: globalThis.KeyboardEvent) => {
-      const k = e.key === "Enter" && (document.activeElement ?? document.body) === document.body ? "#" : e.key; // Enter is # while nothing else would take it
-      if ((k !== "#" && k !== "*") || typing() || (down && e.repeat)) return;
+      if (!/^[0-9*#]$/.test(e.key) || typing() || (down && e.repeat)) return;
       e.preventDefault();
-      soft.key(k, down);
+      soft.key(e.key, down);
     };
     const [d, u] = [go(true), go(false)];
     addEventListener("keydown", d);
     addEventListener("keyup", u);
     return () => (removeEventListener("keydown", d), removeEventListener("keyup", u));
   }, [soft]);
+  return <p className="desk-pin ck" data-screen={screen}>{children}</p>;
+}
+
+export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, wary, kept }: { dev: Device | null; hold?: string; hang?: string; /** the phone won't sign this one */ lie?: boolean; /** better not: rejecting comes first */ wary?: boolean; /** a * was pressed before these keys were here */ kept?: boolean }) {
+  const soft = drawn(dev), screen = useScreen(dev);
+  const fill = useTransform(dev?.hold ?? ZERO, (v) => `inset(${(100 * (1 - v)).toFixed(1)}% 0 0 0)`);
+  const held = useRef(0), early = useRef(!!kept);
+  /** A * pressed before the phone shows what it was asked is not lost: it counts as soon as that is there. A # is never kept, because
+   *  nobody holds for something they haven't seen. */
+  const key = useCallback((k: string, down: boolean) => {
+    if (!soft?.key(k, down) && k === "*" && down && soft?.screen === "home") early.current = true;
+  }, [soft]);
+  useEffect(() => {
+    if (!early.current || !soft || (screen !== "review" && screen !== "words" && screen !== "restore")) return;
+    early.current = false;
+    soft.key("*", true);
+    soft.key("*", false);
+  }, [screen, soft]);
+  useEffect(() => {
+    if (!soft) return;
+    const go = (down: boolean) => (e: globalThis.KeyboardEvent) => {
+      const k = e.key === "Enter" && (document.activeElement ?? document.body) === document.body ? "#" : e.key; // Enter is # while nothing else would take it
+      if ((k !== "#" && k !== "*") || typing() || (down && e.repeat)) return;
+      e.preventDefault();
+      key(k, down);
+    };
+    const [d, u] = [go(true), go(false)];
+    addEventListener("keydown", d);
+    addEventListener("keyup", u);
+    return () => (removeEventListener("keydown", d), removeEventListener("keyup", u));
+  }, [soft, key]);
   if (!soft)
     return (
       <div className="ck real">
@@ -33,11 +62,11 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, war
       </div>
     );
   const press = (k: string) => ({
-    onPointerDown: (e: React.PointerEvent) => (e.currentTarget.setPointerCapture(e.pointerId), soft.key(k, true)),
+    onPointerDown: (e: React.PointerEvent) => (e.currentTarget.setPointerCapture(e.pointerId), key(k, true)),
     onPointerUp: () => soft.key(k, false),
     onPointerCancel: () => soft.key(k, false),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-    onKeyDown: (e: KeyboardEvent) => (e.key === " " || e.key === "Enter") && !e.repeat && (e.preventDefault(), soft.key(k, true)),
+    onKeyDown: (e: KeyboardEvent) => (e.key === " " || e.key === "Enter") && !e.repeat && (e.preventDefault(), key(k, true)),
     onKeyUp: (e: KeyboardEvent) => (e.key === " " || e.key === "Enter") && soft.key(k, false),
     onBlur: () => soft.key(k, false),
     // a screen reader's press has no length: it holds for you, and a second one lets go
@@ -45,7 +74,7 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, war
       if (e.detail) return;
       clearTimeout(held.current);
       if (held.current) return (held.current = 0), soft.key(k, false);
-      soft.key(k, true);
+      key(k, true);
       held.current = window.setTimeout(() => ((held.current = 0), soft.key(k, false)), k === "#" ? 1500 : 120);
     },
   });

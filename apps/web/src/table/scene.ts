@@ -33,7 +33,7 @@ export function fit(w: number, h: number, [top, bottom]: Room = [0, 0]): Fit {
   const view: View = w / h < 1.12 ? "tall" : "wide", f = frames[view], [l, t, pw, ph] = REST[view];
   const scale = Math.max(h / f.h, w / f.w), x = (w - f.w * scale) / 2, y = (h - f.h * scale) / 2;
   if (view === "wide") return { view, scale, x, y, rest: { scale, x: Math.min(x, w - 40 - (l + pw) * scale), y } };
-  const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(180, Math.min(w, free)) / ph);
+  const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(130, Math.min(w, free)) / ph);
   return { view, scale, x, y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
 }
 const spot = (f: Fit, frame: number): Spot => {

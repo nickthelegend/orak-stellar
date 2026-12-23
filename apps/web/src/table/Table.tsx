@@ -197,10 +197,10 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     const x = e.clientX - r.left, y = e.clientY - r.top, w = m[6] * x + m[7] * y + m[8];
     return { x: Math.round((320 * (m[0] * x + m[1] * y + m[2])) / w), y: Math.round((480 * (m[3] * x + m[4] * y + m[5])) / w) };
   };
-  const q = screenAt(place, LAST);
+  const q = screenAt(place, LAST), rest = restAt(place);
   const left = Math.min(q[0][0], q[3][0]), topY = Math.min(q[0][1], q[1][1]);
   return (
-    <div ref={box} className={"table" + (className ? ` ${className}` : "")} data-at={call.at} data-lamp={call.lamp ?? "off"} style={{ "--lid-l": `${left}px`, "--lid-r": `${Math.max(q[1][0], q[2][0])}px`, "--lid-t": `${topY}px`, "--lid-b": `${Math.max(q[2][1], q[3][1])}px` } as CSSProperties}>
+    <div ref={box} className={"table" + (className ? ` ${className}` : "")} data-at={call.at} data-lamp={call.lamp ?? "off"} style={{ "--lid-l": `${left}px`, "--lid-r": `${Math.max(q[1][0], q[2][0])}px`, "--lid-t": `${topY}px`, "--lid-b": `${Math.max(q[2][1], q[3][1])}px` } as CSSProperties} data-rest={[rest.left, rest.top, rest.left + rest.width, rest.top + rest.height].map(Math.round).join()}>
       {flat ? (
         <>
           <img className="table-flat" src={`/table/${place.view}-${call.at === "open" ? "open" : "shut"}.webp`} alt="" />
@@ -212,13 +212,13 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
         <div
           className="table-glass"
           style={{ left, top: topY, width: Math.max(q[1][0], q[2][0]) - left, height: Math.max(q[2][1], q[3][1]) - topY }}
-          onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), call.dev!.touch(at(e)))}
+          onPointerDown={(e) => call.dev!.screen !== "home" && (e.currentTarget.setPointerCapture(e.pointerId), call.dev!.touch(at(e)))} // nothing to press until it shows what it was asked
           onPointerMove={(e) => e.buttons && call.dev!.touch(at(e))}
           onPointerUp={() => call.dev!.touch()}
           onPointerCancel={() => call.dev!.touch()}
         />
       )}
-      {call.at !== "open" && onPick && <button type="button" className="table-pick" aria-label="Pick up the Orak" onClick={onPick} style={restAt(place)} />}
+      {call.at !== "open" && onPick && <button type="button" className="table-pick" aria-label="Pick up the Orak" onClick={onPick} style={rest} />}
       {children}
       {(call.chip || bell) && <div className="table-foot">{bell && <Bell />}{call.chip && <span className="soft-chip">{call.chip}</span>}</div>}
     </div>

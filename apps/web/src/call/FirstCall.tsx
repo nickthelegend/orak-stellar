@@ -29,7 +29,7 @@ export default function FirstCall() {
   const [at, setAt] = useState<At>("ringing");
   const [who, setWho] = useState<Asks>("thief"), [early, setEarly] = useState(false);
   const [read, setRead] = useState(false); // its screen is up: only now does it know what it was asked
-  const asked = useRef(false), still = useReducedMotion(), signed = said === "signed";
+  const asked = useRef(false), no = useRef(false), still = useReducedMotion(), signed = said === "signed";
   const pick = useCallback(() => {
     if (at === "open") return;
     if (!dev) return setEarly(true); // still waking up: it opens as soon as it can
@@ -38,7 +38,14 @@ export default function FirstCall() {
     setAt("open");
   }, [dev, at, ask, who]);
   useEffect(() => void (early && dev && (setEarly(false), pick())), [early, dev, pick]);
-  const ring = (next: Asks) => ((asked.current = false), setRead(false), setWho(next), setAt("ringing"));
+  // a * while it is still waking up: it opens, and hangs up
+  useEffect(() => {
+    if (!early) return;
+    const star = (e: KeyboardEvent) => void (e.key === "*" && (no.current = true));
+    addEventListener("keydown", star);
+    return () => removeEventListener("keydown", star);
+  }, [early]);
+  const ring = (next: Asks) => ((asked.current = no.current = false), setRead(false), setWho(next), setAt("ringing"));
   // answered: read what it says, then it folds shut
   useEffect(() => {
     if (!said || at !== "open") return;
@@ -54,7 +61,7 @@ export default function FirstCall() {
   const looks = useKeys(dev, { kind: "pay", phase: signed ? "landed" : at === "open" ? "review" : "stopped", halves: signed ? { ed: true, pq: true } : undefined });
   /** Under the words: the two keys; then the signature Stellar refused for want of the other, or the two you just made. */
   const tape = at === "ringing" ? who === "thief" && "keys" : who === "thief" ? !signed && "one" : signed && made && "yours";
-  const call: Call = { chip: "Software demo", room: [84, at === "open" ? 262 : !tape ? 322 : at === "over" ? 428 : 372], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
+  const call: Call = { chip: "Software demo", room: [108, at === "open" ? 262 : !tape ? 322 : at === "over" ? 428 : 372], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
   const real = <Link to="/try" className="btn primary big has-disc">Try it for real <span className="btn-disc">{Icons.arrow}</span></Link>;
   const next = (to: Asks, says: string, main = true) => <button type="button" className={"btn big " + (main ? "primary" : "on-deck")} onClick={() => ring(to)}>{says}</button>;
   const proof = (of: { explorer: string }, says: string) => <a className="on-chain" href={of.explorer} target="_blank" rel="noreferrer">{says} {Icons.ext}</a>;
@@ -119,7 +126,7 @@ export default function FirstCall() {
         {at === "open" && (
           <m.div className={"beside " + who} initial={{ opacity: 0 }} animate={{ opacity: read ? 1 : 0 }} transition={{ delay: read && !still ? 0.15 : 0, duration: 0.3 }}>
             {who === "honest" && <Pair looks={looks} />}
-            <div className="answer" data-said={said ? "" : undefined}><CallKeys dev={dev} lie={who === "lie"} wary={who === "thief"} /></div>
+            <div className="answer" data-said={said ? "" : undefined}><CallKeys dev={dev} lie={who === "lie"} wary={who === "thief"} kept={no.current} /></div>
           </m.div>
         )}
       </div>
