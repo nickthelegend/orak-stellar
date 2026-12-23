@@ -2,15 +2,32 @@
 
 Orak Stellar is unaudited hackathon software. **Testnet only.**
 
+## How an Orak keeps its keys
+
+Exactly as the firmware does it ([`vault.h`](firmware/orak_stellar/src/core/vault.h), [`vault.c`](firmware/orak_stellar/src/core/vault.c)):
+
+- **What is stored:** 32 bytes, the ones behind the 24 backup words. The ed25519 key and the ML-DSA-65 key are both made from them again at every
+  start. They lie in two flash sectors of their own, and no message sends them out.
+- **Without a PIN they are not sealed.** The 32 bytes lie in the flash as they are, and whoever copies the flash has both keys. Every new Orak
+  starts this way. The PIN is offered on its home screen, once the words are backed up.
+- **With a PIN they are encrypted.** PBKDF2-HMAC-SHA512 turns six digits and 32 random bytes into a key that encrypts and a key that checks. Until the PIN is typed,
+  the Orak can't sign and doesn't know its own address. Ten wrong tries in a row erase the keys.
+- **A PIN slows a thief down, and that is all.** The ESP32-WROOM-32 has no secure element, and flash encryption and secure boot are off. Somebody who copies the
+  flash can try all million PINs on a laptop in minutes. So replace a lost Orak the same day, with the passkey or another Orak.
+- **What it does stop** is the laptop. It never gets a key, and the Orak reads what it signs by itself.
+- **Tested in QEMU, not on the phone.** No real phone has run this firmware yet.
+
+The measured numbers and every limit are under [Limits and honest caveats](#limits-and-honest-caveats).
+
 ## What the design protects
 
+- **A quantum computer with your old key gets nothing.** If ed25519 falls, a forged ed25519 signature is still refused, because the account also wants
+  ML-DSA-65 (FIPS 204) for the same payment (demo 1, contract tests).
 - **A compromised laptop can't move funds above the passkey limit.** The account needs an ed25519 *and* an ML-DSA-65
   signature from an Orak slot for anything but limited passkey and agent payments. The keys never leave the Orak.
 - **What you see is what you sign.** The Orak parses the Soroban authorization preimage (network id, nonce, expiry,
   address, contract, function, arguments) itself and shows destination and amount from the bytes. If the laptop's claim
   differs, the screen turns red and only Reject is offered (demo 2).
-- **Harvest-now-forge-later.** If ed25519 falls to a quantum computer, a forged ed25519 signature is still refused,
-  because ML-DSA-65 is required too (demo 1, contract tests).
 - **Domain separation.** Orak ed25519 signs `"orak-stellar/v1" || payload`, ML-DSA-65 signs the payload with the FIPS 204
   context `"orak-stellar/v1"`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
   another (tested). Soroban's nonce and expiry stop replays (tested).
