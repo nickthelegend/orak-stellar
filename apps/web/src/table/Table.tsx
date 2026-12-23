@@ -1,0 +1,170 @@
+// The table with the Orak on it, as a page's ground. It lies shut; when money calls, its lamps ring; picked up, it flips open and
+// its screen is the live firmware, large enough to read. One canvas, behind everything else on the page.
+// Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { animate, useReducedMotion } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import type { SoftDevice } from "../orak/engine";
+import { LAST, TableScene, css, fit, inverse, restAt, screenAt, square, type Fit, type Light } from "./scene";
+import "./table.css";
+
+export interface Call {
+  at: "still" | "ringing" | "open";
+  /** what the lamps say: somebody asks, something is wrong, or nothing */
+  lamp?: "ask" | "bad" | "off";
+  /** whose screen it shows. Without one, `picture`: a recorded screen */
+  dev?: SoftDevice | null;
+  picture?: string;
+  /** what the screen says, for somebody who can't see it */
+  says?: string;
+}
+/** Two short bursts and a pause, as phones ring. 0..1 */
+const RING = 2.1;
+const burst = (t: number, from: number) => (t > from && t < from + 0.36 ? Math.sin((Math.PI * (t - from)) / 0.36) ** 0.7 : 0);
+export const ringing = (s: number) => Math.max(burst(s % RING, 0.05), burst(s % RING, 0.52));
+
+export function Table({ call, className, children, onPick, onOpen }: { call: Call; className?: string; children?: ReactNode; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void }) {
+  const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plain = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<TableScene | null>(null), wake = useRef(() => {});
+  const [flat, setFlat] = useState(false); // no WebGL: a picture, and the screen laid over it
+  const [place, setPlace] = useState<Fit>(() => fit(innerWidth, innerHeight));
+  const still = !!useReducedMotion();
+  const now = useRef(call), opened = useRef(onOpen), since = useRef(0);
+  now.current = call;
+  opened.current = onOpen;
+
+  useLayoutEffect(() => {
+    const el = box.current!;
+    let s: TableScene;
+    try {
+      s = scene.current = new TableScene(canvas.current!);
+    } catch {
+      setFlat(true);
+      const ro = new ResizeObserver(() => setPlace(fit(el.clientWidth, el.clientHeight)));
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    let raf = 0, dirty = true, last = "";
+    const turn = () => {
+      const c = now.current, t = performance.now() / 1000 - since.current, l = s.light;
+      const env = c.at === "ringing" && !still ? ringing(t) : 0;
+      const on = c.lamp === "off" || !c.lamp ? 0 : c.at === "ringing" ? (still ? 0.6 : 0.1 + 0.85 * env) : c.at === "open" ? 0.4 : 0.1;
+      const want: Light = { amber: c.lamp === "ask" ? on : 0, red: c.lamp === "bad" ? on * 1.5 : 0, day: c.at === "still" ? 1.2 : c.at === "ringing" ? 1 : 1.25, buzz: env > 0.25 ? 1.1 * Math.sin(t * 190) : 0 };
+      const k = still ? 1 : c.at === "ringing" ? 0.45 : 0.09;
+      l.amber += (want.amber - l.amber) * k;
+      l.red += (want.red - l.red) * k;
+      l.day += (want.day - l.day) * (still ? 1 : 0.07);
+      l.buzz = want.buzz;
+      const sig = [l.amber, l.red, l.day].map((v) => v.toFixed(3)).join() + l.buzz.toFixed(1) + s.frame.toFixed(3) + s.awake.toFixed(2);
+      if (dirty || sig !== last) {
+        if (s.draw()) canvas.current?.classList.add("drawn");
+        dirty = false;
+        last = sig;
+        raf = requestAnimationFrame(turn);
+      } else raf = c.at === "ringing" ? requestAnimationFrame(turn) : 0;
+    };
+    wake.current = () => {
+      dirty = true;
+      if (!raf) raf = requestAnimationFrame(turn);
+    };
+    s.onPicture = wake.current;
+    const size = () => {
+      s.resize(el.clientWidth, el.clientHeight, Math.min(2, devicePixelRatio || 1));
+      setPlace(s.fit);
+      void s.load(now.current.at === "open" ? "open" : "shut").catch(() => setFlat(true));
+      wake.current();
+    };
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+    size();
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+      s.stop();
+      scene.current = null;
+    };
+  }, [still]);
+
+  // shut, ringing, picked up
+  useEffect(() => {
+    const s = scene.current;
+    since.current = performance.now() / 1000;
+    wake.current();
+    if (!s) return void (call.at === "open" && opened.current?.());
+    let off = false, a: { stop(): void } | undefined, b: { stop(): void } | undefined;
+    const go = async () => {
+      if (call.at === "ringing") return void s.load("move").catch(() => {});
+      const to = call.at === "open" ? LAST : 0;
+      if (s.frame !== to) await Promise.race([s.load(still ? (to ? "open" : "shut") : "move").catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+      if (off) return;
+      const done = () => {
+        s.rest();
+        if (to) opened.current?.();
+      };
+      const seen = (v: number) => ((s.awake = v), wake.current());
+      if (still || s.frame === to) {
+        s.frame = to;
+        seen(to ? 1 : 0);
+        return done();
+      }
+      a = animate(s.frame, to, { duration: to ? 1.05 : 0.7, ease: "linear", onUpdate: (v) => ((s.frame = v), wake.current()), onComplete: done });
+      b = animate(s.awake, to ? 1 : 0, { duration: to ? 0.3 : 0.12, delay: to ? 0.62 : 0, onUpdate: seen });
+    };
+    void go();
+    return () => {
+      off = true;
+      a?.stop();
+      b?.stop();
+    };
+  }, [call.at, still, flat]);
+  useEffect(() => wake.current(), [call.lamp]);
+
+  // its screen: the firmware's own pixels, or a recorded picture of them
+  useEffect(() => {
+    const flatPaint = (px: Uint8ClampedArray<ArrayBuffer> | ImageBitmap, w = 320, h = 480) => {
+      const c = plain.current;
+      if (!c) return;
+      c.width = w;
+      c.height = h;
+      const x = c.getContext("2d")!;
+      if (px instanceof ImageBitmap) x.drawImage(px, 0, 0);
+      else x.putImageData(new ImageData(px, w, h), 0, 0);
+    };
+    if (call.dev) return call.dev.onPaint((px) => (scene.current ? (scene.current.paint(px), wake.current()) : flatPaint(px)));
+    if (!call.picture) return;
+    let off = false;
+    void fetch(call.picture).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => !off && (scene.current ? (scene.current.paint(b), wake.current()) : flatPaint(b, b.width, b.height)), () => {});
+    return () => void (off = true);
+  }, [call.dev, call.picture, flat, still]);
+
+  /** Where a press lands on the phone's own touch screen. */
+  const at = (e: PointerEvent) => {
+    const r = box.current!.getBoundingClientRect(), m = inverse(square(screenAt(place, LAST)));
+    const x = e.clientX - r.left, y = e.clientY - r.top, w = m[6] * x + m[7] * y + m[8];
+    return { x: Math.round((320 * (m[0] * x + m[1] * y + m[2])) / w), y: Math.round((480 * (m[3] * x + m[4] * y + m[5])) / w) };
+  };
+  const q = screenAt(place, LAST);
+  const left = Math.min(q[0][0], q[3][0]), topY = Math.min(q[0][1], q[1][1]);
+  return (
+    <div ref={box} className={"table" + (className ? ` ${className}` : "")} data-at={call.at} data-lamp={call.lamp ?? "off"} style={{ "--lid-l": `${left}px`, "--lid-r": `${Math.max(q[1][0], q[2][0])}px`, "--lid-t": `${topY}px`, "--lid-b": `${Math.max(q[2][1], q[3][1])}px` } as CSSProperties}>
+      {flat ? (
+        <>
+          <img className="table-flat" src={`/table/${place.view}-${call.at === "open" ? "open" : "shut"}.webp`} alt="" />
+          {call.at === "open" && <canvas ref={plain} className="table-plain" style={{ transform: css(square(q)) }} />}
+        </>
+      ) : <canvas ref={canvas} className="table-gl" aria-hidden="true" />}
+      {call.at === "open" && call.says && <p className="sr" role="status">{call.says}</p>}
+      {call.at === "open" && call.dev && (
+        <div
+          className="table-glass"
+          style={{ left, top: topY, width: Math.max(q[1][0], q[2][0]) - left, height: Math.max(q[2][1], q[3][1]) - topY }}
+          onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), call.dev!.touch(at(e)))}
+          onPointerMove={(e) => e.buttons && call.dev!.touch(at(e))}
+          onPointerUp={() => call.dev!.touch()}
+          onPointerCancel={() => call.dev!.touch()}
+        />
+      )}
+      {call.at !== "open" && onPick && <button type="button" className="table-pick" aria-label="Pick up the Orak" onClick={onPick} style={restAt(place)} />}
+      {children}
+    </div>
+  );
+}

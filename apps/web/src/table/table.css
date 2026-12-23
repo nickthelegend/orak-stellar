@@ -1,0 +1,11 @@
+/* The table is the ground of the page: one canvas, everything else stands on it. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+.table { position: relative; isolation: isolate; overflow: hidden; background: #0a1c17; color: var(--on-deck); }
+.table-gl, .table-flat { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.table-gl { opacity: 0; transition: opacity 0.5s; }
+.table-gl.drawn { opacity: 1; }
+.table-flat { object-fit: cover; }
+.table-plain { position: absolute; left: 0; top: 0; width: 1px; height: 1px; transform-origin: 0 0; }
+.table-glass { position: absolute; touch-action: none; cursor: pointer; border-radius: 6px; }
+.table-pick { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 40px; }
+.table-pick:focus-visible { outline: 2px solid var(--copper-on-deck); outline-offset: 6px; }
+@media (prefers-reduced-motion: reduce) { .table-gl { transition: none; } }
