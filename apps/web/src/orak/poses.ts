@@ -1,4 +1,4 @@
-// Where the flip phone stands on each stage. Kept out of the 3D code, so the landing page can place the still before
+// Where the flip phone stands on each stage. Kept out of the 3D code, so a page can place it before
 // anything heavy loads. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { SHUT, type PoseFor } from "./phone/pose";
 
@@ -8,16 +8,6 @@ const bench = (w: number) => w <= 980;
 
 /** Where the phone stands on /try: right of the middle, with the form at its shoulder. */
 const ASIDE = 0.685;
-
-// landing: the middle of the page, taller than the first screen
-export const heroOpen: PoseFor = (w, h) => {
-  const top = narrow(w) ? 6 : 26, s = Math.min((h - top - 24) / 243, w / 88); // on a phone: the lid and its hinge fill what the title and the button leave
-  return { fold: 56, rx: -46, ry: 0, rz: 0, s, x: w / 2, y: top + 125 * s };
-};
-export const heroShut: PoseFor = (w, h) => {
-  const p = heroOpen(w, h);
-  return { ...p, fold: SHUT, rx: -24, ry: -20, rz: -12, y: p.y - (narrow(w) ? 46 : 92) * p.s }; // high enough for the keys to hang clear below it
-};
 
 // /try: standing open beside the form, its keypad turned to your hand; on a phone it waits under the form
 export const besideForm: PoseFor = (w, h) =>
@@ -52,12 +42,6 @@ export const inBox: PoseFor = (w, h) => {
   const s = Math.min((h - 90) / 239, w / 92);
   return { fold: 54, rx: -44, ry: 0, rz: 0, s, x: w / 2, y: 38 + 124 * s };
 };
-// /start: lying flat on its side, the USB port towards the cable; on a phone the cable comes from above
-export const onItsSide: PoseFor = (w, h) => {
-  if (narrow(w)) return { fold: 5, rx: -34, ry: -8, rz: 9, s: 1.25, x: w * 0.54, y: 238 };
-  const s = Math.min((w * 0.62) / 260, h / 212);
-  return { fold: 5, rx: -34, ry: 0, rz: 84, s, x: w - Math.max(44, w / 2 - 690) - 134 * s, y: h * 0.36 };
-};
 // /device: held up, for you to turn, all of it in view
 export const heldUp: PoseFor = (w, h) => {
   const n = narrow(w), top = n ? 54 : 34, s = Math.min((h - top - (n ? 30 : 48)) / 257, w / (n ? 172 : 190));
@@ -66,11 +50,6 @@ export const heldUp: PoseFor = (w, h) => {
 export const heldShut: PoseFor = (w, h) => {
   const p = heldUp(w, h);
   return { ...p, fold: SHUT, rx: -20, ry: -24, rz: -10, y: p.y - 60 * p.s };
-};
-// /app: put down in the corner of the balance, folded
-export const atRest: PoseFor = (w, h) => {
-  const s = Math.min(h / 162, w / 142);
-  return { fold: SHUT, rx: -34, ry: -20, rz: -26, s, x: w * 0.6, y: h * 0.17 };
 };
 // /app/approvals: sat on the desk, its lid up, so the recorded screen reads
 export const showing: PoseFor = (w, h) => {
