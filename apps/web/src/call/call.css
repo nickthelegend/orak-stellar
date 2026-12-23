@@ -41,9 +41,14 @@
 .kp.big { gap: 0; margin: 0; justify-content: space-between; }
 .kp.big figure { gap: 16px; }
 .kp.big .keyglyph { height: 262px; }
+/* the first screen: what the two are */
+.kp.named { gap: 72px; margin: 0; }
+.kp.named figure { grid-auto-flow: column; align-items: center; gap: 26px; }
+.kp.named .keyglyph { height: 150px; }
+.kp.named figcaption { justify-items: start; min-height: 0; gap: 7px; font-size: 17px; }
+.kp.named b { font-size: 26px; letter-spacing: -0.02em; }
 .claim .stolen + h1 { margin-top: 30px; max-width: none; }
 .claim.thief > div:not(.read, .stolen) { visibility: hidden; }
-.if-tall { display: none; }
 .claim.thief .on-chain { margin: 14px 0 0; }
 .answer { transition: opacity 0.3s; }
 .answer[data-said] { opacity: 0; pointer-events: none; }
@@ -61,6 +66,8 @@
 .ck-row:focus-visible .ck-cap { outline: 2px solid var(--copper-on-deck); outline-offset: 4px; }
 .ck.wary .ck-hang { order: -1; }
 .ck:is(.lie, .wary) .ck-hang .ck-cap { background: var(--down); box-shadow: none; }
+.ck.wary .ck-sign { color: var(--on-deck-2); }
+.ck.wary .ck-sign .ck-cap { background: none; }
 .ck.real .ck-row { cursor: default; }
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .ck { grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; justify-items: stretch; }
@@ -68,6 +75,7 @@
   .ck-row { position: relative; justify-content: center; gap: 12px; min-height: 66px; border-radius: 18px; font-size: 17px; font-weight: 600; background: #111a17; box-shadow: inset 0 0 0 1px rgba(227, 236, 230, 0.16); overflow: hidden; isolation: isolate; }
   .ck-cap, .ck-row:hover .ck-cap, .ck:is(.lie, .wary) .ck-hang .ck-cap { position: static; display: block; width: auto; height: auto; padding: 0; background: none; box-shadow: none; overflow: visible; font-size: 24px; line-height: 1; border-radius: 0; isolation: auto; }
   .ck-hang .ck-cap { padding-top: 7px !important; }
+  .ck-row:active .ck-cap { transform: none; } /* or the fill would stop at the key's edge */
   .ck:is(.lie, .wary) .ck-hang { background: var(--down); box-shadow: none; }
   /* the words over the hinge need a ground */
   .table[data-at="open"]::after { content: ""; position: absolute; inset: auto 0 0; height: 260px; z-index: -1; background: linear-gradient(transparent, rgba(6, 18, 14, 0.94) 46%); pointer-events: none; }
@@ -98,22 +106,28 @@
   /* over the buttons: two keys, one line */
   .kp { gap: 8px; margin-bottom: 6px; }
   .kp figure { flex: 1; display: flex; justify-content: center; align-items: center; gap: 10px; height: 48px; }
-  .kp.big figure { height: 58px; }
+  .kp.big figure { height: 54px; }
   .kp .keyglyph { height: 46px; }
   .kp.big .keyglyph { height: 54px; }
   .kp figcaption { justify-items: start; min-height: 0; font-size: 15px; gap: 1px; }
   .kp b { font-size: 16px; }
   .claim.honest h1 { display: none; }
   .claim.paired h2 { font-size: 19px; }
-  .if-tall { display: inline; }
-  .if-wide, .stolen .soft-chip { display: none; } /* the phone's own chip says that it is a demo */
   .stolen { width: 100%; }
-  .stolen > p { display: block; text-align: center; font-size: 17px; margin-bottom: 8px; }
+  .stolen > p { justify-content: center; gap: 8px 10px; font-size: 17px; margin-bottom: 0; }
+  .claim.thief h1 { font-size: 19px; line-height: 1.16; }
+  .kp.named { gap: 12px; }
+  .kp.named figure { justify-content: start; gap: 10px; height: auto; }
+  .kp.named figure:last-child { flex: 1.5; }
+  .kp.named .keyglyph { height: 66px; }
+  .kp.named figcaption { gap: 3px; font-size: 14px; }
+  .kp.named b { font-size: 19px; }
   .kp.big figure { gap: 10px; }
-  .claim .stolen + h1 { margin-top: 8px; }
+  .claim .stolen + h1 { margin-top: 5px; }
   .claim.thief > div:not(.stolen) { display: none; }
   [data-at="open"] .claim:is(.honest, .paired) { margin-bottom: 126px; }
   [data-at="open"] .claim { margin-bottom: 78px; }
+  [data-at="open"] .claim.thief { margin-bottom: 74px; }
 }
 /* the two signatures, to scale: one cell of light is one byte */
 .tape { --tape-h: clamp(40px, 7.2vh, 68px); margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 14px 56px; justify-items: start; }

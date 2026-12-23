@@ -8,30 +8,33 @@ import { Page, Reveal } from "../components/Shell";
 import { Icons } from "../components/kit";
 import { useReducedMotion } from "motion/react";
 import { m } from "../components/motion";
-import { KeyGlyph, useKeys } from "../orak/Keys";
 import { FEE, LIMIT, PHONE, PQ_CHECK, RUNS, SCREENS, SIGN_MS, STATS, fmtXlm, shotUrl } from "../data";
 import { Lid } from "../table/Lid";
+import { Cells, PAID } from "../call/Tape";
 import "./home.css";
 
 const FirstCall = lazy(() => import("../call/FirstCall"));
 
-/** The two checks, by the names Stellar has for them, and what the second one costs. */
+/** The two checks, by the names Stellar has for them, each with the signature it was given in one real payment: one cell is one byte. */
 function Checks() {
-  const [seen, setSeen] = useState(false), looks = useKeys(null, { kind: "pay", phase: seen ? "landed" : "stopped", halves: { ed: seen, pq: seen } });
+  const [seen, setSeen] = useState(false);
   return (
     <section className="checks">
       <div className="wrap">
-        <h2>Stellar checks both.</h2>
-        <m.ul onViewportEnter={() => setSeen(true)} viewport={{ once: true, amount: 0.5 }}>
+        <header>
+          <h2>Stellar checks both.</h2>
+          <a className="on-chain" href={PAID.explorer} target="_blank" rel="noreferrer">Both from this payment {Icons.ext}</a>
+        </header>
+        <m.ul onViewportEnter={() => setSeen(true)} viewport={{ once: true, amount: 0.4 }}>
           <li>
-            <KeyGlyph kind="ring" look={looks[0]} />
             <div><code>ed25519_verify</code><span>Today’s signature</span></div>
             <strong>64 <small>bytes</small></strong>
+            <Cells of={PAID.ed} go={seen} />
           </li>
           <li>
-            <KeyGlyph kind="lattice" look={looks[1]} />
             <div><code>ml_dsa_65_verify</code><a className="on-chain" href="https://csrc.nist.gov/pubs/fips/204/final" target="_blank" rel="noreferrer">Post-quantum, FIPS 204 {Icons.ext}</a></div>
             <strong>3,309 <small>bytes</small></strong>
+            <Cells of={PAID.pq} go={seen} />
           </li>
         </m.ul>
         <dl>

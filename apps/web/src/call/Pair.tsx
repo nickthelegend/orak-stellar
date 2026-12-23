@@ -8,6 +8,21 @@ import { KeyGlyph, NAMES, type KeyLook } from "../orak/Keys";
 
 const KINDS = ["ring", "lattice"] as const, FULL = motionValue(1), NONE = motionValue(0);
 
+/** What the two are, on the first screen: both full, each with its name. */
+const GOOD: [KeyLook, KeyLook] = [{ fill: FULL, state: "ok", says: "" }, { fill: FULL, state: "ok", says: "" }];
+export function BothKeys() {
+  return (
+    <div className="kp named">
+      {KINDS.map((k, i) => (
+        <figure key={k}>
+          <KeyGlyph kind={k} look={GOOD[i]} />
+          <figcaption><b>{NAMES[k].is}</b><span>{k === "ring" ? "Today’s key" : "Quantum-safe, FIPS 204"}</span></figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
 export function Pair({ looks, big }: { looks: [KeyLook, KeyLook]; big?: boolean }) {
   return (
     <div className={"kp" + (big ? " big" : "")}>
@@ -32,7 +47,7 @@ export function Thief({ dev, signed }: { dev: Device | null; signed: boolean }) 
   const second: KeyLook = signed ? { fill: FULL, state: "ok", says: "from you" } : held ? { fill: dev!.hold, state: "sign", says: "from you" } : { fill: NONE, state: "bad", says: "Missing" };
   return (
     <m.div className="stolen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
-      <p>A quantum computer<span className="if-tall"> has your old key.</span> <span className="soft-chip">Played by a script</span></p>
+      <p>A quantum computer <span className="soft-chip">Played by a script</span></p>
       <Pair big looks={[{ fill: FULL, state: "ok", says: "Genuine" }, second]} />
     </m.div>
   );

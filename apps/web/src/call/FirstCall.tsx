@@ -10,7 +10,7 @@ import { useKeys } from "../orak/Keys";
 import { Table, type Call } from "../table/Table";
 import { PRACTICE_TO } from "../orak/practice";
 import { Laptop } from "./Laptop";
-import { Pair, Thief } from "./Pair";
+import { BothKeys, Pair, Thief } from "./Pair";
 import { PAID, REFUSED, Tape } from "./Tape";
 import { CallKeys } from "./keys";
 import { usePractice, type Asks } from "./practice";
@@ -52,14 +52,14 @@ export default function FirstCall() {
   }, [at]);
 
   const looks = useKeys(dev, { kind: "pay", phase: signed ? "landed" : at === "open" ? "review" : "stopped", halves: signed ? { ed: true, pq: true } : undefined });
-  /** The two signatures under the words: of a real payment, of the one Stellar refused, or the two you just made. */
-  const tape = at === "ringing" ? who === "thief" && "real" : who === "thief" ? !signed && "one" : signed && made && "yours";
+  /** Under the words: the two keys; then the signature Stellar refused for want of the other, or the two you just made. */
+  const tape = at === "ringing" ? who === "thief" && "keys" : who === "thief" ? !signed && "one" : signed && made && "yours";
   const call: Call = { chip: "Software demo", room: [84, at === "open" ? 262 : !tape ? 322 : at === "over" ? 428 : 372], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
   const real = <Link to="/try" className="btn primary big has-disc">Try it for real <span className="btn-disc">{Icons.arrow}</span></Link>;
   const next = (to: Asks, says: string, main = true) => <button type="button" className={"btn big " + (main ? "primary" : "on-deck")} onClick={() => ring(to)}>{says}</button>;
   const proof = (of: { explorer: string }, says: string) => <a className="on-chain" href={of.explorer} target="_blank" rel="noreferrer">{says} {Icons.ext}</a>;
   const TAPES = {
-    real: () => <Tape ed={PAID.ed} pq={PAID.pq} says={proof(PAID, "ML-DSA-65 (FIPS 204) on chain")} />,
+    keys: () => <BothKeys />,
     one: () => <Tape ed={REFUSED.ed} pq={null} says="ML-DSA-65: missing" />,
     yours: () => <Tape ed={made!.ed} pq={made!.pq} />,
   };
@@ -72,7 +72,7 @@ export default function FirstCall() {
               {who === "thief" ? (
                 <>
                   <h1>The post-quantum <br />hardware wallet.</h1>
-                  <p>Signed twice on the phone. The second signature is built to survive a quantum computer.</p>
+                  <p>Two keys sign. One is built to survive a quantum computer.</p>
                 </>
               ) : (
                 <>
@@ -88,7 +88,7 @@ export default function FirstCall() {
           ) : at === "open" ? (
             <m.div key="open" className={"claim " + who} {...RISE}>
               {who === "thief" ? <Thief dev={dev} signed={signed} /> : <Laptop amount="5" to="Sena" address={PRACTICE_TO} off={who === "lie" && read} />}
-              <h1 className={read ? "read" : ""}>{who === "thief" ? (signed ? "You made the missing one." : <><span className="if-wide">It has your old key. <br /></span>Stellar still refuses.</>) : signed ? "Signed twice." : who === "lie" ? <>Orak read 5,000 <br />to a stranger.</> : "Orak reads the same."}</h1>
+              <h1 className={read ? "read" : ""}>{who === "thief" ? (signed ? "You made the missing one." : <>It has your old key. <br />Stellar still refuses.</>) : signed ? "Signed twice." : who === "lie" ? <>Orak read 5,000 <br />to a stranger.</> : "Orak reads the same."}</h1>
               {who === "thief" && !signed && <div className={read ? "read" : ""}>{proof(REFUSED, "5,000 XLM, refused on testnet")}</div>}
             </m.div>
           ) : (
