@@ -11,7 +11,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { BASE, camera, chrome, cutOff, finger, reachable } from "./lib.mjs";
 
 const half = process.argv[2];
@@ -124,6 +124,8 @@ if (half === "pages") finish();
 const t = await chrome();
 const cut = /Failed to load resource|net::ERR_/; // Chrome's own note about a request this test cut
 const TESTNET = /stellar\.org/;
+/** Opening an account is known by what the transaction does, not by its price: on Dec 23 2026 that was 0.52 XLM, the day before over 1,000. */
+const opens = (body) => TransactionBuilder.fromXDR(JSON.parse(body).params.transaction, Networks.TESTNET).operations[0]?.func?.type === "hostFunctionTypeCreateContractV2";
 /** Real answers from testnet, with every write cut: no friendbot, no sendTransaction. `price` replaces what opening an account costs in its reply, so these checks don't depend on the day's price. */
 const noWrites = (price) => (ctx) =>
   ctx.route(TESTNET, async (route) => {
@@ -131,7 +133,7 @@ const noWrites = (price) => (ctx) =>
     if (/friendbot/.test(req.url()) || /"sendTransaction"/.test(body)) return route.abort();
     if (!/"simulateTransaction"/.test(body)) return route.continue();
     const res = await route.fetch(), j = await res.json();
-    if (Number(j.result?.minResourceFee) > 1e7) j.result.minResourceFee = String(price); // opening is the only thing here over 1 XLM
+    if (j.result?.minResourceFee && opens(body)) j.result.minResourceFee = String(price);
     return route.fulfill({ response: res, json: j });
   });
 const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
