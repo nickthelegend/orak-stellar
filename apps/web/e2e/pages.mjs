@@ -418,8 +418,9 @@ if (does("approvals")) {
         if ((now = await then(now)) === first) break;
       }
       await p.getByRole("button", { name: /All$/ }).click();
+      const last = await says();
       await p.getByRole("button", { name: "Hacked laptop" }).click();
-      const was = await says();
+      const was = await then(last);
       await p.getByRole("button", { name: "25 XLM to Alice" }).click();
       await then(was);
       if (await p.locator("dialog[open]").count()) fail(`${at}: the list stays open over the phone`);
