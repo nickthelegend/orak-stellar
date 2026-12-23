@@ -50,7 +50,7 @@ export function Cells({ of, go = true }: { of: Uint8Array; /** light it now */ g
   return <div className="cells" ref={box}><canvas ref={c} aria-hidden="true" /></div>;
 }
 
-export function Tape({ ed, pq, says, className = "" }: { ed: Uint8Array; /** null: missing */ pq: Uint8Array | null; says?: ReactNode; className?: string }) {
+export function Tape({ ed, pq, says, first, bad = [false, !pq], className = "" }: { ed: Uint8Array; /** null: missing */ pq: Uint8Array | null; /** what the second is */ says?: ReactNode; /** and the first */ first?: string; /** which of them count for nothing */ bad?: [boolean, boolean]; className?: string }) {
   const box = useRef<HTMLDivElement>(null), one = useRef<HTMLCanvasElement>(null), two = useRef<HTMLCanvasElement>(null), still = useReducedMotion();
   useEffect(() => light(box.current!, !!still || !pq, (seen, w, h, px) => {
     put(one.current!, ED, ed, 1, w, h, px);
@@ -58,8 +58,8 @@ export function Tape({ ed, pq, says, className = "" }: { ed: Uint8Array; /** nul
   }), [ed, pq, still]);
   return (
     <figure className={"tape " + className}>
-      <figcaption><b>64 <small>bytes</small></b><span>ed25519{pq ? "" : ": genuine"}</span></figcaption>
-      <figcaption className={pq ? "" : "none"}><b>3,309 <small>bytes</small></b><span>{says ?? "ML-DSA-65"}</span></figcaption>
+      <figcaption className={bad[0] ? "none" : ""}><b>64 <small>bytes</small></b><span>{first ?? (pq ? "ed25519" : "ed25519: genuine")}</span></figcaption>
+      <figcaption className={bad[1] ? "none" : ""}><b>3,309 <small>bytes</small></b><span>{says ?? "ML-DSA-65"}</span></figcaption>
       <canvas ref={one} aria-hidden="true" />
       <div ref={box}><canvas ref={two} aria-hidden="true" /></div>
     </figure>

@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { Icons } from "../components/kit";
 import { RUNS, ended, fmtXlm, shotUrl, stepName } from "../data";
 import { readAccount, useLive } from "../live";
+import { Lid } from "../table/Lid";
 import { open, priceOpening, priceSwap, type State } from "./store";
 
 type View = "send" | "attack" | "rotate";
@@ -37,23 +38,9 @@ export function useShared(view: View) {
 
 type Shared = ReturnType<typeof useShared>;
 
-/** Whose account this is and what it holds, read from testnet now. */
-export function SharedHead({ x }: { x: Shared }) {
+/** Whose account this is and what it holds, read from testnet now; why yours can't be opened, and the way to try again. */
+export function SharedHead({ o, x }: { o: State; x: Shared }) {
   const [acc] = useLive(readAccount, x.account, 30000);
-  return (
-    <>
-      <span className="soft-chip">{x.chip}</span>
-      <h1>{x.title}</h1>
-      <div className="holds">
-        {acc.state !== "error" && <strong>{acc.state === "ok" ? fmtXlm(Math.floor(acc.data.balanceXlm)) : "…"} <small>XLM</small></strong>}
-        <a className="on-chain" href={`https://stellar.expert/explorer/testnet/contract/${x.account}`} target="_blank" rel="noreferrer" title={x.account}>On chain {Icons.ext}</a>
-      </div>
-    </>
-  );
-}
-
-/** What it did, why it can't be done now, and the way to try again. */
-export function SharedList({ o, x }: { o: State; x: Shared }) {
   const [asking, setAsking] = useState(false);
   const again = () => {
     setAsking(true);
@@ -61,24 +48,41 @@ export function SharedList({ o, x }: { o: State; x: Shared }) {
   };
   const sent = o.opening?.error && o.opening.step !== "done" ? o.opening.txs[o.opening.step] : undefined;
   return (
-    <>
-      <ul>
-        {x.items.map((it, i) => (
-          <li key={it.name} className={it === x.item ? "on" : ""}>
-            <button type="button" aria-pressed={it === x.item} onClick={() => x.pick(i)} title={it.what}>
-              <i className={it.end === "landed" ? "ok" : "bad"} aria-hidden="true">{it.end === "landed" ? Icons.check : Icons.cross}</i>
-              <b>{it.name}</b>
-              <span>{END[it.end]}</span>
-            </button>
-            {it.tx ? <a className="on-chain" href={it.tx.explorer} target="_blank" rel="noreferrer" title={it.tx.hash} aria-label={`${it.name}, on chain`}>{Icons.ext}</a> : <span />}
-          </li>
-        ))}
-      </ul>
-      <div className="deed">
-        <Link to="/app" className="btn primary big has-disc go">{o.account ? "Your account" : "See the vault"} <span className="btn-disc">{Icons.arrow}</span></Link>
-        <button type="button" className="quiet" disabled={asking} onClick={again}>{asking ? "Checking" : o.account ? "Check again" : "Try opening mine"}</button>
+    <div className="desk-type recorded">
+      <span className="soft-chip">{x.chip}</span>
+      <h1>{x.title}</h1>
+      <p className="holds">
+        {acc.state !== "error" && <strong>{acc.state === "ok" ? fmtXlm(Math.floor(acc.data.balanceXlm)) : "…"} <small>XLM</small></strong>}
+        <a className="on-chain" href={`https://stellar.expert/explorer/testnet/contract/${x.account}`} target="_blank" rel="noreferrer" title={x.account}>On chain {Icons.ext}</a>
+      </p>
+      <div className="desk-go">
+        <Link to="/app" className="btn primary big has-disc">{o.account ? "Your account" : "See the vault"} <span className="btn-disc">{Icons.arrow}</span></Link>
+        <button type="button" className="btn on-deck big" disabled={asking} onClick={again}>{asking ? "Checking" : o.account ? "Check again" : "Try opening mine"}</button>
       </div>
-      <p className="hint" role="status">{o.swapDear ?? o.opening?.error ?? o.tooDear ?? "Testnet didn’t answer."}{sent && <> <a className="on-chain" href={sent.explorer} target="_blank" rel="noreferrer" title={sent.hash}>On chain {Icons.ext}</a></>}</p>
-    </>
+      <p className="why" role="status">{o.swapDear ?? o.opening?.error ?? o.tooDear ?? "Testnet didn’t answer."}{sent && <> <a className="on-chain" href={sent.explorer} target="_blank" rel="noreferrer" title={sent.hash}>On chain {Icons.ext}</a></>}</p>
+    </div>
+  );
+}
+
+/** What it did, each with the Orak's own recorded screen. */
+export function SharedList({ x }: { x: Shared }) {
+  return (
+    <section className="recorded-list">
+      <div className="wrap">
+        <ul>
+          {x.items.map((it, i) => (
+            <li key={it.name} className={it === x.item ? "on" : ""}>
+              <button type="button" aria-pressed={it === x.item} onClick={() => x.pick(i)} title={it.what}>
+                <i className={it.end === "landed" ? "ok" : "bad"} aria-hidden="true">{it.end === "landed" ? Icons.check : Icons.cross}</i>
+                <b>{it.name}</b>
+                <span>{END[it.end]}</span>
+              </button>
+              {it.tx ? <a className="on-chain" href={it.tx.explorer} target="_blank" rel="noreferrer" title={it.tx.hash} aria-label={`${it.name}, on chain`}>{Icons.ext}</a> : <span />}
+            </li>
+          ))}
+        </ul>
+        <Lid picture={x.picture} lamp={!x.picture ? "off" : x.item?.end === "landed" ? "ask" : "bad"} says={x.item?.what} chip={x.picture ? "Recorded" : "Not asked"} />
+      </div>
+    </section>
   );
 }

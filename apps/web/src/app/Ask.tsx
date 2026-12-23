@@ -3,7 +3,7 @@
 // With a real Orak the phone that rings is the one in your hand. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Address } from "../call/Address";
-import { CallKeys } from "../call/keys";
+import { CallKeys, CallTyping } from "../call/keys";
 import { Pair } from "../call/Pair";
 import { Tape } from "../call/Tape";
 import { useCall } from "../call/useCall";
@@ -24,7 +24,7 @@ export interface AskProps {
   locked?: boolean;
   chip?: string;
   /** it is busy with something of its own, like making its keys: open, with these words beside it */
-  own?: { says: string; name: string; what: string; todo: string } | null;
+  own?: { says: string; name: string; what: ReactNode; todo: string; /** what its two keys do */ hold?: string; hang?: string; /** this is typed on it instead */ typed?: string } | null;
   /** at rest: what you ask for. `pick` opens the phone */
   slip: (pick: () => void) => ReactNode;
   /** what was asked, beside the phone: large, and one line under it */
@@ -36,33 +36,39 @@ export interface AskProps {
   /** who has held for it already, when it takes more than one */
   crew?: ReactNode;
   /** what became of it, in words */
-  end: { landed: string; refused?: string; stopped?: string; line?: ReactNode; go: ReactNode; /** the two signatures aren't what matters */ plain?: boolean };
+  end: { landed: string; refused?: string; stopped?: string; line?: ReactNode; go: ReactNode; /** the two signatures aren't what matters */ plain?: boolean; /** what the two are, when they are not simply yours */ tape?: { first?: string; says?: string; bad?: [boolean, boolean] }; /** a refusal is what you hoped for */ win?: boolean };
+  /** once it has landed the words at rest go on, instead of a last word of its own */
+  through?: boolean;
+  /** beside what was asked, while it is on its way without the phone */
+  mid?: ReactNode;
+  /** in a tall window: where the phone may begin, and what the words leave free under them */
+  edge?: [top: number, foot: number];
 }
 export const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.4, ease: [0.2, 0.7, 0.2, 1] } } as const;
 /** How high the words at rest are, so that in a tall window the phone lies above them; with the bar at the foot. */
-export function useTall(): [(el: HTMLElement | null) => void, room: number] {
+export function useTall(foot = 106): [(el: HTMLElement | null) => void, room: number] {
   const [room, setRoom] = useState(424), ro = useRef<ResizeObserver>(undefined);
   const seen = useCallback((el: HTMLElement | null) => {
     ro.current?.disconnect();
-    if (el) (ro.current = new ResizeObserver(() => setRoom(el.offsetHeight + 106))).observe(el);
-  }, []);
+    if (el) (ro.current = new ResizeObserver(() => setRoom(el.offsetHeight + foot))).observe(el);
+  }, [foot]);
   return [seen, room];
 }
 /** What the words of a call need under the phone, in a tall window. */
 const ROOM = { call: 236, own: 236, sending: 236, done: 376, landed: 448, fee: 376 };
 
-export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end }: AskProps) {
-  const [slipped, room] = useTall();
+export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end, through, mid, edge: [top, foot] = [104, 106] }: AskProps) {
+  const [slipped, room] = useTall(foot);
   const o = useOrak(), r = o.run, soft = drawn(front);
   const { call, up, pick } = useCall(r, front), looks = useKeys(front ?? null, r), lie = !!r?.review?.mismatch, pair = !locked && !lie;
   const busy = !!r && ["asking", "review", "signed", "sent"].includes(r.phase), rose = o.feeAsk;
-  const over = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase);
+  const over = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase) && !(through && r.phase === "landed");
   const at = rose ? "fee" : own ? "own" : over ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
-  const tape = !end.plain && r?.phase === "landed" && r.tx && r.made, open = up || !!own;
+  const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own;
   useEffect(() => () => (onCall({ at: "still" }), void clearRun()), []);
   useEffect(
-    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft ? "Software" : undefined), room: [84, at === "slip" ? room : ROOM[at === "done" && tape ? "landed" : at]] }, !own && call.at === "ringing" && soft ? pick : undefined),
-    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, !!tape, own?.says],
+    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft ? "Software" : undefined), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : ROOM[at === "done" && tape ? "landed" : at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
+    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, !!tape, own?.says, top, foot],
   );
   return (
     <>
@@ -75,25 +81,26 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
           </m.div>
         ) : at === "own" ? (
           <m.div key={own!.name} className="claim" {...RISE} aria-live="polite">
-            <strong className="word">{own!.name}</strong>
+            <strong className="word" role="heading" aria-level={1}>{own!.name}</strong>
             <b>{own!.what}</b>
             <h2>{own!.todo}</h2>
           </m.div>
         ) : at === "done" ? (
-          <m.div key="done" className={`desk-type done ${r!.phase}`} {...RISE} role="status">
+          <m.div key="done" className={`desk-type done ${r!.phase}${end.win ? " win" : ""}`} {...RISE} role="status">
             <h1 title={r!.error && why(r!.error)}>{r!.phase === "landed" ? end.landed : r!.phase === "refused" ? end.refused ?? "Refused on chain." : end.stopped ?? "Nothing signed."}</h1>
             {r!.phase !== "stopped" && (end.line || r!.tx?.fee !== undefined) && <p>{end.line}{r!.phase === "landed" && r!.tx?.fee !== undefined && <span>{end.line && " · "}fee {feeXlm(r!.tx.fee)}</span>}</p>}
             <div className="desk-go">{end.go}{r!.tx && !tape && <OnChain tx={r!.tx} />}</div>
-            {tape && <Tape ed={tape.ed} pq={tape.pq} says={<OnChain tx={r!.tx!}>ML-DSA-65 on chain</OnChain>} />}
+            {tape && <Tape ed={tape.ed} pq={tape.pq} first={end.tape?.first} bad={end.tape?.bad} says={<OnChain tx={r!.tx!}>{end.tape?.says ?? "ML-DSA-65 on chain"}</OnChain>} />}
           </m.div>
         ) : at === "call" || at === "sending" ? (
           <m.div key="call" className={"claim" + (at === "call" && pair ? " paired" : "")} {...RISE} aria-live="polite">
-            <span>{at === "sending" ? (r!.phase !== "asking" ? "Sending" : by === "You asked for" ? "Asking your Orak" : by) : r?.of ? `${by}, ${r.of[0]} of 2` : by}</span>
+            <span>{at === "sending" ? (o.toppingUp ? "Getting more test XLM" : r!.phase !== "asking" ? "Sending" : by === "You asked for" ? "Asking your Orak" : by) : r?.of ? `${by}, ${r.of[0]} of 2` : by}</span>
             <strong>{big}</strong>
             {line && <b title={address}>{line}</b>}
             {at === "call" && crew}
             {at === "call" && address && <Address of={address} />}
             {at === "call" && <h2>{lie ? "The phone read something else." : soft ? (busy && r?.phase !== "review" ? "Signed twice." : same) : "Same on your Orak?"}</h2>}
+            {at === "sending" && mid}
             {at === "sending" && <i className="run" aria-hidden="true" />}
           </m.div>
         ) : (
@@ -102,8 +109,9 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
       </AnimatePresence>
       {(open || (!soft && r?.phase === "review")) && (
         <m.div className="beside" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: r?.phase === "review" || own ? 0.6 : 0, duration: 0.3 }}>
-          {locked ? <p className="desk-pin">Type your PIN on the phone.</p>
-          : own ? <CallKeys dev={front ?? null} hold="I wrote them" hang="Cancel" />
+          {locked ? <CallTyping dev={front ?? null}>Type your PIN on the phone.</CallTyping>
+          : own?.typed ? <CallTyping dev={front ?? null}>{own.typed}</CallTyping>
+          : own ? <CallKeys dev={front ?? null} hold={own.hold ?? "I wrote them"} hang={own.hang ?? "Cancel"} />
           : <>{pair && <Pair looks={looks} />}<div className="answer" data-said={r && r.phase !== "review" ? "" : undefined}><CallKeys dev={front ?? null} lie={lie} /></div></>}
         </m.div>
       )}

@@ -41,7 +41,7 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
   useEffect(() => (void boot(), () => onCall({ at: "still" })), []);
   // the newest line is in view inside the list, also after the window changed; the page moves only if an answer would be out of sight
   const some = t.lines.length > 0;
-  useEffect(() => onCall({ at: "still", chip: "Not needed", room: [84, room] }), [room]);
+  useEffect(() => onCall({ at: "still", chip: "Not needed", room: [104, room] }), [room]);
   useEffect(() => {
     const el = list.current;
     if (!el) return;

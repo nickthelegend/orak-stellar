@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Every page in a real Chrome, at six widths from 1440 to 390: no sideways scroll, no words cut off, no console errors, nothing
-// to press under 44 px, and on /try nothing that lies on the phone, on its label or on something else.
-// Then the landing page's live Orak: a lie it won't sign, a short hold that signs nothing, a full one that gives two signatures that verify.
+// to press under 44 px, and where the Orak lies on its table nothing that lies on it, on its label or on something else.
+// Then the landing page's live Orak: a quantum computer that has the old key, a lie it won't sign, a short hold that signs nothing, a full
+// one that gives two signatures that verify.
 // Then the same pages as a copy hosted elsewhere, without a bridge: nothing asks for one, and every link leads somewhere.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
 // Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
-//   pnpm test:browser pages   or   states   only that half: every page and the landing page's Orak, or all that comes after them
+//   pnpm test:browser call hosted   only those parts. All of them: pages call race hosted flat offline vault words pin link; `states` is the last five
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import os from "node:os";
@@ -15,9 +16,10 @@ import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, picked, reachable } from "./lib.mjs";
 
-const half = process.argv[2];
-if (half && !["pages", "states"].includes(half)) {
-  console.error(`There is no half called ${half}. There are: pages, states`);
+const PARTS = ["pages", "call", "race", "hosted", "flat", "offline", "vault", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(5) : [x]));
+const odd = asked.find((x) => !PARTS.includes(x)), does = (x) => !asked.length || asked.includes(x);
+if (odd) {
+  console.error(`There is no part called ${odd}. There are: ${PARTS.join(", ")}, and states for the last five`);
   process.exit(1);
 }
 await reachable();
@@ -29,7 +31,7 @@ const seesWarning = async (p) => {
   const bad = await line.evaluate((el) => {
     const r = el.parentElement.getBoundingClientRect();
     if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return `out of the window: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`;
-    const on = [...document.querySelectorAll("h1, h2, p, a, button, canvas.orak-glass")].filter((x) => {
+    const on = [...document.querySelectorAll("h1, h2, p, a, button, .table-glass")].filter((x) => {
       const q = x.getBoundingClientRect();
       return !el.parentElement.contains(x) && q.width && getComputedStyle(x).visibility !== "hidden" && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1;
     });
@@ -44,7 +46,7 @@ const fail = (m) => {
   console.log(`FAIL  ${m}`);
 };
 const finish = () => {
-  console.log(bad ? `\n${bad} problem${bad === 1 ? "" : "s"}` : `\nall pages pass${half ? `, only the half called ${half}` : ""}`);
+  console.log(bad ? `\n${bad} problem${bad === 1 ? "" : "s"}` : `\nall pages pass${asked.length ? `, only: ${asked.join(" ")}` : ""}`);
   process.exit(bad ? 1 : 0);
 };
 /** One h1, no sideways scroll, no small targets, no console errors. */
@@ -53,7 +55,7 @@ async function look(b, routes, how = "", setup, expected, sizes = TWO) {
   for (const [width, height] of sizes) {
     const ctx = await b.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
     await setup?.(ctx);
-    for (const route of routes) {
+    const one = async (route) => {
       const p = await ctx.newPage();
       const errors = [];
       p.on("console", (m) => m.type() === "error" && !expected?.test(m.text()) && errors.push(m.text()));
@@ -73,7 +75,7 @@ async function look(b, routes, how = "", setup, expected, sizes = TWO) {
         return { wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll("h1").length, small: small.slice(0, 4).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().height)}px`) };
       });
       const at = `${String(width).padEnd(4)} ${route.replace(/^http:..orak.localhost:\d+/, "hosted ")}${how}`;
-      const cut = [...(await p.evaluate(cutOff)), ...(await p.evaluate(onTop))]; // onTop: only on /try, where the words and the phone share a page
+      const cut = [...(await p.evaluate(cutOff)), ...(await p.evaluate(onTop))]; // onTop: only where the Orak lies on its table
       if (cut.length) fail(`${at}  ${cut.slice(0, 4).join(", ")}`);
       if (r.wide > 0) fail(`${at}  scrolls sideways by ${r.wide}px`);
       if (r.h1 !== 1) fail(`${at}  has ${r.h1} h1 headings`);
@@ -81,18 +83,24 @@ async function look(b, routes, how = "", setup, expected, sizes = TWO) {
       if (errors.length) fail(`${at}  console: ${[...new Set(errors)].slice(0, 3).join(" | ")}`);
       if (!cut.length && r.wide <= 0 && r.h1 === 1 && !r.small.length && !errors.length) console.log(`ok    ${at}`);
       await p.close();
-    }
+    };
+    const left = [...routes]; // three at a time
+    await Promise.all([0, 1, 2].map(async () => { while (left.length) await one(left.shift()); }));
     await ctx.close();
   }
 }
-if (half !== "states") {
+if (does("pages")) {
   const b = await chrome();
   await look(b, ROUTES, "", undefined, undefined, SIX);
-
-  // the landing page's call. It rings with a payment the laptop changed on its way; hanging up brings the offer of an honest one
+  await b.close();
+}
+if (["call", "race", "hosted", "flat"].some(does)) {
+  // the landing page's three calls: a quantum computer that has the old key, a laptop that lies, and an honest one
   const up = (p) => p.getByRole("button", { name: "Pick up", exact: true }), says = (p, h1, ms = 10_000) => p.getByRole("heading", { name: h1 }).waitFor({ timeout: ms });
-  const nothing = (p, how) => says(p, "Nothing was signed.").then(() => console.log(`ok    ${how} hangs up, and nothing is signed`), () => fail(`${how} did not hang up`));
-  const signed = (p, how) => says(p, "Signed twice.").then(() => console.log(`ok    ${how} signs with ed25519 and ML-DSA-65, both verified in the page`), () => fail(`${how} did not sign the practice payment`));
+  const ends = (p, how, h1, what) => says(p, h1).then(() => console.log(`ok    ${how} ${what}`), () => fail(`${how}: no "${h1}"`));
+  const nothing = (p, how) => ends(p, how, "Nothing was signed.", "hangs up, and nothing is signed");
+  const refused = (p, how) => ends(p, how, "One key is not enough.", "turns the quantum computer away, and nothing is signed");
+  const signed = (p, how) => ends(p, how, "Signed twice.", "signs with ed25519 and ML-DSA-65, both verified in the page");
   const press = async (p, name, ms) => {
     const r = await p.getByRole("button", { name }).last().boundingBox();
     await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
@@ -100,19 +108,79 @@ if (half !== "states") {
     await p.waitForTimeout(ms);
     await p.mouse.up();
   };
-  /** Answers the lying call in one of three ways, and picks up the honest one that follows. */
-  const honest = async (p, end, how) => {
-    await up(p).click();
-    await picked(p, "won’t sign");
-    await p.waitForTimeout(1300);
-    await end();
-    await nothing(p, how);
+  /** Picks up, and waits until the phone stands there with this request on its screen. */
+  const CALLS = { thief: "quantum computer asks", lie: "won’t sign", honest: "send 5 XLM to Sena" };
+  const take = async (p, who) => (await up(p).click(), await picked(p, CALLS[who]), await p.waitForTimeout(1300));
+  /** From a page just opened to the honest call: the quantum computer turned away one way, the lying laptop another. */
+  const honest = async (p, one, two, how) => {
+    await p.goto(BASE + "/");
+    await take(p, "thief");
+    await one();
+    await refused(p, how[0]);
+    await p.getByRole("button", { name: "Next call" }).click();
+    await take(p, "lie");
+    await two();
+    await nothing(p, how[1]);
     await p.getByRole("button", { name: "Take an honest call" }).click();
-    await up(p).click();
-    await picked(p, "send 5 XLM to Sena");
-    await p.waitForTimeout(1300);
+    await take(p, "honest");
   };
-  const lies = async (p) => (await says(p, "Two signatures. Yours."), p.getByRole("button", { name: "Take the lie again" }).click());
+  // whoever answers at once is heard: a Reject pressed while the phone still opens waits for the request, and then counts
+  if (does("race")) {
+    const b = await chrome();
+    const soon = async (slow, how, ms) => {
+      const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), says = `Reject ${how}, ${ms} ms after Pick up${slow > 1 ? `, on a computer ${slow} times slower` : ""}`;
+      if (slow > 1) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: slow });
+      await p.goto(BASE + "/");
+      await up(p).click();
+      await p.waitForTimeout(ms);
+      if (how === "beside the phone") await press(p, /Reject/, 120);
+      else if (how === "on the keyboard") await p.keyboard.press("*");
+      else for (let i = 0; i < 12 && !(await p.getByRole("heading", { name: "One key is not enough." }).count()); i++) { // impatient taps on its glass, from the first moment
+        const r = await p.locator(".table-glass").boundingBox({ timeout: 300 }).catch(() => null);
+        if (r) await p.mouse.click(r.x + 0.2 * r.width, r.y + 0.91 * r.height, { delay: 90 });
+        await p.waitForTimeout(250);
+      }
+      const ok = await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: 12_000 }).then(() => true, () => false);
+      ok ? console.log(`ok    ${says}`) : fail(`${says}: lost. ${JSON.stringify(await p.evaluate(() => ({ at: document.querySelector(".table")?.dataset.at, screen: document.querySelector(".ck")?.dataset.screen, said: document.querySelector(".answer")?.dataset.said, h1: document.querySelector("h1")?.innerText })))}`);
+      if (!ok && process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `race-${how.replace(/ /g, "-")}-${ms}-${slow}.png`) });
+      await ctx.close();
+    };
+    const left = [1, 6].flatMap((slow) => [...["beside the phone", "on the keyboard"].flatMap((how) => [0, 200, 600, 1500].map((ms) => [slow, how, ms])), [slow, "on its glass", 0]]);
+    await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
+    // what is let go early signs nothing, however late the page hears of it; and a tap counts on a page that draws two frames in three seconds
+    const glass = async (p, x, ms) => {
+      const r = await p.locator(".table-glass").boundingBox();
+      await p.mouse.move(r.x + x * r.width, r.y + 0.91 * r.height);
+      await p.mouse.down();
+      await p.waitForTimeout(ms);
+      await p.mouse.up();
+    };
+    const lets = [
+      ["# let go by Shift first", 0, async (p) => { for (const k of ["Shift", "Digit3"]) await p.keyboard.down(k); await p.waitForTimeout(500); for (const k of ["Shift", "Digit3"]) await p.keyboard.up(k); }],
+      ["a held button when the window loses the focus", 0, async (p) => { const r = await p.getByRole("button", { name: /Hold to sign/ }).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(500); await p.evaluate(() => dispatchEvent(new Event("blur"))); }],
+      ["a finger that lifts early, 1.5 s a frame", 1500, (p) => glass(p, 0.66, 500)],
+      ["a finger that lifts at once, 1.5 s a frame", 1500, (p) => glass(p, 0.66, 30)],
+      ["# held for half a second, 1.5 s a frame", 1500, async (p) => { await p.keyboard.down("#"); await p.waitForTimeout(500); await p.keyboard.up("#"); }],
+    ];
+    await Promise.all(lets.map(async ([how, frame, act]) => {
+      const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+      await p.goto(BASE + "/");
+      await take(p, "thief");
+      if (frame) await p.evaluate((ms) => void (window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), ms)), frame), await p.waitForTimeout(200);
+      await act(p);
+      await p.waitForTimeout(3600);
+      const on = await p.evaluate(() => document.querySelector(".table")?.dataset.at + " " + document.querySelector(".ck")?.dataset.screen);
+      if (on !== "open review") fail(`${how}: the phone went on to "${on}"`);
+      else {
+        await glass(p, 0.2, 60);
+        await says(p, "One key is not enough.", 12_000).then(() => console.log(`ok    ${how}: nothing is signed, and Reject on the glass counts`), () => fail(`${how}: a tap on Reject was lost`));
+      }
+      await p.context().close();
+    }));
+    await b.close();
+  }
+  if (does("call")) {
+  const b = await chrome();
   // it makes no sound before somebody switched it on, and a mute stays a mute
   {
     const q = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), bell = q.getByRole("button", { name: "Sound", exact: true });
@@ -137,13 +205,25 @@ if (half !== "states") {
   await p.goto(BASE + "/", { waitUntil: "commit" });
   (await p.locator(".table.first").getAttribute("data-lamp")) === "ask" ? console.log("ok    a shut phone rings amber, whoever calls") : fail("the shut phone already knows it is a lie");
   await up(p).click(); // at once, before its firmware is there
-  await picked(p, "won’t sign").then(() => console.log("ok    a press before the Orak is awake is kept, and opens it"), () => fail("a press before the Orak is awake is lost"));
+  await picked(p, "quantum computer asks").then(() => console.log("ok    a press before the Orak is awake is kept, and opens it"), () => fail("a press before the Orak is awake is lost"));
   await p.waitForTimeout(1300);
-  const { hold, reject, letGoEarly } = finger(p);
+  const { hold, reject, letGoEarly } = finger(p), open = '.table[data-at="open"] .ck[data-screen="review"]';
+  // the quantum computer: its one signature is genuine, the other is missing, and the real refusal is one click away
+  const pair = await p.evaluate(() => [...document.querySelectorAll(".claim .kp figure")].map((x) => x.innerText.replace(/\s+/g, " "))), link = await p.locator('.claim a[href*="/tx/"]').getAttribute("href");
+  /ed25519: genuine/.test(pair[0]) && /ML-DSA-65: missing/.test(pair[1]) ? console.log("ok    it has the ed25519 key, and ML-DSA-65 is missing") : fail(`the two keys say ${JSON.stringify(pair)}`);
+  const tx = await fetch(`https://horizon-testnet.stellar.org/transactions/${link.split("/").pop()}`).then((r) => r.json());
+  tx.successful === false ? console.log("ok    and testnet has the payment it tried: refused") : fail(`the refusal the page links to: ${JSON.stringify(tx).slice(0, 120)}`);
+  await letGoEarly();
+  await p.waitForTimeout(700);
+  (await p.locator(open).count()) ? console.log("ok    letting go early signs nothing for it") : fail("letting go early did something");
+  await reject();
+  await refused(p, "Reject on its screen");
+  await p.getByRole("button", { name: "Next call" }).click();
+  await take(p, "lie");
   await p.keyboard.down("#");
   await p.waitForTimeout(1500);
   await p.keyboard.up("#");
-  (await p.locator('.table[data-at="open"] .ck[data-screen="review"]').count()) ? console.log("ok    holding # signs nothing when the address was changed") : fail("holding # did something to a payment whose address was changed");
+  (await p.locator(open).count()) ? console.log("ok    holding # signs nothing when the address was changed") : fail("holding # did something to a payment whose address was changed");
   const two = await p.evaluate(() => document.querySelector(".claim .lines14 .sr").textContent);
   const lamp = await p.locator(".table.first").getAttribute("data-lamp");
   lamp === "bad" ? console.log("ok    it turns red once it has read the lie") : fail(`the lamp is "${lamp}" beside a payment that was changed`);
@@ -151,34 +231,38 @@ if (half !== "states") {
   await p.keyboard.press("*");
   await nothing(p, "* on the computer's keyboard");
   await p.getByRole("button", { name: "Take an honest call" }).click();
-  await up(p).click();
-  await picked(p, "send 5 XLM to Sena");
-  await p.waitForTimeout(1300);
+  await take(p, "honest");
   await letGoEarly();
   await p.waitForTimeout(700);
-  (await p.locator('.table[data-at="open"] .ck[data-screen="review"]').count()) ? console.log("ok    letting go early signs nothing") : fail("letting go early signed the practice payment");
+  (await p.locator(open).count()) ? console.log("ok    letting go early signs nothing") : fail("letting go early signed the practice payment");
   await hold();
   await signed(p, "a full hold on the screen");
   await p.locator('.table[data-at="still"]').waitFor({ timeout: 5000 }).then(() => console.log("ok    the phone folds shut when it is done"), () => fail("the phone did not fold shut"));
+  const sizes = (await p.locator(".first-tape b").allInnerTexts()).map((x) => x.split(/\s/)[0]);
+  sizes.join(" ") === "64 3,309" ? console.log("ok    and the page draws the 64 and the 3,309 bytes it made") : fail(`the two signatures it made: ${sizes.join(" ")}`);
 
   // the keys beside it, with a mouse; then this computer's own # and *
-  await lies(p);
-  await honest(p, () => press(p, /Reject/, 120), "the key beside the phone");
+  await honest(p, () => press(p, /Reject/, 120), () => press(p, /Reject/, 120), ["the key beside the phone", "the key beside the phone, on a lie,"]);
   await press(p, /Hold to sign/, 1500);
   await signed(p, "holding # beside the phone");
-  await lies(p);
-  await honest(p, reject, "Reject on its screen");
+  await honest(p, () => p.keyboard.press("*"), reject, ["* on the computer's keyboard", "Reject on its screen, on a lie,"]);
   await p.keyboard.down("#");
   await p.waitForTimeout(1500);
   await p.keyboard.up("#");
   await signed(p, "holding # on the computer's keyboard");
-  await lies(p);
-  await honest(p, () => p.keyboard.press("*"), "* on a lie");
+  await honest(p, reject, () => p.keyboard.press("*"), ["Reject on its screen, once more,", "* on a lie"]);
   await p.keyboard.press("*");
   await nothing(p, "* on an honest call");
+  // whoever holds to the end does sign for it: the page says so, and that these were practice keys
+  await p.goto(BASE + "/");
+  await take(p, "thief");
+  await hold();
+  await ends(p, "holding to the end", "You signed for a thief.", "signs even for a quantum computer, and the page says so");
   await b.close();
+  }
 
   // a copy hosted elsewhere, as vercel.json has it
+  if (does("hosted")) {
   const { url: away, close } = await hostedCopy(), h = await chrome(), calls = [];
   {
     await look(h, ROUTES.map((x) => away + x), "", (ctx) => void ctx.on("request", (q) => new URL(q.url()).pathname.startsWith("/api/") && calls.push(q.url())));
@@ -234,7 +318,7 @@ if (half !== "states") {
     early === there ? console.log("ok    the phone finds its place when the window changes as it appears") : fail(`the phone's screen stays at ${early} when the window changes as it appears, not ${there}`);
     await f.evaluate(() => Object.assign(document.querySelector(".table").style, { width: "", height: "" }));
     await up(f).click();
-    await picked(f, "won’t sign");
+    await picked(f, "quantum computer asks");
     await f.setViewportSize({ width: 390, height: 844 });
     await f.waitForTimeout(800);
     const [l, r, t, b2] = (await lid()).split(",").map(Number);
@@ -242,19 +326,22 @@ if (half !== "states") {
   }
   await h.close();
   close();
+  }
 
   // no 3D: a still of the same phone, and it signs all the same
+  if (does("flat")) {
   const flat = await chrome(["--disable-3d-apis"]);
   await look(flat, ["/", "/try", "/try/attack"], "  (no WebGL)");
   const q = await (await flat.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await q.goto(BASE + "/");
   (await q.locator(".table .table-flat").count()) ? console.log("ok    without WebGL a still of the phone stands in") : fail("without WebGL there is no still");
-  await honest(q, finger(q).reject, "without WebGL, Reject on its screen");
+  await honest(q, finger(q).reject, finger(q).reject, ["without WebGL, Reject on its screen", "without WebGL, Reject on a lie"]);
   await finger(q).hold();
   await signed(q, "without WebGL, a full hold");
   await flat.close();
+  }
 }
-if (half === "pages") finish();
+if (!PARTS.slice(5).some(does)) finish();
 // ------------------------------------------------------------------ testnet can't be written to, or can't be reached
 // The app must open all the same, and /try must show the shared demo vault instead of an account nobody could open.
 const t = await chrome();
@@ -275,6 +362,7 @@ const noWrites = (price) => (ctx) =>
 const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
 
 // ------------------------------------------------------------------ the connection goes while a part of the app loads
+if (does("offline")) {
 for (const [width, height] of TWO) {
   const ctx = await t.newContext({ viewport: { width, height }, reducedMotion: "reduce" }), p = await ctx.newPage(), at = `${width} a page that can't be loaded`;
   try {
@@ -293,6 +381,7 @@ for (const [width, height] of TWO) {
   await ctx.close();
 }
 await look(t, ROUTES, "  (testnet cut off)", offline, cut);
+}
 
 const vault = async (name, setup, says, { live, act } = {}) => {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
@@ -305,7 +394,7 @@ const vault = async (name, setup, says, { live, act } = {}) => {
       const panel = p.locator("main, body").first(); // the list sits under the phone on a small screen
       await panel.getByText("Shared demo vault").waitFor({ timeout: 45_000 });
       await panel.getByText(says).waitFor();
-      if (live) await p.waitForFunction(() => /\d/.test(document.querySelector(".shared .holds strong")?.textContent ?? ""), null, { timeout: 30_000 });
+      if (live) await p.waitForFunction(() => /\d/.test(document.querySelector(".recorded .holds strong")?.textContent ?? ""), null, { timeout: 30_000 });
       else await panel.locator(".holds strong").waitFor({ state: "detached", timeout: 60_000 }); // no answer, so no number
       if (process.env.SHOTS) await p.waitForTimeout(1500), await p.screenshot({ path: `${process.env.SHOTS}/${name.replace(/\W+/g, "-")}-${width}.png` });
       const links = () => panel.locator('li a[href*="stellar.expert/explorer/testnet/tx/"]').count();
@@ -325,6 +414,7 @@ const vault = async (name, setup, says, { live, act } = {}) => {
     await ctx.close();
   }
 };
+if (does("vault")) {
 // at 4,000 XLM per KB a new account still opens, on four top-ups, and the page says what it costs before the button
 for (const [width, height] of [[1440, 900], [390, 844]]) {
   const ctx = await t.newContext({ viewport: { width, height } });
@@ -341,10 +431,11 @@ await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
   live: true,
   act: async (p) => {
     await p.getByRole("button", { name: /Make my keys/ }).click({ timeout: 45_000 });
-    await p.getByRole("heading", { name: /Your keys are made/ }).waitFor({ timeout: 30_000 });
+    await picked(p, "24 new backup words", "words");
     await finger(p).hold();
   },
 });
+}
 // 24 words typed on the Orak: SEP-0005's published test phrase, as digits on its keys (packages/sdk/test/backup-words.ts works them out)
 const PHRASE = "2360#48700#5800#3450#2840#94700#74250#32200#46780#77700#3900#7587#8480#28840#2272#228#3378000#7542#33700#72820#2626#2336#3769#2388#", STANDS_FOR = "FQ3546sQ8/jxQo1yOmU5Zi4YHsh4E1U5bOxfws4I12A=";
 /** Are these the 32 bytes in this page's stand-in for flash? The vault's record starts with "OVK1" (vault.c). */
@@ -353,7 +444,7 @@ const keptIs = (want) => {
   const at = v.indexOf("OVK1") + 56;
   return at > 56 && btoa(v.slice(at, at + 32)) === want;
 };
-for (const [width, height] of [[1440, 900], [390, 844]]) {
+if (does("words")) for (const [width, height] of [[1440, 900], [390, 844]]) {
   const ctx = await t.newContext({ viewport: { width, height } });
   await noWrites(400_000_000)(ctx);
   const p = await ctx.newPage(), at = `${width} the 24 words, typed on the Orak`, shot = (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/words-${n}-${width}.png` });
@@ -362,15 +453,14 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await p.getByText(/The faucet pays the/).waitFor({ timeout: 45_000 });
     await p.waitForTimeout(1500);
     await shot("first");
-    // the first presses are on the phone's keys, or on its screen where a small page has no room for them
+    // the first presses are on its screen
     const f = finger(p), glass = (k) => ((i) => f.tap(62 + (i % 3) * 98, 275 + Math.floor(i / 3) * 56))("123456789*0#".indexOf(k));
-    await p.getByRole("button", { name: width < 981 ? "I have my 24 words" : /^Hash/ }).click();
+    await p.getByRole("button", { name: "I have my 24 words" }).click();
     await p.getByRole("heading", { name: "Type your 24 words." }).waitFor({ timeout: 5000 });
     await seesWarning(p);
     for (const [i, k] of [...PHRASE].entries()) {
       if (i >= 12) await p.keyboard.press(k, { delay: 20 }); // the rest on this computer's
-      else if (width < 981) await glass(k);
-      else await p.getByRole("button", { name: k === "#" ? /^Hash/ : k, exact: true }).click();
+      else await glass(k);
       if (i === 8) await p.waitForTimeout(900), await shot("typing");
     }
     await p.getByRole("heading", { name: "Use these keys?" }).waitFor({ timeout: 10_000 });
@@ -394,22 +484,22 @@ const PIN = "271828", readable = (want) => {
   const v = atob(localStorage.getItem("orak.soft.a.v1") ?? "");
   return [v.charCodeAt(v.indexOf("OVK1") + 8) & 1, v.includes(atob(want))].join();
 };
-for (const [width, height] of [[1440, 900], [390, 844]]) {
+if (does("pin")) for (const [width, height] of [[1440, 900], [390, 844]]) {
   const ctx = await t.newContext({ viewport: { width, height } });
   await noWrites(400_000_000)(ctx);
   await ctx.addInitScript((v) => localStorage.getItem("orak.soft.account.v1") || localStorage.setItem("orak.soft.account.v1", v), JSON.stringify({ v: 1, payer: Keypair.random().secret(), current: "a", account: ACCOUNT, log: [{ kind: "open", what: "Opened your account", by: "fee payer", result: "landed", at: 1 }] }));
   const p = await ctx.newPage(), at = `${width} the PIN`, shot = async (n) => process.env.SHOTS && (await p.waitForTimeout(1200), await p.screenshot({ path: `${process.env.SHOTS}/pin-${n}-${width}.png` }));
   const type = async (keys) => { for (const k of keys) await p.keyboard.press(k, { delay: 20 }); };
   const says = (name) => p.getByRole("heading", { name }).waitFor({ timeout: 15_000 });
-  const phone = (what) => p.getByLabel(what).first().waitFor({ timeout: 15_000 });
+  const phone = (what) => p.locator(`.ck[data-screen="${what}"]`).waitFor({ timeout: 15_000 }), ready = () => p.getByRole("button", { name: "Ask the Orak" }).waitFor({ timeout: 15_000 });
   try {
     await p.goto(BASE + "/try");
-    await phone(/no keys yet/);
+    await says("No keys on it.");
     await type("#" + PHRASE);
-    await phone(/restore keys/);
-    await p.waitForTimeout(800);
+    await phone("restore");
+    await p.waitForTimeout(1300);
     await finger(p).hold();
-    await phone(/home, waiting/);
+    await ready();
     await p.getByRole("button", { name: "PIN", exact: true }).click();
     await says("Your PIN.");
     await shot("none-yet");
@@ -419,15 +509,15 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     for (const t0 = Date.now(); (await p.evaluate(readable, STANDS_FOR)) !== "1,false"; await p.waitForTimeout(200)) if (Date.now() - t0 > 15_000) throw new Error("the keys can still be read");
     await shot("on");
     await p.reload();
-    await phone(/type your PIN/);
+    await phone("pin");
     await says("Your PIN.");
     await shot("locked");
     await type("000000");
     await p.waitForTimeout(1500);
     await shot("wrong");
-    await phone(/type your PIN/);
+    await phone("pin");
     await type(PIN);
-    await phone(/home, waiting/);
+    await ready();
     await p.goto(BASE + "/try/attack"); // a new load: locked again
     await says("Your PIN.");
     await p.waitForTimeout(1500);
@@ -439,12 +529,9 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     if (width === 390) {
       await p.setViewportSize({ width: 375, height: 667 });
       await p.waitForTimeout(900);
-      const covers = await p.evaluate(() => {
-        const box = (e) => e.getBoundingClientRect(), top = box(document.querySelector(".arms .note-err")).top;
-        return [...document.querySelectorAll(".hud-key b")].some((e) => box(e).bottom > top);
-      });
+      const covers = await p.evaluate(onTop);
       await shot("steal-375");
-      if (covers) throw new Error("at 375 x 667 the message covers the keys' names");
+      if (covers.length) throw new Error(`at 375 x 667: ${covers.join(", ")}`);
     }
     console.log(`ok    ${at}: nothing readable in storage, a reload asks for it, and the thief reads nothing`);
   } catch (e) {
@@ -455,6 +542,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await ctx.close();
 }
 // A shop's payment link (SEP-0007): pasted, opened, and shown to the camera. The Orak shows what is in it; nothing is sent
+if (does("link")) {
 const SHOP = Keypair.random(), PAYEE = JSON.parse(fs.readFileSync(new URL("../../../demos/results/2-address-swap.json", import.meta.url))).steps[1].device[0].review.to; // Alice, on testnet; the shop's domain is a stand-in, below
 const link = (rest) => `web+stellar:pay?destination=${PAYEE}&network_passphrase=${encodeURIComponent("Test SDF Network ; September 2015")}&${rest}`;
 const signedBy = (k, uri) => {
@@ -479,12 +567,12 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   const forget = () => p.getByRole("button", { name: "Forget this payment link" }).click();
   try {
     await p.goto(BASE + "/try");
-    await p.getByLabel(/no keys yet/).first().waitFor({ timeout: 15_000 });
+    await p.getByRole("heading", { name: "No keys on it." }).waitFor({ timeout: 15_000 });
     for (const k of "#" + PHRASE) await p.keyboard.press(k, { delay: 20 });
-    await p.getByLabel(/restore keys/).first().waitFor({ timeout: 15_000 });
-    await p.waitForTimeout(800);
+    await p.locator('.ck[data-screen="restore"]').waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(1300);
     await finger(p).hold();
-    await p.getByLabel(/home, waiting/).first().waitFor({ timeout: 30_000 });
+    await p.getByRole("button", { name: "Ask the Orak" }).waitFor({ timeout: 30_000 });
     // opened as a link, signed by a shop it hasn't paid before
     await p.goto(`${BASE}/app/send#${COFFEE}`);
     await sees("shop.example");
@@ -528,5 +616,6 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await ctx.close();
 }
 await c.close();
+}
 await t.close();
 finish();

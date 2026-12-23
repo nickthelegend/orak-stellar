@@ -1,16 +1,16 @@
 // Send from your account. The slip is the laptop; asking makes the phone on the table ring, it opens, you read what it read, and
 // hold. With a real Orak the phone that rings is the one in your hand. `team`: from the treasury, where any two of three hold, one
 // after the other. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
 import { fmtXlm, shortAddr } from "../data";
 import { drawn } from "../orak/device";
 import { Cost, OnChain } from "../orak/Stage";
 import { ALICE, boot, clearRun, oraks, pay, price, useOrak } from "../orak/store";
-import { Ask, type OnCall } from "./Ask";
+import { Ask, type AskProps, type OnCall } from "./Ask";
 
-export default function Send({ team, onCall }: { team?: boolean; onCall: OnCall }) {
+export default function Send({ team, onCall, edge, next }: { team?: boolean; onCall: OnCall; edge?: AskProps["edge"]; /** what to do after it landed, before sending another */ next?: ReactNode }) {
   const o = useOrak();
   const held = oraks(), have = [0, 1, 2].filter((i) => held[i]?.keys);
   const [picked, setPicked] = useState<number[]>([]);
@@ -52,14 +52,16 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: OnCall 
     <Ask
       onCall={onCall}
       front={front}
+      edge={edge}
       locked={!!locked}
       same={team ? `Same on Orak ${held.indexOf(front ?? null) + 1}?` : undefined}
       crew={team && <span className="slip-two" role="img" aria-label={`Signed by ${r?.signedBy?.length ? r.signedBy.map((i) => `Orak ${i + 1}`).join(" and ") : "nobody yet"}`}>{two.map((i) => <i key={i} className={r?.signedBy?.includes(i) ? "signed" : r?.on === i ? "wait" : ""}>{i + 1}</i>)}</span>}
       chip={team && drawn(front) ? `Orak ${held.indexOf(front ?? null) + 1}, software` : undefined}
       sum={[<>{r?.amount} <small>{unit}</small></>, r?.kind === "swap" ? r.title : `to ${who}`, r?.to]}
-      end={{ landed: "Landed.", stopped: team ? "Nothing sent." : undefined, line: `${r?.amount} ${unit} to ${who}`, go: <button type="button" className="btn primary big" onClick={again}>Send another</button> }}
+      end={{ landed: "Landed.", stopped: team ? "Nothing sent." : undefined, line: `${r?.amount} ${unit} to ${who}`, go: <>{r?.phase === "landed" && next}<button type="button" className={"btn big " + (r?.phase === "landed" && next ? "on-deck" : "primary")} onClick={again}>Send another</button></> }}
       slip={(pick) => (
         <>
+          {next && <h1 className="sr">Send</h1>}
           <Slip
             to={to}
             amount={amount}

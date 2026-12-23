@@ -47,7 +47,7 @@ export default function Connect() {
     : ["off", <>Plug in <br />your Orak.</>, <><div className="desk-go"><button type="button" className="btn primary big" onClick={() => void connect()}>Connect</button><Link to="/try" className="btn on-deck big">I don’t have one</Link></div></>];
   const rose = o.feeAsk, trouble = err ?? usb.error ?? (mine ? opening?.error ?? o.tooDear : undefined);
   return (
-    <Table call={{ chip: "Render", room: [84, 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
+    <Table call={{ chip: "Render", room: [104, 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
       <div className="desk-in">
         <AnimatePresence mode="wait" initial={false}>
           <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>

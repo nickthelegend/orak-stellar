@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as lib from "./lib.mjs";
-import { chrome, cutOff, finger, picture, reachable, screen } from "./lib.mjs";
+import { chrome, cutOff, finger, picked, picture, reachable } from "./lib.mjs";
 
 const copy = process.argv.includes("--hosted") ? await lib.hostedCopy() : undefined, BASE = copy?.url ?? lib.BASE;
 const HOSTED = !/^(localhost|127\.0\.0\.1)$/.test(new URL(BASE).hostname);
@@ -35,7 +35,7 @@ p.on("pageerror", (e) => errors.push(e.message));
 const { hold } = finger(p), button = (name) => p.getByRole("button", { name }).first();
 const said = (t, ms = 90_000) => p.getByText(t, { exact: true }).first().waitFor({ timeout: ms });
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}"));
-const shows = (re) => p.waitForFunction((r) => new RegExp(r).test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), re.source, { timeout: 90_000 }).then(() => p.waitForTimeout(500));
+const shows = (says) => picked(p, says, "review", 120_000).then(() => p.waitForTimeout(700));
 const must = (ok, what) => {
   if (!ok) throw new Error(what);
   say(`ok       ${what}`);
@@ -49,14 +49,13 @@ const snap = async (name) => {
     if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
   }
 };
-const onOrak = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `orak-${name}.png`), await screen(p));
 
 let failed;
 try {
   await p.goto(BASE + "/try");
   await button(/Make my keys/).click({ timeout: 60_000 });
-  await p.getByRole("heading", { name: /Your keys are made/ }).waitFor({ timeout: 60_000 });
-  await p.waitForTimeout(400);
+  await picked(p, "24 new backup words", "words");
+  await p.waitForTimeout(700);
   await hold();
   await p.getByRole("heading", { name: /^Send$/ }).waitFor({ timeout: 120_000 });
   const { account } = await saved();
@@ -72,13 +71,11 @@ try {
   await p.waitForFunction(() => !document.querySelector(".slip .btn.primary")?.disabled, null, { timeout: 30_000 });
   await snap("agent-form");
   await button("Ask the Orak").click();
-  await shows(/Swap .* XLM/);
-  await onOrak("agent-swap");
+  await shows("Swap .* XLM");
   await hold();
-  await shows(/Set the agent allowance, only to GCHEI4PQ/);
-  await onOrak("agent-allow");
+  await shows("Set the agent allowance.* to GCHEI4PQ");
   await hold();
-  await said("It’s set");
+  await said("It’s set.");
   await button("Done").click();
   await said("Left today");
   await snap("agent-set");

@@ -10,7 +10,7 @@ import { chromium } from "playwright-core";
 import qrcode from "qrcode-generator";
 
 /** A picture of the page. New backup words on the Orak's screen are covered: a picture can end up anywhere, and anybody with the words has the keys. */
-export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"]')], maskColor: "#0b0f0e" });
+export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"], .table:has(.ck[data-screen="words"]) .table-glass')], maskColor: "#0b0f0e" });
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".json": "application/json" };
 /** The built site (apps/web/dist) as Vercel serves it by vercel.json: the headers, the one forward, and index.html for the app's own paths. It is on
@@ -96,35 +96,37 @@ export function cutOff() {
   }
   return [...out];
 }
-/** Runs in the page, on /try: words and buttons that lie on the phone, on its label or on each other, or come closer to the phone or its label than 4 px, or to the hold's cue than 8. */
+/** Runs in the page, where the Orak lies on its table (src/table): words and buttons that lie on the shut phone, on the open one's screen, on its label or on each other. */
 export function onTop() {
-  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), phone = document.querySelector(".bench-orak"), chip = phone?.querySelector(".soft-chip"), at = phone?.getBoundingClientRect();
-  const box = (r, by = 0, cut = 0) => [[r.left - by, r.top + cut - by], [r.right + by, r.top + cut - by], [r.right + by, r.bottom - cut + by], [r.left - by, r.bottom - cut + by]];
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), table = document.querySelector(".table[data-rest]");
+  if (!table) return [];
+  const at = table.getBoundingClientRect(), open = table.dataset.at === "open", px = (k) => parseFloat(getComputedStyle(table).getPropertyValue(k));
+  const [l, t, r, b] = open ? ["l", "t", "r", "b"].map((k) => px(`--lid-${k}`)) : table.dataset.rest.split(",").map(Number);
+  // the shut phone lies askew in its box: its outline there, as the renders have it (model/), clockwise
+  const lid = open ? [[0, 0], [1, 0], [1, 1], [0, 1]] : innerWidth / innerHeight < 1.12 ? [[0, 0.16], [0.1, 0.06], [0.47, 0], [0.56, 0.03], [0.9, 0.56], [1, 0.68], [0.99, 0.76], [0.38, 1], [0.31, 0.93], [0, 0.29]] : [[0.03, 0.11], [0.37, 0], [0.42, 0.02], [0.88, 0.5], [1, 0.67], [1, 0.77], [0.55, 1], [0.45, 0.93], [0, 0.35], [0, 0.23]];
+  const phone = lid.map(([x, y]) => [at.left + l + x * (r - l), at.top + t + y * (b - t)]);
   const things = [];
-  for (const e of document.querySelectorAll(".bench-ui :is(h1, p, b, dt, dd, label, li, strong, a, button, .cue, .who, .which)")) {
-    if (!seen(e) || e.closest(".keyglyph")) continue;
-    const range = document.createRange(), button = /^(A|BUTTON)$/.test(e.tagName) && !e.matches(".on-chain, .quiet, .hint") ? e : e.matches(".which, .who") ? e : null;
+  for (const e of table.querySelectorAll(":is(h1, h2, p, b, strong, label, li, a, button, input, dt, dd, figcaption, .soft-chip)")) {
+    if (!seen(e) || e.closest(".sr, .keyglyph") || e.matches(".table-pick") || (e.matches(":not(button, a, input)") && !e.textContent.trim())) continue;
+    const range = document.createRange(), button = e.matches("input, .btn, .bell, .soft-chip, .ck button, [role=radio]");
     range.selectNodeContents(e);
     // a line of type is lower than its line box: a fifth off at the top and at the bottom
-    const rects = button ? [button.getBoundingClientRect()] : [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 6), cut = (r) => (button ? 0 : r.height * 0.2);
-    if (rects.length) things.push({ e, name: `"${(e.innerText || e.textContent).trim().replace(/\s+/g, " ").slice(0, 30)}"`, near: rects.map((r) => box(r, 4, cut(r))), self: rects.map((r) => box(r, e.matches(".cue") ? 8 : -1, cut(r))) });
+    const rects = (button ? [e.getBoundingClientRect()] : [...range.getClientRects()]).filter((q) => q.width > 2 && q.height > 6).map((q) => { const c = button ? 1 : q.height * 0.2; return { left: q.left + 1, right: q.right - 1, top: q.top + c, bottom: q.bottom - c }; });
+    if (rects.length) things.push({ e, rects, name: `"${(e.innerText || e.value || e.getAttribute("aria-label") || e.textContent).trim().replace(/\s+/g, " ").slice(0, 30)}"` });
   }
+  const touch = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, out = new Set();
   // two shapes with straight sides and no dents touch, unless a line fits between them
-  const touch = (a, b) => [a, b].every((s) => s.every(([x, y], i) => {
-    const [u, v] = s[(i + 1) % s.length], n = [v - y, x - u], on = (q) => q.map((c) => c[0] * n[0] + c[1] * n[1]), p = on(a), r = on(b);
-    return Math.min(Math.max(...p), Math.max(...r)) - Math.max(Math.min(...p), Math.min(...r)) > 0;
-  }));
-  const out = new Set(), lid = JSON.parse(phone?.dataset.outline ?? "[]").map((q) => q.map(([x, y]) => [x + at.left, y + at.top])), tag = chip && seen(chip) ? box(chip.getBoundingClientRect()) : null;
+  const lies = (q) => { const box = [[q.left, q.top], [q.right, q.top], [q.right, q.bottom], [q.left, q.bottom]]; return [box, phone].every((s) => s.every(([x, y], i) => { const [u, v] = s[(i + 1) % s.length], n = [v - y, x - u], on = (w) => w.map((c) => c[0] * n[0] + c[1] * n[1]), p = on(box), o = on(phone); return Math.min(Math.max(...p), Math.max(...o)) - Math.max(Math.min(...p), Math.min(...o)) > 0; })); };
   for (const [i, a] of things.entries()) {
-    if (a.near.some((x) => lid.some((y) => touch(x, y)))) out.add(`${a.name} on the phone`);
-    if (tag && a.near.some((x) => touch(x, tag))) out.add(`${a.name} on the label "${chip.innerText}"`);
-    for (const b of things.slice(i + 1)) if (!a.e.contains(b.e) && !b.e.contains(a.e) && a.self.some((x) => b.self.some((y) => touch(x, y)))) out.add(`${a.name} on ${b.name}`);
+    if (a.rects.some(lies)) out.add(`${a.name} on the phone`);
+    for (const c of things.slice(i + 1)) if (!a.e.contains(c.e) && !c.e.contains(a.e) && a.rects.some((x) => c.rects.some((y) => touch(x, y)))) out.add(`${a.name} on ${c.name}`);
   }
   return [...out];
 }
-/** The Orak's own frame buffer, as a PNG. */
+/** The Orak's own frame buffer, as a PNG. On the table that is a canvas of its own only in a Chrome without WebGL: chrome(FLAT). */
+export const FLAT = ["--disable-3d-apis"];
 export const screen = (page) =>
-  page.locator(".orak-glass").first().evaluate((c) => c.toDataURL("image/png")).then((d) => Buffer.from(d.split(",")[1], "base64"));
+  page.locator(".table-plain").first().evaluate((c) => c.toDataURL("image/png")).then((d) => Buffer.from(d.split(",")[1], "base64"));
 /** The instruction budget a transaction declared. A fee bump declares none itself: it is on the transaction inside. */
 export function budget(envelope) {
   const e = xdr.TransactionEnvelope.fromXdr(envelope, "base64"), ext = (e.v1 ?? e.feeBump?.tx?.innerTx?.v1)?.tx?.ext;

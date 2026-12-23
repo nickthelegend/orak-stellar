@@ -95,8 +95,8 @@ export interface Run {
   signedBy?: number[];
   /** the halves of the approval that were attached: true = genuine, false = missing or forged */
   halves?: { ed: boolean; pq: boolean };
-  /** the two signatures themselves, as the Orak made them */
-  made?: { ed: Uint8Array; pq: Uint8Array };
+  /** the two signatures themselves: as the Orak made them, or what a thief sent in their place (null: it had none) */
+  made?: { ed: Uint8Array; pq: Uint8Array | null };
   review?: Review;
   signMs?: number;
   /** network fee in XLM, simulated once it is signed. The page's own fee payer pays it, not the account */
@@ -617,23 +617,29 @@ const stolen = () => {
   return ed25519FromEntropy(entropy);
 };
 
-export const attackStolenKey = async () =>
-  forge("steal", "The attacker signs 5,000 XLM with your real ed25519 key", "5000", { ed: true, pq: false }, ed25519OnlySigner(0, stolen()));
+export const attackStolenKey = async () => {
+  const secret = stolen(), sign = ed25519OnlySigner(0, secret);
+  return forge("steal", "The attacker signs 5,000 XLM with your real ed25519 key", "5000", { ed: true, pq: false }, (req) => (setRun({ made: { ed: ed25519Half(req.payload, secret), pq: null } }), sign(req)));
+};
 
 export const attackFakePq = async () => {
   const secret = stolen();
-  return forge("fake", "The attacker adds a made-up ML-DSA-65 signature", "5000", { ed: true, pq: false }, async (req) =>
-    proofOrak([{ device: 0, ed: ed25519Half(req.payload, secret), pq: crypto.getRandomValues(new Uint8Array(3309)) }]),
-  );
+  return forge("fake", "The attacker adds a made-up ML-DSA-65 signature", "5000", { ed: true, pq: false }, async (req) => {
+    const made = { ed: ed25519Half(req.payload, secret), pq: crypto.getRandomValues(new Uint8Array(3309)) };
+    setRun({ made });
+    return proofOrak([{ device: 0, ...made }]);
+  });
 };
 
 export const hasLast = () => !!saved?.last;
 export const attackReplay = () => {
   const last = saved?.last;
   if (!last) return;
-  return forge("replay", `The attacker reuses your last approval for 5,000 XLM`, "5000", { ed: false, pq: false }, async () =>
-    proofOrak([{ device: 0, ed: fromB64(last.ed), pq: fromB64(last.pq) }]),
-  );
+  return forge("replay", `The attacker reuses your last approval for 5,000 XLM`, "5000", { ed: false, pq: false }, async () => {
+    const made = { ed: fromB64(last.ed), pq: fromB64(last.pq) };
+    setRun({ made });
+    return proofOrak([{ device: 0, ...made }]);
+  });
 };
 
 // ------------------------------------------------------------------ replacing the Orak

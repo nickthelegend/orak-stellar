@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASE, chrome, cutOff, finger, picture, reachable, screen } from "./lib.mjs";
+import { BASE, chrome, cutOff, finger, picked, picture, reachable } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const ALICE = JSON.parse(fs.readFileSync(path.join(repo, "demos/results/2-address-swap.json"), "utf8")).steps[1].device[0].review.to;
@@ -37,8 +37,8 @@ const T0 = Date.now(), say = (m) => console.log(`${((Date.now() - T0) / 1000).to
 const button = (name) => p.getByRole("button", { name }).first();
 const said = (t, ms = 90_000) => p.getByText(t, { exact: true }).first().waitFor({ timeout: ms });
 const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}"));
-/** The Orak's screen, as the page describes it. */
-const shows = (re) => p.waitForFunction((r) => new RegExp(r).test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), re.source, { timeout: 60_000 }).then(() => p.waitForTimeout(500));
+/** The phone on the table has rung and opened, with this on its screen. */
+const shows = (says, screen) => picked(p, says, screen, 90_000).then(() => p.waitForTimeout(700));
 const must = (ok, what) => {
   if (!ok) throw new Error(what);
   say(`ok       ${what}`);
@@ -54,21 +54,23 @@ const snap = async (name) => {
     if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `${name}-${width}.png`), fullPage: width === 390 });
   }
 };
-/** A heading and the phone keep apart: the lid is wider than its screen by about a seventh on each side. */
+/** The words and the phone's glass keep apart, at two more window sizes. */
 const apart = async (name) => {
-  for (const [width, height] of [[1366, 768], [1440, 900]]) {
+  for (const [width, height] of [[1366, 768], [1024, 768]]) {
     await p.setViewportSize({ width, height });
     await p.waitForTimeout(1300);
     const by = await p.evaluate(() => {
-      const words = document.createRange(), glass = document.querySelector(".orak-glass").getBoundingClientRect();
-      words.selectNodeContents(document.querySelector(".h-app"));
-      const w = words.getBoundingClientRect(), side = glass.width / 7;
-      return Math.round(Math.max(glass.left - side - w.right, glass.top - 2 * side - w.bottom));
+      const box = document.querySelector(".desk-slip, .claim, .desk-type").getBoundingClientRect(), glass = document.querySelector(".table-glass, .table-pick")?.getBoundingClientRect();
+      return Math.round(glass ? Math.max(glass.left - box.right, box.top - glass.bottom) : innerWidth);
     });
-    must(by > 0, `${name} at ${width}: ${by} px between the heading and the phone`);
+    must(by > 0, `${name} at ${width}: ${by} px between the words and the phone`);
   }
 };
-const onOrak = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `orak-${name}.png`), await screen(p));
+/** Both keys stand beside the open phone, with their names. */
+const keys = async (when) => {
+  const names = (await p.locator(".beside .kp figcaption").allInnerTexts()).join(" ");
+  must(/ed25519/.test(names) && /ML-DSA-65/.test(names), `${when}: both keys are beside the phone`);
+};
 const txs = [];
 const last = async (kind, result, why) => {
   const row = (await saved()).log[0];
@@ -81,7 +83,7 @@ let failed;
 try {
   await p.goto(BASE + "/try");
   await button(/Make my keys/).click({ timeout: 60_000 });
-  await p.getByRole("heading", { name: /Your keys are made/ }).waitFor({ timeout: 60_000 });
+  await shows("24 new backup words", "words");
   await p.waitForTimeout(400);
   await hold();
   await p.getByRole("heading", { name: /^Send$/ }).waitFor({ timeout: 120_000 });
@@ -102,11 +104,12 @@ try {
     await snap("allow-form");
     await apart("allow-form");
     await button("Ask the Orak").click();
-    await shows(/Set the agent allowance, only to G/);
-    await onOrak("allow");
+    await shows("Set the agent allowance.* to G");
+    await keys("the allowance");
     await snap("allow-asked");
     await hold();
-    await said("It’s set");
+    await said("It’s set.");
+    await snap("allow-landed");
     await last("allow", "landed");
     const info = await onChain(account);
     must(info.agent?.perPayment === 5 && info.agent.perDay === 12 && info.agent.asset === "XLM" && info.agent.recipients.join() === ALICE, "the account on testnet has it: 5 XLM each time, 12 a day, only to Alice");
@@ -117,18 +120,18 @@ try {
       await p.getByLabel("Agent pays").fill(amount);
       await button("Let it pay").click();
       await said(result);
-      await last("agent", result === "Paid" ? "landed" : "refused", result === "Paid" ? undefined : /OverAgentCap/);
+      await last("agent", result === "Paid." ? "landed" : "refused", result === "Paid." ? undefined : /OverAgentCap/);
     };
-    await agentPays("5", "Paid");
-    await p.waitForFunction(() => document.querySelector(".side-acct.on small")?.textContent === "9,995 XLM", null, { timeout: 8000 }); // sooner than its usual 20 s
-    must(true, "the balance at the top follows the payment");
+    await agentPays("5", "Paid.");
     await button("Again").click();
-    await agentPays("6", "Over its limit"); // more than one payment may be
+    await p.getByText("9,995 XLM in the account").waitFor({ timeout: 8000 }); // sooner than its usual 20 s
+    must(true, "the balance follows the payment");
+    await agentPays("6", "Over its limit."); // more than one payment may be
     await snap("allow-over");
     await button("Again").click();
-    await agentPays("5", "Paid");
+    await agentPays("5", "Paid.");
     await button("Again").click();
-    await agentPays("5", "Over its limit"); // 15 in a day
+    await agentPays("5", "Over its limit."); // 15 in a day
     await button("Again").click();
     await p.waitForFunction(() => document.querySelector(".slip-amount strong")?.textContent === "2", null, { timeout: 30_000 });
     must(true, "2 of the 12 XLM are left on the page");
@@ -138,82 +141,77 @@ try {
     await snap("overview-agent");
     await p.getByRole("link", { name: "AI agent" }).click();
     await button("Turn it off").click();
-    await shows(/Turn the agent off/);
-    await onOrak("allow-off");
+    await shows("Turn the agent off");
+    await snap("allow-off");
     await hold();
-    await said("It’s off");
+    await said("It’s off.");
     await last("disallow", "landed");
     must((await onChain(account)).agent === null, "the account on testnet has no agent any more");
   }
   if (half !== "allowance") {
     // ---- a treasury
     await p.goto(BASE + "/app");
-    await p.getByRole("radio", { name: /Treasury/ }).click();
+    await p.locator(".accts a", { hasText: "Treasury" }).click();
     await p.getByText(/Opening costs/).waitFor({ timeout: 30_000 });
     await snap("treasury-none");
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.waitForTimeout(600);
-    const [tile, strip] = [await p.locator(".side-acct.on").boundingBox(), await p.locator(".side-accts").boundingBox()];
-    must(tile.x >= strip.x - 1 && tile.x + tile.width <= strip.x + strip.width + 1, "the chosen account is in view on a phone");
-    const least = await p.evaluate(() => Math.min(...[...document.querySelectorAll(".phone-key")].map((k) => k.getBoundingClientRect().height)));
-    must(least >= 43.5, `on a phone the smallest key is ${least.toFixed(1)} px high`);
     await apart("treasury-none");
     for (const n of [2, 3]) {
       await button(`Make Orak ${n}`).click();
-      await shows(/24 new backup words/);
+      await shows("24 new words", "words");
       if (n === 2) await snap("treasury-making");
       await hold();
       await button(n === 2 ? "Make Orak 3" : "Open the treasury").waitFor({ timeout: 30_000 });
     }
     await snap("treasury-ready");
     await button("Open the treasury").click();
-    await said("It’s open");
+    await said("It’s open.");
     await last("treasury", "landed");
     const { treasury } = await saved(), t = await onChain(treasury);
     must(t.threshold === 2 && t.oraks.length === 3 && new Set(t.oraks.map((o) => o.pqFingerprint)).size === 3, `the treasury on testnet has three Oraks and takes two: ${treasury}`);
     await snap("treasury-open");
     await button("Move money in").click();
     await button("Ask the Orak").click();
-    await shows(/Send 100 XLM to C/);
-    await onOrak("treasury-in");
+    await shows("Send 100 XLM to C");
+    await keys("the money for the treasury");
     await hold();
-    await said("It’s in");
+    await said("It’s in.");
     await last("pay", "landed");
     await button("Pay from it").click();
-    await p.locator(".side-acct", { hasText: "Your account" }).getByText("9,900 XLM").waitFor({ timeout: 8000 });
-    must(true, "your own account keeps its balance in the list: 9,900 XLM");
+    await button("Ask Oraks 1 and 2").waitFor({ timeout: 30_000 });
+    await p.goto(BASE + "/app");
+    await p.waitForFunction(() => /^9,900\b/.test(document.querySelector(".holds-xlm:not([aria-busy=true])")?.textContent ?? ""), null, { timeout: 30_000 });
+    must(true, "your own account has the rest: 9,900 XLM");
+    await p.goto(BASE + "/app/treasury");
     /** Which circles are filled, and which one is waited for: a signature may only show once it is here. */
-    const signers = async (filled, wait, when) => {
-      const is = (c) => p.locator(`.slip-two button.${c}`).allTextContents().then((x) => x.join());
-      await p.waitForFunction((w) => [...document.querySelectorAll(".slip-two button.wait")].map((x) => x.textContent).join() === w, wait, { timeout: 5000 });
-      must((await is("signed")) === filled, `${when}: ${filled ? `signed by ${filled}` : "nobody has signed"}${wait ? `, waiting for ${wait}` : ""}`);
-      const looks = await p.locator(".slip-two button").evaluateAll((b) => b.filter((x) => { const [r, g, z, a = 1] = getComputedStyle(x).backgroundColor.match(/[\d.]+/g).map(Number); return a > 0.5 && r + g + z < 200; }).map((x) => x.textContent).join());
-      must(looks === filled, `and exactly those circles are filled: ${looks || "none"}`);
+    const signers = async (filled, wait) => {
+      const is = (c) => p.locator(`.claim .slip-two .${c}`).allTextContents().then((x) => x.join());
+      await p.waitForFunction((w) => [...document.querySelectorAll(".claim .slip-two .wait")].map((x) => x.textContent).join() === w, wait, { timeout: 60_000 });
+      must((await is("signed")) === filled, `${filled ? `signed by ${filled}` : "nobody has signed"}, waiting for ${wait}`);
+      must((await p.locator(".soft-chip").first().textContent()) === `Orak ${wait}, software`, `and the phone on the table is Orak ${wait}`);
     };
-    const two = async (a, c, amount, end = "Landed") => {
+    const two = async (a, c, amount, end = "Landed.") => {
       await button(`Ask Oraks ${a} and ${c}`).waitFor({ timeout: 30_000 });
       await p.getByLabel(/^Amount in/).fill(amount);
       await button(`Ask Oraks ${a} and ${c}`).click();
-      await button(`Hold on Orak ${a}`).waitFor({ timeout: 60_000 });
-      await shows(new RegExp(`Send ${amount} XLM`));
-      await signers("", String(a), `Hold on Orak ${a}`);
+      await shows(`Send ${amount} XLM`);
+      await signers("", String(a));
+      await keys(`Orak ${a}`);
       if (amount === "10") await snap("treasury-first");
       await hold();
-      await button(`Hold on Orak ${c}`).waitFor({ timeout: 60_000 });
-      await shows(new RegExp(`Send ${amount} XLM`));
-      await signers(String(a), String(c), `Hold on Orak ${c}`);
+      await signers(String(a), String(c));
+      await shows(`Send ${amount} XLM`);
       if (amount === "10") await snap("treasury-second");
-      await (end === "Landed" ? hold : reject)();
+      await (end === "Landed." ? hold : reject)();
       await said(end);
-      await last("pay", end === "Landed" ? "landed" : "stopped");
-      await signers(end === "Landed" ? `${a},${c}` : String(a), "", end);
-      if (end !== "Landed") await snap("treasury-stopped");
+      await last("pay", end === "Landed." ? "landed" : "stopped");
+      if (end !== "Landed.") await snap("treasury-stopped");
     };
     await snap("treasury-send");
     await two(1, 2, "10");
     await snap("treasury-landed");
     await button("Send another").click();
-    await two(1, 2, "7", "Nothing sent"); // the first held, the second said no
+    await two(1, 2, "7", "Nothing sent."); // the first held, the second said no
     await button("Send another").click();
     await button("Orak 3").click();
     await two(2, 3, "5"); // without yours
@@ -223,6 +221,10 @@ try {
     await p.getByRole("radio", { name: /Treasury/ }).click();
     await p.getByText("2 of 3 sign").waitFor({ timeout: 30_000 });
     await p.locator(".moved li").first().waitFor({ timeout: 30_000 });
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(600);
+    const tile = await p.locator(".accts [aria-checked=true]").boundingBox();
+    must(tile.x >= 0 && tile.x + tile.width <= 390, "the chosen account is in view on a phone");
     await snap("overview-treasury");
   }
 } catch (e) {
