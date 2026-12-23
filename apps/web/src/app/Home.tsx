@@ -60,8 +60,8 @@ function Keys({ a, signs }: { a: AccountInfo; signs: boolean }) {
   return (
     <ul className="keys" aria-label="What each key may spend">
       <Key name="Orak" says={a.oraks.length > 1 ? `${a.threshold} of ${a.oraks.length} sign` : "Any amount"} part={1} tone="all" />
-      {a.agent ? <Key name="AI agent" says={fmtLeft(agent!)} unit={`${a.agent.asset} left today`} part={agent! / a.agent.perDay} spent={used(a.agent.perDay, agent!, a.agent.asset)} to={allow} /> : <Key name="AI agent" says="No allowance" to={allow} />}
-      {a.passkey ? <Key name="Passkey" says={fmtLeft(pass)} unit="XLM left today" part={pass / a.dailyLimitXlm} spent={used(a.dailyLimitXlm, pass, "XLM")} /> : <Key name="Passkey" says="Not set" />}
+      {a.agent ? <Key name="AI agent" says={fmtLeft(agent!)} unit={`${a.agent.asset} ${agent! < a.agent.perDay ? "left today" : "a day, unused"}`} part={agent! / a.agent.perDay} spent={used(a.agent.perDay, agent!, a.agent.asset)} to={allow} /> : <Key name="AI agent" says="No allowance" to={allow} />}
+      {a.passkey ? <Key name="Passkey" says={fmtLeft(pass)} unit={pass < a.dailyLimitXlm ? "XLM left today" : "XLM a day, unused"} part={pass / a.dailyLimitXlm} spent={used(a.dailyLimitXlm, pass, "XLM")} /> : <Key name="Passkey" says="Not set" />}
       {a.rotation ? <Key name="New Orak" says={wait ? `In ${wait} min` : "Ready"} part={1 - Math.min(1, (wait * 60) / a.timelockSecs)} to={signs ? "/try/rotate" : undefined} /> : <Key name="Lost your Orak?" says={`${Math.round(a.timelockSecs / 60)} min`} unit="to a new one" to={signs ? "/try/rotate" : undefined} />}
     </ul>
   );
