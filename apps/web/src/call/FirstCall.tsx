@@ -36,8 +36,9 @@ export default function FirstCall() {
     if (!dev) return setEarly(true); // still waking up: it opens as soon as it can
     if (!asked.current) void ask(who);
     asked.current = true;
+    if (scrollY) scrollTo({ top: 0, behavior: still ? "auto" : "smooth" }); // half scrolled away, its screen would open out of sight
     setAt("open");
-  }, [dev, at, ask, who]);
+  }, [dev, at, ask, who, still]);
   useEffect(() => void (early && dev && (setEarly(false), pick())), [early, dev, pick]);
   // a * while it is still waking up: it opens, and hangs up
   useEffect(() => {
