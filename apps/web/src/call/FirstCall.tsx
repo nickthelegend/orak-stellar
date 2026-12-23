@@ -18,7 +18,8 @@ const PROOF = RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?.tx?.explorer;
 const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] } } as const;
 
 export default function FirstCall() {
-  const { dev, said, ask } = usePractice();
+  const [shown, setShown] = useState(false);
+  const { dev, said, ask } = usePractice(shown);
   const [at, setAt] = useState<At>("ringing");
   const [lie, setLie] = useState(true), [early, setEarly] = useState(false);
   const [read, setRead] = useState(false); // its screen is up: only now does it know what it was asked
@@ -46,7 +47,7 @@ export default function FirstCall() {
 
   const call: Call = { chip: "Software demo", room: [84, 262], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && read ? "bad" : "ask", dev, end: said === "signed" ? "yes" : said === "hung" ? "no" : null, says: lie ? "Review: send 5,000 XLM to a stranger. That is not what the laptop gave. It won’t sign." : "Review: send 5 XLM to Sena. Hold # to sign." };
   return (
-    <Table call={call} className="first" bell onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
+    <Table call={call} className="first" bell onShown={() => setShown(true)} onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
       <div className="wrap first-in">
         <AnimatePresence mode="wait" initial={false}>
           {at === "ringing" ? (

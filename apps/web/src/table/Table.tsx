@@ -43,17 +43,18 @@ function Bell() {
 }
 
 /** `bell`: it can ring here. */
-export function Table({ call, className, children, bell, onPick, onOpen }: { call: Call; className?: string; children?: ReactNode; bell?: boolean; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void }) {
+export function Table({ call, className, children, bell, onPick, onOpen, onShown }: { call: Call; className?: string; children?: ReactNode; bell?: boolean; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void; /** its first picture is there, or won't be */ onShown?: () => void }) {
   const room = call.room;
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plain = useRef<HTMLCanvasElement>(null);
   const scene = useRef<TableScene | null>(null), wake = useRef(() => {});
   const [flat, setFlat] = useState(false); // no WebGL: a picture, and the screen laid over it
   const [place, setPlace] = useState<Fit>(() => fit(innerWidth, innerHeight, room));
   const still = !!useReducedMotion();
-  const now = useRef(call), roomy = useRef(room), opened = useRef(onOpen), since = useRef(0);
+  const now = useRef(call), roomy = useRef(room), opened = useRef(onOpen), shown = useRef(onShown), since = useRef(0);
   now.current = call;
   roomy.current = room;
   opened.current = onOpen;
+  shown.current = onShown;
 
   useLayoutEffect(() => {
     const el = box.current!;
@@ -81,7 +82,7 @@ export function Table({ call, className, children, bell, onPick, onOpen }: { cal
       l.buzz = want.buzz;
       const sig = [l.amber, l.red, l.day].map((v) => v.toFixed(3)).join() + l.buzz.toFixed(1) + s.frame.toFixed(3) + s.awake.toFixed(2) + s.fit.rest.y.toFixed(1);
       if (dirty || sig !== last) {
-        if (s.draw()) canvas.current?.classList.add("drawn");
+        if (s.draw() && !canvas.current?.classList.contains("drawn")) canvas.current?.classList.add("drawn"), shown.current?.();
         dirty = false;
         last = sig;
         raf = requestAnimationFrame(turn);
@@ -148,6 +149,7 @@ export function Table({ call, className, children, bell, onPick, onOpen }: { cal
     };
   }, [call.at, still, flat]);
   useEffect(() => wake.current(), [call.lamp]);
+  useEffect(() => void (flat && shown.current?.()), [flat]);
 
   // what it sounds like, when that is switched on
   const loud = useSound(), was = useRef(call.at);

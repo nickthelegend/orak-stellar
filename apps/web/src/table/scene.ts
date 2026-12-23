@@ -101,7 +101,7 @@ export class TableScene {
   private gl: WebGL2RenderingContext;
   private at: Record<string, WebGLUniformLocation | null> = {};
   private pics = new Map<string, Pic>();
-  private coming = new Set<string>();
+  private coming = new Map<string, Promise<void>>();
   private glass: WebGLTexture;
   private mean = [0, 0, 0];
   private box = { w: 1, h: 1, px: 1 };
@@ -141,32 +141,32 @@ export class TableScene {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     return t;
   }
-  private async picture(i: number) {
+  private picture(i: number): Promise<void> {
     const { view } = this.fit, key = `${view}${i}`;
-    if (this.pics.has(key) || this.coming.has(key)) return;
-    this.coming.add(key);
-    try {
-      const o = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
-      const [day, lit] = await Promise.all([url(view, i), url(view, i, true)].map(async (u) => createImageBitmap(await fetched(u), o)));
-      if (this.dead) return;
-      const { gl } = this;
-      const up = (b: ImageBitmap, kind: number) => {
-        const t = this.texture();
-        gl.texImage2D(gl.TEXTURE_2D, 0, kind, kind === gl.R8 ? gl.RED : gl.RGB, gl.UNSIGNED_BYTE, b);
-        b.close();
-        return t;
-      };
-      this.pics.set(key, { day: up(day, gl.RGB8), lit: up(lit, gl.R8) });
-      this.onPicture();
-    } finally {
-      this.coming.delete(key);
-    }
+    if (this.pics.has(key)) return Promise.resolve();
+    if (!this.coming.has(key)) this.coming.set(key, this.fetch(view, i, key).finally(() => this.coming.delete(key)));
+    return this.coming.get(key)!;
+  }
+  private async fetch(view: Fit["view"], i: number, key: string) {
+    const o = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
+    const [day, lit] = await Promise.all([url(view, i), url(view, i, true)].map(async (u) => createImageBitmap(await fetched(u), o)));
+    if (this.dead) return;
+    const { gl } = this;
+    const up = (b: ImageBitmap, kind: number) => {
+      const t = this.texture();
+      gl.texImage2D(gl.TEXTURE_2D, 0, kind, kind === gl.R8 ? gl.RED : gl.RGB, gl.UNSIGNED_BYTE, b);
+      b.close();
+      return t;
+    };
+    this.pics.set(key, { day: up(day, gl.RGB8), lit: up(lit, gl.R8) });
+    this.onPicture();
   }
   /** Gets pictures ready: the two still ones, or the whole move. */
   async load(what: "shut" | "open" | "move") {
     if (what !== "move") return this.picture(what === "shut" ? 0 : LAST);
-    // the last ones first: what a late start would miss least is the middle
-    await Promise.all([this.picture(0), this.picture(LAST)]);
+    // its ends first, one after the other: on a slow line nothing may get in the way of the first; the middle would be missed least
+    await this.picture(0);
+    await this.picture(LAST);
     await Promise.allSettled(Array.from({ length: LAST - 1 }, (_, i) => this.picture(i + 1))); // one that is missing only makes the move less smooth
   }
   /** The move is over: only its two ends stay in memory. */
