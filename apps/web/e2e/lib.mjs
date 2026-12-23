@@ -93,7 +93,7 @@ export function cutOff() {
   }
   return [...out];
 }
-/** Runs in the page, on /try: words and buttons that lie on the phone, on its label or on each other, or come closer to the phone or its label than 4 px. */
+/** Runs in the page, on /try: words and buttons that lie on the phone, on its label or on each other, or come closer to the phone or its label than 4 px, or to the hold's cue than 8. */
 export function onTop() {
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), phone = document.querySelector(".bench-orak"), chip = phone?.querySelector(".soft-chip"), at = phone?.getBoundingClientRect();
   const box = (r, by = 0, cut = 0) => [[r.left - by, r.top + cut - by], [r.right + by, r.top + cut - by], [r.right + by, r.bottom - cut + by], [r.left - by, r.bottom - cut + by]];
@@ -104,7 +104,7 @@ export function onTop() {
     range.selectNodeContents(e);
     // a line of type is lower than its line box: a fifth off at the top and at the bottom
     const rects = button ? [button.getBoundingClientRect()] : [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 6), cut = (r) => (button ? 0 : r.height * 0.2);
-    if (rects.length) things.push({ e, name: `"${(e.innerText || e.textContent).trim().replace(/\s+/g, " ").slice(0, 30)}"`, near: rects.map((r) => box(r, 4, cut(r))), self: rects.map((r) => box(r, -1, cut(r))) });
+    if (rects.length) things.push({ e, name: `"${(e.innerText || e.textContent).trim().replace(/\s+/g, " ").slice(0, 30)}"`, near: rects.map((r) => box(r, 4, cut(r))), self: rects.map((r) => box(r, e.matches(".cue") ? 8 : -1, cut(r))) });
   }
   // two shapes with straight sides and no dents touch, unless a line fits between them
   const touch = (a, b) => [a, b].every((s) => s.every(([x, y], i) => {

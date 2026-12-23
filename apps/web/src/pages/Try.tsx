@@ -414,18 +414,22 @@ export default function Try() {
   const keys = useKeys(dev, run);
   const draft = useDraft(o);
   const attack = useAttack(o);
-  // on a small screen the phone stands under the words: here is where they end
-  const words = useRef<HTMLDivElement>(null), [foot, setFoot] = useState(0);
+  // on a small screen the phone stands under the words: here is where they end, and how high the bench is. Not the window: that changes with the browser's bar
+  const words = useRef<HTMLDivElement>(null), [foot, setFoot] = useState(0), [room, setRoom] = useState(() => Math.max(640, innerHeight - 70));
   useLayoutEffect(() => {
     const el = narrow ? words.current?.querySelector(".ask, .hud-top") : null;
     if (!el) return setFoot(0);
-    const read = () => stage.current && setFoot(Math.ceil(el.getBoundingClientRect().bottom - stage.current.getBoundingClientRect().top));
+    const read = () => {
+      const s = stage.current?.getBoundingClientRect();
+      if (s) setFoot(Math.ceil(el.getBoundingClientRect().bottom - s.top)), setRoom(Math.round(s.height));
+    };
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
+    ro.observe(stage.current!);
     return () => ro.disconnect();
   }); // after every render, since each step brings its own words
-  const notice = !!attack.err || run?.phase === "error", folded = useMemo(() => (notice ? attackNotice : underAttack)(foot), [notice, foot]);
+  const notice = !!attack.err || run?.phase === "error", folded = useMemo(() => (notice ? attackNotice : underAttack)(foot, room), [notice, foot, room]);
   const below = !foot || (between && !up) ? 0 : foot + (up ? 10 : shut ? 14 : 26);
   const start = useAct();
   const first = !open && !o.opening && !o.device?.keys && !(start[0] ?? o.bootError ?? o.tooDear); // the first page, with nothing to say but its two buttons

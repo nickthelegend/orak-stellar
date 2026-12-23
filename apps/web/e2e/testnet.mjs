@@ -85,7 +85,7 @@ const walk = (async () => { for (; walking; await new Promise((f) => setTimeout(
 /** A step that waits for a person, on three phones. `inView` has to be there without scrolling. */
 const fits = async (name, ...inView) => {
   if (!phone) return settle();
-  for (const [width, height] of [[360, 740], [390, 664], [390, 844]]) {
+  for (const [width, height] of [[360, 740], [390, 844], [390, 664]]) { // the last step changes the height alone, as a browser's bar does
     await p.setViewportSize({ width, height });
     await p.evaluate(() => scrollTo(0, 0));
     await settle(1300);
@@ -93,6 +93,9 @@ const fits = async (name, ...inView) => {
     for (const x of inView) if (!(await p.locator(x).first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))) crowded.add(`${width} x ${height}, ${name}: ${x} is not in view`), say(`crowded  ${[...crowded].at(-1)}`);
     if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `${name}-${width}x${height}.png`) });
   }
+  await p.setViewportSize(SIZE);
+  await settle(1300);
+  await look(), await look();
 };
 const shots = {};
 const shoot = async (kind, name) => {

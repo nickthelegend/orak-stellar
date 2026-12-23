@@ -214,7 +214,7 @@ a.hint { text-decoration: underline; text-underline-offset: 5px; min-height: 44p
   .opening { grid-template-columns: repeat(3, 1fr); width: 100%; margin-top: 26px; font-size: 17px; }
   .opening li + li::before { width: calc(100% - 48px); }
   /* standing up to be read: the sentence shrinks to a line */
-  .risen .ask h1 { font-size: 30px; }
+  .risen .ask h1 { font-size: min(30px, 7.7vw); } /* clear of the hold beside it, on the narrowest phone too */
   /* a longer sentence stays left of the hold and of the phone's label */
   .risen .rotate h1 { font-size: 26px; max-width: calc(100vw - 196px); }
   .risen .swaps, .risen .which { display: none; } /* the Orak that asks is the one in front */
