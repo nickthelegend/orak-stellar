@@ -135,7 +135,6 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
   const pose = shut ? closed : open, wired = !!cable;
   useLayoutEffect(() => {
     const el = box.current!;
-    let seen = 0;
     const place = (jump: boolean) => {
       const { clientWidth: w, clientHeight: h } = el;
       if (!w || !h) return;
@@ -145,7 +144,8 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
       rig.go(live ? p : asStill(p, shut, dev ? undefined : { w, h: wired && w > 1024 ? h * 0.66 : h }), jump || calm || !live || wired);
     };
     place(false);
-    const ro = new ResizeObserver(() => (seen++ ? place(true) : undefined));
+    // its first report counts too: the window may have changed since the line above
+    const ro = new ResizeObserver(() => (el.clientWidth !== rig.w || el.clientHeight !== rig.h ? place(true) : undefined));
     ro.observe(el);
     return () => ro.disconnect();
   }, [rig, pose, calm, live, shut, wired, !dev]);

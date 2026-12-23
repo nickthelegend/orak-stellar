@@ -162,6 +162,28 @@ if (half !== "states") {
       }
       await p.context().close();
     }
+    // the phone follows its window: changed in the moment between taking its place and the first report about its size, and once it stands
+    const f = await (await h.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), mm = () => f.evaluate(() => document.querySelector(".sending-orak").style.getPropertyValue("--mm"));
+    await f.addInitScript(() => {
+      new MutationObserver((_, me) => {
+        const q = document.querySelector(".sending-orak.live");
+        if (q) me.disconnect(), (window.early = true), Object.assign(q.style, { width: "300px", height: "520px" });
+      }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    });
+    await f.goto(away + "/app/send");
+    await f.waitForFunction(() => window.early, null, { timeout: 30_000 });
+    await f.waitForTimeout(1500);
+    const early = await mm();
+    for (const height of ["600px", "520px"]) await f.evaluate((x) => void (document.querySelector(".sending-orak").style.height = x), height), await f.waitForTimeout(500); // away and back: this is its size there
+    const there = await mm();
+    early === there ? console.log("ok    the phone finds its place when the window changes as it appears") : fail(`the phone stays at ${early} px a millimetre when the window changes as it appears, not ${there}`);
+    await f.evaluate(() => Object.assign(document.querySelector(".sending-orak").style, { width: "", height: "" }));
+    await f.waitForTimeout(500);
+    const wide = await mm();
+    await f.setViewportSize({ width: 390, height: 844 });
+    await f.waitForTimeout(800);
+    const label = await f.evaluate(() => document.querySelector(".sending-orak .soft-chip").getBoundingClientRect().right), narrow = await mm();
+    narrow !== wide && label <= 390 ? console.log("ok    and when it changes later") : fail(`the phone didn't follow the window: ${wide} px a millimetre, then ${narrow}, and its label ends at ${Math.round(label)}`);
   }
   await h.close();
   close();
