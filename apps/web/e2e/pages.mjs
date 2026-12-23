@@ -153,7 +153,7 @@ if (["call", "race", "hosted", "flat"].some(does)) {
       if (!ok && process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `race-${how.replace(/ /g, "-")}-${ms}-${slow}.png`) });
       await ctx.close();
     };
-    const left = [1, 6].flatMap((slow) => [...["beside the phone", "on the keyboard"].flatMap((how) => [0, 200, 600, 1500].map((ms) => [slow, how, ms])), [slow, "on its glass", 0]]);
+    const left = Array.from({ length: Number(process.env.TIMES ?? 1) }, () => [1, 6].flatMap((slow) => [...["beside the phone", "on the keyboard"].flatMap((how) => [0, 200, 600, 1500].map((ms) => [slow, how, ms])), [slow, "on its glass", 0]])).flat(); // TIMES=10: ten of each
     await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
     // what is let go early signs nothing, however late the page hears of it; and a tap counts on a page that draws two frames in three seconds
     const glass = async (p, x, ms) => {
