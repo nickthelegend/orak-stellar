@@ -33,7 +33,7 @@ export function Thief({ dev, signed }: { dev: Device | null; signed: boolean }) 
   return (
     <m.div className="stolen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
       <p>A quantum computer<span className="if-tall"> has your old key.</span> <span className="soft-chip">Played by a script</span></p>
-      <Pair big looks={[{ fill: FULL, state: "ok", says: "Stolen" }, second]} />
+      <Pair big looks={[{ fill: FULL, state: "ok", says: "Genuine" }, second]} />
     </m.div>
   );
 }

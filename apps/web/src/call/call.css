@@ -110,3 +110,19 @@
   [data-at="open"] .claim.honest { margin-bottom: 146px; }
   [data-at="open"] .claim { margin-bottom: 78px; }
 }
+/* the two signatures, to scale: one cell of light is one byte */
+.tape { --tape-h: clamp(40px, 7.2vh, 68px); margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 14px 56px; justify-items: start; }
+.tape figcaption { align-self: baseline; display: flex; align-items: baseline; gap: 14px; font: 500 17px/1.2 var(--sans); color: var(--on-deck-2); white-space: nowrap; }
+.tape b { font: 460 30px/1 var(--display); letter-spacing: -0.03em; color: #f1f6f2; }
+.tape small { font: 500 17px/1 var(--sans); letter-spacing: 0; }
+.tape .none :is(b, small), .tape .none { color: #ff8f85; }
+.tape > div { width: 100%; height: var(--tape-h); }
+.tape canvas { display: block; }
+.first .tape .on-chain { position: relative; margin: 0; padding: 0; min-height: 0; }
+.tape .on-chain::after { content: ""; position: absolute; inset: -14px -10px; }
+@media (max-width: 1023px), (max-aspect-ratio: 112/100) {
+  .tape { --tape-h: 46px; gap: 8px 20px; }
+  .tape figcaption { display: grid; gap: 3px; font-size: 14px; }
+  .tape b { font-size: 21px; }
+  .tape small { font-size: 14px; }
+}

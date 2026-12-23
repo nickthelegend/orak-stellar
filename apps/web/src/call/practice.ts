@@ -21,7 +21,7 @@ export type Said = "signed" | "hung" | { error: string } | null;
 /** `go`: not before the page's picture is there, because its firmware is 200 KB too. */
 export function usePractice(go: boolean) {
   const [dev, setDev] = useState<SoftDevice | null>(null);
-  const [said, setSaid] = useState<Said>(null);
+  const [said, setSaid] = useState<Said>(null), [made, setMade] = useState<{ ed: Uint8Array; pq: Uint8Array } | null>(null);
   const alive = useRef(true), now = useRef(RECORDED);
   useEffect(() => {
     if (!go) return;
@@ -41,12 +41,12 @@ export function usePractice(go: boolean) {
     const preimage = until(fromB64(who === "honest" ? PRACTICE : PRACTICE_LIE), now.current);
     try {
       // orakApprove throws unless both signatures verify against this Orak's public keys
-      await orakApprove({ slot: 0, link: dev.link, keys: dev.keys!, claim: who === "thief" ? undefined : { to: PRACTICE_TO, amount: "5", label: "Sena" }, waitMs: 24 * 3600_000 }, { preimage, payload: payloadOf(preimage), validUntil: 1 } as AuthRequest);
-      if (alive.current) setSaid("signed");
+      const both = await orakApprove({ slot: 0, link: dev.link, keys: dev.keys!, claim: who === "thief" ? { label: "Quantum computer, demo" } : { to: PRACTICE_TO, amount: "5", label: "Sena" }, waitMs: 24 * 3600_000 }, { preimage, payload: payloadOf(preimage), validUntil: 1 } as AuthRequest);
+      if (alive.current) (setMade({ ed: both.ed, pq: both.pq! }), setSaid("signed"));
     } catch (e) {
       const err = e as Error & { kind?: string };
       if (alive.current) setSaid(err.kind === "rejected" || err.kind === "refused" ? "hung" : { error: err.message });
     }
   }, [dev]);
-  return { dev, said, ask };
+  return { dev, said, made, ask };
 }

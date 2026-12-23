@@ -6,20 +6,16 @@ import { Link } from "react-router-dom";
 import { Icons } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { useReducedMotion } from "motion/react";
-import { ALL_STEPS, RUNS } from "../data";
 import { useKeys } from "../orak/Keys";
 import { Table, type Call } from "../table/Table";
 import { PRACTICE_TO } from "../orak/practice";
 import { Laptop } from "./Laptop";
 import { Pair, Thief } from "./Pair";
+import { PAID, REFUSED, Tape } from "./Tape";
 import { CallKeys } from "./keys";
 import { usePractice, type Asks } from "./practice";
 
 type At = "ringing" | "open" | "over";
-/** The payment of the second recorded demo: the account checked an ed25519 and an ML-DSA-65 signature before it moved. */
-const PROOF = RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?.tx?.explorer;
-/** 5,000 XLM, signed with the genuine ed25519 key and nothing else: the account refused it on testnet. */
-const REFUSED = ALL_STEPS.find((s) => s.run.id === "9-browser-orak" && /with your real ed25519 key/.test(s.what))?.tx?.explorer;
 const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] } } as const;
 const SAYS: Record<Asks, string> = {
   thief: "Review: send 5,000 XLM to a stranger. A quantum computer asks, and it has your old key already. Without your second signature, Stellar refuses it. Hold # to sign, * to reject.",
@@ -29,7 +25,7 @@ const SAYS: Record<Asks, string> = {
 
 export default function FirstCall() {
   const [shown, setShown] = useState(false);
-  const { dev, said, ask } = usePractice(shown);
+  const { dev, said, made, ask } = usePractice(shown);
   const [at, setAt] = useState<At>("ringing");
   const [who, setWho] = useState<Asks>("thief"), [early, setEarly] = useState(false);
   const [read, setRead] = useState(false); // its screen is up: only now does it know what it was asked
@@ -56,12 +52,19 @@ export default function FirstCall() {
   }, [at]);
 
   const looks = useKeys(dev, { kind: "pay", phase: signed ? "landed" : at === "open" ? "review" : "stopped", halves: signed ? { ed: true, pq: true } : undefined });
-  const call: Call = { chip: "Software demo", room: [84, at === "open" ? 262 : 322], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
+  /** The two signatures under the words: of a real payment, of the one Stellar refused, or the two you just made. */
+  const tape = at === "ringing" ? who === "thief" && "real" : who === "thief" ? !signed && "one" : signed && made && "yours";
+  const call: Call = { chip: "Software demo", room: [84, at === "open" ? 262 : !tape ? 322 : at === "over" ? 428 : 372], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
   const real = <Link to="/try" className="btn primary big has-disc">Try it for real <span className="btn-disc">{Icons.arrow}</span></Link>;
   const next = (to: Asks, says: string, main = true) => <button type="button" className={"btn big " + (main ? "primary" : "on-deck")} onClick={() => ring(to)}>{says}</button>;
-  const proof = (href: string | undefined, says: string) => <a className="on-chain" href={href} target="_blank" rel="noreferrer">{says} {Icons.ext}</a>;
+  const proof = (of: { explorer: string }, says: string) => <a className="on-chain" href={of.explorer} target="_blank" rel="noreferrer">{says} {Icons.ext}</a>;
+  const TAPES = {
+    real: () => <Tape ed={PAID.ed} pq={PAID.pq} says={proof(PAID, "ML-DSA-65 (FIPS 204) on chain")} />,
+    one: () => <Tape ed={REFUSED.ed} pq={null} says="ML-DSA-65: missing" />,
+    yours: () => <Tape ed={made!.ed} pq={made!.pq} />,
+  };
   return (
-    <Table call={call} className="first" bell onShown={() => setShown(true)} onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
+    <Table call={call} className={"first" + (tape ? " taped" : "")} bell onShown={() => setShown(true)} onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
       <div className="wrap first-in">
         <AnimatePresence mode="wait" initial={false}>
           {at === "ringing" ? (
@@ -69,7 +72,7 @@ export default function FirstCall() {
               {who === "thief" ? (
                 <>
                   <h1>The post-quantum <br />hardware wallet.</h1>
-                  <p>Every payment is signed twice on the phone. The second signature, ML-DSA-65, is built to survive a quantum computer.</p>
+                  <p>Signed twice on the phone. The second signature is built to survive a quantum computer.</p>
                 </>
               ) : (
                 <>
@@ -79,7 +82,6 @@ export default function FirstCall() {
               )}
               <div className="first-go">
                 <button type="button" className="btn primary big" onClick={pick} aria-busy={early} disabled={!!said && typeof said === "object"}>Pick up</button>
-                {who === "thief" && proof(PROOF, "ML-DSA-65 (FIPS 204) on chain")}
               </div>
               {said && typeof said === "object" && <p className="note-err" role="alert">{said.error}</p>}
             </m.div>
@@ -94,7 +96,7 @@ export default function FirstCall() {
               {who === "thief" ? (
                 <>
                   <h1>{signed ? <>You signed <br />for a thief.</> : <>One key <br />is not enough.</>}</h1>
-                  <p>{signed ? "Only you could. These were practice keys, so nothing moved." : "ed25519 was right, ML-DSA-65 was missing. Stellar refused."}</p>
+                  <p>{signed ? "Only you could. These were practice keys, so nothing moved." : "Our own test on testnet, with our own key. Stellar refused."}</p>
                   <div className="first-go">{signed ? next("thief", "Try again") : next("lie", "Next call")}{signed ? next("lie", "Next call", false) : proof(REFUSED, "See it refused")}</div>
                 </>
               ) : who === "lie" ? (
@@ -105,11 +107,14 @@ export default function FirstCall() {
               ) : (
                 <>
                   <h1>{signed ? <>Two signatures. <br />Yours.</> : <>Nothing <br />was signed.</>}</h1>
-                  <div className="first-go">{real}{signed ? proof(PROOF, "A real one on chain") : next("honest", "Call again", false)}</div>
+                  <div className="first-go">{real}{signed ? proof(PAID, "A real one on chain") : next("honest", "Call again", false)}</div>
                 </>
               )}
             </m.div>
           )}
+        </AnimatePresence>
+        <AnimatePresence initial={false}>
+          {at !== "open" && (tape ? <m.div key={tape} className="first-tape" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.4, delay: 0.2 }}>{TAPES[tape]()}</m.div> : null)}
         </AnimatePresence>
         {at === "open" && (
           <m.div className={"beside " + who} initial={{ opacity: 0 }} animate={{ opacity: read ? 1 : 0 }} transition={{ delay: read && !still ? 0.15 : 0, duration: 0.3 }}>
