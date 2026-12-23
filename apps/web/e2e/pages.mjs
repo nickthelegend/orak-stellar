@@ -389,13 +389,19 @@ if (does("approvals")) {
     await p.goto(BASE + "/app/approvals");
     await p.locator('.table[data-at="open"]').waitFor({ timeout: 20_000 });
     const says = () => p.locator(".table > p[role=status]").textContent(), seen = new Set();
+    /** What it says once it isn't `was` any more; the same step twice is given a second. */
+    const then = async (was) => {
+      for (let i = 0; i < 20 && (await says()) === was; i++) await p.waitForTimeout(50);
+      return says();
+    };
     if (!/Recorded$/.test(await says())) fail(`${at}: the first one has no picture: ${await says()}`);
     if (width > height) {
       for (const story of await p.locator(".ap-names button").all()) {
         await story.click();
         for (const step of await p.locator(".ap-steps button").all()) {
+          const what = await step.getAttribute("title"), before = await says();
           await step.click();
-          const s = await says(), link = await step.locator("xpath=..").locator("a").count(), end = await step.locator("small").innerText();
+          const s = before.startsWith(`${what}. `) ? before : await then(before), link = await step.locator("xpath=..").locator("a").count(), end = await step.locator("small").innerText();
           if (!/(Recorded|No picture|Not asked)$/.test(s) || !!link === (end === "Never signed")) fail(`${at}: "${s}" ended as "${end}", ${link} links`);
           seen.add(s);
         }
@@ -405,10 +411,16 @@ if (does("approvals")) {
       if (ends) fail(`${at}: "Stopped" lists ${ends} that landed`);
     } else {
       const next = p.getByRole("button", { name: "The next one" }), first = await says();
-      do seen.add(await says()), await next.click(); while ((await says()) !== first && seen.size < 99);
+      for (let now = first, i = 0; i < 99; i++) {
+        seen.add(now);
+        await next.click();
+        if ((now = await then(now)) === first) break;
+      }
       await p.getByRole("button", { name: /All$/ }).click();
       await p.getByRole("button", { name: "Hacked laptop" }).click();
+      const was = await says();
       await p.getByRole("button", { name: "25 XLM to Alice" }).click();
+      await then(was);
       if (await p.locator("dialog[open]").count()) fail(`${at}: the list stays open over the phone`);
       if (!/25 XLM to Alice/.test(await says())) fail(`${at}: picked 25 XLM to Alice, shows ${await says()}`);
     }
