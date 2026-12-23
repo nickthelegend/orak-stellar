@@ -77,7 +77,7 @@ async function phone() {
       {og && (
         <div style={{ position: "absolute", left: 72, top: 70, bottom: 66, color: "#f1f6f2", fontFamily: "Tektur Variable", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
           <b style={{ fontSize: 38, fontWeight: 500 }}>Orak <span style={{ color: "#e39a68", fontSize: 27 }}>Stellar</span></b>
-          <h1 style={{ margin: 0, fontSize: 86, lineHeight: 0.98, fontWeight: 480, letterSpacing: "-0.04em" }}>A hacked<br />laptop can’t<br />move your<br />money.</h1>
+          <h1 style={{ margin: 0, fontSize: 86, lineHeight: 0.98, fontWeight: 480, letterSpacing: "-0.04em" }}>The post-<br />quantum<br />hardware<br />wallet.</h1>
         </div>
       )}
       <Scene rig={rig} glass={glass} onPaint={(f) => (f(), () => {})} ground={shot.ground} onReady={() => root.setAttribute("data-ready", `${shot.w}x${shot.h}`)} onLost={() => {}} />
