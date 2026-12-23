@@ -180,8 +180,9 @@ try {
     await button("Pay from it").click();
     await button("Ask Oraks 1 and 2").waitFor({ timeout: 30_000 });
     await p.goto(BASE + "/app");
-    await p.waitForFunction(() => /^9,900\b/.test(document.querySelector(".holds-xlm:not([aria-busy=true])")?.textContent ?? ""), null, { timeout: 30_000 });
-    must(true, "your own account has the rest: 9,900 XLM");
+    const rest = half ? "9,900" : "9,890"; // the agent of the first half paid 5 and 5 from the same account
+    await p.waitForFunction((x) => (document.querySelector(".holds-xlm:not([aria-busy=true])")?.textContent ?? "").startsWith(x), rest, { timeout: 30_000 });
+    must(true, `your own account has the rest: ${rest} XLM`);
     await p.goto(BASE + "/app/treasury");
     /** Which circles are filled, and which one is waited for: a signature may only show once it is here. */
     const signers = async (filled, wait) => {
