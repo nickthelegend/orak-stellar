@@ -8,11 +8,41 @@ import { Page, Reveal } from "../components/Shell";
 import { Icons } from "../components/kit";
 import { useReducedMotion } from "motion/react";
 import { m } from "../components/motion";
-import { RUNS, SCREENS, STATS, shotUrl } from "../data";
+import { KeyGlyph, useKeys } from "../orak/Keys";
+import { FEE, LIMIT, PHONE, PQ_CHECK, RUNS, SCREENS, SIGN_MS, STATS, fmtXlm, shotUrl } from "../data";
 import { Lid } from "../table/Lid";
 import "./home.css";
 
 const FirstCall = lazy(() => import("../call/FirstCall"));
+
+/** The two checks, by the names Stellar has for them, and what the second one costs. */
+function Checks() {
+  const [seen, setSeen] = useState(false), looks = useKeys(null, { kind: "pay", phase: seen ? "landed" : "stopped", halves: { ed: seen, pq: seen } });
+  return (
+    <section className="checks">
+      <div className="wrap">
+        <h2>Stellar checks both.</h2>
+        <m.ul onViewportEnter={() => setSeen(true)} viewport={{ once: true, amount: 0.5 }}>
+          <li>
+            <KeyGlyph kind="ring" look={looks[0]} />
+            <div><code>ed25519_verify</code><span>Today’s signature</span></div>
+            <strong>64 <small>bytes</small></strong>
+          </li>
+          <li>
+            <KeyGlyph kind="lattice" look={looks[1]} />
+            <div><code>ml_dsa_65_verify</code><a className="on-chain" href="https://csrc.nist.gov/pubs/fips/204/final" target="_blank" rel="noreferrer">Post-quantum, FIPS 204 {Icons.ext}</a></div>
+            <strong>3,309 <small>bytes</small></strong>
+          </li>
+        </m.ul>
+        <dl>
+          <div><dt>fee for a payment</dt><dd>{fmtXlm(+FEE.toFixed(4))} <small>XLM</small></dd></div>
+          <div title={`${PQ_CHECK.toLocaleString("en-US")} of ${LIMIT.toLocaleString("en-US")} instructions`}><dt>of a transaction’s limit, for ML-DSA-65</dt><dd>{((PQ_CHECK / LIMIT) * 100).toFixed(1)}%</dd></div>
+          {PHONE.sign ? <div><dt>to sign, on the phone</dt><dd>{Math.round(PHONE.sign.p50)} <small>ms</small></dd></div> : <div><dt>to sign, on an emulated chip</dt><dd>{SIGN_MS} <small>ms</small></dd></div>}
+        </dl>
+      </div>
+    </section>
+  );
+}
 
 /** Who else calls: each with the screen its own recorded run kept. */
 const shot = (name: string) => SCREENS.find((s) => s.file.endsWith(`${name}.png`));
@@ -91,6 +121,7 @@ export default function Landing() {
   return (
     <Page tone="deck" foot="big">
       <Suspense fallback={<div className="first" />}><FirstCall /></Suspense>
+      <Checks />
       <Callers />
       <Reach />
       <section className="proof">

@@ -34,7 +34,36 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
   /* what the laptop says is one line under the phone, the keys are at the thumb */
 }
 
-/* 2. Who calls: names large enough to press, and the phone with that call on it. */
+/* 2. What Stellar checks: two keys, two of its own functions. */
+.checks { background: #0a1c17; color: var(--on-deck); padding: 112px 0 96px; }
+.checks h2 { font-size: clamp(38px, 5.4vw, 84px); letter-spacing: -0.04em; color: #f1f6f2; }
+.checks ul { list-style: none; margin: 44px 0 0; padding: 0; }
+.checks li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 44px; align-items: center; padding: 26px 0; border-top: 1px solid var(--deck-line); }
+.checks .keyglyph { height: 176px; }
+.checks li > div { display: grid; justify-items: start; gap: 12px; font-size: 19px; color: var(--on-deck-2); }
+.checks code { font: 400 clamp(30px, 3.9vw, 58px)/1.05 var(--mono); letter-spacing: -0.03em; color: #f1f6f2; }
+.checks .on-chain { color: var(--on-deck-2); }
+.checks .on-chain:hover { color: #fff; }
+.checks li strong { font: 440 clamp(48px, 7vw, 108px)/0.9 var(--display); letter-spacing: -0.05em; color: var(--copper-on-deck); white-space: nowrap; }
+.checks small { font: 500 19px/1 var(--sans); letter-spacing: 0; color: var(--on-deck-2); }
+.checks dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 32px; margin: 0; padding-top: 34px; border-top: 1px solid var(--deck-line); }
+.checks dl > div { display: grid; gap: 8px; }
+.checks dt { order: 1; font-size: 17px; color: var(--on-deck-2); }
+.checks dd { margin: 0; font: 460 40px/1 var(--display); letter-spacing: -0.03em; color: #f1f6f2; }
+@media (max-width: 860px) {
+  .checks { padding: 72px 0 60px; }
+  .checks ul { margin-top: 26px; }
+  .checks li { grid-template-columns: 54px minmax(0, 1fr); gap: 4px 20px; padding: 24px 0; }
+  .checks .keyglyph { height: 110px; grid-row: 1 / 3; }
+  .checks li > div { gap: 4px; font-size: 16px; }
+  .checks code { font-size: 27px; }
+  .checks li strong { grid-column: 2; font-size: 54px; }
+  .checks dl { grid-template-columns: 1fr; gap: 20px; padding-top: 28px; }
+  .checks dl > div { grid-template-columns: 130px minmax(0, 1fr); align-items: baseline; }
+  .checks dd { font-size: 27px; }
+}
+
+/* 3. Who calls: names large enough to press, and the phone with that call on it. */
 .callers { position: relative; background: var(--surface); padding: 128px 0; overflow: clip; }
 .callers h2 { font-size: clamp(38px, 4.6vw, 68px); letter-spacing: -0.035em; margin-bottom: 40px; }
 .callers ul { list-style: none; margin: 0; padding: 0; width: min(660px, 50%); }

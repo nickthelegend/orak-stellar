@@ -3,20 +3,11 @@
 import { useState } from "react";
 import { Page } from "../components/Shell";
 import { Icons } from "../components/kit";
-import { ALL_STEPS, PHONE, TXS, fmtXlm, nameOf, stepName, type Run, type Step } from "../data";
+import { LIMIT, PHONE, SIGN_MS as ms, TXS, fmtXlm, med, nameOf, proofOf, stepName, type Run, type Step } from "../data";
 import "../orak/orak.css";
 import "./costs.css";
 
-function proofOf(s: Step) {
-  if (/passkey/i.test(s.signer)) return /propos|key swap/i.test(s.what) ? "Passkey asks for a swap" : "Passkey";
-  if (/agent/i.test(s.signer)) return "AI agent";
-  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap/i.test(s.what)) return "Orak, new settings";
-  if (/WebAssembly|QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks" : "Orak";
-  return "other";
-}
 const ORDER = ["AI agent", "Passkey", "Orak", "Orak, new settings", "Two Oraks", "Passkey asks for a swap"];
-const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
-const LIMIT = 100_000_000; // instructions one Stellar transaction may use
 
 export default function Costs() {
   const rows = TXS.map((s) => {
@@ -28,7 +19,6 @@ export default function Costs() {
     return { k, n: of.length, ins: med(of.map((r) => r.ins)), fee: med(of.map((r) => r.fee)), tx: of[0]?.s.tx };
   }).filter((x) => x.n);
   const orak = kinds.find((x) => x.k === "Orak");
-  const ms = med(ALL_STEPS.flatMap((s) => (Array.isArray(s.device) ? s.device : []).map((d: any) => d.qemuSignMs as number)).filter(Boolean));
   const [all, setAll] = useState(false);
   return (
     <Page>

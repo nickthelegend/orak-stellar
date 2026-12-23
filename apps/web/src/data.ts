@@ -84,3 +84,21 @@ export function reason(error: string): string {
 }
 /** Alice's real testnet address, from the recorded payments to her. */
 export const ALICE_ADDRESS = (RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?.device as any)?.[0]?.review?.to as string | undefined;
+
+/** Who approved a recorded transaction, by the kinds the prices differ for. */
+export function proofOf(s: Step) {
+  if (/passkey/i.test(s.signer)) return /propos|key swap/i.test(s.what) ? "Passkey asks for a swap" : "Passkey";
+  if (/agent/i.test(s.signer)) return "AI agent";
+  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap/i.test(s.what)) return "Orak, new settings";
+  if (/WebAssembly|QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks" : "Orak";
+  return "other";
+}
+export const med = (a: number[]) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0);
+/** The instructions one Stellar transaction may use. */
+export const LIMIT = 100_000_000;
+/** What an Orak's payment costs on testnet: the middle one of the recorded fees, in XLM. */
+export const FEE = med(TXS.filter((s) => proofOf(s) === "Orak" && s.tx!.status === "SUCCESS").map((s) => Number(s.tx!.horizonChecked?.feeCharged ?? s.tx!.feeCharged ?? 0) / 1e7));
+/** Checking one ML-DSA-65 signature in a contract, measured by the contract's own test (spikes/GATE.md). */
+export const PQ_CHECK = 2_772_270;
+/** The firmware in Espressif QEMU, not the phone: how long both signatures took it, the middle one of the recorded runs. */
+export const SIGN_MS = med(ALL_STEPS.flatMap((s) => (Array.isArray(s.device) ? s.device : []).map((d: any) => d.qemuSignMs as number)).filter(Boolean));
