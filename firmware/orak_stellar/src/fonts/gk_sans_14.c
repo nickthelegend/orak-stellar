@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 14 px
  * Bpp: 4
- * Opts: --no-compress --no-prefilter --bpp 4 --size 14 --font /private/tmp/claude-501/-Volumes-Extreme-SSD-Projects-grokbot/77f45970-c811-4d78-95e2-784a8bb23b62/scratchpad/fonts/package/dist/fonts/geist-sans/Geist-Medium.ttf -r 0x20-0x7E,0xB7,0x2022,0x2014,0x2013,0x2191,0x2193,0x2264,0x2265,0xD7,0x2026,0x2192,0x2039,0x203A,0x25CF,0x25CB,0x2248 --format lvgl --lv-include lvgl.h -o gk_sans_14.c
+ * Opts: --no-compress --no-prefilter --bpp 4 --size 14 --font Geist-Medium.ttf -r 0x20-0x7E,0xB7,0x2022,0x2014,0x2013,0x2191,0x2193,0x2264,0x2265,0xD7,0x2026,0x2192,0x2039,0x203A,0x25CF,0x25CB,0x2248 --format lvgl --lv-include lvgl.h -o gk_sans_14.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE

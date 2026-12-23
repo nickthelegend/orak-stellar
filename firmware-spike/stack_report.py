@@ -126,7 +126,7 @@ def main():
     build, level = sys.argv[1], int(sys.argv[2])
     frames, quals, edges = load(build)
     memo = {}
-    print(f"# ML-DSA-{level} on ESP32 (xtensa-esp32-elf-gcc 14.2, Arduino -Os), build {build}")
+    print(f"# ML-DSA-{level} on ESP32 (xtensa-esp32-elf-gcc 14.2, Arduino -Os), build {os.path.relpath(build, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))}")
     print()
     print("## Worst-case stack per entry point (frames from -fstack-usage / -fcallgraph-info)")
     entries = [

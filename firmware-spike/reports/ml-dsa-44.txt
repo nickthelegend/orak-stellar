@@ -1,4 +1,4 @@
-# ML-DSA-44 on ESP32 (xtensa-esp32-elf-gcc 14.2, Arduino -Os), build /Volumes/Extreme SSD/Projects/grokbot/projects/orak-stellar/firmware-spike/build/ml-dsa-44
+# ML-DSA-44 on ESP32 (xtensa-esp32-elf-gcc 14.2, Arduino -Os), build firmware-spike/build/ml-dsa-44
 
 ## Worst-case stack per entry point (frames from -fstack-usage / -fcallgraph-info)
 - **keygen from xi: 9200 bytes**
