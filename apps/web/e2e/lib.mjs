@@ -39,7 +39,9 @@ export async function hostedCopy() {
 export async function chrome(args = []) {
   const at = process.env.PLAYWRIGHT_CHROME;
   try {
-    return await chromium.launch({ args, ...(at ? { executablePath: at } : { channel: "chrome" }) });
+    const b = await chromium.launch({ args, ...(at ? { executablePath: at } : { channel: "chrome" }) }), open = b.newContext.bind(b);
+    if (process.env.DSF) b.newContext = (o) => open({ deviceScaleFactor: Number(process.env.DSF), ...o }); // DSF=2: the pictures of SHOTS at double size
+    return b;
   } catch (e) {
     const why = e.message.split("\n")[0];
     console.error(/doesn't exist|is not found|not installed/i.test(why) ? `Setup required: Google Chrome, or PLAYWRIGHT_CHROME=/path/to/chrome\n${why}` : `Chrome is there and didn't start. Try again.\n${why}`);
