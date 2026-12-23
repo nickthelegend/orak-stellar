@@ -15,6 +15,7 @@ export interface WebSerialPort {
 interface WebSerial {
   requestPort(o: { filters: { usbVendorId: number }[] }): Promise<WebSerialPort>;
   getPorts(): Promise<WebSerialPort[]>;
+  addEventListener?(event: "connect", cb: () => void): void;
 }
 const serial = () => (globalThis.navigator as { serial?: WebSerial } | undefined)?.serial;
 
@@ -31,6 +32,8 @@ export async function askForPort(): Promise<WebSerialPort | null> {
 }
 /** The ports this site was given before, and that are plugged in now. */
 export const knownPorts = async () => (await serial()?.getPorts()) ?? [];
+/** One of them was plugged in again. Browsers forget a port without a serial number (the CH340 has none) once it is pulled out. */
+export const onPortBack = (cb: () => void) => serial()?.addEventListener?.("connect", cb);
 
 export class WebSerialTransport extends Emitter implements Transport {
   readonly label = "USB serial (this browser)";

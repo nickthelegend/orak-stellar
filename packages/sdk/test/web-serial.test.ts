@@ -100,6 +100,15 @@ describe("the browser's serial port", () => {
     expect(() => link.send({ t: "hello" })).toThrow("unplugged");
   });
 
+  it("ends the question that was open when the cable goes, instead of waiting for its answer", async () => {
+    const { link, child } = await ready();
+    const { id } = await link.request(pre(), { to: TO, amount: "25" });
+    const from = Date.now(), never = link.outcome(id, 60_000).then(() => "signed", (e: Error) => e.message);
+    child.kill();
+    expect(await never).toBe("The Orak is unplugged.");
+    expect(Date.now() - from).toBeLessThan(3000);
+  });
+
   it("closes, and opens again on the same port", async () => {
     const { port } = plug();
     const first = await new WebSerialTransport(port).open();

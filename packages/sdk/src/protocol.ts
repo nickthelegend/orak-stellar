@@ -138,7 +138,7 @@ export class OrakError extends Error {
  * person to hold Sign; QEMU needs `touch()` (a finger injected over serial, labelled as such on the wire).
  */
 export class OrakLink extends Emitter {
-  private waiters: { match: (m: any) => boolean; resolve: (m: any) => void }[] = [];
+  private waiters: { match: (m: any) => boolean; resolve: (m: any) => void; reject: (e: Error) => void }[] = [];
   readonly log: { dir: "out" | "in"; at: number; line: string }[] = [];
   private seq = 0;
   hello?: Hello;
@@ -149,6 +149,11 @@ export class OrakLink extends Emitter {
 
   constructor(readonly transport: Transport) {
     super();
+    // nobody waits for an Orak that is no longer there
+    transport.on("close", () => {
+      for (const w of this.waiters.splice(0)) w.reject(new OrakError("The Orak is unplugged.", "error"));
+      this.emit("close");
+    });
     transport.on("line", (line: string) => {
       this.log.push({ dir: "in", at: Date.now(), line: line.length > 400 ? line.slice(0, 400) + "…" : line });
       const m = readLine(line);
@@ -180,9 +185,9 @@ export class OrakLink extends Emitter {
 
   wait<T = any>(match: (m: any) => boolean, ms: number, what: string): Promise<T> {
     return new Promise((resolve, reject) => {
-      const w = { match, resolve };
+      const w = { match, resolve: (m: any) => (clearTimeout(timer), resolve(m)), reject: (e: Error) => (clearTimeout(timer), reject(e)) };
       this.waiters.push(w);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         const i = this.waiters.indexOf(w);
         if (i >= 0) {
           this.waiters.splice(i, 1);
@@ -198,7 +203,11 @@ export class OrakLink extends Emitter {
     // QEMU and a fresh USB connection may still be booting: ask again until it answers.
     for (;;) {
       const p = this.wait<Hello>((m) => m.t === "hello", 2000, "hello").catch(() => undefined);
-      this.send({ t: "hello" });
+      try {
+        this.send({ t: "hello" });
+      } catch (e) {
+        throw new OrakError((e as Error).message, "error");
+      }
       const h = await p;
       if (h) return (this.hello = h);
       if (Date.now() - t0 > ms) throw new OrakError("No Orak answered on " + this.transport.label, "timeout");
