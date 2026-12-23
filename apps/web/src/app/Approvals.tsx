@@ -9,7 +9,7 @@ import { RUNS, ended, isOrak, nameOf, reason, shotUrl, signerKind, stepName } fr
 import { readRecord } from "../live";
 import { useMedia } from "../orak/Stage";
 import type { LogRow } from "../orak/store";
-import { TALL } from "../table/Table";
+import { TALL } from "../table/scene";
 import { RISE, useTall, type OnCall } from "./Ask";
 import { nameFor } from "./Home";
 import { OnChain } from "./parts";

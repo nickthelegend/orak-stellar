@@ -7,7 +7,7 @@ import { LOCAL, api, usePoll, type Status } from "../api";
 import { feeXlm, Icons } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { shortAddr } from "../data";
-import { OnChain } from "../orak/Stage";
+import { OnChain, useMedia } from "../orak/Stage";
 import { boot, connect, makeKeys, open, useOrak, type OpenStep } from "../orak/store";
 import { Table } from "../table/Table";
 
@@ -19,6 +19,7 @@ export default function Connect() {
   const o = useOrak(), { usb } = o;
   const st = usePoll<Status>(LOCAL ? "/api/status" : null, 4000), bridge = st.state === "ok" ? st.data.signer : null, waits = st.state === "ok" ? st.data.waits : undefined;
   const [words, setWords] = useState(false), [err, setErr] = useState<string | null>(null);
+  const big = useMedia("(min-width: 480px)");
   useEffect(() => void boot(), []);
   // a browser that can't open the port itself, beside the bridge that can
   const [looking, setLooking] = useState(false);
@@ -47,7 +48,7 @@ export default function Connect() {
     : ["off", <>Plug in <br />your Orak.</>, <><div className="desk-go"><button type="button" className="btn primary big" onClick={() => void connect()}>Connect</button><Link to="/try" className="btn on-deck big">I don’t have one</Link></div></>];
   const rose = o.feeAsk, trouble = err ?? usb.error ?? (mine ? opening?.error ?? o.tooDear : undefined);
   return (
-    <Table call={{ chip: "Render", room: [104, 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
+    <Table call={{ chip: "Render", room: [104, big ? 376 : 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
       <div className="desk-in">
         <AnimatePresence mode="wait" initial={false}>
           <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>

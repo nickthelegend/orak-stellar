@@ -44,9 +44,6 @@ function Bell() {
   );
 }
 
-/** The window is tall: the words stand under the phone, not beside it. The style sheets say the same. */
-export const TALL = "(max-width: 1023px), (max-aspect-ratio: 112/100)";
-
 /** `bell`: it can ring here. */
 export function Table({ call, className, children, bell, onPick, onOpen, onShown }: { call: Call; className?: string; children?: ReactNode; bell?: boolean; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void; /** its first picture is there, or won't be */ onShown?: () => void }) {
   const room = call.room;

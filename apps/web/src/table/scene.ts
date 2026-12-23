@@ -30,10 +30,15 @@ export interface Fit extends Spot { view: View; rest: Spot }
 /** What the words need above and below the phone, in CSS pixels. Only a tall window has them there. `drop`: how much lower it stands
  *  open in a wide one, where a bar stays above it. */
 export type Room = readonly [top: number, bottom: number, drop?: number];
+/** Where the words stand above and below the phone instead of beside it. The styles use the same line. */
+export const TALL = "(max-width: 1023px), (max-aspect-ratio: 112/100)";
 export function fit(w: number, h: number, [top, bottom, drop = 0]: Room = [0, 0]): Fit {
-  const view: View = w / h < 1.12 ? "tall" : "wide", f = frames[view], [l, t, pw, ph] = REST[view];
+  const view: View = matchMedia(TALL).matches ? "tall" : "wide", f = frames[view], [l, t, pw, ph] = REST[view];
   const scale = Math.max(h / f.h, w / f.w), x = (w - f.w * scale) / 2, y = (h - f.h * scale) / 2;
-  if (view === "wide") return { view, scale, x, y: y + drop, rest: { scale, x: Math.min(x, w - 40 - (l + pw) * scale), y } };
+  if (view === "wide") {
+    const z = Math.min(scale, (0.38 * w) / pw), right = w - 40 - (l + pw) * z; // a narrow window: the phone gives way to the words beside it
+    return { view, scale, x, y: y + drop, rest: { scale: z, x: z < scale ? right : Math.min(x, right), y: y + (t + ph / 2) * (scale - z) } };
+  }
   const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(130, Math.min(w, free)) / ph);
   return { view, scale, x, y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
 }
