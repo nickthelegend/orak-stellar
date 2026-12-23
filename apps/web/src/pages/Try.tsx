@@ -4,10 +4,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import Send from "../app/Send";
-import type { OnCall } from "../app/Ask";
+import { Ask, type OnCall } from "../app/Ask";
+import { SlipWait } from "../components/AllowSlip";
 import { Page } from "../components/Shell";
 import { Icons, feeXlm } from "../components/kit";
 import { drawn } from "../orak/device";
+import { browserAccount } from "../live";
 import { PIN_SCREENS } from "../orak/engine";
 import { useScreen } from "../orak/phone/Phone";
 import { SharedHead, SharedList, blocked, noSwap, useShared } from "../orak/Shared";
@@ -67,6 +69,7 @@ export default function Try() {
   useEffect(() => void boot(), []);
   const screen = useScreen(o.device), pin = PIN_SCREENS.includes(screen);
   const open = !!o.account && (!o.opening || o.opening.step === "done") && !["no_keys", "words", "entry", "restore"].includes(screen); // an account, and an Orak with keys for it
+  const [known] = useState(browserAccount), waking = !o.ready && !o.bootError && !!known; // an account this browser remembers; its Orak is still starting
   const none = blocked(o) || (view === "rotate" && open && noSwap(o)), shared = useShared(view); // can't be done now: show one that was
   const [{ call, pickUp }, setCall] = useState<{ call: Call; pickUp?: () => void }>({ call: REST });
   const onCall = useCallback<OnCall>((call, pickUp) => setCall({ call: call.at === "still" && !call.room ? REST : call, pickUp }), []);
@@ -75,7 +78,7 @@ export default function Try() {
     document.documentElement.toggleAttribute("data-call", calling);
     return () => document.documentElement.removeAttribute("data-call");
   }, [calling]);
-  const on = none ? "none" : pin ? "pin" : !open ? "open" : view;
+  const on = none ? "none" : waking ? (view === "rotate" ? "wait" : view) : pin ? "pin" : !open ? "open" : view;
   return (
     <Page tone="deck" cta={false}>
       <Table call={none ? REST : call} className="desk try" bell={!none} onPick={none ? undefined : pickUp}>
@@ -84,6 +87,7 @@ export default function Try() {
             {TABS.map(([to, says]) => <NavLink key={to} to={to} end onClick={() => void clearRun()}>{says}</NavLink>)}
           </nav>
           {on === "none" ? <SharedHead key="none" o={o} x={shared} />
+          : on === "wait" ? <Ask key="wait" onCall={onCall} front={o.device} edge={EDGE} sum={["", null]} end={{ landed: "", go: null }} slip={() => <SlipWait />} />
           : on === "pin" ? <Pin key="pin" onCall={onCall} />
           : on === "open" ? <Open key="open" onCall={onCall} />
           : on === "send" ? <Send key="send" onCall={onCall} edge={EDGE} next={<Link to="/try/attack" className="btn primary big has-disc" onClick={() => void clearRun()}>Now steal it <span className="btn-disc">{Icons.arrow}</span></Link>} />
