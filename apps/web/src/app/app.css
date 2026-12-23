@@ -33,7 +33,7 @@
 .accts [aria-checked="true"] { color: #f1f6f2; box-shadow: inset 0 -2px 0 var(--copper-hi); }
 .accts svg { width: 14px; }
 .holds-xlm { font: 460 min(196px, 11.4vw, calc(54vw / (var(--n, 6) * 0.56 + 0.7)))/0.9 var(--display); letter-spacing: -0.06em; color: #f1f6f2; margin: 34px 0 40px -0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.holds-xlm small { font-size: 0.2em; letter-spacing: -0.02em; color: var(--on-deck-2); margin-left: 0.2em; }
+.holds-xlm small { font-size: 0.2em; letter-spacing: -0.02em; color: var(--on-deck-2); margin-left: -0.45em; }
 .holds-xlm .skeleton { display: inline-block; width: 3.1em; height: 0.72em; border-radius: 0.08em; background: rgba(227, 236, 230, 0.09); }
 .purse-do { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .purse-do .btn { min-width: 138px; }
@@ -123,8 +123,8 @@
   .at-overview .desk-in { padding-bottom: 220px; align-items: stretch; }
   .at-overview .desk-chip { top: 244px; bottom: auto; right: 20px; }
   .purse { height: 100%; grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: stretch; }
-  .accts { gap: 22px; margin: 0 -20px; padding: 0 20px; max-width: 100vw; overflow-x: auto; scrollbar-width: none; }
-  .accts :is(button, a) { font-size: 17px; }
+  .accts { gap: 16px; margin: 0 -20px; padding: 0 20px; max-width: 100vw; overflow-x: auto; scrollbar-width: none; }
+  .accts :is(button, a) { font-size: 16px; gap: 6px; }
   .holds-xlm { font-size: min(180px, 27vw, calc((100vw - 40px) / (var(--n, 6) * 0.56 + 0.55))); margin: 14px 0 0 -0.04em; }
   .purse-do { align-self: end; width: 100%; }
   .purse-do .btn { flex: 1; min-width: 0; padding: 0 12px; }
