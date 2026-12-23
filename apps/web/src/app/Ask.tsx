@@ -15,7 +15,7 @@ import { OnChain } from "../orak/Stage";
 import { clearRun, useOrak, why } from "../orak/store";
 import { DEMO, RENDER, type Call } from "../table/Table";
 import type { Room } from "../table/scene";
-import { useTall } from "../table/useTall";
+import { SHORT, useMedia, useTall } from "../table/useTall";
 
 export type OnCall = (call: Call, pick?: () => void) => void;
 export interface AskProps {
@@ -54,7 +54,7 @@ export const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 
 const ROOM = { call: 236, own: 236, sending: 236, fee: 376 };
 
 export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end, through, waits, mid, edge: [top, foot] = [104, 106] }: AskProps) {
-  const [slipped, room] = useTall(foot);
+  const [slipped, room] = useTall(foot), short = useMedia(SHORT);
   const o = useOrak(), r = o.run, soft = drawn(front);
   const { call, up, pick } = useCall(r, front), looks = useKeys(front ?? null, r), lie = !!r?.review?.mismatch, pair = !locked && !lie;
   const busy = !!r && ["asking", "review", "signed", "sent"].includes(r.phase), rose = o.feeAsk;
@@ -69,12 +69,12 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
     if (rings && scrollY) scrollTo(0, 0);
   }, [rings]);
   // the phone grows only once the words at rest have left their place
-  const rest = at === "slip" || at === "done", [left, setLeft] = useState(!rest), want: Room = at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at as "fee"] + foot - 106], place = useRef(want);
+  const rest = at === "slip" || at === "done", [left, setLeft] = useState(!rest), want: Room = at === "call" || at === "own" ? [84, short ? 228 : ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at as "fee"] + foot - 106], place = useRef(want);
   if (rest || left) place.current = want;
   useEffect(() => void (rest && setLeft(false)), [rest]);
   useEffect(
     () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft || !o.real ? DEMO : RENDER), room: place.current }, !own && call.at === "ringing" && soft ? pick : undefined),
-    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, left, own?.says, top, foot],
+    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, left, short, own?.says, top, foot],
   );
   return (
     <>

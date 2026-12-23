@@ -11,6 +11,8 @@ export function useTall(foot = 106): [(el: HTMLElement | null) => void, room: nu
   return [seen, room];
 }
 
+/** A phone with its browser's bars, or a small one: the words of a call stand closer (app.css has the same line). */
+export const SHORT = "(max-height: 760px)";
 export function useMedia(q: string) {
   const [on, set] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {

@@ -98,7 +98,7 @@ export default function Approvals({ onCall }: { onCall: OnCall }) {
 
   const stage = d?.stage, bad = !!d?.review?.mismatch, says = d ? d.review?.title : `${item.what}. ${item.chip}`;
   useEffect(() => {
-    if (!stage) return onCall({ at: "open", past: true, lamp: !item.shot ? "off" : item.end === "landed" ? "ask" : "bad", picture: item.shot, says, chip: tall ? undefined : item.chip, room: [84, 254, 48] });
+    if (!stage) return onCall({ at: "open", past: true, lamp: !item.shot ? "off" : item.end === "landed" ? "ask" : "bad", picture: item.shot, says, chip: tall ? undefined : item.chip, room: [84, 186, 48] });
     const chip = now.qemu ? "QEMU, not the device" : RENDER; // the real one is in your hand
     onCall(over(stage) || stage === "submitting" ? { at: "still", chip, room: [118, over(stage) ? room + 18 : 236] } : { at: now.screen ? "open" : "ringing", lamp: bad ? "bad" : "ask", picture: now.screen, says, chip, room: [118, 236] });
   }, [stage, bad, says, now.screen, now.qemu, item, tall, room]);

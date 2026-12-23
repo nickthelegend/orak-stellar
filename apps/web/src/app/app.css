@@ -215,6 +215,13 @@
   [data-at="open"] .desk-in, [data-at="ringing"] .desk-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   [data-at="open"] .desk-in { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .desk[data-at="open"] .table-foot { display: none; }
+  @media (max-height: 760px) { /* a phone with its browser's bars */
+    .desk-type { gap: 16px; }
+    .desk-type:has(.tape) h1 { font-size: clamp(36px, 10vw, 60px); }
+    .desk-type p { font-size: 18px; }
+    .desk-type:has(.tape) .desk-go .btn { flex: 1 1 40%; min-width: 0; padding: 0 12px; }
+    [data-at="open"] .desk-in { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  }
 
   .app-top .nav { display: none; }
   .app-top .top-right { margin-left: auto; }

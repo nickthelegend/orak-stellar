@@ -30,7 +30,9 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
   .first .on-chain { margin: 6px auto 0; }
   .first[data-at="open"] .table-foot { top: 21px; right: 74px; }
   .first[data-at="open"] .bell { display: none; }
+  @media (max-width: 379px) { .first[data-at="open"] .table-foot { top: 24px; right: 64px; } .first[data-at="open"] .soft-chip { font-size: 13px; padding: 0 6px; } }
   .first-in:has(.claim) { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  @media (max-height: 760px) { .first-in:has(.claim) { padding-bottom: calc(12px + env(safe-area-inset-bottom)); } }
   /* what the laptop says is one line under the phone, the keys are at the thumb */
 }
 

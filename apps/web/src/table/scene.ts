@@ -39,8 +39,11 @@ export function fit(w: number, h: number, [top, bottom, drop = 0]: Room = [0, 0]
     const z = Math.min(scale, (0.38 * w) / pw), right = w - 40 - (l + pw) * z; // a narrow window: the phone gives way to the words beside it
     return { view, scale, x, y: y + drop, rest: { scale: z, x: z < scale ? right : Math.min(x, right), y: y + (t + ph / 2) * (scale - z) } };
   }
-  const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(130, Math.min(w, free)) / ph);
-  return { view, scale, x, y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
+  const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(110, Math.min(w, free)) / ph);
+  // open in a short window, it gets smaller instead of standing behind the words: its screen and 12 px of its frame end above them
+  const at = f.screen[LAST].map((c) => c[1]), high = Math.min(...at), low = Math.max(...at), from = Math.min(high * scale, 78), end = h - bottom - 12;
+  const s = low * scale <= end ? scale : Math.max(0.78 * scale, Math.min(scale, (end - from) / (low - high)));
+  return { view, scale: s, x: (w - f.w * s) / 2, y: s < scale ? from - high * s : y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
 }
 const spot = (f: Fit, frame: number): Spot => {
   const k = (1 - Math.min(1, frame / (LAST * 0.6))) ** 2, to = (a: number, b: number) => a + (b - a) * k;

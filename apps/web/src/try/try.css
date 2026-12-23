@@ -78,6 +78,7 @@
   .try:not([data-at="open"], [data-at="ringing"]) .desk-in { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
   .try[data-at="ringing"] .desk-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .try[data-at="open"] .desk-in { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  @media (max-height: 760px) { .try[data-at="open"] .desk-in { padding-bottom: calc(12px + env(safe-area-inset-bottom)); } }
   .tries { gap: 24px; }
   .try .table-foot { top: 84px; bottom: auto; }
   @media (max-width: 519px) { .try .table-foot { flex-direction: column; align-items: end; gap: 2px; } } /* its label under the bell: the tabs need the row */
