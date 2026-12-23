@@ -9,7 +9,8 @@ import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
 import { ALICE_ADDRESS as ALICE } from "../data";
 import type { AccountInfo, Live } from "../live";
-import { RISE, useTall, type OnCall } from "./Ask";
+import { RISE, type OnCall } from "./Ask";
+import { useTall } from "../table/useTall";
 
 type Signer = NonNullable<Status["signer"]>;
 const friends = ALICE ? [{ name: "Alice", address: ALICE }] : [];

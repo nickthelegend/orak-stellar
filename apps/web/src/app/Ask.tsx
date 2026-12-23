@@ -14,6 +14,7 @@ import { useKeys } from "../orak/Keys";
 import { OnChain } from "../orak/Stage";
 import { clearRun, useOrak, why } from "../orak/store";
 import type { Call } from "../table/Table";
+import { useTall } from "../table/useTall";
 
 export type OnCall = (call: Call, pick?: () => void) => void;
 export interface AskProps {
@@ -47,15 +48,6 @@ export interface AskProps {
   edge?: [top: number, foot: number];
 }
 export const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.4, ease: [0.2, 0.7, 0.2, 1] } } as const;
-/** How high the words at rest are, so that in a tall window the phone lies above them; with the bar at the foot. */
-export function useTall(foot = 106): [(el: HTMLElement | null) => void, room: number] {
-  const [room, setRoom] = useState(424), ro = useRef<ResizeObserver>(undefined);
-  const seen = useCallback((el: HTMLElement | null) => {
-    ro.current?.disconnect();
-    if (el) (ro.current = new ResizeObserver(() => setRoom(el.offsetHeight + foot))).observe(el);
-  }, [foot]);
-  return [seen, room];
-}
 /** What the words of a call need under the phone, in a tall window; a form and a result are measured. */
 const ROOM = { call: 236, own: 236, sending: 236, fee: 376 };
 

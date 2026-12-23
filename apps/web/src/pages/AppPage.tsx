@@ -15,6 +15,7 @@ import { AnimatePresence, EASE_OUT, m } from "../components/motion";
 import { STATS } from "../data";
 import { MOVED, SOFT, browserAccount, browserTreasury, readAccount, recordInUse, useLive } from "../live";
 import { Table, type Call } from "../table/Table";
+import { useTall } from "../table/useTall";
 import "../orak/orak.css";
 import "../app/app.css";
 
@@ -71,6 +72,7 @@ export default function AppPage() {
     return () => document.documentElement.removeAttribute("data-call");
   }, [calling]);
   const signer: Signer = cable ? { tone: cable.kind === "qemu" ? "soft" : "on", says: cable.kind === "qemu" ? "QEMU Orak" : "Orak on USB", title: cable.address } : mine && !real ? { tone: "soft", says: "Software Orak" } : { tone: "off", says: "" };
+  const [needs, room] = useTall();
   const signs = vault?.key === "mine" || shared || (vault?.key === "bridge" && !!cable);
   return (
     <>
@@ -78,7 +80,7 @@ export default function AppPage() {
       <main className={"app at-" + view}>
         {vault && (
           <>
-            <Table call={asks ? call : view === "overview" ? HOME : REST} className="desk" bell={asks && view !== "agent" && !call.past} onPick={asks ? pickUp : undefined}>
+            <Table call={asks ? call : view === "overview" ? HOME : { ...HOME, room: [104, room] }} className="desk" bell={asks && view !== "agent" && !call.past} onPick={asks ? pickUp : undefined}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
                 <AnimatePresence mode="wait" initial={false}>
@@ -96,7 +98,7 @@ export default function AppPage() {
                       : <Send onCall={onCall} />}
                     </Suspense>
                   ) : (
-                    <m.div key="none" className="desk-type" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                    <m.div key="none" ref={needs} className="desk-type" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                       <h1 className="needs">{NEEDS[view]} an Orak.</h1>
                       <div className="desk-go"><Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>{view !== "treasury" && <Link to="/start" className="btn on-deck big">Connect yours</Link>}</div>
                     </m.div>
