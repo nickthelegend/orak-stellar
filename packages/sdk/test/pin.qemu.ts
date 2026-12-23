@@ -83,7 +83,8 @@ const goOn = async () => {
   const tries = record()!.open;
   if (!(await on("pin_power"))) throw new Error("FAIL: it doesn't say that a check was cut short");
   await type("#");
-  if (!(await on("pin")) || record()!.open !== tries) throw new Error("FAIL: trying out the power cost or gave back a try");
+  if (!(await on("pin", 240_000))) throw new Error(`FAIL: trying out the power never came to an end: it shows ${await q.link.screen(SLOW)}`);
+  if (record()!.open !== tries) throw new Error(`FAIL: trying out the power cost or gave back a try: ${tries} open before, ${record()!.open} after`);
 };
 const says = (...t: string[]) => q.link.wait((m) => t.includes(m.t), 120_000, t.join(" or "));
 const holdUntil = async (screen: string, key: string) => {

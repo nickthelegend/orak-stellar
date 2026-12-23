@@ -98,12 +98,17 @@ if (does("pages")) {
 if (["call", "race", "hosted", "flat"].some(does)) {
   // the landing page's three calls: a quantum computer that has the old key, a laptop that lies, and an honest one
   const up = (p) => p.getByRole("button", { name: "Pick up", exact: true }), says = (p, h1, ms = 10_000) => p.getByRole("heading", { name: h1 }).waitFor({ timeout: ms });
-  const ends = (p, how, h1, what) => says(p, h1).then(() => console.log(`ok    ${how} ${what}`), () => fail(`${how}: no "${h1}"`));
+  const ends = (p, how, h1, what) => says(p, h1).then(() => console.log(`ok    ${how} ${what}`), async () => {
+    fail(`${how}: no "${h1}". It shows ${JSON.stringify(await p.evaluate(() => ({ h1: document.querySelector("h1")?.innerText, at: document.querySelector(".table")?.dataset.at, screen: document.querySelector(".ck")?.dataset.screen, focus: document.hasFocus(), keys: [...document.querySelectorAll(".ck button")].map((x) => { const r = x.getBoundingClientRect(); return [x.innerText.replace(/\s+/g, " "), Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; }) })))}, pressed at ${JSON.stringify(pressed)}`);
+    if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `failed-${how.replace(/[^a-z]+/gi, "-")}.png`) });
+  });
   const nothing = (p, how) => ends(p, how, "Nothing was signed.", "hangs up, and nothing is signed");
   const refused = (p, how) => ends(p, how, "One key is not enough.", "turns the quantum computer away, and nothing is signed");
   const signed = (p, how) => ends(p, how, "Signed twice.", "signs with ed25519 and ML-DSA-65, both verified in the page");
+  let pressed;
   const press = async (p, name, ms) => {
     const r = await p.getByRole("button", { name }).last().boundingBox();
+    pressed = [String(name), Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
     await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
     await p.mouse.down();
     await p.waitForTimeout(ms);
@@ -206,7 +211,7 @@ if (["call", "race", "hosted", "flat"].some(does)) {
   }
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await p.goto(BASE + "/", { waitUntil: "commit" });
-  (await p.locator(".table.first").getAttribute("data-lamp")) === "ask" ? console.log("ok    a shut phone rings amber, whoever calls") : fail("the shut phone already knows it is a lie");
+  (await p.locator(".table.first[data-lamp]").getAttribute("data-lamp")) === "ask" ? console.log("ok    a shut phone rings amber, whoever calls") : fail("the shut phone already knows it is a lie");
   await up(p).click(); // at once, before its firmware is there
   await picked(p, "quantum computer asks").then(() => console.log("ok    a press before the Orak is awake is kept, and opens it"), () => fail("a press before the Orak is awake is lost"));
   await p.waitForTimeout(1300);
@@ -385,7 +390,7 @@ if (does("approvals")) {
           seen.add(s);
         }
       }
-      await p.getByRole("button", { name: "Stopped" }).click();
+      await p.getByRole("button", { name: "Stopped", exact: true }).click();
       const ends = await p.locator(".ap-names .ticks i").evaluateAll((x) => x.filter((e) => e.classList.contains("landed")).length);
       if (ends) fail(`${at}: "Stopped" lists ${ends} that landed`);
     } else {
