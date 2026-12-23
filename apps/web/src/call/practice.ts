@@ -1,18 +1,27 @@
-// A practice call for the landing page: the real firmware with throwaway keys, asked for 25 XLM to Alice, honestly or with the
-// address changed on the way. What it signs is checked here with the same code the bridge uses, and nothing is sent.
+// A practice call for the landing page: the real firmware with throwaway keys, asked for 5 XLM to Sena, honestly or with the
+// amount and the address changed on the way. What it signs is checked here with the same code the bridge uses, and nothing is sent.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fromB64, orakApprove, payloadOf, type AuthRequest } from "orak-stellar-sdk/browser";
+import { TESTNET, fromB64, orakApprove, payloadOf, type AuthRequest } from "orak-stellar-sdk/browser";
 import { SoftDevice } from "../orak/engine";
 import { PRACTICE, PRACTICE_LIE, PRACTICE_TO } from "../orak/practice";
+
+/** Testnet's ledger now, for the line "to ledger ..." on its screen; when testnet is out of reach, a recorded one. */
+const ledger = () =>
+  fetch(TESTNET.rpc, { method: "POST", headers: { "content-type": "application/json" }, body: '{"jsonrpc":"2.0","id":1,"method":"getLatestLedger"}', signal: AbortSignal.timeout(4000) })
+    .then((r) => r.json()).then((j: { result: { sequence: number } }) => Number(j.result.sequence) || RECORDED, () => RECORDED);
+const RECORDED = 6_405_120;
+/** A request is good for five minutes: 60 ledgers. Its place in the bytes: after the kind, the network and the nonce. */
+const until = (preimage: Uint8Array, now: number) => (new DataView(preimage.buffer, preimage.byteOffset).setUint32(44, now + 60), preimage);
 
 export type Said = "signed" | "hung" | { error: string } | null;
 export function usePractice() {
   const [dev, setDev] = useState<SoftDevice | null>(null);
   const [said, setSaid] = useState<Said>(null);
-  const alive = useRef(true);
+  const alive = useRef(true), now = useRef(RECORDED);
   useEffect(() => {
     let on = (alive.current = true), d: SoftDevice | undefined; // `on` is this mount's own: an Orak that comes up after it is gone must not be the one that rings
+    void ledger().then((n) => (now.current = n));
     SoftDevice.practice().then((x) => (on ? setDev((d = x)) : x.stop()), (e) => on && setSaid({ error: (e as Error).message }));
     return () => {
       on = alive.current = false;
@@ -24,10 +33,10 @@ export function usePractice() {
     if (!dev) return;
     setSaid(null);
     await dev.dismiss();
-    const preimage = fromB64(lie ? PRACTICE_LIE : PRACTICE);
+    const preimage = until(fromB64(lie ? PRACTICE_LIE : PRACTICE), now.current);
     try {
       // orakApprove throws unless both signatures verify against this Orak's public keys
-      await orakApprove({ slot: 0, link: dev.link, keys: dev.keys!, claim: { to: PRACTICE_TO, amount: "25", label: "Alice" }, waitMs: 24 * 3600_000 }, { preimage, payload: payloadOf(preimage), validUntil: 1 } as AuthRequest);
+      await orakApprove({ slot: 0, link: dev.link, keys: dev.keys!, claim: { to: PRACTICE_TO, amount: "5", label: "Sena" }, waitMs: 24 * 3600_000 }, { preimage, payload: payloadOf(preimage), validUntil: 1 } as AuthRequest);
       if (alive.current) setSaid("signed");
     } catch (e) {
       const err = e as Error & { kind?: string };

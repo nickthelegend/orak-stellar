@@ -33,7 +33,7 @@ export function useCall(run: Run | null, dev: Device | null | undefined): { call
   }, [locked, run]);
   const up = !!soft && picked && (asks || answered || locked);
   const at = up ? "open" : asks ? "ringing" : "still";
-  const lamp = bad && (asks || up) ? "bad" : asks || phase === "asking" ? "ask" : "off";
+  const lamp = bad && up ? "bad" : asks || phase === "asking" ? "ask" : "off";
   const says = run?.review ? `${run.review.title} to ${run.review.to}` : locked ? "Type your PIN on its keys" : "Orak";
   return { call: { at, lamp, dev: soft, says }, up, pick: () => setPicked(true) };
 }

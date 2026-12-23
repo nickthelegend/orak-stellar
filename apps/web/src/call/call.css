@@ -12,6 +12,21 @@
 .table[data-lamp="bad"] .claim :is(h1, h2) { color: #ff8f85; }
 .claim .run { display: block; width: 220px; height: 3px; margin-top: 44px; border-radius: 2px; background: linear-gradient(90deg, var(--copper-hi) 40%, rgba(227, 236, 230, 0.14) 0) 0 0 / 250% 100%; animation: run 1.5s linear infinite; }
 @keyframes run { from { background-position: 100% 0; } to { background-position: -66% 0; } }
+/* one small laptop, front on */
+.laptop { position: relative; width: min(380px, 100%); margin: 0; }
+.laptop figcaption { font-size: 17px; color: var(--on-deck-2); margin-bottom: 16px; }
+.laptop-lid { display: grid; gap: 18px; padding: 26px 26px 24px; border: 9px solid #131b18; border-radius: 16px 16px 5px 5px; background: #edf2ed; color: var(--ink); box-shadow: 0 0 0 1.5px #7f8d86; }
+.laptop-lid strong { font: 440 76px/0.86 var(--display); letter-spacing: -0.05em; }
+.laptop-lid small { font-size: 0.36em; letter-spacing: 0; color: var(--ink-2); }
+.laptop-lid b { font: 500 24px/1.1 var(--display); }
+.laptop-lid .lines14 { margin-top: 8px; font-size: 15px; color: var(--ink-2); }
+.laptop > i { display: block; height: 13px; margin: 0 -20px; border-radius: 2px 2px 14px 14px; background: linear-gradient(#a9b5af, #6f7c76); }
+.laptop > i::after { content: ""; display: block; width: 74px; height: 5px; margin: 0 auto; border-radius: 0 0 6px 6px; background: #55615b; }
+.laptop-to { margin: 0 -14px -10px; padding: 12px 14px; border: 2px solid transparent; border-radius: 12px; transition: border-color 0.3s; }
+.laptop.off .laptop-to { border-color: var(--down); }
+.laptop.off strong { color: var(--down); transition: color 0.3s; }
+.claim h1:not(.read) { visibility: hidden; }
+.claim .laptop + h1 { margin-top: 38px; max-width: none; }
 .beside { justify-self: end; width: calc(100vw - var(--lid-r) - 104px - max(0px, calc(50vw - 656px))); }
 
 .ck { display: grid; gap: 14px; justify-items: start; }
@@ -50,6 +65,20 @@
   .lines14 { width: 100%; margin: 2px 0 6px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }
   .claim :is(h1, h2) { width: 100%; max-width: none; margin: 0; text-align: center; font-size: 21px; }
   .claim .run { width: 100%; margin-top: 14px; }
+  /* under the phone: the same screen, one line high */
+  .laptop { display: block; width: auto; min-width: 262px; margin: 0 auto; }
+  .laptop figcaption { position: absolute; left: 22px; top: 13px; margin: 0; font-size: 15px; line-height: 24px; color: var(--ink-2); }
+  .laptop-lid { display: flex; align-items: center; justify-content: flex-end; gap: 7px; height: 52px; padding: 0 14px 0 116px; border-width: 5px; border-radius: 12px 12px 4px 4px; }
+  .laptop-lid strong { font: 600 19px/24px var(--display); letter-spacing: -0.01em; }
+  .laptop-lid small { font-size: 1em; color: inherit; }
+  .laptop-lid b { display: block; font: 600 19px/24px var(--display); }
+  .laptop-lid .lines14 { display: none; }
+  .laptop-to, .laptop.off .laptop-to { margin: 0; padding: 0; border: 0; }
+  .laptop.off b { color: var(--down); }
+  .laptop > i { height: 6px; margin: 0 -10px; border-radius: 1px 1px 8px 8px; }
+  .laptop > i::after { width: 44px; height: 2px; }
+  .claim .laptop + h1 { margin-top: 12px; }
+  .claim .laptop + h1 br { display: none; }
   .beside { width: 100%; }
   [data-at="open"] .claim { margin-bottom: 78px; }
 }

@@ -1,12 +1,12 @@
 // Prints the landing page's practice request (apps/web/src/orak/practice.ts): a real Soroban authorization preimage for
-// "25 XLM to Alice" on testnet whose expiry is ledger 1, so no signature over it can ever be used.
+// a payment on testnet, from an account that was never opened. `tsx tools/practice-request.mts <from> <to> <XLM>`
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { xdr, hash, Address } from "@stellar/stellar-sdk";
 import { TESTNET, addr, i128, toB64 } from "../src/browser.js";
-const [from, to] = process.argv.slice(2);
+const [from, to, xlm] = process.argv.slice(2);
 const inv = new xdr.SorobanAuthorizedInvocation({
   function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-    new xdr.InvokeContractArgs({ contractAddress: new Address(TESTNET.xlmSac).toScAddress(), functionName: "transfer", args: [addr(from), addr(to), i128(250_000_000n)] }),
+    new xdr.InvokeContractArgs({ contractAddress: new Address(TESTNET.xlmSac).toScAddress(), functionName: "transfer", args: [addr(from), addr(to), i128(BigInt(xlm) * 10_000_000n)] }),
   ),
   subInvocations: [],
 });

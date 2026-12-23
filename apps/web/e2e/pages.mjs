@@ -109,12 +109,13 @@ if (half !== "states") {
     await nothing(p, how);
     await p.getByRole("button", { name: "Take an honest call" }).click();
     await up(p).click();
-    await picked(p, "send 25 XLM to Alice");
+    await picked(p, "send 5 XLM to Sena");
     await p.waitForTimeout(1300);
   };
   const lies = async (p) => (await says(p, "Two signatures. Yours."), p.getByRole("button", { name: "Take the lie again" }).click());
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await p.goto(BASE + "/", { waitUntil: "commit" });
+  (await p.locator(".table.first").getAttribute("data-lamp")) === "ask" ? console.log("ok    a shut phone rings amber, whoever calls") : fail("the shut phone already knows it is a lie");
   await up(p).click(); // at once, before its firmware is there
   await picked(p, "won’t sign").then(() => console.log("ok    a press before the Orak is awake is kept, and opens it"), () => fail("a press before the Orak is awake is lost"));
   await p.waitForTimeout(1300);
@@ -124,12 +125,14 @@ if (half !== "states") {
   await p.keyboard.up("#");
   (await p.locator('.table[data-at="open"] .ck[data-screen="review"]').count()) ? console.log("ok    holding # signs nothing when the address was changed") : fail("holding # did something to a payment whose address was changed");
   const two = await p.evaluate(() => document.querySelector(".claim .lines14 .sr").textContent);
+  const lamp = await p.locator(".table.first").getAttribute("data-lamp");
+  lamp === "bad" ? console.log("ok    it turns red once it has read the lie") : fail(`the lamp is "${lamp}" beside a payment that was changed`);
   two.length === 56 ? console.log("ok    the address the laptop gave stands beside the phone, whole") : fail(`the laptop's address is not there: "${two}"`);
   await p.keyboard.press("*");
   await nothing(p, "* on the computer's keyboard");
   await p.getByRole("button", { name: "Take an honest call" }).click();
   await up(p).click();
-  await picked(p, "send 25 XLM to Alice");
+  await picked(p, "send 5 XLM to Sena");
   await p.waitForTimeout(1300);
   await letGoEarly();
   await p.waitForTimeout(700);
@@ -140,7 +143,7 @@ if (half !== "states") {
 
   // the keys beside it, with a mouse; then this computer's own # and *
   await lies(p);
-  await honest(p, () => press(p, /Hang up/, 120), "the key beside the phone");
+  await honest(p, () => press(p, /Reject/, 120), "the key beside the phone");
   await press(p, /Hold to sign/, 1500);
   await signed(p, "holding # beside the phone");
   await lies(p);
