@@ -73,8 +73,8 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: (call: 
     <>
       <AnimatePresence mode="wait" initial={false}>
         {at === "fee" ? (
-          <m.div key="fee" className="desk-type" {...RISE}>
-            <h1>{feeXlm(rose!.xlm)} XLM fee</h1>
+          <m.div key="fee" className="desk-type" role="alertdialog" aria-labelledby="fee-h" {...RISE}>
+            <h1 id="fee-h">{feeXlm(rose!.xlm)} XLM fee</h1>
             {rose!.was !== undefined && <p>It was {feeXlm(rose!.was)}.</p>}
             <div className="desk-go"><button type="button" className="btn primary big" onClick={() => rose!.answer(true)}>Pay it</button><button type="button" className="btn on-deck big" onClick={() => rose!.answer(false)}>Stop</button></div>
           </m.div>

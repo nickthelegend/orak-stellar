@@ -42,8 +42,8 @@ export default function Connect() {
     <Table call={{ room: [84, 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: key === "off" || key === "cannot" ? "off" : "ask" }} className="desk plug">
       <div className="desk-in">
         <AnimatePresence mode="wait" initial={false}>
-          <m.div key={rose ? "fee" : key} className="desk-type" {...RISE}>
-            {rose ? <><h1>{feeXlm(rose.xlm)} XLM fee</h1><div className="desk-go"><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn on-deck big" onClick={() => rose.answer(false)}>Stop</button></div></> : <><h1>{title}</h1>{body}</>}
+          <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>
+            {rose ? <><h1 id="fee-h">{feeXlm(rose.xlm)} XLM fee</h1><div className="desk-go"><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn on-deck big" onClick={() => rose.answer(false)}>Stop</button></div></> : <><h1>{title}</h1>{body}</>}
             {trouble && <p className="note-err" role="alert">{trouble}{opening?.error && <> <button type="button" className="quiet" onClick={() => void open()}>Try again</button></>}</p>}
             {bridge && key === "off" && <Link to="/app" className="on-chain">{bridge.kind === "qemu" ? "A QEMU Orak" : "An Orak"} answers on the bridge {Icons.arrow}</Link>}
           </m.div>
