@@ -18,16 +18,21 @@ const LINKS: [string, string][] = [
 export function TopBar({ tone, cta = true }: { tone?: "deck"; cta?: boolean }) {
   const [open, setOpen] = useState(false);
   const [off, setOff] = useState(false); // scrolled away from the top: it needs a ground of its own
+  const [away, setAway] = useState(false); // reading on: it steps out of the way, and comes back on the way up
   const loc = useLocation();
   useEffect(() => {
-    const on = () => setOff(scrollY > 24);
+    let last = scrollY;
+    const on = () => {
+      setOff(scrollY > 24);
+      if (Math.abs(scrollY - last) > 6 || scrollY < 24) setAway(scrollY > last && scrollY > 160), (last = scrollY);
+    };
     on();
     addEventListener("scroll", on, { passive: true });
     return () => removeEventListener("scroll", on);
   }, []);
   useEffect(() => setOpen(false), [loc.pathname, loc.hash]);
   return (
-    <header className={"top" + (tone ? ` ${tone}` : "") + (off ? " off" : "")}>
+    <header className={"top" + (tone ? ` ${tone}` : "") + (off ? " off" : "") + (away && !open ? " away" : "")}>
       <div className="wrap">
         <Link to="/" className="logo" aria-label="Orak Stellar home">
           <Mark tone={tone} /> Orak <small>Stellar</small>
@@ -96,7 +101,7 @@ export function Footer({ big }: { big?: boolean }) {
           <h4>Read</h4>
           <Link to="/docs#run">Run it</Link>
           <Link to="/docs#security">Security notes</Link>
-          <Link to="/docs#blocked">What is BLOCKED</Link>
+          <Link to="/docs#blocked">What isn’t done yet</Link>
         </div>
         <div className="foot-base">
           <span>MIT licensed, © 2026 Nivesh Gajengi</span>

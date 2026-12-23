@@ -129,9 +129,10 @@ p { margin: 0; }
 .grid > * { min-width: 0; }
 
 /* top bar (Ledger / Trezor: logo left, links centre, one CTA right) */
-.top { position: sticky; top: 0; z-index: 40; background: rgba(228, 233, 227, 0.94); border-bottom: 1px solid var(--line); }
-.top.deck { background: transparent; border-color: transparent; color: var(--on-deck); transition: background 0.25s; }
-.top.deck.off { background: rgba(11, 35, 29, 0.96); }
+.top { position: sticky; top: 0; z-index: 40; transition: transform 0.3s var(--ease), background 0.25s; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top.away:not(:focus-within) { transform: translateY(-101%); }
+.top.deck { background: transparent; border-color: transparent; color: var(--on-deck); }
+.top.deck.off { background: #0b231d; }
 [data-call] .top.deck:not(.off) .nav, [data-call] .top.deck:not(.off) .top-right { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
 .top.deck .logo, .top.deck .logo:hover { color: var(--on-deck); }
 .top.deck .logo small { background: rgba(227, 154, 104, 0.14); color: var(--copper-on-deck); }
