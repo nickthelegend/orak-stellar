@@ -4,23 +4,9 @@
 import { EventEmitter } from "node:events";
 import net from "node:net";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import type { Transport } from "./protocol.js";
+import { BAUD, LineSplitter, type Transport } from "./protocol.js";
 
 export * from "./protocol.js";
-
-class LineSplitter {
-  private buf = "";
-  constructor(private onLine: (l: string) => void) {}
-  push(chunk: Buffer | string) {
-    this.buf += chunk.toString();
-    let i: number;
-    while ((i = this.buf.indexOf("\n")) >= 0) {
-      const line = this.buf.slice(0, i).replace(/\r$/, "");
-      this.buf = this.buf.slice(i + 1);
-      if (line) this.onLine(line);
-    }
-  }
-}
 
 /** Espressif QEMU's UART0 on a TCP port (qemu -serial tcp:127.0.0.1:PORT,server=on). */
 export class TcpTransport extends EventEmitter implements Transport {
@@ -71,7 +57,7 @@ export class SerialTransport extends EventEmitter implements Transport {
   async open() {
     const { SerialPort } = await import("serialport");
     this.port = await new Promise((res, rej) => {
-      const p = new SerialPort({ path: this.path, baudRate: 115200 }, (err) => (err ? rej(err) : res(p)));
+      const p = new SerialPort({ path: this.path, baudRate: BAUD }, (err) => (err ? rej(err) : res(p)));
     });
     const split = new LineSplitter((l) => this.emit("line", l));
     this.port!.on("data", (d: Buffer) => split.push(d));

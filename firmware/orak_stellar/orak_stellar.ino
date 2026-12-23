@@ -157,8 +157,9 @@ static void touch_setup(void) {
 
 /* ------------------------------------------------------------------ HAL for oa.c */
 static void hal_send(const char *line) {
-  Serial.print(line);
-  Serial.print("\n");
+  char tail[OA_TAIL];
+  Serial.write((const uint8_t *)line, oa_tail(line, tail));
+  Serial.println(tail);
 }
 static void hal_rng(uint8_t *b, size_t n) { esp_fill_random(b, n); }
 #include "board_vault.h"

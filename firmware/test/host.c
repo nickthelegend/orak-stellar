@@ -22,8 +22,9 @@ void *malloc(size_t n);
 void *host_malloc(size_t n) { return n == OA_MLDSA_SK && getenv("ORAK_HOST_FULL") ? NULL : malloc(n); }
 
 static void send(const char *line) {
-  fputs(line, stdout);
-  fputc('\n', stdout);
+  char tail[OA_TAIL];
+  fwrite(line, 1, oa_tail(line, tail), stdout);
+  puts(tail);
   fflush(stdout);
 }
 static void rng(uint8_t *b, size_t n) {

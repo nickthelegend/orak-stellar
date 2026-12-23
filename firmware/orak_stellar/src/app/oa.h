@@ -13,8 +13,12 @@
  *   {"t":"lock"}                                   forgets the opened keys until the PIN is typed (nothing without a PIN)
  *   {"t":"touch","x":160,"y":440,"ms":1500}        QEMU builds only: a finger on the virtual panel
  *   {"t":"screen"}                                 which screen is up
+ *   {"t":"again"}                                  the last answer once more: it arrived damaged
+ *   any line may end with ,"crc":"<8 hex>"}: the CRC-32 of what stands before it. A damaged one gets {"t":"damaged"}, and a "sign"
+ *   that comes again while it is on the screen gets its review again. The board ends its own answers that way too.
  * Orak -> laptop: {"t":"hello",...} {"t":"keys",...} {"t":"signed",...} {"t":"rejected",...} {"t":"refused",...}
  *   {"t":"restored",...} {"t":"error","error":"..."} {"t":"screen","screen":"review"}
+ *   unasked: {"t":"at","screen":"review"} when another screen comes up, {"t":"hold","on":true} while somebody holds to sign
  *   {"t":"pin","pin":true} {"t":"locked"} {"t":"unlocked",...} {"t":"wiped"}.
  * The PIN is typed on the Orak only: it never crosses this link, and no request gets around it.
  * The backup words never leave the device: no command returns them, and the board takes none from the laptop. Only the
@@ -74,6 +78,9 @@ typedef struct {
 } oa_hal;
 
 void oa_init(const oa_hal *hal);
+/* For a HAL whose lines go over a cable: send the first n bytes of the line, then the tail, which is its checksum and brace. */
+#define OA_TAIL 24
+size_t oa_tail(const char *line, char tail[OA_TAIL]);
 /* one complete line from the laptop */
 void oa_line(const char *line);
 /* the UI loop calls this often: finishes a big job, runs timeouts */
@@ -114,6 +121,7 @@ bool oa_power_dropped(void); /* OA_SCR_PIN_POWER: the voltage fell. false: it on
 bool oa_power_trying(void);  /* and it is trying out now whether the power holds */
 void oa_power_try(void);
 void oa_lock(void);
+void oa_holding(bool on); /* somebody holds the button on the screen, or let go */
 void oa_approve(void);  /* the hold completed on the review (or restore) screen */
 void oa_reject(void);   /* Reject tapped */
 void oa_dismiss(void);  /* back to home */

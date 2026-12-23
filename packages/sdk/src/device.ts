@@ -1,9 +1,7 @@
 // Finding a physical Orak on USB. Without one the bridge says "Plug in your Orak" and refuses to sign; nothing falls
 // back to a software key. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { OrakLink, SerialTransport } from "./link.js";
+import { OrakLink, SerialTransport, USB_VENDORS } from "./link.js";
 
-/** USB-serial bridges seen on ESP32 dev boards: CH340/CH9102 (WCH), CP210x (Silicon Labs), FTDI, Espressif USB-JTAG. */
-const USB_VENDORS = new Set(["1a86", "10c4", "0403", "303a"]);
 
 export interface FoundPort {
   path: string;
@@ -21,7 +19,7 @@ export async function listCandidatePorts(): Promise<FoundPort[]> {
   }
   const ports = await SerialPort.list();
   return ports
-    .filter((p) => (p.vendorId && USB_VENDORS.has(p.vendorId.toLowerCase())) || /usbserial|wchusbserial|SLAB/i.test(p.path))
+    .filter((p) => (p.vendorId && USB_VENDORS.includes(parseInt(p.vendorId, 16))) || /usbserial|wchusbserial|SLAB/i.test(p.path))
     .map((p) => ({ path: p.path, vendorId: p.vendorId, productId: p.productId, manufacturer: p.manufacturer }));
 }
 

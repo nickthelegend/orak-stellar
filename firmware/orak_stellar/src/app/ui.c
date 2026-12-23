@@ -478,6 +478,8 @@ void ui_init(int where) {
 
 /* the hold ring: called every frame */
 void ui_tick(void) {
+  static bool told;
+  if (told != OU_HOLDING) oa_holding(told = OU_HOLDING);
   if (!OU_HOLDING) return;
   uint32_t held = lv_tick_get() - OU_HOLD_AT;
   if (OU_HOLD_ARC) lv_arc_set_value(OU_HOLD_ARC, held > OU_HOLD_MS ? OU_HOLD_MS : (int)held);

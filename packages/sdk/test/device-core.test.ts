@@ -123,7 +123,9 @@ describe("keys from the backup words", () => {
     approve();
     const m = await done;
     expect(Object.keys(m).sort()).toEqual(["address", "pq_fp", "t"]);
-    expect(link.log.filter((l) => l.dir === "in").map((l) => l.line).join("\n")).not.toMatch(/"words"/);
+    const heard = link.log.filter((l) => l.dir === "in").map((l) => l.line).join("\n");
+    expect(heard).not.toMatch(/"words":/);
+    expect(heard).not.toMatch(/(\b[a-z]{3,8}\b[ ,"]+){6}/); // nor a run of plain words anywhere. Its screen is called "words"
   });
 });
 

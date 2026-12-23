@@ -6,6 +6,30 @@ import { fromB64, fromHex, toB64 } from "./bytes.js";
 /** Who made a signature. Only "device" is the physical Orak; "software" is the firmware as WebAssembly in a page. */
 export type SignerKind = "device" | "qemu" | "software" | "host-test";
 
+const CRC = Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
+  return n >>> 0;
+});
+/** CRC-32 of a line, as the firmware counts it (oa_tail in oa.c). */
+export const crc32 = (s: string) => {
+  let c = 0xffffffff;
+  for (const b of new TextEncoder().encode(s)) c = CRC[(c ^ b) & 255] ^ (c >>> 8);
+  return ((~c >>> 0).toString(16) as string).padStart(8, "0");
+};
+/** Ends a JSON line with the checksum of what stands before it, so a damaged one is noticed on the other side. */
+export const signLine = (json: string) => `${json.slice(0, -1)},"crc":"${crc32(json.slice(0, -1))}"}`;
+/** What a line says, or null when it isn't a whole one. */
+export function readLine(line: string): any {
+  const end = /,"crc":"([^"]*)"\}$/.exec(line);
+  if (end && crc32(line.slice(0, end.index)) !== end[1]) return null;
+  try {
+    const { crc: _, ...m } = JSON.parse(line);
+    return m;
+  } catch {
+    return null;
+  }
+}
+
 type Listener = (...a: any[]) => void;
 /** The few EventEmitter methods the link needs, for browsers. */
 export class Emitter {
@@ -23,6 +47,26 @@ export class Emitter {
     return this.subs.has(event);
   }
 }
+
+/** Bytes from a wire, as lines. */
+export class LineSplitter {
+  private buf = "";
+  private text = new TextDecoder();
+  constructor(private onLine: (l: string) => void) {}
+  push(chunk: Uint8Array) {
+    this.buf += this.text.decode(chunk, { stream: true });
+    let i: number;
+    while ((i = this.buf.indexOf("\n")) >= 0) {
+      const line = this.buf.slice(0, i).replace(/\r$/, "");
+      this.buf = this.buf.slice(i + 1);
+      if (line) this.onLine(line);
+    }
+  }
+}
+
+/** The USB-serial bridges seen on ESP32 boards: CH340/CH9102 (WCH), CP210x (Silicon Labs), FTDI, Espressif USB-JTAG. */
+export const USB_VENDORS = [0x1a86, 0x10c4, 0x0403, 0x303a];
+export const BAUD = 115200;
 
 export interface Transport {
   on(event: "line" | "close", cb: Listener): unknown;
@@ -99,16 +143,28 @@ export class OrakLink extends Emitter {
   private seq = 0;
   hello?: Hello;
 
+  private last = ""; // the line it sent last
+  private heard = ""; // the last whole answer
+  private repairs = 0;
+
   constructor(readonly transport: Transport) {
     super();
     transport.on("line", (line: string) => {
       this.log.push({ dir: "in", at: Date.now(), line: line.length > 400 ? line.slice(0, 400) + "…" : line });
-      if (!line.startsWith("{")) return;
-      let m: any;
-      try {
-        m = JSON.parse(line);
-      } catch {
+      const m = readLine(line);
+      if (!m) {
+        // half an answer: a cable can lose a byte. The Orak keeps its last one
+        if (/"\w+":/.test(line) && this.repairs++ < 6) this.send({ t: "again" });
         return;
+      }
+      if (m.t === "damaged") {
+        if (this.repairs++ < 6) this.transport.write(this.last);
+        return;
+      }
+      if (m.t !== "at" && m.t !== "hold") {
+        if (this.repairs && line === this.heard) return void (this.repairs = 0); // it was asked for once more, and is known
+        this.repairs = 0;
+        this.heard = line;
       }
       this.emit("message", m);
       const i = this.waiters.findIndex((w) => w.match(m));
@@ -117,7 +173,7 @@ export class OrakLink extends Emitter {
   }
 
   send(obj: Record<string, unknown>) {
-    const line = JSON.stringify(obj);
+    const line = (this.last = signLine(JSON.stringify(obj)));
     this.log.push({ dir: "out", at: Date.now(), line: line.length > 400 ? line.slice(0, 400) + "…" : line });
     this.transport.write(line);
   }
@@ -179,7 +235,9 @@ export class OrakLink extends Emitter {
       if (claim.day) msg.claim_day = claim.day;
     }
     this.send(msg);
-    const m = await p;
+    // the Orak answers in well under a second. A line that lost its end is still waiting there: finish it, and say it again
+    const line = this.last, again = setInterval(() => (this.transport.write(""), this.transport.write(line)), 6000);
+    const m = await p.finally(() => clearInterval(again));
     if (m.t === "refused") throw new OrakError(`Orak won't sign: ${m.reason}`, "refused");
     if (m.t === "error") throw new OrakError(m.error, "error");
     return { id, review: m as Review };

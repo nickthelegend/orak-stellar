@@ -150,13 +150,47 @@ static void send_error(const char *id, const char *why) {
   H->send(OUT);
 }
 
+static const char *const NAMES[] = {"boot", "home", "review", "signing", "signed", "rejected", "refused", "restore",
+                                    "words", "no_keys", "entry", "pin", "pin_menu", "wiped", "pin_power"};
+
 static void redraw(void) {
   USED = H->now_ms();
   if (H->screen) H->screen(SCREEN);
 }
+/* The laptop hears which screen is up, never what is typed or shown on it. Not through OUT: that keeps the last answer. */
 static void set_screen(int s) {
+  bool moved = s != SCREEN;
   SCREEN = s;
   redraw();
+  if (!moved) return;
+  char at[40];
+  snprintf(at, sizeof at, "{\"t\":\"at\",\"screen\":\"%s\"}", NAMES[s]);
+  H->send(at);
+}
+void oa_holding(bool on) { H->send(on ? "{\"t\":\"hold\",\"on\":true}" : "{\"t\":\"hold\",\"on\":false}"); }
+
+/* A cable can lose a byte. A line may end with ,"crc":"<CRC-32 of everything before it>"}: then a damaged one is not read. */
+static uint32_t crc32(const char *p, size_t n) {
+  uint32_t c = 0xffffffff;
+  while (n--) {
+    c ^= (uint8_t)*p++;
+    for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xedb88320 & (0u - (c & 1)));
+  }
+  return ~c;
+}
+static bool whole(const char *line) {
+  static const char KEY[] = ",\"crc\":\"";
+  const char *end = NULL;
+  for (const char *p = line; (p = strstr(p, KEY)); p++) end = p;
+  if (!end) return true;
+  char want[OA_TAIL];
+  snprintf(want, sizeof want, "%08x\"}", (unsigned)crc32(line, (size_t)(end - line)));
+  return !strcmp(end + sizeof KEY - 1, want);
+}
+size_t oa_tail(const char *line, char tail[OA_TAIL]) {
+  size_t n = strlen(line) - 1;
+  snprintf(tail, OA_TAIL, ",\"crc\":\"%08x\"}", (unsigned)crc32(line, n));
+  return n;
 }
 
 static void fingerprint(const uint8_t *pk, char out[12]) {
@@ -349,13 +383,30 @@ static bool busy(void) {
          SCREEN == OA_SCR_PIN_MENU || (SCREEN == OA_SCR_PIN && !LOCKED);
 }
 
+static void send_review(void) {
+  snprintf(OUT, sizeof OUT,
+           "{\"t\":\"review\",\"id\":\"%s\",\"title\":\"%s\",\"to\":\"%s\",\"amount\":\"%s\",\"asset\":\"%s\","
+           "\"memo\":\"%s\",\"day\":\"%s\",\"agent\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
+           REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.day, REVIEW.agent, REVIEW.network, MISMATCH ? "true" : "false");
+  size_t o = strlen(OUT);
+  hex(PAYLOAD, 32, OUT + o);
+  strcat(OUT, "\"}");
+  H->send(OUT);
+}
+
 static void handle_sign(const char *line) {
   static char b64[OA_MAX_PREIMAGE * 4 / 3 + 8];
-  if (!jget(line, "id", REQ_ID, sizeof REQ_ID)) snprintf(REQ_ID, sizeof REQ_ID, "r");
-  if (busy()) {
-    send_error(REQ_ID, "busy: another request is on the screen");
+  char id[sizeof REQ_ID];
+  if (!jget(line, "id", id, sizeof id)) snprintf(id, sizeof id, "r");
+  if (SCREEN == OA_SCR_REVIEW && !strcmp(id, REQ_ID)) { /* the answer got lost: the request on the screen stays as it was read */
+    send_review();
     return;
   }
+  if (busy()) {
+    send_error(id, "busy: another request is on the screen");
+    return;
+  }
+  memcpy(REQ_ID, id, sizeof REQ_ID);
   if (!HAVE_KEYS || !PQ_PK) {
     send_error(REQ_ID, LOCKED ? IS_LOCKED : "no keys: set up or restore this Orak first");
     return;
@@ -412,14 +463,7 @@ static void handle_sign(const char *line) {
     }
   }
   set_screen(OA_SCR_REVIEW);
-  snprintf(OUT, sizeof OUT,
-           "{\"t\":\"review\",\"id\":\"%s\",\"title\":\"%s\",\"to\":\"%s\",\"amount\":\"%s\",\"asset\":\"%s\","
-           "\"memo\":\"%s\",\"day\":\"%s\",\"agent\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
-           REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.day, REVIEW.agent, REVIEW.network, MISMATCH ? "true" : "false");
-  size_t o = strlen(OUT);
-  hex(PAYLOAD, 32, OUT + o);
-  strcat(OUT, "\"}");
-  H->send(OUT);
+  send_review();
 }
 
 static bool words_to_entropy(const char *s, uint8_t ent[32]) {
@@ -583,6 +627,10 @@ static void handle_new_keys(void) {
 
 void oa_line(const char *line) {
   char t[24];
+  if (!whole(line)) {
+    H->send("{\"t\":\"damaged\"}");
+    return;
+  }
   if (!jget(line, "t", t, sizeof t)) return; /* not for us (boot noise, blank lines) */
   if (!strcmp(t, "hello")) send_hello();
   else if (!strcmp(t, "keys")) send_keys();
@@ -591,10 +639,10 @@ void oa_line(const char *line) {
   else if (!strcmp(t, "new_keys")) handle_new_keys();
   else if (!strcmp(t, "lock")) oa_lock();
   else if (!strcmp(t, "screen")) {
-    static const char *NAMES[] = {"boot", "home", "review", "signing", "signed", "rejected", "refused", "restore",
-                                  "words", "no_keys", "entry", "pin", "pin_menu", "wiped", "pin_power"};
     snprintf(OUT, sizeof OUT, "{\"t\":\"screen\",\"screen\":\"%s\"}", NAMES[SCREEN]);
     H->send(OUT);
+  } else if (!strcmp(t, "again")) {
+    if (OUT[0]) H->send(OUT);
   } else if (!strcmp(t, "touch")) {
     /* handled by the board glue in QEMU builds; a real device ignores it */
   } else send_error("", "unknown request");
