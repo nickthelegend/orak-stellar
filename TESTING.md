@@ -10,6 +10,8 @@
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
+| A phone that runs Orak for X Layer, there and back | `pnpm test:phone:qemu` | 10 checks passed (Dec 24) | `pnpm phone save`, `flash` and `back` as typed, with the real esptool, on a made-up phone in the ESP32's boot loader in Espressif QEMU, through a cable that loses bytes; not the phone |
+| Reading and writing through a bad cable | `pnpm test:cable:qemu` | 4 checks passed (Dec 24) | the same boot loader, and a cable that loses a byte in every 170,000 |
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 44 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
 | Every page in Chrome | `pnpm test:browser` | 186 passed: 90 page checks, 34 as a copy hosted elsewhere, 2 for a window that changes size, 30 with testnet cut off, 6 without WebGL, 2 for a page that can't be loaded, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words (with the warning beside the phone) and the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
@@ -400,10 +402,19 @@ cores: 128,280 tries at 10,000 rounds, the least the firmware ever uses (2,138 a
 
 | Step | Stand-in | Result |
 |---|---|---|
-| `save`, `flash`, `back` | the ESP32's boot loader in Espressif QEMU, with esptool 4.5.1 (the script uses the 5.x that comes with the ESP32 core; 5.x can't talk to a socket) | the copy, the new image and the restored flash are each byte for byte right; flashing without a copy is refused |
+| `save`, `flash`, `back` | the ESP32's boot loader in Espressif QEMU, with the esptool 5.3.0 that comes with the ESP32 core | see below |
 | `check` | the firmware in Espressif QEMU | 3 signatures right, 1 rejected |
 | `pay` | the same, on live testnet | opened [`02be7f83…`](https://stellar.expert/explorer/testnet/tx/02be7f83c995f513a08740476ecd7a72fb721bf9f1fe3e066b8ddb553be9330d), paid [`5db7ce6a…`](https://stellar.expert/explorer/testnet/tx/5db7ce6aef221d9a7cad49e0036c3826600c7aaa2bb6cdb5726e5b29878d4209) |
 | `time` | the timing image in Espressif QEMU, put on through its boot loader | 500 signatures, the last one checked. Its times are the emulator's, so the script says so and records nothing |
+
+`pnpm test:phone:qemu` (Dec 24) makes up a phone that runs Orak for X Layer: its layout, a wallet with a PIN under the same names, and 300 KB of files where Orak
+Stellar keeps its keys. None of its bytes come from a real phone. Then it types the commands:
+
+- Without a copy, with a copy from before the files changed, and without a yes: refused each time, with the reason, and not one byte of the flash is different.
+- `save` with an older copy reads only the two pieces that changed. The new copy is every byte of the phone.
+- `flash` clears 8 KB of the file area and says so first. The old wallet and the other 292 KB of files are still there, byte for byte. Orak Stellar starts on it
+  without keys, makes its own, and the old wallet's settings are still what they were.
+- `back`, from a phone that was used and whose first way back stopped halfway: all 4 MB are as they were.
 
 ## Keypad tests (firmware/test/test_keypad.c)
 

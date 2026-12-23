@@ -1,6 +1,6 @@
 # The day the real phone is plugged in
 
-Orak Stellar has not run on the real phone yet. This is how it will, in about 25 minutes.
+Orak Stellar has not run on the real phone yet. This is how it will, in about 35 minutes.
 
 **Before you start:** a USB-C cable that carries data, this repo, and nothing else on USB that looks like an ESP32. **Write down the 24 words of every
 wallet on the phone before you update it.** Nothing here should need them, and only they help if the phone itself loses something.
@@ -20,15 +20,14 @@ It does everything in order, waits for you, and says what to press. If it stops,
 
 | It does | You do |
 |---|---|
-| **Saves** everything on the phone to `~/orak-backup` (5 min) | Nothing |
+| **Saves** everything on the phone to `~/orak-backup` (10 min, or 1 when an earlier copy still fits) | Nothing |
 | **Measures** 500 ML-DSA-65 signatures on the phone's chip (5 min) | Nothing. The screen may stay dark |
-| **Flashes** Orak Stellar (3 min) | Nothing |
+| **Flashes** Orak Stellar (3 min) | Type `yes`, if the phone keeps files where the keys go |
 | **Checks** the phone, with no network (5 min) | Tap the tip of each arrow, press each key it names, then hold or reject four times as it asks |
 | **Pays** 1 test XLM from a new testnet account (2 min) | Hold `#` once |
 
-It reads and writes in pieces of 128 KB, checks each against the chip's own MD5, and does a piece again when the cable loses a byte.
-`pnpm test:cable:qemu` tests that with the real esptool, on the ESP32's boot loader in Espressif QEMU, through a cable that loses bytes. The minutes are
-estimates until the day itself.
+It reads and writes in pieces of 128 KB, starts the chip again before each, checks each against the chip's own MD5, and does a piece again when the cable
+loses a byte. The minutes are estimates until the day itself.
 
 It never writes to the phone before it has a full copy of what was there. Nobody runs it on the real phone before Nick says yes.
 
@@ -37,6 +36,7 @@ It never writes to the phone before it has a full copy of what was there. Nobody
 | On the phone now | What the update does to it |
 |---|---|
 | Orak Solana, with a wallet | The wallet stays on the phone, every byte of it, and in the copy. Orak Stellar starts without keys beside it. `pnpm phone back` brings Orak Solana back as it was |
+| Orak for X Layer, with a wallet | The wallet and its PIN stay on the phone, and in the copy. That edition has an area for files (`spiffs`, 896 KB) where Orak Stellar keeps its keys. **8 KB of it are cleared, after your yes**, and only when the copy holds what is there now. `pnpm phone back` brings all of it back |
 | Orak Stellar from before the PIN, with keys | The same keys and address. At its first start they move to a new place in the flash, and the old copy is overwritten |
 | Orak Stellar with a PIN | Keys, PIN and setup stay |
 | A crash dump that any earlier firmware left | Erased at the first start: it can hold a piece of a key |
@@ -82,8 +82,10 @@ The README, TESTING, JUDGES, SECURITY and the Docs page still say BLOCKED in wor
 pnpm phone back
 ```
 
-The phone is then exactly as it was: Orak Solana, its wallet, its PIN. Its copy in `~/orak-backup` holds that wallet, sealed. Keep it
-private and never commit it. This erases the keys Orak Stellar had, so write its 24 words down first if its test money matters.
+The phone is then exactly as it was: its old Orak, that wallet, that PIN. It compares all 32 pieces of the flash with the copy by the chip's own checksums,
+writes the ones that differ, and compares them all again. This erases the keys Orak Stellar had, so write its 24 words down first if its test money matters.
+
+**Whoever has the copy in `~/orak-backup` has the old wallet**: Orak for X Layer keeps its key in the open. Never share that file and never commit it.
 
 ## If something goes wrong
 
@@ -105,7 +107,7 @@ private and never commit it. This erases the keys Orak Stellar had, so write its
 ### "Orak can't read its settings"
 
 If the phone ran an older Orak Stellar there is no copy to put back: go on [without the old settings](#going-on-without-the-old-settings), with its 24 words.
-If it ran Orak Solana:
+If it ran another Orak:
 
 1. Check that the 24 words are written down and that `~/orak-backup` has the copy.
 2. `pnpm phone back` puts back the old firmware and everything it had. Let it start once: that settles what the power cut left open.
@@ -117,7 +119,7 @@ is nothing to put back: go on without the old settings.
 
 ### Going on without the old settings
 
-Only with the 24 words of every wallet that was on the phone at hand, and after `pnpm phone save`. This erases the old settings, **Orak Solana's wallet
+Only with the 24 words of every wallet that was on the phone at hand, and after `pnpm phone save`. This erases the old settings, **the other Orak's wallet
 too** if it is there, and only the copy still has them. Then the phone starts as a new one:
 
 ```sh
@@ -129,4 +131,5 @@ One step at a time: `pnpm phone save`, `time`, `flash`, `check`, `pay`, `back`.
 ## What was tested without the phone
 
 `check` and `pay` ran on the same firmware in Espressif QEMU (`pnpm phone check --qemu`, `pnpm phone pay --qemu`). `save`, `time`, `flash` and
-`back` ran against QEMU's copy of the ESP32's boot loader. The USB cable, the screen, the touch and the keypad are what this day is for.
+`back` ran with the real esptool against QEMU's copy of the ESP32's boot loader, through a cable that loses bytes: `pnpm test:cable:qemu` for the reading and
+writing, and `pnpm test:phone:qemu` for the whole way there and back on a made-up phone that runs Orak for X Layer and has a wallet. The USB cable, the screen, the touch and the keypad are what this day is for.

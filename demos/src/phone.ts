@@ -1,12 +1,12 @@
 // The day the real phone is plugged in: `pnpm phone` does all of it, in order, and says what to press. docs/PHONE-DAY.md is
 // the same thing on paper.
 //   pnpm phone          save, time, flash, check, pay
-//   pnpm phone save     copy everything on the phone to ~/orak-backup, so it can go back exactly as it was
+//   pnpm phone save     copy everything on the phone to ~/orak-backup, so it can go back exactly as it was. What an earlier copy has isn't read again
 //   pnpm phone time     measure signing on the phone's chip: 500 ML-DSA-65 signatures, nobody has to press anything
 //   pnpm phone flash    put Orak Stellar on it
 //   pnpm phone check    its screen, its keys and its signatures, with a person holding it. No network, nothing is sent
 //   pnpm phone pay      open an account for it on Stellar testnet and pay 1 XLM from it, signed on the phone
-//   pnpm phone back     put the saved copy back
+//   pnpm phone back     put the saved copy back, and compare every byte
 //   pnpm phone check --qemu, pnpm phone pay --qemu   the same on the firmware in Espressif QEMU (not the phone), pressing for you
 // What it measures goes to demos/results/phone.json; `pnpm phone:results` puts it in the tables and on the site.
 // The saved copy holds the phone's old wallet, sealed: it stays in your home folder and is never uploaded.
@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import readline from "node:readline/promises";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, hash, xdr } from "@stellar/stellar-sdk";
 import {
@@ -25,7 +26,7 @@ import {
 
 const OUT = path.join(REPO, "demos/results/phone.json");
 const BACKUPS = process.env.ORAK_BACKUPS ?? path.join(os.homedir(), "orak-backup");
-const IMAGE = path.join(REPO, "firmware/build/device/orak_stellar.ino.merged.bin");
+const IMAGE = process.env.ORAK_IMAGE ?? path.join(REPO, "firmware/build/device/orak_stellar.ino.merged.bin"); // the variable: another build, for a test
 const SIZE = 4 * 1024 * 1024; // the HW-951's whole flash
 const ours = (name?: string) => !!name?.startsWith("Orak Stellar");
 const args = process.argv.slice(2), qemu = args.includes("--qemu");
@@ -67,18 +68,17 @@ export function esptool(): string {
 }
 
 // A cable that drops a byte now and then breaks one long read or write every time: on the first phone, 4 MB in one go failed at 460800 and
-// at 115200. A piece gets through, or is done again, slower. esptool checks each one against the chip's own MD5.
+// at 115200, and pieces of 128 KB at 230400, with a reset before each, all got through: 10 minutes, 6 of them done again. esptool checks each
+// one against the chip's own MD5. Between two pieces the phone waits in its boot loader, so that nothing half written ever starts.
 const PIECE = 128 * 1024, BAUDS = ["230400", "230400", "115200", "57600"], TRIES = 8;
-let inLoader = false; // the chip still waits in its boot loader from the piece before
 /** Runs esptool, up to eight times. `last`: the phone starts again after it. `half`: what a phone is left as when even that doesn't help. */
 function esp(p: string, cmd: string[], last = true, half = ""): string {
   const tool = esptool();
   for (let k = 0; k < TRIES; k++) {
     if (k) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
-    const how = ["--chip", "esp32", "--port", p, "--baud", BAUDS[Math.min(k, BAUDS.length - 1)], "--before", inLoader ? "no-reset" : "default-reset", "--after", last ? "hard-reset" : "no-reset"];
+    const how = ["--chip", "esp32", "--port", p, "--baud", BAUDS[Math.min(k, BAUDS.length - 1)], "--before", "default-reset", "--after", last ? "hard-reset" : "no-reset"];
     const r = spawnSync(tool, [...how, ...cmd], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 120_000 });
-    inLoader = r.status === 0 && !last;
-    if (r.status === 0) return r.stdout ?? "";
+    if (r.status === 0 || (cmd[0] === "verify-flash" && /Verification failed\.\s*$/.test(`${r.stdout}${r.stderr}`))) return r.stdout ?? ""; // that one ran, and found a difference
     say(`   ${(r.stderr || r.stdout || "it took too long").trim().split("\n").at(-1)!.slice(0, 120)} Again${k < 2 ? "" : ", slower"}.`);
   }
   return stop(`the phone didn't answer. Hold its BOOT button, tap RST, let go of BOOT, and run the same command again. If it still doesn't, try another cable.${half}`);
@@ -108,55 +108,88 @@ export function readFlash(p: string, at: number, n: number, last = true): Buffer
     return b;
   })));
 }
+/** Where the phone's flash isn't these bytes, piece by piece, by the chip's own MD5 of each. It writes nothing, and none of it comes over the cable. */
+export function differs(p: string, want: Uint8Array, last = true): number[] {
+  const at = cuts(want.length);
+  const said = pieces((file) => {
+    for (const a of at) fs.writeFileSync(file(a), want.subarray(a, a + PIECE), { mode: 0o600 });
+    return esp(p, ["verify-flash", ...at.flatMap((a) => [String(a), file(a)])], last);
+  });
+  const each = [...said.matchAll(/^Verification (successful|failed) \(/gm)].map((m) => m[1] === "successful");
+  if (each.length !== at.length) stop(`esptool compared ${each.length} of ${at.length} pieces. Nothing was changed.`);
+  return at.filter((_, i) => !each[i]);
+}
 /** Writes these parts, and nothing between them. */
-export function writeFlash(p: string, parts: { at: number; bytes: Uint8Array }[]) {
+export function writeFlash(p: string, parts: { at: number; bytes: Uint8Array }[], last = true) {
   const todo = parts.flatMap((x) => cuts(x.bytes.length).map((c) => ({ at: x.at + c, bytes: x.bytes.subarray(c, c + PIECE) })));
   pieces((file) => todo.forEach((x, i) => {
     fs.writeFileSync(file(x.at), x.bytes);
-    esp(p, ["write-flash", String(x.at), file(x.at)], i === todo.length - 1, i ? " Its firmware is half written: it starts again once the same command gets to its end." : "");
+    esp(p, ["write-flash", String(x.at), file(x.at)], last && i === todo.length - 1, i ? " Its firmware is half written: it starts again once the same command gets to its end." : "");
     quarter(i, todo.length);
   }));
 }
 
 /** Which firmware an image holds, by words only it has (every Arduino build carries the same name in its header). */
-function named(file: string): string | undefined {
-  const b = fs.readFileSync(file);
-  return ([["orak-xlm", "Orak Stellar"], ["ORAK-STELLAR-GATE", "Orak Stellar's timing image"], ["Orak Solana", "Orak Solana"], ["Orak X Layer", "Orak X Layer"]] as const).find(([word]) => b.includes(word))?.[1];
+export function named(b: Buffer): string | undefined {
+  return ([["orak-xlm", "Orak Stellar"], ["ORAK-STELLAR-GATE", "Orak Stellar's timing image"], ["Orak Solana", "Orak Solana"], ["Orak X Layer", "Orak for X Layer"], ["orak-console", "Orak for X Layer"]] as const).find(([word]) => b.includes(word))?.[1];
 }
 const copies = () => (fs.existsSync(BACKUPS) ? fs.readdirSync(BACKUPS).filter((f) => f.endsWith(".bin")).sort().map((f) => path.join(BACKUPS, f)) : []);
 /** The newest saved copy that isn't one of ours: what the phone ran before. */
-const before = () => copies().reverse().find((f) => fs.statSync(f).size === SIZE && !ours(named(f)));
+const before = () => copies().reverse().find((f) => fs.statSync(f).size === SIZE && !ours(named(fs.readFileSync(f))));
 
 async function saveCopy() {
-  step("Save what is on the phone now (about 5 minutes)");
+  step("Save what is on the phone now (about 10 minutes, or one when an earlier copy still fits)");
   const p = await port();
-  if (!/Detected flash size: 4MB/i.test(esp(p, ["flash-id"]))) stop("this isn't a 4 MB ESP32, so it isn't the Orak phone. Nothing was changed.");
+  if (!/Detected flash size: 4MB/i.test(esp(p, ["flash-id"], false))) esp(p, ["flash-id"]), stop("this isn't a 4 MB ESP32, so it isn't the Orak phone. Nothing was changed.");
+  const older = before(), now = older ? fs.readFileSync(older) : readFlash(p, 0, SIZE, false);
+  let left = differs(p, now, false);
+  if (older && !left.length) {
+    esp(p, ["flash-id"]); // the phone starts again
+    return say(`${older} is still exactly what is on the phone, by the chip's own checksums. No new copy is needed.`);
+  }
+  if (older) say(`${left.length} of ${cuts(SIZE).length} pieces are not as in ${older}. Reading those.`);
+  for (let k = 0; left.length && k < 3; k++) {
+    for (const at of left) readFlash(p, at, PIECE, false).copy(now, at);
+    left = differs(p, now, false);
+  }
+  esp(p, ["flash-id"]);
+  if (left.length) stop("the phone never gave the same bytes twice. Try another cable. Nothing was changed.");
+  const was = named(now);
+  if (ours(was)) return say(older ? `The phone already runs ${was}. Keeping the older copy, ${older}.` : `The phone already runs ${was}, and there is no copy of what it ran before.`); // it may hold keys of ours, and those aren't left lying around in a file
   fs.mkdirSync(BACKUPS, { recursive: true, mode: 0o700 });
   const file = path.join(BACKUPS, `orak-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.bin`);
-  fs.writeFileSync(file, readFlash(p, 0, SIZE), { mode: 0o600 });
-  const was = named(file);
-  if (ours(was)) { // it may hold keys of ours, and those aren't left lying around in a file
-    fs.rmSync(file);
-    say(before() ? `The phone already runs ${was}. Keeping the older copy, ${before()}.` : `The phone already runs ${was}, and there is no copy of what it ran before.`);
-    return;
-  }
-  say(`Saved: ${file}\nIt holds ${was ?? "a firmware this script doesn't know"} and everything that phone had stored, its old wallet too. Keep it private.`);
+  fs.writeFileSync(file, now, { mode: 0o600, flag: "wx" });
+  say(`Saved, and compared with the chip's own checksums: ${file}\nIt holds ${was ?? "a firmware this script doesn't know"} and everything that phone had stored, its old wallet too. Keep it private.`);
 }
 
-/** Writes a firmware, and leaves what the phone has stored where it is (packages/sdk/src/flash.ts says when it can't). */
-function put(p: string, image: string) {
-  let plan: ReturnType<typeof install>;
-  try {
-    plan = install((at, n) => readFlash(p, at, n, false), fs.readFileSync(image));
-  } catch (e) {
-    esp(p, ["flash-id"]); // so that the phone starts again
-    return stop((e as Error).message);
-  }
-  writeFlash(p, plan.parts);
-  return plan.was;
+/** Only a person says yes, or `--yes` for them. */
+async function yes(question: string) {
+  if (args.includes("--yes")) return true;
+  if (!process.stdin.isTTY) return false;
+  const ask = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const got = await ask.question(`${question} Type yes: `);
+  ask.close();
+  return got.trim().toLowerCase() === "yes";
 }
 
 const needCopy = () => before() ?? stop("there is no saved copy yet, so this would lose what is on the phone. Run `pnpm phone save` first.");
+
+/** Writes a firmware, and leaves what the phone has stored where it is (packages/sdk/src/flash.ts says when it can't). */
+async function put(p: string, image: string) {
+  const file = needCopy(), leave = (why: string): never => (esp(p, ["flash-id"]), stop(why)); // the phone starts again, as it was
+  let plan: ReturnType<typeof install>;
+  try {
+    plan = install((at, n) => readFlash(p, at, n, false), fs.readFileSync(image), fs.readFileSync(file));
+  } catch (e) {
+    return leave(`${(e as Error).message}.${/copy/.test((e as Error).message) ? " Run `pnpm phone save` first." : ""}`);
+  }
+  if (plan.over) {
+    say(`\nThis phone keeps files where Orak Stellar keeps its keys: in its "${plan.over.name}" area, ${plan.over.size / 1024} KB. 8 KB of that will be cleared.\nAll of it is in ${file}, and \`pnpm phone back\` puts it back.`);
+    if (!(await yes("Go on?"))) return leave("nobody said yes. Nothing was changed.");
+  }
+  writeFlash(p, plan.parts);
+  return plan;
+}
 
 async function time() {
   step("Measure signing on the phone's own chip (about 5 minutes, hands off)");
@@ -166,7 +199,7 @@ async function time() {
   const built = spawnSync(path.join(REPO, "firmware-spike/build.sh"), ["65"], { encoding: "utf8", env: { ...process.env, ORAK_GATE_RUNS: "500" }, maxBuffer: 1 << 26 });
   if (built.status !== 0) stop(`the build failed, and the phone wasn't touched:\n${(built.stderr + built.stdout).trim().split("\n").slice(-8).join("\n")}`);
   const p = await port();
-  put(p, image);
+  await put(p, image);
   const t = await open(p), lines: string[] = [];
   t.on("line", (l) => lines.push(l));
   if (t instanceof SerialTransport) await t.restart();
@@ -196,6 +229,7 @@ export function readGate(t: string) {
 }
 
 function build() {
+  if (process.env.ORAK_IMAGE) return;
   const src = ["firmware/orak_stellar", "firmware/lv_conf.h"].map((f) => path.join(REPO, f));
   const newest = Number(execFileSync("find", [...src, "-type", "f", "-exec", "stat", process.platform === "darwin" ? "-f%m" : "-c%Y", "{}", "+"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\n").reduce((a, b) => Math.max(a, Number(b) || 0), 0));
   if (fs.existsSync(IMAGE) && fs.statSync(IMAGE).mtimeMs / 1000 > newest) return;
@@ -207,16 +241,24 @@ async function flash() {
   step("Put Orak Stellar on the phone (about 3 minutes)");
   needCopy();
   build();
-  const was = put(await port(), IMAGE);
-  say(was === "ours" ? "Updated. Its keys, its PIN and its setup are as they were." : `Orak Stellar is on the phone. It starts without keys.${was === "other" ? " What the phone had stored before is still on it, untouched." : ""}`);
+  const { was, over } = await put(await port(), IMAGE), rest = `What the phone had stored before is still on it, ${over ? "all but those 8 KB" : "untouched"}.`;
+  say(was === "ours" ? "Updated. Its keys, its PIN and its setup are as they were." : `Orak Stellar is on the phone. It starts without keys.${was === "other" ? ` ${rest}` : ""}`);
 }
 
 async function back() {
-  step("Put the old firmware back (about 5 minutes)");
-  const file = needCopy(), was = named(file);
+  step("Put the old firmware back (about 10 minutes)");
+  const file = needCopy(), copy = fs.readFileSync(file), was = named(copy), all = cuts(SIZE).length;
   say(`From ${file}${was ? `: ${was}` : ""}.`);
-  writeFlash(await port(), [{ at: 0, bytes: fs.readFileSync(file) }]);
-  say("The phone is exactly as it was, with its old wallet, PIN and settings.");
+  const p = await port();
+  let left = differs(p, copy, false);
+  for (let k = 0; left.length && k < 3; k++) {
+    say(`${left.length} of ${all} pieces are not as in the copy. Writing those.`);
+    writeFlash(p, left.map((at) => ({ at, bytes: copy.subarray(at, at + PIECE) })), false);
+    left = differs(p, copy, false);
+  }
+  if (left.length) stop(`${left.length} of ${all} pieces are still not as in the copy, and the phone wasn't started. Run \`pnpm phone back\` again, with another cable if you can.`);
+  esp(p, ["flash-id"]);
+  say(`All ${all} pieces are as in the copy, by the chip's own checksums: the phone is exactly as it was, with its old wallet, PIN and settings.`);
 }
 
 /** A payment nobody sends, from an account that doesn't exist: the bytes the network would have the Orak sign. */

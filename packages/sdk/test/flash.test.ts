@@ -19,7 +19,7 @@ const phone = (vault: boolean, nvs = 0x5000) => {
     ...(vault ? [entry(0x40, 1, FLASH.keys, 0x2000, "keys"), entry(0x40, 2, FLASH.dump, 0x10000, "olddump")] : [entry(1, 0x82, FLASH.keys, 0xe0000, "spiffs"), entry(1, 3, FLASH.dump, 0x10000, "coredump")])]).copy(b, FLASH.table);
   return b;
 };
-const image = phone(true), plan = (p: Buffer) => install((at, n) => p.subarray(at, at + n), image);
+const image = phone(true), plan = (p: Buffer, copy?: Buffer) => install((at, n) => p.subarray(at, at + n), image, copy);
 /** Byte for byte, without the matcher that walks 4 MB one number at a time. */
 const same = (a: { at: number; bytes: Uint8Array }[], b: { at: number; bytes: Uint8Array }[]) => a.length === b.length && a.every((p, i) => p.at === b[i].at && Buffer.compare(p.bytes, b[i].bytes) === 0);
 const touches = (parts: { at: number; bytes: Uint8Array }[], from: number, to: number) => parts.some((p) => p.at < to && p.at + p.bytes.length > from);
@@ -47,10 +47,28 @@ describe("an install on a phone that is already in use", () => {
     const { parts, was } = plan(p);
     expect([was, touches(parts, FLASH.nvs, FLASH.nvsEnd)]).toEqual(["other", false]);
   });
-  it("refuses when something unknown is where the keys go", () => {
+  describe("whose files lie where the keys go", () => {
     const p = phone(false);
     p[FLASH.keys + 5000] = 7;
-    expect(() => plan(p)).toThrow(/Nothing was changed/);
+    it("is refused without a copy, or with one of something else, or of less than all of it", () => {
+      expect(() => plan(p)).toThrow(/spiffs.*896 KB.*no copy.*Nothing was changed/);
+      const older = Buffer.from(p), otherTable = Buffer.from(p);
+      older[FLASH.keys + 1] = 9;
+      otherTable[FLASH.table + 200] = 9;
+      for (const copy of [older, otherTable, p.subarray(0, FLASH.keysEnd)]) expect(() => plan(p, copy)).toThrow(/doesn't hold what is there now.*Nothing was changed/);
+    });
+    it("clears those 8 KB when the copy holds them, and names the area; nothing else of the files, and not the wallet", () => {
+      const { parts, was, over } = plan(p, Buffer.from(p));
+      expect([was, over?.name, over?.size]).toEqual(["other", "spiffs", 0xe0000]);
+      expect(same(parts, [...firmwareOf(image), { at: FLASH.keys, bytes: new Uint8Array(0x2000).fill(0xff) }])).toBe(true);
+      expect([touches(parts, FLASH.nvs, FLASH.nvsEnd), touches(parts, FLASH.keysEnd, FLASH.end)]).toEqual([false, false]);
+    });
+    it("is refused even with a copy when keys of ours may be there, or no file area is", () => {
+      const ours = Buffer.from(p), bare = Buffer.from(p);
+      ours.write("OVK1", FLASH.keys);
+      bare.fill(0xff, FLASH.table + 64, FLASH.table + 128);
+      for (const q of [ours, bare]) expect(() => plan(q, Buffer.from(q))).toThrow(/doesn't know.*Nothing was changed/);
+    });
   });
   it("gives a phone with another layout, or an empty chip, the whole image", () => {
     for (const p of [phone(false, 0x6000), Buffer.alloc(FLASH.end, 0xff)]) {

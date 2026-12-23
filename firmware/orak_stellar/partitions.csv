@@ -5,7 +5,8 @@
 nvs,      data, nvs,     0x9000,   0x5000
 otadata,  data, ota,     0xe000,   0x2000
 app0,     app,  ota_0,   0x10000,  0x300000
-# the vault's two sectors (src/core/vault.h). huge_app has an empty file system here that no Orak ever used
+# the vault's two sectors (src/core/vault.h). huge_app has a file system here: empty on the Oraks before this one, in use by
+# Orak for X Layer (packages/sdk/src/flash.ts clears these two sectors only when a copy holds them)
 keys,     0x40, 0x01,    0x310000, 0x2000
 # where huge_app keeps crash dumps: cleared at every start, never written
 olddump,  0x40, 0x02,    0x3F0000, 0x10000
