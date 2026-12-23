@@ -16,5 +16,6 @@ body:has(.table-gl, .table-flat) { background: linear-gradient(#0a1c17 100svh, v
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .table-foot { top: 74px; bottom: auto; right: 20px; flex-direction: row-reverse; }
   .bell { margin-right: -12px; }
+  @media (max-width: 519px) { .table-foot { top: 66px; } }
 }
 @media (prefers-reduced-motion: reduce) { .table-gl { transition: none; } }
