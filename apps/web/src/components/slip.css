@@ -48,6 +48,7 @@
 .slip-facts dt { font-size: 17px; color: var(--ink-3); }
 .slip-facts dd { margin: 0; font-size: 17px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .slip-facts .warn dd { color: var(--warn); }
+.slip-wait strong .skeleton { width: 1.5em; height: 0.72em; border-radius: 0.08em; }
 .scan { width: min(520px, calc(100vw - 28px)); max-width: none; border: 0; border-radius: 26px; padding: 14px 14px 0; background: var(--deck); color: var(--on-deck); }
 .scan::backdrop { background: rgba(11, 35, 29, 0.62); }
 .scan-view { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #06130f; }

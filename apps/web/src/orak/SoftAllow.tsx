@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Ask, type OnCall } from "../app/Ask";
-import { AllowForm, AllowSet, type AllowDraft, type Known } from "../components/AllowSlip";
+import { AllowForm, AllowSet, SlipWait, type AllowDraft, type Known } from "../components/AllowSlip";
 import { fmtXlm, shortAddr } from "../data";
 import { Cost, OnChain } from "./Stage";
 import { ALICE, agentAddress, agentIs, agentPay, boot, clearRun, removeAllowance, setAllowance, useOrak, why } from "./store";
@@ -36,6 +36,7 @@ export default function SoftAllow({ onCall }: { onCall: OnCall }) {
   return (
     <Ask
       onCall={onCall}
+      waits={!o.info}
       front={o.device}
       locked={locked}
       by={alone ? "Your agent pays" : undefined}
@@ -52,12 +53,12 @@ export default function SoftAllow({ onCall }: { onCall: OnCall }) {
       }}
       slip={(pick) => (
         <>
-          {a ? (
+          {!o.info ? <SlipWait error={error} /> : a ? (
             <AllowSet info={o.info!} friends={friends} mine={mine} works={works} ready={ready} says={locked ? "Type your PIN" : undefined} error={error} onPay={(amount) => go(() => agentPay(a.recipients[0], amount, a.asset, a.recipients[0] === ALICE ? "Alice" : undefined))} onOff={() => (locked ? pick() : go(removeAllowance))} />
           ) : (
             <AllowForm draft={draft} set={(p) => setDraft((d) => ({ ...d, ...p }))} friends={friends} agent={me ? { name: "This browser", address: me } : undefined} ready={ready} label={locked ? "Type your PIN" : !o.device?.keys ? "Starting the Orak" : "Ask the Orak"} error={error} onSubmit={() => (locked ? pick() : go(() => setAllowance({ ...draft, label: named(draft.to) })))} />
           )}
-          {o.toppingUp ? <Cost topping /> : o.info && <p className="fee">{fmtXlm(o.info.balanceXlm)} XLM in the account</p>}
+          {o.toppingUp ? <Cost topping /> : <p className="fee">{o.info ? `${fmtXlm(o.info.balanceXlm)} XLM in the account` : "\u00a0"}</p>}
         </>
       )}
     />

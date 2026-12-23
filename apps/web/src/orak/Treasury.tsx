@@ -5,6 +5,7 @@ import { Ask, type OnCall } from "../app/Ask";
 import Send from "../app/Send";
 import { feeXlm, Icons } from "../components/kit";
 import { Slip } from "../components/Slip";
+import { SlipWait } from "../components/AllowSlip";
 import { fmtXlm } from "../data";
 import { Cost } from "./Stage";
 import { boot, clearRun, makeCrew, openTreasury, oraks, pay, priceTreasury, useOrak } from "./store";
@@ -16,6 +17,7 @@ export default function Treasury({ onOpened, onCall }: { onOpened: () => void; o
     if (o.treasury) onOpened();
   }, [o.treasury]);
   const between = o.run?.kind === "treasury" || (o.run && !["landed", "stopped", "refused", "error"].includes(o.run.phase) && o.treasuryInfo?.balanceXlm === 0) || (o.run?.to === o.treasury && !!o.treasury);
+  if (!o.run && (!o.ready || (o.treasury && !o.treasuryInfo))) return <Ask onCall={onCall} front={o.device} sum={["", null]} end={{ landed: "", go: null }} slip={() => <SlipWait error={o.bootError ?? o.infoError} />} />;
   if (!o.treasury || (o.run?.kind === "treasury")) return <Open onCall={onCall} />;
   if (o.treasuryInfo && o.treasuryInfo.balanceXlm > 0 && !between) return <Send team onCall={onCall} />;
   return <MoveIn onCall={onCall} />;
@@ -93,7 +95,7 @@ function MoveIn({ onCall }: { onCall: OnCall }) {
           <Slip to={o.treasury!} amount={amount} onTo={() => {}} onAmount={setAmount} friend={{ name: "Treasury", address: o.treasury! }} pinned onLink={() => {}} onForget={() => {}} ready={locked || (!!o.device?.keys && !!o.info)}
             label={locked ? "Type your PIN" : "Ask the Orak"} error={err ?? o.infoError ?? (r?.phase === "error" ? r.error : null)}
             onSubmit={() => (setErr(null), locked ? pick() : void pay(o.treasury!, amount, "Treasury").catch((x) => setErr((x as Error).message)))} />
-          {o.toppingUp ? <Cost topping /> : o.info && <p className="fee">{fmtXlm(o.info.balanceXlm)} XLM to spend</p>}
+          {o.toppingUp ? <Cost topping /> : <p className="fee">{o.info ? `${fmtXlm(o.info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
         </>
       )}
     />

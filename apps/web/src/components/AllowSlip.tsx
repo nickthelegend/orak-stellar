@@ -14,6 +14,15 @@ export interface Known { name: string; address: string; fills?: Partial<AllowDra
 const number = (v: string) => v.replace(/[^\d.]/g, "");
 const fit = (n: string, unit: string) => ({ "--fit": Math.min(1, 4.4 / Math.max(1, n.length + (unit.length > 3 ? 0.6 : 0))) }) as React.CSSProperties;
 
+/** Until the chain has said what is there: the slip's own lines, empty. Guessing would show somebody the wrong form. */
+export const SlipWait = ({ error }: { error?: ReactNode }) => (
+  <div className="slip slip-wait" aria-busy={!error}>
+    <div className="slip-amount"><strong>{!error && <i className="skeleton" />}</strong></div>
+    <div className="slip-facts first">{[96, 72, 84].map((w) => <div key={w}><i className="skeleton" style={{ width: w }} /></div>)}</div>
+    {error ? <p className="note-err" role="alert">{error}</p> : <span className="sr" role="status">Reading your account</span>}
+  </div>
+);
+
 /** An address somebody types, or one tap on a known one. */
 function Who({ id, label, value, known, locked, onChange, pattern }: { id: string; label: string; value: string; known: Known[]; locked: boolean; onChange: (v: string, k?: Known) => void; pattern: string }) {
   const is = known.find((k) => k.address === value);

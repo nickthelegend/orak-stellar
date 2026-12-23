@@ -111,13 +111,20 @@ export function onTop() {
   // the shut phone lies askew in its box: its outline there, as the renders have it (model/), clockwise
   const lid = open ? [[0, 0], [1, 0], [1, 1], [0, 1]] : innerWidth / innerHeight < 1.12 ? [[0, 0.16], [0.1, 0.06], [0.47, 0], [0.56, 0.03], [0.9, 0.56], [1, 0.68], [0.99, 0.76], [0.38, 1], [0.31, 0.93], [0, 0.29]] : [[0.03, 0.11], [0.37, 0], [0.42, 0.02], [0.88, 0.5], [1, 0.67], [1, 0.77], [0.55, 1], [0.45, 0.93], [0, 0.35], [0, 0.23]];
   const phone = lid.map(([x, y]) => [at.left + l + x * (r - l), at.top + t + y * (b - t)]);
+  // words for screen readers take no place
+  const lines = (e, range) => {
+    if (!e.querySelector(".sr")) return [...range.getClientRects()];
+    const out = [], walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) if (!n.parentElement.closest(".sr")) range.selectNodeContents(n), out.push(...range.getClientRects());
+    return out;
+  };
   const things = [];
   for (const e of table.querySelectorAll(":is(h1, h2, p, b, strong, label, li, a, button, input, dt, dd, figcaption, .soft-chip)")) {
     if (!seen(e) || e.closest(".sr, .keyglyph") || e.matches(".table-pick") || (e.matches(":not(button, a, input)") && !e.textContent.trim())) continue;
     const range = document.createRange(), button = e.matches("input, .btn, .bell, .soft-chip, .ck button, [role=radio]");
     range.selectNodeContents(e);
     // a line of type is lower than its line box: a fifth off at the top and at the bottom
-    const rects = (button ? [e.getBoundingClientRect()] : [...range.getClientRects()]).filter((q) => q.width > 2 && q.height > 6).map((q) => { const c = button ? 1 : q.height * 0.2; return { left: q.left + 1, right: q.right - 1, top: q.top + c, bottom: q.bottom - c }; });
+    const rects = (button ? [e.getBoundingClientRect()] : lines(e, range)).filter((q) => q.width > 2 && q.height > 6).map((q) => { const c = button ? 1 : q.height * 0.2; return { left: q.left + 1, right: q.right - 1, top: q.top + c, bottom: q.bottom - c }; });
     if (rects.length) things.push({ e, rects, name: `"${(e.innerText || e.value || e.getAttribute("aria-label") || e.textContent).trim().replace(/\s+/g, " ").slice(0, 30)}"` });
   }
   const touch = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, out = new Set();

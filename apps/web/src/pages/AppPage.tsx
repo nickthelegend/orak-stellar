@@ -97,7 +97,7 @@ export default function AppPage() {
                     </Suspense>
                   ) : (
                     <m.div key="none" className="desk-type" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                      <h1>{NEEDS[view]}<br />an Orak.</h1>
+                      <h1 className="needs">{NEEDS[view]} an Orak.</h1>
                       <div className="desk-go"><Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>{view !== "treasury" && <Link to="/start" className="btn on-deck big">Connect yours</Link>}</div>
                     </m.div>
                   )}

@@ -39,6 +39,8 @@ export interface AskProps {
   end: { landed: string; refused?: string; stopped?: string; line?: ReactNode; go: ReactNode; /** the two signatures aren't what matters */ plain?: boolean; /** what the two are, when they are not simply yours */ tape?: { first?: string; says?: string; bad?: [boolean, boolean] }; /** a refusal is what you hoped for */ win?: boolean };
   /** once it has landed the words at rest go on, instead of a last word of its own */
   through?: boolean;
+  /** the slip doesn't know yet what is there: what follows comes in as its own words */
+  waits?: boolean;
   /** beside what was asked, while it is on its way without the phone */
   mid?: ReactNode;
   /** in a tall window: where the phone may begin, and what the words leave free under them */
@@ -57,7 +59,7 @@ export function useTall(foot = 106): [(el: HTMLElement | null) => void, room: nu
 /** What the words of a call need under the phone, in a tall window; a form and a result are measured. */
 const ROOM = { call: 236, own: 236, sending: 236, fee: 376 };
 
-export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end, through, mid, edge: [top, foot] = [104, 106] }: AskProps) {
+export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end, through, waits, mid, edge: [top, foot] = [104, 106] }: AskProps) {
   const [slipped, room] = useTall(foot);
   const o = useOrak(), r = o.run, soft = drawn(front);
   const { call, up, pick } = useCall(r, front), looks = useKeys(front ?? null, r), lie = !!r?.review?.mismatch, pair = !locked && !lie;
@@ -67,7 +69,8 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own;
   useEffect(() => () => (onCall({ at: "still" }), void clearRun()), []);
   // it rings: whoever had scrolled away from it sees it
-  const rings = open || busy;
+  const rings = open || busy, came = useRef(false); // the phone makes room first, then its words come
+  useEffect(() => void (came.current = true), []);
   useEffect(() => {
     if (rings && scrollY) scrollTo(0, 0);
   }, [rings]);
@@ -77,7 +80,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   );
   return (
     <>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="wait">
         {at === "fee" ? (
           <m.div key="fee" className="desk-type" role="alertdialog" aria-labelledby="fee-h" {...RISE}>
             <h1 id="fee-h">{feeXlm(rose!.xlm)} XLM fee</h1>
@@ -109,7 +112,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
             {at === "sending" && <i className="run" aria-hidden="true" />}
           </m.div>
         ) : (
-          <m.div key="slip" ref={slipped} className="desk-slip" {...RISE}>{slip(pick)}</m.div>
+          <m.div key={waits ? "waits" : "slip"} ref={slipped} className="desk-slip" {...RISE} transition={{ ...RISE.transition, delay: came.current ? 0.12 : 0.3 }}>{slip(pick)}</m.div>
         )}
       </AnimatePresence>
       {(open || (!soft && r?.phase === "review")) && (

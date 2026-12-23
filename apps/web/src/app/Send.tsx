@@ -82,7 +82,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
             label={locked ? "Type your PIN" : o.usb.state === "gone" ? "Plug in your Orak" : !front?.keys ? "Starting the Orak" : link.reading ? "Reading the link" : swap ? "Swap, then pay" : team ? `Ask Oraks ${two.map((i) => i + 1).join(" and ")}` : "Ask the Orak"}
             error={link.error ?? err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           />
-          {o.toppingUp ? <Cost topping /> : info && <p className="fee">{fmtXlm(info.balanceXlm)} XLM to spend</p>}
+          {o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtXlm(info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
         </>
       )}
     />
