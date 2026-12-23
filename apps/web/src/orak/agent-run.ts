@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useSyncExternalStore } from "react";
 import { STELLAR_DEMO, ask, script, use, work, type Answer, type Offer, type Step, type Think } from "orak-stellar-agent";
-import { api } from "../api";
+import { LOCAL, api } from "../api";
 import { agentHands, agentPaid } from "./store";
 
 export interface Brain { ready: boolean; model: string; left: number; sites: string[] }
@@ -23,9 +23,15 @@ const say = (l: Line) => set({ lines: [...talk.lines, l] });
 export const useTalk = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => talk);
 export const clearTalk = () => !talk.busy && ((talked = []), set({ lines: [], by: undefined, turns: undefined, usd: undefined, error: undefined }));
 
-/** Other sites don't answer this page, so the bridge opens them. It passes the signed payment on and can't change it. */
+/** Other sites don't answer this page, so the bridge opens them. A copy of this site hosted elsewhere has no bridge: vercel.json forwards one
+ *  address there, Stellar's own paid page. Either way the signed payment is passed on and can't be changed. */
 const relay: typeof fetch = async (url, init) => {
   const payment = new Headers(init?.headers).get("PAYMENT-SIGNATURE") ?? undefined;
+  if (!LOCAL) {
+    const r = String(url) === STELLAR_DEMO ? await fetch("/x402/stellar.org", { headers: init?.headers, signal: AbortSignal.timeout(60_000) }) : undefined;
+    if (!r || (!payment && r.status !== 402)) throw new Error("This copy of the site can’t reach that page."); // a host without the forward answers with this site
+    return r;
+  }
   const r = await api<{ status: number; headers: Record<string, string>; text: string }>("/api/agent/page", { method: "POST", body: JSON.stringify({ url: String(url), payment }) });
   return new Response([204, 205, 304].includes(r.status) ? null : r.text, { status: r.status, headers: r.headers });
 };

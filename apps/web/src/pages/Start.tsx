@@ -2,7 +2,7 @@
 // the bridge's /api/status; nothing here pretends a device is present. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, usePoll, type Status } from "../api";
+import { LOCAL, api, usePoll, type Status } from "../api";
 import { Page } from "../components/Shell";
 import { Icons } from "../components/kit";
 import { shortAddr } from "../data";
@@ -27,7 +27,7 @@ export default function Start() {
       .finally(() => setLooking(false));
   };
   const rows: [string, "done" | "now" | "todo", string, string?][] = [
-    ["Bridge", ok ? "done" : "now", ok ? "Running" : st.state === "loading" ? "Looking" : "Not running", ok?.bridge],
+    ["Bridge", ok ? "done" : "now", ok ? "Running" : !LOCAL ? "On your computer" : st.state === "loading" ? "Looking" : "Not running", ok?.bridge],
     ["Orak", signer ? "done" : ok ? "now" : "todo", signer ? shortAddr(signer.address) : ok?.waits ? (ok.waits === "pin" ? "Type your PIN" : "No keys yet") : looking ? "Looking" : "None on USB", signer ? `Today’s key (ed25519) ${signer.address}, quantum-safe key (ML-DSA-65) ${signer.pqFingerprint}` : undefined],
     ["Account", signer && ok?.account ? "done" : signer ? "now" : "todo", signer && ok?.account ? shortAddr(ok.account) : signer ? "Setup required" : "Waiting", ok?.account ?? undefined],
   ];
@@ -50,7 +50,7 @@ export default function Start() {
             {rows.map(([k, state, says, title]) => <li key={k} className={state}><i aria-hidden="true">{state === "done" && Icons.check}</i><b>{k}</b><span title={title}>{says}</span></li>)}
           </ul>
           <div className="plugin-go">
-            {!ok ? <Next to="/docs#run">Start the bridge</Next> : ok.waits ? null : !signer ? <button className="btn primary big" onClick={look} disabled={looking}>{looking ? "Looking" : "Look on USB"}</button> : ok.account ? <Next to="/app">Open the account</Next> : <Next to="/docs#run">Set it up</Next>}
+            {!ok ? <Next to="/docs#run">{LOCAL ? "Start the bridge" : "Run it yourself"}</Next> : ok.waits ? null : !signer ? <button className="btn primary big" onClick={look} disabled={looking}>{looking ? "Looking" : "Look on USB"}</button> : ok.account ? <Next to="/app">Open the account</Next> : <Next to="/docs#run">Set it up</Next>}
             {!signer && <Link to="/try" className="btn big">Use this browser</Link>}
             {found && <p className="note-err" role="alert">{found}</p>}
           </div>

@@ -2,7 +2,6 @@
 // account contract keeps it to its caps. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState } from "react";
 import { AllowForm, AllowSet, type AllowDraft, type Known } from "../components/AllowSlip";
-import { LOCAL } from "../api";
 import { feeXlm } from "../components/kit";
 import { fmtXlm } from "../data";
 import { Phone } from "./phone/Phone";
@@ -27,8 +26,8 @@ export default function SoftAllow() {
       setMe(key);
       setDraft((d) => ({ ...d, key: d.key || key }));
     }, () => {});
-    // a real service that sells a page, and what it asks for one; only the bridge can reach it, so elsewhere it isn't offered
-    if (LOCAL) void import("./agent-run").then((m) => m.paidPage()).then((x) => x && (x.asset === "USDC" || x.asset === "XLM") && setShop({ name: "stellar.org", address: x.to, fills: { each: plain(x.units), day: plain((x.units * 5n) / 2n), asset: x.asset } }), () => {});
+    // a real service that sells a page, and what it asks for one; it isn't offered where it can't be reached
+    void import("./agent-run").then((m) => m.paidPage()).then((x) => x && (x.asset === "USDC" || x.asset === "XLM") && setShop({ name: "stellar.org", address: x.to, fills: { each: plain(x.units), day: plain((x.units * 5n) / 2n), asset: x.asset } }), () => {});
     return () => void clearRun();
   }, []);
   const r = o.run, a = o.info?.agent, busy = !!r && ["asking", "review", "signed", "sent"].includes(r.phase);

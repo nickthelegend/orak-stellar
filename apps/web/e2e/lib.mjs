@@ -1,6 +1,10 @@
 // Shared by the browser tests: start Chrome, and a finger for the Orak's screen (panel coordinates, 320 x 480).
 // Uses the Chrome on this computer (or PLAYWRIGHT_CHROME=/path); nothing is downloaded.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { xdr } from "@stellar/stellar-sdk";
 import { chromium } from "playwright-core";
 import qrcode from "qrcode-generator";
@@ -8,6 +12,30 @@ import qrcode from "qrcode-generator";
 /** A picture of the page. New backup words on the Orak's screen are covered: a picture can end up anywhere, and anybody with the words has the keys. */
 export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"]')], maskColor: "#0b0f0e" });
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".json": "application/json" };
+/** The built site (apps/web/dist) as Vercel serves it by vercel.json: the headers, the one forward, and index.html for the app's own paths. It is on
+ *  this computer under another name than "localhost", so the site takes itself for a hosted copy without a bridge (apps/web/src/api.ts). */
+export async function hostedCopy() {
+  const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.resolve(here, "../dist"), v = JSON.parse(fs.readFileSync(path.resolve(here, "../../../vercel.json"), "utf8"));
+  const own = new RegExp(`^${v.rewrites[0].source}$`), headers = Object.fromEntries(v.headers.find((h) => h.source === "/(.*)").headers.map((h) => [h.key, h.value]));
+  const srv = http.createServer(async (q, a) => {
+    const at = decodeURIComponent(new URL(q.url, "http://x").pathname), to = v.routes.find((x) => new RegExp(x.src).test(at) && x.methods.includes(q.method));
+    if (to) {
+      const paid = q.headers["payment-signature"], r = await fetch(to.dest, { headers: paid ? { "payment-signature": paid } : {} }).catch(() => null);
+      if (!r) return a.writeHead(502).end();
+      a.writeHead(r.status, Object.fromEntries([...r.headers].filter(([k]) => /^(content-type|payment-)/.test(k))));
+      return a.end(Buffer.from(await r.arrayBuffer()));
+    }
+    let f = path.join(dist, at);
+    if (!f.startsWith(dist)) return a.writeHead(400).end();
+    if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = own.test(at) ? path.join(dist, "index.html") : "";
+    if (!f) return a.writeHead(404).end();
+    a.writeHead(200, { ...headers, "content-type": TYPES[path.extname(f)] ?? "application/octet-stream" });
+    a.end(fs.readFileSync(f));
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  return { url: `http://orak.localhost:${srv.address().port}`, close: () => (srv.close(), srv.closeAllConnections()) };
+}
 export async function chrome(args = []) {
   const at = process.env.PLAYWRIGHT_CHROME;
   try {

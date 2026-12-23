@@ -4,6 +4,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter orak-stellar-web build",
   "outputDirectory": "apps/web/dist",
+  "routes": [{ "src": "^/x402/stellar\\.org$", "methods": ["GET"], "dest": "https://stellar.org/x402-demo/api/protected/testnet" }],
   "rewrites": [{ "source": "/((?!assets/|art/|device/|orak/).*)", "destination": "/index.html" }],
   "headers": [
     { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },

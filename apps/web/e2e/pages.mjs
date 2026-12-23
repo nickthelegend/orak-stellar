@@ -2,6 +2,7 @@
 // Every page in a real Chrome, at six widths from 1440 to 390: no sideways scroll, no words cut off, no console errors, nothing
 // to press under 44 px.
 // Then the landing page's live Orak: a short hold signs nothing, a full hold gives two signatures that verify.
+// Then the same pages as a copy hosted elsewhere, without a bridge: nothing asks for one, and every link leads somewhere.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
 // Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
 //   pnpm start          (in one terminal)
@@ -12,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
-import { BASE, camera, chrome, cutOff, finger, reachable } from "./lib.mjs";
+import { BASE, camera, chrome, cutOff, finger, hostedCopy, reachable } from "./lib.mjs";
 
 const half = process.argv[2];
 if (half && !["pages", "states"].includes(half)) {
@@ -41,7 +42,7 @@ async function look(b, routes, how = "", setup, expected, sizes = TWO) {
       const errors = [];
       p.on("console", (m) => m.type() === "error" && !expected?.test(m.text()) && errors.push(m.text()));
       p.on("pageerror", (e) => errors.push(e.message));
-      await p.goto(BASE + route, { waitUntil: "load" });
+      await p.goto(route.startsWith("http") ? route : BASE + route, { waitUntil: "load" });
       await p.locator("h1").first().waitFor({ timeout: 15_000 });
       await p.waitForTimeout(1200);
       const r = await p.evaluate(() => {
@@ -55,7 +56,7 @@ async function look(b, routes, how = "", setup, expected, sizes = TWO) {
         });
         return { wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll("h1").length, small: small.slice(0, 4).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().height)}px`) };
       });
-      const at = `${String(width).padEnd(4)} ${route}${how}`;
+      const at = `${String(width).padEnd(4)} ${route.replace(/^http:..orak.localhost:\d+/, "hosted ")}${how}`;
       const cut = await p.evaluate(cutOff);
       if (cut.length) fail(`${at}  ${cut.slice(0, 4).join(", ")}`);
       if (r.wide > 0) fail(`${at}  scrolls sideways by ${r.wide}px`);
@@ -106,6 +107,30 @@ if (half !== "states") {
   await p.keyboard.press("*");
   await p.getByText(/Nothing signed/).waitFor({ timeout: 5000 }).then(() => console.log("ok    * rejects, and nothing is signed"), () => fail("* did not reject the practice payment"));
   await b.close();
+
+  // a copy hosted elsewhere, as vercel.json has it
+  const { url: away, close } = await hostedCopy(), h = await chrome(), calls = [];
+  {
+    await look(h, ROUTES.map((x) => away + x), "", (ctx) => void ctx.on("request", (q) => new URL(q.url()).pathname.startsWith("/api/") && calls.push(q.url())));
+    calls.length ? fail(`hosted: it asked for the bridge: ${calls[0]}`) : console.log("ok    hosted: no page asks for a bridge");
+    const w = await (await h.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), links = new Set();
+    for (const x of ROUTES) {
+      await w.goto(away + x);
+      await w.locator("h1").first().waitFor();
+      await w.waitForTimeout(600);
+      for (const l of await w.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.href))) l.startsWith(away) && links.add(l);
+    }
+    const dead = [];
+    for (const l of links) {
+      await w.goto(l);
+      await w.locator("h1").first().waitFor();
+      const id = new URL(l).hash.slice(1);
+      if ((await w.locator(".lost").count()) || (id && !(await w.locator(`[id="${id}"]`).waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false)))) dead.push(l);
+    }
+    dead.length ? fail(`hosted: links to nowhere: ${dead.join(", ")}`) : console.log(`ok    hosted: ${links.size} links, and each leads to a page of the site`);
+  }
+  await h.close();
+  close();
 
   // no 3D: a still of the same phone, and it signs all the same
   const flat = await chrome(["--disable-3d-apis"]);

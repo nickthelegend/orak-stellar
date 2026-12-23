@@ -21,7 +21,7 @@ const chain = (hash: string) => <OnChain tx={{ hash, explorer: txUrl(hash) }} />
 function Did({ s }: { s: Step }) {
   const cost = s.price && `${Number(s.price.units) / 1e7} ${s.price.asset}`, host = s.input.url && URL.canParse(s.input.url) ? new URL(s.input.url).host : "a page";
   const [icon, text, how] =
-    s.refused ? [Icons.cross, "Over the limit. Your account said no.", "bad"]
+    s.refused ? [Icons.cross, `${/over the allowance/.test(s.says) ? "Over the limit" : "Not allowed"}. Your account said no.`, "bad"]
     : !s.ok ? [Icons.cross, s.says, "bad"]
     : s.tool === "pay_for_page" && s.tx ? [Icons.check, `Paid ${cost}`, "ok"]
     : s.tool === "see_allowance" ? [Icons.cost, "Checked its allowance", ""]
@@ -62,7 +62,7 @@ export default function SoftAgent() {
           <section className="slip talk" aria-busy={t.busy}>
             <header>
               <Link to="/app/allowance" className="talk-left" title={left ? `${fmtXlm(left)} ${a?.asset}` : undefined}>{left === undefined || left === null ? <i className="skeleton" /> : <b>{fmtLeft(left)}</b>} <span>{a?.asset} left today</span></Link>
-              {(t.by ?? (ai ? "claude" : undefined)) && <span className="soft-chip">{(t.by ?? "claude") === "script" ? "Script, no AI" : "Claude Haiku 5.5"}</span>}
+              {(t.by ?? (ai || !LOCAL)) && <span className="soft-chip">{t.by === "script" || !LOCAL ? "Script, no AI" : "Claude Haiku 5.5"}</span>}
             </header>
             {t.lines.length > 0 && (
               <ol ref={list} className="talk-lines" aria-live="polite">
@@ -73,7 +73,7 @@ export default function SoftAgent() {
             {o.toppingUp && <p className="fee" role="status">Getting more test XLM</p>}
             {rose && <div className="slip-out"><b>{feeXlm(rose.xlm)} XLM fee</b><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn big" onClick={() => rose.answer(false)}>Stop</button></div>}
             {error && <p className="note-err" role="alert">{error}</p>}
-            {!brain ? (st.state === "error" || !LOCAL) && <div className="talk-setup"><h2>Setup required</h2><p>The agent runs with <code>pnpm start</code>.</p></div>
+            {!brain && LOCAL ? st.state === "error" && <div className="talk-setup"><h2>Setup required</h2><p>The agent runs with <code>pnpm start</code>.</p></div>
             : ai ? (
               <>
                 {!t.lines.length && <div className="talk-tasks">{TASKS.map((x) => <button key={x} type="button" className="btn" onClick={() => send(x)} disabled={t.busy || !mine}>{x}</button>)}</div>}
@@ -85,8 +85,9 @@ export default function SoftAgent() {
               </>
             ) : (
               <div className="talk-setup">
-                {!t.lines.length && <><h2>Setup required</h2><p>Claude needs <code>ANTHROPIC_API_KEY</code>.</p></>}
-                {!t.busy && <button type="button" className="btn big" onClick={() => (clearTalk(), void runScript())} disabled={!mine}>{t.lines.length ? "Run it again" : "Run a script instead"}</button>}
+                {!t.lines.length && LOCAL && <><h2>Setup required</h2><p>Claude needs <code>ANTHROPIC_API_KEY</code>.</p></>}
+                {!t.busy && <button type="button" className={`btn big${LOCAL ? "" : " primary"}`} onClick={() => (clearTalk(), void runScript())} disabled={!mine}>{t.lines.length ? "Run it again" : LOCAL ? "Run a script instead" : "Run the script"}</button>}
+                {!LOCAL && !t.busy && <p>Real AI needs <Link to="/docs#run">your own copy</Link>.</p>}
               </div>
             )}
           </section>

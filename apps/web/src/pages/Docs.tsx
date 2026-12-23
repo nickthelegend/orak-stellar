@@ -72,7 +72,8 @@ export default function Docs() {
           </div>
 
           <h2 id="run">Run it</h2>
-          <Cmds>{`pnpm install
+          <Cmds>{`git clone https://github.com/nickthelegend/orak-stellar && cd orak-stellar
+pnpm install
 pnpm start                    # this site on http://localhost:7457. Ctrl-C stops everything`}</Cmds>
           <p>That is all it takes to open an account, pay, attack it and replace its Orak on testnet. No keys, no wallet, no toolchain.</p>
           <p>To build and test everything else:</p>

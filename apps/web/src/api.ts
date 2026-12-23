@@ -1,6 +1,6 @@
 // The bridge API (packages/bridge). `pnpm start` serves this site and the API on one port. The bridge answers only pages on
-// this computer, so a copy of the site hosted elsewhere never asks for it: accounts come from the testnet RPC and the
-// software Orak signs in the browser. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// this computer, so a copy of the site hosted elsewhere never asks for it: accounts come from the testnet RPC, the
+// software Orak signs in the browser, and Stellar's paid page comes through one forward in vercel.json. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState } from "react";
 
 const env = import.meta.env.VITE_BRIDGE as string | undefined;
