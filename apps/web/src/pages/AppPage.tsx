@@ -6,7 +6,7 @@
 //   /app/approvals  the approval in progress, what this browser's Orak did, and every story from the recorded testnet runs
 // Accounts are read straight from the RPC, so nothing here waits for the bridge. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { AppBar, type Signer } from "../app/Bar";
 import { Purse, Sheet, nameFor, type Vault } from "../app/Home";
@@ -16,7 +16,7 @@ import { remember, usePayLink } from "../components/pay-link";
 import { AllowForm, AllowSet, type AllowDraft } from "../components/AllowSlip";
 import { Slip } from "../components/Slip";
 import { Fee, HoldButton, Icons } from "../components/kit";
-import { ALICE_ADDRESS, RUNS, STATS, SCREENS, ended, isOrak, nameOf, reason, shotUrl, signerKind, stepName } from "../data";
+import { ALICE_ADDRESS, RUNS, STATS, ended, nameOf, reason, shotUrl, signerKind, stepName } from "../data";
 import { MOVED, SOFT, browserAccount, browserTreasury, readAccount, readRecord, recordInUse, useLive, type AccountInfo, type Live } from "../live";
 import { Phone } from "../orak/phone/Phone";
 import { setDown, showing } from "../orak/poses";
@@ -34,7 +34,7 @@ const BONE = "#e4e9e3";
 const ALICE = ALICE_ADDRESS;
 
 // ------------------------------------------------------------------ send, through the bridge
-function CableSend({ signer }: { signer: Status["signer"] | null }) {
+function CableSend({ signer }: { signer: NonNullable<Status["signer"]> }) {
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -57,7 +57,6 @@ function CableSend({ signer }: { signer: Status["signer"] | null }) {
       setBusy(false);
     }
   };
-  if (!signer) return <NoOrak says="Sending takes an Orak." />;
   return (
     <div className="sending on-bone">
       <Phone className="sending-orak soft-edge" dev={null} open={showing} closed={showing} ground={BONE} chip={signer.label} />
@@ -68,31 +67,8 @@ function CableSend({ signer }: { signer: Status["signer"] | null }) {
   );
 }
 
-/** Nothing here signs yet: the recorded phone, and the way to an Orak. */
-function NoOrak({ says, cable = true }: { says: string; cable?: boolean }) {
-  const review = SCREENS.find((s) => s.file.includes("2-honest-review"));
-  return (
-    <div className="sending on-bone">
-      <Phone className="sending-orak soft-edge none" dev={null} picture={review && shotUrl(review.file)} describe={review?.what} open={showing} closed={showing} ground={BONE} chip="Recorded" />
-      <div className="sending-slip">
-        <div className="sending-none">
-          <h2>{says}</h2>
-          <Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>
-          {cable && <Link to="/start" className="btn big">Connect yours</Link>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ an agent's allowance
-function Allow({ mine, acc }: { mine: boolean; acc: Live<AccountInfo> }) {
-  const st = usePoll<Status>("/api/status", 4000);
-  const signer = st.state === "ok" ? st.data.signer : null;
-  if (!signer && mine) return <Suspense fallback={<div className="sending" aria-busy="true" />}><SoftAllow /></Suspense>;
-  return <CableAllow signer={signer} acc={acc} />;
-}
-function CableAllow({ signer, acc }: { signer: Status["signer"] | null; acc: Live<AccountInfo> }) {
+// ------------------------------------------------------------------ an agent's allowance, through the bridge
+function CableAllow({ signer, acc }: { signer: NonNullable<Status["signer"]>; acc: Live<AccountInfo> }) {
   const [draft, setDraft] = useState<AllowDraft>({ to: ALICE ?? "", each: "5", day: "12", asset: "XLM", key: "" });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,7 +86,6 @@ function CableAllow({ signer, acc }: { signer: Status["signer"] | null; acc: Liv
     }
   };
   const info = acc.state === "ok" ? acc.data : null, friends = ALICE ? [{ name: "Alice", address: ALICE }] : [];
-  if (!signer) return <NoOrak says="An allowance takes an Orak." />;
   return (
     <div className="sending on-bone">
       <Phone className="sending-orak soft-edge" dev={null} open={showing} closed={showing} ground={BONE} chip={signer.label} />
@@ -241,6 +216,7 @@ function Approvals() {
 // ------------------------------------------------------------------ the app
 const REST: Call = { at: "still" };
 const HOME: Call = { at: "still", chip: "Render", room: [240, 286] };
+const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", agent: "Your agent needs", treasury: "A treasury takes" };
 const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury" } as const;
 export default function AppPage() {
   const loc = useLocation(), nav = useNavigate();
@@ -271,23 +247,24 @@ export default function AppPage() {
   }, [view]);
   const [{ call, pickUp }, setCall] = useState<{ call: Call; pickUp?: () => void }>({ call: REST });
   const onCall = useCallback((call: Call, pickUp?: () => void) => setCall({ call, pickUp }), []);
-  const sends = view === "send" && !shared && !cable && !!mine, onTable = view === "overview" || (view === "send" && !shared && !cable);
+  // an Orak behind the bridge asks on a page of its own; everything else happens on the table
+  const bridged = !!cable && ((view === "send" && !shared) || view === "allowance"), onTable = view !== "approvals" && !bridged;
+  const asks = onTable && view !== "overview" && !!mine;
   // money calls: everything but the call steps back
-  const calling = sends && call.at !== "still";
+  const calling = asks && call.at !== "still";
   useEffect(() => {
     document.documentElement.toggleAttribute("data-call", calling);
     return () => document.documentElement.removeAttribute("data-call");
   }, [calling]);
   const signer: Signer = cable ? { tone: cable.kind === "qemu" ? "soft" : "on", says: cable.kind === "qemu" ? "QEMU Orak" : "Orak on USB", title: cable.address } : mine && !real ? { tone: "soft", says: "Software Orak" } : { tone: "off", says: "" };
   const signs = vault?.key === "mine" || shared || (vault?.key === "bridge" && !!cable);
-  const wait = <div className="sending" aria-busy="true" />;
   return (
     <>
       <AppBar deck={onTable} signer={signer} seat={real ? <Suspense fallback={null}><Seat /></Suspense> : undefined} />
       <main className={"app at-" + view}>
         {onTable && vault && (
           <>
-            <Table call={sends ? call : view === "overview" ? HOME : REST} className="desk" bell={sends} onPick={pickUp}>
+            <Table call={asks ? call : view === "overview" ? HOME : REST} className="desk" bell={asks && view !== "agent"} onPick={asks ? pickUp : undefined}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
                 <AnimatePresence mode="wait" initial={false}>
@@ -296,11 +273,16 @@ export default function AppPage() {
                       <Purse key={vault.id} vaults={vaults} vault={vault} onPick={(v) => pick(v.key)} acc={acc} again={again} signs={signs} treasury={!!mine && !team} />
                     </m.div>
                   ) : mine ? (
-                    <Suspense key="send" fallback={null}><Send onCall={onCall} /></Suspense>
+                    <Suspense key={view === "send" && shared ? "team" : view} fallback={null}>
+                      {view === "allowance" ? <SoftAllow onCall={onCall} />
+                      : view === "agent" ? <SoftAgent onCall={onCall} />
+                      : view === "treasury" || shared ? <Treasury onCall={onCall} onOpened={() => (setHere((h) => ({ ...h, team: browserTreasury() })), pick("treasury"))} />
+                      : <Send onCall={onCall} />}
+                    </Suspense>
                   ) : (
                     <m.div key="none" className="desk-type" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                      <h1>Sending takes <br />an Orak.</h1>
-                      <div className="desk-go"><Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link><Link to="/start" className="btn on-deck big">Connect yours</Link></div>
+                      <h1>{NEEDS[view]}<br />an Orak.</h1>
+                      <div className="desk-go"><Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>{view !== "treasury" && <Link to="/start" className="btn on-deck big">Connect yours</Link>}</div>
                     </m.div>
                   )}
                 </AnimatePresence>
@@ -313,11 +295,8 @@ export default function AppPage() {
           <div className={"app-content at-" + (view === "approvals" ? view : "send long-h")}>
             <h1 className="h-app">{TITLES[view]}</h1>
             <ViewFade id={view}>
-              {view === "send" && !shared && <CableSend signer={cable} />}
-              {view === "allowance" && <Allow mine={!!mine} acc={acc} />}
-              {view === "agent" && (mine ? <Suspense fallback={wait}><SoftAgent /></Suspense> : <Navigate to="/app/allowance" replace />)}
-              {view === "treasury" && !mine && <NoOrak says="A treasury takes an Orak." cable={false} />}
-              {((view === "treasury" && mine) || (view === "send" && shared)) && <Suspense fallback={wait}><Treasury onOpened={() => (setHere((h) => ({ ...h, team: browserTreasury() })), pick("treasury"))} /></Suspense>}
+              {view === "send" && cable && <CableSend signer={cable} />}
+              {view === "allowance" && cable && <CableAllow signer={cable} acc={acc} />}
               {view === "approvals" && <Approvals />}
             </ViewFade>
           </div>

@@ -7,9 +7,8 @@ import type { Step } from "orak-stellar-agent";
 import { LOCAL, usePoll } from "../api";
 import { Icons, feeXlm } from "../components/kit";
 import { fmtLeft, fmtXlm } from "../data";
+import { useTall, type OnCall } from "../app/Ask";
 import { clearTalk, give, runScript, useTalk, type Brain } from "./agent-run";
-import { Phone } from "./phone/Phone";
-import { inBox, setDown } from "./poses";
 import { OnChain } from "./Stage";
 import { agentIs, boot, useOrak } from "./store";
 import "./agent.css";
@@ -34,14 +33,15 @@ function Did({ s }: { s: Step }) {
   );
 }
 
-export default function SoftAgent() {
+export default function SoftAgent({ onCall }: { onCall: OnCall }) {
   const o = useOrak(), t = useTalk();
   const st = usePoll<Brain>(LOCAL ? "/api/agent" : null, 15_000), brain = st.state === "ok" ? st.data : undefined;
-  const [task, setTask] = useState("");
+  const [task, setTask] = useState(""), [seen, room] = useTall();
   const list = useRef<HTMLOListElement>(null);
-  useEffect(() => void boot(), []);
+  useEffect(() => (void boot(), () => onCall({ at: "still" })), []);
   // the newest line is in view inside the list, also after the window changed; the page moves only if an answer would be out of sight
   const some = t.lines.length > 0;
+  useEffect(() => onCall({ at: "still", chip: "Not needed", room: [84, room] }), [room]);
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -62,13 +62,11 @@ export default function SoftAgent() {
   const ai = !!brain?.ready, rose = o.feeAsk;
   const error = t.error ?? o.bootError ?? o.infoError;
   return (
-    <div className="sending on-bone">
-      <Phone className="sending-orak soft-edge" dev={o.device} shut open={inBox} closed={setDown} ground="#e4e9e3" light="idle" describe="Your Orak, shut: the agent doesn’t need it" />
-      <div className="sending-slip">
+    <div className="desk-slip" ref={seen}>
         {o.info && !mine ? (
-          <div className="sending-none">
-            <h2>It has no money yet.</h2>
-            <Link to="/app/allowance" className="btn primary big has-disc">Set an allowance <span className="btn-disc">{Icons.arrow}</span></Link>
+          <div className="desk-type">
+            <h1>It has no money yet.</h1>
+            <div className="desk-go"><Link to="/app/allowance" className="btn primary big has-disc">Set an allowance <span className="btn-disc">{Icons.arrow}</span></Link></div>
           </div>
         ) : (
           <section className="slip talk" aria-busy={t.busy}>
@@ -104,7 +102,6 @@ export default function SoftAgent() {
             )}
           </section>
         )}
-      </div>
     </div>
   );
 }

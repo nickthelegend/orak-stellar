@@ -68,17 +68,19 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
       ro.observe(el);
       return () => ro.disconnect();
     }
-    let raf = 0, dirty = true, last = "";
+    let raf = 0, dirty = true, last = "", before = 0;
     const turn = () => {
       const c = now.current, t = performance.now() / 1000 - since.current, l = s.light;
       const env = c.at === "ringing" && !still ? ringing(t) : 0;
       const on = c.lamp === "off" || !c.lamp ? 0 : c.at === "ringing" ? (still ? 0.6 : 0.1 + 0.85 * env) : c.at === "open" ? 0.4 : 0;
       const want: Light = { amber: c.lamp === "ask" ? on : 0, red: c.lamp === "bad" ? on * 1.5 : 0, day: c.at === "still" ? 1.2 : c.at === "ringing" ? 1 : 1.25, buzz: env > 0.25 ? 1.1 * Math.sin(t * 190) : 0 };
       s.settle();
-      const k = still ? 1 : c.at === "ringing" ? 0.45 : 0.09;
+      // by the clock, not by the frame: a slow computer sees the lamps go out as fast as any
+      const clock = performance.now() / 1000, secs = Math.min(0.5, clock - before), near = (rate: number) => (still ? 1 : 1 - Math.exp(-rate * secs)), k = near(c.at === "ringing" ? 36 : 5.6);
+      before = clock;
       l.amber += (want.amber - l.amber) * k;
       l.red += (want.red - l.red) * k;
-      l.day += (want.day - l.day) * (still ? 1 : 0.07);
+      l.day += (want.day - l.day) * near(4.4);
       l.buzz = want.buzz;
       const sig = [l.amber, l.red, l.day].map((v) => v.toFixed(3)).join() + l.buzz.toFixed(1) + s.frame.toFixed(3) + s.awake.toFixed(2) + s.fit.rest.y.toFixed(1);
       if (dirty || sig !== last) {
