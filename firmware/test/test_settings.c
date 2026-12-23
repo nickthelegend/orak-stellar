@@ -172,6 +172,9 @@ int main(void) {
   for (int k = 0; k < 2; k++)
     for (uint32_t i = 0, c = crc(0xffffffff, F + k * PAGE + 4, 24); i < 4; i++) F[k * PAGE + 28 + i] = (uint8_t)(c >> 8 * i);
   CHECK(look() == ST_UNSURE, "an old and a new one, on two pages");
+  F[0] = 0xf8; /* one wrong bit more, and NVS erases the new one's page and keeps the old one */
+  CHECK(look() == ST_UNSURE, "and least of all where only the old one would stay");
+  F[0] = 0xfc;
   F[PAGE + DATA + 5] ^= 0x80;
   CHECK(look() == ST_UNSURE, "also when the new one's page is damaged");
   memset(F + PAGE + DATA, 0, 96), set_state(F + PAGE, 1, ERASED), set_state(F + PAGE, 2, ERASED), set_state(F + PAGE, 3, WRITTEN);

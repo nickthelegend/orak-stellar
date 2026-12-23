@@ -93,8 +93,9 @@ int st_look(const st_port *p, const char *space, const char *name) {
   spaces mine = {{0}}, known = {{1}}, fading = {{0}};
   bool sure = page != NULL, used;
   size_t lost = page ? doomed(p, page) : SIZE_MAX;
-  bool twice = false, beside = false, hidden = false; /* ours is on the page that will be erased; on one that isn't being freed; on a damaged one */
+  bool beside = false, hidden = false; /* ours is on a page that isn't being freed; on a damaged one */
   uint8_t data = 0, index = 0; /* which of a blob's two versions are there: NVS writes the other one beside it before it removes one */
+  uint8_t going = 0; /* and which are on the page that will be erased */
   int blobs = 0, indexes = 0;
   for (int pass = 0; page && pass < 2; pass++) /* first the number of our namespace, then what is in it */
     for (uint32_t at = 0; at < p->size; at += PAGE) {
@@ -114,8 +115,8 @@ int st_look(const st_port *p, const char *space, const char *name) {
             add(&known, e[24]);
             if (!strncmp((const char *)e + 8, space, 16)) add(at == lost ? &fading : &mine, e[24]);
           } else if (at == lost) { /* only what is somewhere else, too, will stay */
-            twice |= ours(e, &mine, name) || ours(e, &fading, name);
-            sure &= in(&known, e[0]) && !twice;
+            if (ours(e, &mine, name) || ours(e, &fading, name)) going |= e[e[1] == INDEX ? 29 : 3] & 0x80 ? 2 : 1;
+            sure &= in(&known, e[0]) && !going;
           } else if (!in(&known, e[0]) || (in(&fading, e[0]) && !in(&mine, e[0]))) sure = false; /* whose is this? Its namespace has lost its name */
           else if (ours(e, &mine, name)) {
             size_t size = e[24] | (size_t)e[25] << 8;
@@ -129,7 +130,7 @@ int st_look(const st_port *p, const char *space, const char *name) {
   if (page) kv_zero(page, PAGE);
   free(page);
   /* Two of them: the power went while a new one was written over this one. NVS clears up at its start, and sometimes that leaves neither. */
-  if (blobs > 1 || indexes > 1 || hidden || (twice && beside)) return ST_UNSURE;
+  if (blobs > 1 || indexes > 1 || hidden || (going && beside) || (going & ~(data & index))) return ST_UNSURE; /* the last: only the one before it would stay */
   /* one half alone is a write that was cut short, or damage: it can't be told */
   return data & index ? ST_THERE : sure && !(data | index) ? ST_NONE : ST_UNSURE;
 }

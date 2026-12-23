@@ -1,7 +1,7 @@
 /* The look at older firmware's settings (src/core/settings.c) against ESP-IDF 5.5.4's own NVS, on flash in memory: 3,000 phones, up to
  * twelve sessions each, with random writes and removals by other firmware, Wi-Fi and us, and power cuts in the middle of a write. Then
- * the same phones with one wrong bit: whenever the look says that NVS may start, NVS must still have the wallet afterwards.
- *   firmware/test/nvs/run.sh        Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+ * the same phones with one wrong bit: whenever the look says that NVS may start, NVS must still have the wallet afterwards, the same one, byte for byte.
+ *   firmware/test/nvs/run.sh [phones] [seed]     3,000 and 7 without them. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 #include "nvs_storage.hpp"
 #include <cstdio>
 #include <cstring>
@@ -13,8 +13,8 @@ void kv_zero(void *p, size_t n) { memset(p, 0, n); }
 static uint8_t F[5 * 4096];
 static long CUT = -1, STEP;
 struct Off {};
+static uint32_t seed = 7;
 static uint32_t rnd() {
-  static uint32_t seed = 7;
   seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
   return seed;
 }
@@ -47,12 +47,15 @@ static const st_port P = {f_read, f_write, sizeof F};
 static bool KEPT;
 static int look() { return st_look(&P, "orak-xlm", "ent"); }
 static bool STARTED; // NVS did, the last time it was asked
+static uint8_t GOT[32]; // and the wallet it gave, or zeros
 static bool nvs_says() { // on a copy: a start of NVS changes the flash
   uint8_t keep[sizeof F], out[32]; memcpy(keep, F, sizeof F);
   long c = CUT; CUT = -1;
   Flash f; nvs::Storage s(&f); uint8_t ns; size_t n = 0;
   STARTED = s.init(0, 5) == ESP_OK;
+  memset(GOT, 0, sizeof GOT);
   bool there = STARTED && s.createOrOpenNamespace("orak-xlm", false, ns) == ESP_OK && s.readItem(ns, nvs::ItemType::BLOB, "ent", out, 32) == ESP_OK;
+  if (there) memcpy(GOT, out, sizeof GOT);
   if (!STARTED) KEPT = look() != ST_NONE; // our nvs_flash_init (board_vault.h) then lets nobody erase it
   memcpy(F, keep, sizeof F); CUT = c;
   return there;
@@ -83,23 +86,28 @@ static void session(bool with_wallet, int work, bool cut) {
   CUT = -1;
 }
 // One wrong bit in a phone that has a wallet: every bit of each page's state, which no checksum covers, and `more` bits anywhere.
-static long DAMAGED, LOST, ASKED, SHUT;
+static long DAMAGED, LOST, OLDER, ASKED, SHUT;
 static void damage(int more) {
   if (!nvs_says()) return;
+  uint8_t wallet[32]; memcpy(wallet, GOT, sizeof wallet);
   for (int i = 0; i < 5 * 32 + more; i++) {
     int at = i < 160 ? i / 32 * 4096 + i / 8 % 4 : (int)(rnd() % sizeof F), bit = i % 8;
     F[at] ^= 1 << bit;
     int says = look();
     // sure: NVS starts, and the app moves the wallet out right then. Or NVS gives up, and the wallet stays where it is
-    bool lost = says == ST_NONE || (says == ST_THERE && !nvs_says() && (STARTED || !KEPT));
-    DAMAGED++, ASKED += says == ST_UNSURE, SHUT += says == ST_THERE && !STARTED;
-    if (lost && ++LOST <= 5) printf("LOST: byte %d of page %d, bit %d: the look says %s\n", at % 4096, at / 4096, bit, says == ST_NONE ? "none" : "there");
+    bool has = says == ST_THERE && nvs_says(), older = has && memcmp(GOT, wallet, sizeof wallet); // another one: NVS brought back an earlier copy
+    bool lost = says == ST_NONE || older || (says == ST_THERE && !has && (STARTED || !KEPT));
+    DAMAGED++, OLDER += older, ASKED += says == ST_UNSURE, SHUT += says == ST_THERE && !STARTED;
+    if (lost && ++LOST <= 5) printf("LOST: byte %d of page %d, bit %d: the look says %s\n", at % 4096, at / 4096, bit, says == ST_NONE ? "none" : older ? "there, and NVS has an older one" : "there");
     F[at] ^= 1 << bit;
   }
 }
-int main() {
+int main(int argc, char **argv) {
+  int phones = argc > 1 ? atoi(argv[1]) : 3000;
+  if (argc > 2) seed = (uint32_t)atoi(argv[2]);
+  if (phones < 8 || !seed) return puts("phones: 8 or more; seed: not 0"), 1;
   long n[2][2][3] = {}, pages[6] = {};
-  for (int phone = 0; phone < 3000; phone++) {
+  for (int phone = 0; phone < phones; phone++) {
     memset(F, 0xff, sizeof F);
     for (int day = 0; day < 1 + phone % 12; day++) {
       bool cut = rnd() % 3 == 0;
@@ -119,7 +127,7 @@ int main() {
     for (int has = 0; has < 2; has++)
       printf("%-18s NVS %-14s the look says: none %4ld, there %4ld, unsure %4ld\n", cut ? "after a power cut:" : "after a clean stop:", has ? "has a wallet," : "has none,", n[cut][has][ST_NONE], n[cut][has][ST_THERE], n[cut][has][ST_UNSURE]);
   printf("pages in use, 1 to 5: %ld %ld %ld %ld %ld\n", pages[1], pages[2], pages[3], pages[4], pages[5]);
-  printf("one wrong bit in a phone with a wallet: %ld times, not sure %ld times, NVS itself doesn't start %ld times, the wallet lost %ld times\n", DAMAGED, ASKED, SHUT, LOST);
+  printf("one wrong bit in a phone with a wallet: %ld times, not sure %ld times, NVS itself doesn't start %ld times, the wallet lost %ld times, %ld of them an older one in its place\n", DAMAGED, ASKED, SHUT, LOST, OLDER);
   bool ok = !LOST && !n[0][1][ST_NONE] && !n[1][1][ST_NONE] /* never "none" over a wallet */ && !n[0][0][ST_UNSURE] && !n[0][1][ST_UNSURE] && !n[0][0][ST_THERE] && !n[1][0][ST_THERE] /* nor "there", and then NVS loses it */;
   puts(ok ? "PASS" : "FAIL");
   return !ok;

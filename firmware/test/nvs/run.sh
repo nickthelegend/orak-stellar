@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compiles ESP-IDF 5.5.4's own NVS (Apache-2.0, fetched from Espressif's repository) for this computer and runs phones.cpp on it.
+# Compiles ESP-IDF 5.5.4's own NVS (Apache-2.0, fetched from Espressif's repository) for this computer and runs phones.cpp on it: run.sh [phones] [seed].
 # It needs the network the first time, so it isn't part of "make -C firmware/test". Copyright (c) 2026 Nivesh Gajengi. MIT License.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,4 +14,4 @@ done
 cc -O1 -g -Wall -c ../../orak_stellar/src/core/settings.c -o $OUT/settings.o
 # NO_DEBUG_STORAGE: without it NVS checks itself after every write on a computer, and gives up on a damaged phone. The ESP32's doesn't.
 c++ -std=c++20 -O2 -DNO_DEBUG_STORAGE -w -I stub -I $OUT/src -o $OUT/phones phones.cpp $OUT/src/*.cpp $OUT/settings.o
-$OUT/phones
+$OUT/phones "$@"
