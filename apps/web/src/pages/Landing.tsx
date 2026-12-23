@@ -41,6 +41,7 @@ function Callers() {
             </li>
           ))}
         </ul>
+        <Link to="/try/attack" className="btn big">Attack it yourself</Link>
       </div>
       <Lid className="callers-lid" picture={shotUrl(c.shot.file)} lamp={c.lamp} says={c.shot.what} chip="Recorded" />
     </section>
