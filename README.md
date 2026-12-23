@@ -59,7 +59,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 **`pnpm verify`** starts every server once, then checks all 45 recorded transactions against Horizon in about a minute: 33 landed, 12 refused on chain.
 `pnpm test:browser:testnet` runs the whole browser story again on new accounts.
 
-After an update, the Orak looks for an older wallet before ESP-IDF's storage starts. Tested with 549,600 single-bit faults against ESP-IDF's own
+After an update, the Orak looks for an older wallet before ESP-IDF's storage starts. Tested with 547,000 single-bit faults against ESP-IDF's own
 storage code, compiled for a computer: no wallet lost ([the test](firmware/test/nvs/phones.cpp), [what it found](TESTING.md#keys-that-cant-be-read-dec-23-2026)).
 
 | The Orak won't sign a swapped address | A stolen key, refused on chain |

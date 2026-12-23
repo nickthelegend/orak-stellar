@@ -2,8 +2,11 @@
 
 Orak Stellar has not run on the real phone yet. This is how it will, in about 15 minutes.
 
-**Before you start:** a USB-C cable that carries data, this repo, and nothing else on USB that looks like an ESP32. **Have the 24 words of every
-wallet on the phone at hand before you update it.** Nothing here should need them, and only they help if the phone itself loses something.
+**Before you start:** a USB-C cable that carries data, this repo, and nothing else on USB that looks like an ESP32. **Write down the 24 words of every
+wallet on the phone before you update it.** Nothing here should need them, and only they help if the phone itself loses something.
+
+**The order counts: the words, the copy, the update.** `pnpm phone` makes the copy itself before it writes anything. Don't start the old firmware "once
+more" before the copy is made: if the phone last lost power while it saved a wallet, that start can lose the wallet, and the copy can't.
 
 ## 1. Run this
 
@@ -34,7 +37,8 @@ It never writes to the phone before it has a full copy of what was there. Nobody
 | Something this script doesn't know, where the keys would go | It stops before writing anything, and says so |
 
 **If it can't read the old settings, it doesn't take the phone for a new one.** It looks at them before anything else runs, says "Orak can't read
-its settings", makes no keys, and changes nothing.
+its settings", makes no keys, and changes nothing. That can happen when the phone last lost power while it saved something.
+[What to do then](#orak-cant-read-its-settings).
 
 It writes the firmware only, never the places where a phone keeps its things. If the cable is pulled halfway, run the same command again.
 Tested on the ESP32 image in Espressif QEMU, with the power pulled again and again during the first starts ([TESTING.md](../TESTING.md#the-pin-dec-22-2026)).
@@ -83,7 +87,7 @@ private and never commit it. This erases the keys Orak Stellar had, so write its
 | "The phone didn't answer" | Hold BOOT, tap RST, let go of BOOT, run the command again |
 | "Nothing from the phone yet" or a dark screen | Press RST once |
 | "Orak's memory doesn't answer" on its screen | Its flash is half updated. Nothing is lost: `pnpm phone flash` again |
-| "Orak can't read its settings" | Nothing was changed. Press RST once. If it stays, `pnpm phone back` puts back what was there. To go on without the old settings, [see below](#going-on-without-the-old-settings) |
+| "Orak can't read its settings" | Nothing was changed. Press RST once. If it stays, [see below](#orak-cant-read-its-settings) |
 | "Orak can't open its keys" | They are still there. Press RST once |
 | "The keys here are damaged" | Nothing was changed. Press `#` and type the 24 words: only then are the damaged ones replaced |
 | "It is locked" | Type the PIN on the phone. After ten wrong ones, the 24 words |
@@ -91,6 +95,16 @@ private and never commit it. This erases the keys Orak Stellar had, so write its
 | "3 tries left" and nothing happens after six digits | Hold `#` until the ring is full, or `*` to take digits back |
 | Taps land in the wrong place | `pnpm phone flash`, then `pnpm phone check`: the setup starts again |
 | Anything else | `pnpm phone back`. The copy always works, even if the phone's own firmware doesn't start |
+
+### "Orak can't read its settings"
+
+1. Check that the 24 words are written down and that `~/orak-backup` has the copy.
+2. `pnpm phone back` puts back the old firmware and everything it had. Let it start once: that settles what the power cut left open.
+3. See whether the old firmware shows the wallet's address. If it does, run `pnpm phone save`, then `pnpm phone flash`.
+4. If it shows no wallet, the 24 words bring it back. The copy from step 1 still has everything as it was.
+
+After ten wrong PINs the Orak erases its keys. If the power goes in the middle of that, the same message can stay. Nothing of the keys is left then, so there
+is nothing to put back: go on without the old settings.
 
 ### Going on without the old settings
 

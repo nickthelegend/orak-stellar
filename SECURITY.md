@@ -61,7 +61,7 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
 
 ## Faults found in our own firmware (Dec 23 2026)
 
-A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and found two more on the way. No phone ever ran this
+A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and together found three more on the way. No phone ever ran this
 firmware, so nobody was affected.
 
 - **A resting finger could sign.** *What was wrong:* a finger that already lay on an empty place at the bottom of the home screen signed a payment that
@@ -77,9 +77,16 @@ firmware, so nobody was affected.
   every start. One wrong bit in a place that no checksum covers makes a full page look as if it was being cleared, and then the store erases its
   newest page. And if the power went while one wallet was written over another, the store can drop both, without any damage. The Orak saw a whole
   wallet and let the store start. *Now:* it works out what the store is about to erase. If that could be the wallet, or if two copies lie side by
-  side, the store isn't started: the Orak says that it can't read the old wallet, and erases nothing. *Guarded by* `firmware/test/test_settings.c`,
-  by `firmware/test/nvs`, which runs ESP-IDF's own code (with one wrong bit it lost the wallet 3,430 times in 549,600 before, and never now), and by the
+  side, whole or half written, the store isn't started: the Orak says that it can't read the old wallet, and erases nothing. *Guarded by* `firmware/test/test_settings.c`,
+  by `firmware/test/nvs`, which runs ESP-IDF's own code (with one wrong bit it lost the wallet 3,554 times in 547,000 before, and never now), and by the
   part `unread` of `pin.qemu.ts`.
+- **Clearing the old wallet could hit something else.** *What was wrong:* once a wallet had moved, the Orak overwrote its old copy with zeros, and
+  took the store's word for how long that copy was. If the power had once gone right after the first piece of a write, that word was wrong: the
+  store had given the space after it to something else, Orak Solana's wallet or Wi-Fi's settings, and that was overwritten too. The other way
+  round, bytes of an earlier wallet could stay behind: on a page that the store was just erasing when the power went, or under a name that a stopped
+  write had damaged. *Now:* the Orak overwrites what the store has thrown away, unless a right checksum says that it is somebody else's. Of what is
+  still in use it only touches its own. *Guarded by* `test_settings.c`, and by `update.cpp` in `firmware/test/nvs`: 35,040 updates on ESP-IDF's own code,
+  with the plug pulled at any step. Before, something was lost or left over 1,679 times, now never. It looks for pieces of a wallet too, not only for whole ones.
 - **Del during a hold.** *In Orak Solana* it removed the button that was being held, and the phone crashed when the hold ended. *Here* it didn't: a hold ends
   with its button. *Guarded by* `holds.test.ts`: Del, a digit, `*`, `#`, a request from the laptop and letting go, during every hold there is.
 

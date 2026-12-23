@@ -24,8 +24,8 @@ enum { ST_NONE /* every page is in order, and it isn't there */, ST_THERE /* it 
 /* The blob `name` of the namespace `space`. Changes nothing. */
 int st_look(const st_port *port, const char *space, const char *name);
 /* NVS only marks a removed blob as erased and leaves its bytes in the flash until it needs the page. This overwrites them with
- * zeros, today's and every older copy's, also one that NVS has lost sight of, and touches nothing else: another edition's wallet
- * may live there. false: it couldn't. */
+ * zeros, today's and every older copy's, and with them everything else that NVS has thrown away: a power cut can have damaged the name of
+ * an old copy. What NVS can still read stays as it is, because another edition's wallet may live there. false: it couldn't. */
 bool st_clear(const st_port *port, const char *space, const char *name);
 #ifdef __cplusplus
 }

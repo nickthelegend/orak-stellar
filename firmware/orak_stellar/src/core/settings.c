@@ -29,6 +29,16 @@ static bool all(const uint8_t *b, size_t n, uint8_t v) {
     if (*b++ != v) return false;
   return true;
 }
+/* An item's first entry has a checksum of its own, and a blob's or a text's says what its bytes add up to. */
+static bool head(const uint8_t *page, int i) {
+  const uint8_t *e = entry(page, i);
+  return crc(crc(0xffffffff, e, 4), e + 8, 24) == u32(e + 4) && e[2] && i + e[2] <= ENTRIES;
+}
+static int data_entries(const uint8_t *e) { return ((e[24] | e[25] << 8) + 31) / 32; }
+static bool bytes(const uint8_t *page, int i) { /* they are there, and right. It doesn't ask e[2], how many entries it takes: that can be wrong, too */
+  const uint8_t *e = entry(page, i);
+  return (e[1] == BLOB || e[1] == TEXT) && i + 1 + data_entries(e) <= ENTRIES && crc(0xffffffff, e + 32, e[24] | (size_t)e[25] << 8) == u32(e + 28);
+}
 /* The item that starts at entry i, and in *n how many entries it takes. */
 enum { NOTHING, WHOLE, GONE /* removed, or a power cut stopped its write or its removal */, UNFINISHED /* that write: only free entries can follow */, DAMAGED };
 static int item(const uint8_t *page, int i, int *n) {
@@ -36,13 +46,13 @@ static int item(const uint8_t *page, int i, int *n) {
   int st = state(page, i), what = WHOLE;
   *n = 1;
   if (st == FREE) return NOTHING;
-  size_t size = e[24] | (size_t)e[25] << 8;
-  bool ok = crc(crc(0xffffffff, e, 4), e + 8, 24) == u32(e + 4) && e[2] && i + e[2] <= ENTRIES;
-  if (st != WRITTEN) { /* what follows is its own, whatever its state says, if the checksum of the bytes is still right */
-    if (ok && (e[1] == BLOB || e[1] == TEXT) && size <= (size_t)(e[2] - 1) * 32 && crc(0xffffffff, e + 32, size) == u32(e + 28)) *n = e[2];
+  if (st != WRITTEN) {
+    /* What follows is its own, whatever its state says, if the checksum of the bytes is still right. But if the power went right after its
+     * first entry, NVS gave the next ones to other items, and a value of one byte can fit one of those by chance. */
+    if (head(page, i) && bytes(page, i) && !(i + 1 < ENTRIES && state(page, i + 1) == WRITTEN && head(page, i + 1))) *n = e[2];
     return GONE;
   }
-  if (!ok) return DAMAGED;
+  if (!head(page, i)) return DAMAGED;
   *n = e[2];
   for (int k = 1; k < *n; k++)
     if (state(page, i + k) == FREE) return UNFINISHED;
@@ -119,11 +129,11 @@ int st_look(const st_port *p, const char *space, const char *name) {
             sure &= in(&known, e[0]) && !going;
           } else if (!in(&known, e[0]) || (in(&fading, e[0]) && !in(&mine, e[0]))) sure = false; /* whose is this? Its namespace has lost its name */
           else if (ours(e, &mine, name)) {
-            size_t size = e[24] | (size_t)e[25] << 8;
             beside |= u32(page) != 0xfffffff8;
             if (e[1] == INDEX) index |= e[29] & 0x80 ? 2 : 1, indexes++;
-            else if (e[1] == BLOB && size <= (size_t)(n - 1) * 32 && crc(0xffffffff, e + 32, size) == u32(e + 28)) data |= e[3] & 0x80 ? 2 : 1, blobs++;
-            else sure = false;
+            else if (e[1] == BLOB) blobs++; /* also one that isn't whole: NVS may remove the whole one for it */
+            if (e[1] == BLOB && bytes(page, i)) data |= e[3] & 0x80 ? 2 : 1;
+            else sure &= e[1] == INDEX;
           }
         }
     }
@@ -135,22 +145,51 @@ int st_look(const st_port *p, const char *space, const char *name) {
   return data & index ? ST_THERE : sure && !(data | index) ? ST_NONE : ST_UNSURE;
 }
 
-bool st_clear(const st_port *p, const char *space, const char *name) {
+/* NVS never reads a page without a right header, and erases it before it uses it again. Is this the one it was erasing when the power went?
+ * Then it had copied what it needs. One wrong bit isn't enough for that: such a page can hold another edition's only copy. */
+static bool half_erased(uint8_t *page) {
+  bool used, one = false;
+  if (header(page)) return false;
+  for (int b = 0; !one && b < 32 * 8; b++) {
+    page[b / 8] ^= (uint8_t)(1 << b % 8);
+    one = header(page) && in_order(page, &used);
+    page[b / 8] ^= (uint8_t)(1 << b % 8);
+  }
+  return !one;
+}
+
+static bool overwrite(const st_port *p, uint32_t at, const uint8_t *page, int i) {
   static const uint8_t zero[32];
+  const uint8_t *e = entry(page, i);
+  return all(e, 32, 0) || all(e, 32, 0xff) || p->write(at + 64 + (uint32_t)i * 32, zero, 32);
+}
+bool st_clear(const st_port *p, const char *space, const char *name) {
   uint8_t *page = malloc(PAGE);
-  spaces mine = {{0}};
+  spaces mine = {{0}}, theirs = {{0}};
   bool ok = page != NULL;
   for (int pass = 0; ok && pass < 2; pass++)
     for (uint32_t at = 0; ok && at < p->size; at += PAGE) {
       ok = p->read(at, page, PAGE);
-      for (int i = 0; ok && i < ENTRIES; i++) { /* also in a page that isn't in order */
+      bool used = ok && header(page), rest = ok && pass && half_erased(page);
+      for (int i = 0; ok && i < ENTRIES; i++) {
         const uint8_t *e = entry(page, i);
-        int st = state(page, i);
-        if (st == FREE) continue;
+        int st = state(page, i), its = 0; /* so many entries after it are its own: their checksum says so */
+        bool named = head(page, i);
+        if (named && bytes(page, i)) its = data_entries(e);
         if (!pass) {
-          if (st == WRITTEN && !e[0] && e[1] == 1 && !strncmp((const char *)e + 8, space, 16)) add(&mine, e[24]);
-        } else if (e[1] == BLOB && ours(e, &mine, name))
-          for (int k = 1; ok && k < e[2] && i + k < ENTRIES; k++) ok = p->write(at + 64 + (uint32_t)(i + k) * 32, zero, 32);
+          if (named && st == WRITTEN && !e[0] && e[1] == 1) add(strncmp((const char *)e + 8, space, 16) ? &theirs : &mine, e[24]);
+        } else if (rest) {
+          ok = overwrite(p, at, page, i);
+        } else if (named && (strncmp((const char *)e + 8, name, 16) || (in(&theirs, e[0]) && !in(&mine, e[0])))) {
+          i += its; /* certainly somebody else's: it stays, in use or not */
+        } else if (used ? st < WRITTEN : st != WRITTEN) {
+          /* NVS has thrown it away. It's ours, or a power cut has damaged its name, and nobody can tell any more whose it was. The name goes last. */
+          for (int k = its; ok && k >= 0; k--) ok = overwrite(p, at, page, i + k);
+          i += its;
+        } else if (named && e[1] == BLOB && ours(e, &mine, name)) {
+          /* It isn't thrown away: NVS didn't start, or never reads this page. Without a right checksum its own are those up to the next item's name */
+          for (int k = 1; ok && (k <= its || (k < e[2] && !head(page, i + k))); k++) ok = overwrite(p, at, page, i + k);
+        }
       }
     }
   if (page) kv_zero(page, PAGE);

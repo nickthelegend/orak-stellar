@@ -38,8 +38,14 @@ Known, and left as it is:
 
 - **Another edition's old wallet on the same phone.** Each edition looks for its own old wallet before the settings store starts, and lets it start once that one is
   safe. If the store's memory is damaged, the start can still erase what another edition kept there. Orak Stellar never erases it itself.
-- **An old wallet that was just being replaced when the power went** counts as "can't be read", also when ESP-IDF's store would have kept one of the two. The
-  24 words bring it back.
+- **An old wallet that was just being replaced when the power went** can count as "can't be read", also when ESP-IDF's store would have kept one of the two. The
+  Orak then says "Orak can't read its settings" and changes nothing. It makes no new keys and doesn't take 24 words either.
+  [PHONE-DAY.md](../docs/PHONE-DAY.md#orak-cant-read-its-settings) says what to do then. Starting the old firmware once more settles it, but that start can lose the
+  wallet: in 835 of 34,487 simulated phones whose last session ended with a power cut. So the copy comes first.
+- **A page that was just being erased when the power went** can say the same, on a phone that never had a wallet. Random bits are left there. ESP-IDF's
+  store ignores such a page until it needs the space, but nobody can tell what was in it. The simulated phones have that about once in 1,000 clean stops,
+  and their power goes far more often than a real phone's. `firmware/test/nvs/run.sh` fails from 1 in 500. No wallet was lost in any of them.
+- **A power cut during the wipe after ten wrong PINs** can leave that message too, 6 times in 29,664. Nothing of the keys is left then, in the old place or the new one.
 - **After damage to the count of tries** of a wallet that older firmware locked (sister editions only), wrong PINs wait instead of erasing, until the right one was typed and the
   words were typed back again.
 
