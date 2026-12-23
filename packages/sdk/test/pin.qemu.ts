@@ -209,11 +209,22 @@ async function unread() {
     if (updateFlash(FILE, fs.readFileSync(IMAGE)) !== "ours") throw new Error("FAIL: the install took it for a phone without keys of ours");
     return flash();
   };
+  // an older, full page before the wallet's. One wrong bit in its state (0xfc to 0xf8) says that it is being cleared, and then ESP-IDF erases the newest
+  const older = (b: Buffer, state: number) => {
+    const q = page === FLASH.nvs ? page + 4096 : FLASH.nvs;
+    if (b.subarray(q, q + 4096).some((x) => x !== 0xff)) throw new Error("FAIL: that old Orak has more settings than this test knows");
+    b.copy(b, q, page, page + 32);
+    b.fill(0, q + 32, q + 4096);
+    b[q] = state;
+    b[page + 4] = 1; // the wallet's page is the second one
+    b.writeUInt32LE(zlib.crc32(b.subarray(page + 4, page + 28), 0xffffffff), page + 28);
+  };
   const hurt: [string, (b: Buffer) => void][] = [
     ["one wrong bit in the header of its page", (b) => (b[page + 4] ^= 1)],
     ["one wrong bit in the wallet's own entry", (b) => (b[at + 9] ^= 1)],
     ["one wrong bit in the wallet itself", (b) => (b[at + 32] ^= 1)],
     ["one wrong bit in the name of its space", (b) => (b[page + 64 + 8] ^= 1)],
+    ["one wrong bit in the state of another page", (b) => older(b, 0xf8)],
   ];
   for (const [what, damage] of hurt) {
     const b = phone();
@@ -238,6 +249,12 @@ async function unread() {
   phone();
   await start();
   check((await on("home")) && (await q.link.keys()).address === KEYS.address, "without damage the same phone has its keys");
+  await q.stop();
+  const two = phone();
+  older(two, 0xfc);
+  keep(two);
+  await start();
+  check((await on("home")) && (await q.link.keys()).address === KEYS.address, "also with that other page, when its state is right");
   await q.stop();
   const bare = phone();
   bare.fill(0xff, FLASH.nvs, FLASH.nvsEnd);
