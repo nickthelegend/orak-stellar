@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every page in a real Chrome, at six widths from 1440 to 390: no sideways scroll, no words cut off, no console errors, nothing
 // to press under 44 px, and on /try nothing that lies on the phone, on its label or on something else.
-// Then the landing page's live Orak: a short hold signs nothing, a full hold gives two signatures that verify.
+// Then the landing page's live Orak: a lie it won't sign, a short hold that signs nothing, a full one that gives two signatures that verify.
 // Then the same pages as a copy hosted elsewhere, without a bridge: nothing asks for one, and every link leads somewhere.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
 // Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
-import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, reachable } from "./lib.mjs";
+import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, picked, reachable } from "./lib.mjs";
 
 const half = process.argv[2];
 if (half && !["pages", "states"].includes(half)) {
@@ -89,39 +89,70 @@ if (half !== "states") {
   const b = await chrome();
   await look(b, ROUTES, "", undefined, undefined, SIX);
 
-  const asked = (p) => p.waitForFunction(() => /Send 25 XLM/.test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), null, { timeout: 30_000 });
-  const signed = (p, how) => p.getByText(/Signed twice/).waitFor({ timeout: 10_000 }).then(() => console.log(`ok    ${how} signs with ed25519 and ML-DSA-65, both verified in the page`), () => fail(`${how} did not sign the practice payment`));
+  // the landing page's call. It rings with a payment the laptop changed on its way; hanging up brings the offer of an honest one
+  const up = (p) => p.getByRole("button", { name: "Pick up", exact: true }), says = (p, h1, ms = 10_000) => p.getByRole("heading", { name: h1 }).waitFor({ timeout: ms });
+  const nothing = (p, how) => says(p, "Nothing was signed.").then(() => console.log(`ok    ${how} hangs up, and nothing is signed`), () => fail(`${how} did not hang up`));
+  const signed = (p, how) => says(p, "Signed twice.").then(() => console.log(`ok    ${how} signs with ed25519 and ML-DSA-65, both verified in the page`), () => fail(`${how} did not sign the practice payment`));
+  const press = async (p, name, ms) => {
+    const r = await p.getByRole("button", { name }).last().boundingBox();
+    await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await p.mouse.down();
+    await p.waitForTimeout(ms);
+    await p.mouse.up();
+  };
+  /** Answers the lying call in one of three ways, and picks up the honest one that follows. */
+  const honest = async (p, end, how) => {
+    await up(p).click();
+    await picked(p, "won’t sign");
+    await p.waitForTimeout(1300);
+    await end();
+    await nothing(p, how);
+    await p.getByRole("button", { name: "Take an honest call" }).click();
+    await up(p).click();
+    await picked(p, "send 25 XLM to Alice");
+    await p.waitForTimeout(1300);
+  };
+  const lies = async (p) => (await says(p, "Two signatures. Yours."), p.getByRole("button", { name: "Take the lie again" }).click());
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  await p.goto(BASE + "/");
-  await asked(p);
-  const { hold, letGoEarly } = finger(p);
+  await p.goto(BASE + "/", { waitUntil: "commit" });
+  await up(p).click(); // at once, before its firmware is there
+  await picked(p, "won’t sign").then(() => console.log("ok    a press before the Orak is awake is kept, and opens it"), () => fail("a press before the Orak is awake is lost"));
+  await p.waitForTimeout(1300);
+  const { hold, reject, letGoEarly } = finger(p);
+  await p.keyboard.down("#");
+  await p.waitForTimeout(1500);
+  await p.keyboard.up("#");
+  (await p.locator('.table[data-at="open"] .ck[data-screen="review"]').count()) ? console.log("ok    holding # signs nothing when the address was changed") : fail("holding # did something to a payment whose address was changed");
+  const two = await p.evaluate(() => document.querySelector(".claim .lines14 .sr").textContent);
+  two.length === 56 ? console.log("ok    the address the laptop gave stands beside the phone, whole") : fail(`the laptop's address is not there: "${two}"`);
+  await p.keyboard.press("*");
+  await nothing(p, "* on the computer's keyboard");
+  await p.getByRole("button", { name: "Take an honest call" }).click();
+  await up(p).click();
+  await picked(p, "send 25 XLM to Alice");
+  await p.waitForTimeout(1300);
   await letGoEarly();
   await p.waitForTimeout(700);
-  (await p.locator(".hero-said").count()) ? fail("letting go early signed the practice payment") : console.log("ok    letting go early signs nothing");
+  (await p.locator('.table[data-at="open"] .ck[data-screen="review"]').count()) ? console.log("ok    letting go early signs nothing") : fail("letting go early signed the practice payment");
   await hold();
   await signed(p, "a full hold on the screen");
-  await p.locator(".phone[data-shut]").waitFor({ timeout: 5000 }).then(() => console.log("ok    the phone folds shut when it is done"), () => fail("the phone did not fold shut"));
+  await p.locator('.table[data-at="still"]').waitFor({ timeout: 5000 }).then(() => console.log("ok    the phone folds shut when it is done"), () => fail("the phone did not fold shut"));
 
-  // the phone's own keys: # with a mouse on the keypad, then # on this computer's keyboard
-  await p.getByRole("button", { name: "Open the Orak" }).click();
-  await asked(p);
-  await p.waitForTimeout(1500);
-  const hash = await p.getByRole("button", { name: /^Hash/ }).boundingBox();
-  await p.mouse.move(hash.x + hash.width / 2, hash.y + hash.height / 2);
-  await p.mouse.down();
-  await p.waitForTimeout(1500);
-  await p.mouse.up();
-  await signed(p, "holding # on the phone's keypad");
-  await p.getByRole("button", { name: "Again" }).click();
-  await asked(p);
+  // the keys beside it, with a mouse; then this computer's own # and *
+  await lies(p);
+  await honest(p, () => press(p, /Hang up/, 120), "the key beside the phone");
+  await press(p, /Hold to sign/, 1500);
+  await signed(p, "holding # beside the phone");
+  await lies(p);
+  await honest(p, reject, "Reject on its screen");
   await p.keyboard.down("#");
   await p.waitForTimeout(1500);
   await p.keyboard.up("#");
   await signed(p, "holding # on the computer's keyboard");
-  await p.getByRole("button", { name: "Again" }).click();
-  await asked(p);
+  await lies(p);
+  await honest(p, () => p.keyboard.press("*"), "* on a lie");
   await p.keyboard.press("*");
-  await p.getByText(/Nothing signed/).waitFor({ timeout: 5000 }).then(() => console.log("ok    * rejects, and nothing is signed"), () => fail("* did not reject the practice payment"));
+  await nothing(p, "* on an honest call");
   await b.close();
 
   // a copy hosted elsewhere, as vercel.json has it
@@ -162,28 +193,29 @@ if (half !== "states") {
       }
       await p.context().close();
     }
-    // the phone follows its window: changed in the moment between taking its place and the first report about its size, and once it stands
-    const f = await (await h.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), mm = () => f.evaluate(() => document.querySelector(".sending-orak").style.getPropertyValue("--mm"));
+    // the open phone follows its window: changed as the table appears, and while the phone is open. Its screen stays whole and readable
+    const f = await (await h.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await f.addInitScript(() => {
       new MutationObserver((_, me) => {
-        const q = document.querySelector(".sending-orak.live");
-        if (q) me.disconnect(), (window.early = true), Object.assign(q.style, { width: "300px", height: "520px" });
-      }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+        const q = document.querySelector(".table.first");
+        if (q) me.disconnect(), (window.early = true), Object.assign(q.style, { width: "1100px", height: "700px" });
+      }).observe(document, { childList: true, subtree: true });
     });
-    await f.goto(away + "/app/send");
+    const lid = () => f.evaluate(() => ["l", "r", "t", "b"].map((x) => Math.round(parseFloat(document.querySelector(".table").style.getPropertyValue(`--lid-${x}`)))).join());
+    await f.goto(away + "/");
     await f.waitForFunction(() => window.early, null, { timeout: 30_000 });
     await f.waitForTimeout(1500);
-    const early = await mm();
-    for (const height of ["600px", "520px"]) await f.evaluate((x) => void (document.querySelector(".sending-orak").style.height = x), height), await f.waitForTimeout(500); // away and back: this is its size there
-    const there = await mm();
-    early === there ? console.log("ok    the phone finds its place when the window changes as it appears") : fail(`the phone stays at ${early} px a millimetre when the window changes as it appears, not ${there}`);
-    await f.evaluate(() => Object.assign(document.querySelector(".sending-orak").style, { width: "", height: "" }));
-    await f.waitForTimeout(500);
-    const wide = await mm();
+    const early = await lid();
+    for (const height of ["900px", "700px"]) await f.evaluate((x) => void (document.querySelector(".table").style.height = x), height), await f.waitForTimeout(500); // away and back: this is its size there
+    const there = await lid();
+    early === there ? console.log("ok    the phone finds its place when the window changes as it appears") : fail(`the phone's screen stays at ${early} when the window changes as it appears, not ${there}`);
+    await f.evaluate(() => Object.assign(document.querySelector(".table").style, { width: "", height: "" }));
+    await up(f).click();
+    await picked(f, "won’t sign");
     await f.setViewportSize({ width: 390, height: 844 });
     await f.waitForTimeout(800);
-    const label = await f.evaluate(() => document.querySelector(".sending-orak .soft-chip").getBoundingClientRect().right), narrow = await mm();
-    narrow !== wide && label <= 390 ? console.log("ok    and when it changes later") : fail(`the phone didn't follow the window: ${wide} px a millimetre, then ${narrow}, and its label ends at ${Math.round(label)}`);
+    const [l, r, t, b2] = (await lid()).split(",").map(Number);
+    l >= 0 && r <= 390 && t >= 60 && b2 < 640 && r - l > 320 ? console.log("ok    and when it changes with the phone open: its screen fills the narrow one") : fail(`the phone didn't follow the window: its screen is at ${[l, r, t, b2]}`);
   }
   await h.close();
   close();
@@ -193,8 +225,8 @@ if (half !== "states") {
   await look(flat, ["/", "/try", "/try/attack"], "  (no WebGL)");
   const q = await (await flat.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await q.goto(BASE + "/");
-  await asked(q);
-  (await q.locator(".phone.still .phone-still").count()) ? console.log("ok    without WebGL a still of the phone stands in") : fail("without WebGL there is no still");
+  (await q.locator(".table .table-flat").count()) ? console.log("ok    without WebGL a still of the phone stands in") : fail("without WebGL there is no still");
+  await honest(q, finger(q).reject, "without WebGL, Reject on its screen");
   await finger(q).hold();
   await signed(q, "without WebGL, a full hold");
   await flat.close();
@@ -439,10 +471,10 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     if (new URL(p.url()).hash) throw new Error("the link stayed in the address bar");
     await shot("signed");
     await p.getByRole("button", { name: "Ask the Orak" }).click();
-    await p.waitForFunction(() => /Send 2\.5 XLM/.test(document.querySelector(".orak-glass")?.getAttribute("aria-label") ?? ""), null, { timeout: 45_000 });
+    await picked(p, "Send 2\\.5 XLM");
     await shot("asked");
     await finger(p).reject();
-    await sees("Nothing signed");
+    await sees("Nothing signed.");
     await p.getByRole("button", { name: "Send another" }).click();
     // pasted, and signed by nobody
     await to().fill(link("amount=7"));

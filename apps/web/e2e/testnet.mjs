@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
-import { BASE, budget, chrome, finger, onTop, picture, reachable, screen } from "./lib.mjs";
+import { BASE, budget, chrome, finger, onTop, picked, picture, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const record = process.argv.includes("--record"), phone = process.argv.includes("--phone"), SIZE = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -52,7 +52,7 @@ const heading = async (re, ms = 90_000) => {
 };
 /** What the page says a payment cost, once it landed. */
 const feePaid = async () => {
-  const shown = Number((await p.locator(".fee", { hasText: "Fee paid" }).innerText()).match(/[\d.]+/)[0]), real = (await saved()).log[0].tx.fee;
+  const shown = Number((await p.locator(".fee, .desk-type p", { hasText: /Fee paid|fee/ }).innerText()).match(/fee (?:paid )?([\d.]+)/i)[1]), real = (await saved()).log[0].tx.fee;
   if (Math.abs(shown - real) > real * 0.05) throw new Error(`the page says the fee was ${shown} XLM, the network charged ${real}`);
   say(`fee paid ${shown} XLM on the page, ${real} charged`);
 };
@@ -274,10 +274,12 @@ try {
 
   await p.goto(BASE + "/app/send");
   await button(/Ask the Orak/).click(); // the slip starts with 10 XLM to Alice
-  await button(/Hold on the Orak/).waitFor({ timeout: 30_000 });
-  await settle();
+  await p.locator('.table[data-at="ringing"]').waitFor({ timeout: 30_000 }); // it rings, and opens by itself
+  await picked(p, "Send 10 XLM");
+  await settle(1000);
+  await snap("app-send-open");
   await hold();
-  await text(/^Landed$/);
+  await heading(/^Landed\.$/);
   await expect("pay", "landed");
   await feePaid();
   await settle();
