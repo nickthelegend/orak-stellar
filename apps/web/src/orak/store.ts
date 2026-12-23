@@ -1,4 +1,5 @@
-// Your Orak account in this browser: a real account contract on Stellar testnet whose only signer is the software Orak.
+// Your Orak account in this browser: a real account contract on Stellar testnet whose only signer is an Orak, the software one
+// in this page or a real one on this computer's USB port.
 // The page plays the laptop. It pays the fees from its own friendbot-funded key, builds every transaction and asks the
 // Orak; it can never spend the account's money by itself. Everything here talks to the public testnet RPC, Horizon and
 // friendbot, and a failure is shown, never papered over. Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -12,6 +13,7 @@ import {
   TESTNET,
   accountInfo,
   addr,
+  askForPort,
   agentSigner,
   allowanceSteps,
   bytes,
@@ -26,8 +28,10 @@ import {
   fromB64,
   i128,
   invokeAuthorized,
+  knownPorts,
   noAllowanceStep,
   none,
+  onPortBack,
   orak as orakVal,
   orakSigner,
   proofOrak,
@@ -52,10 +56,13 @@ import {
   type InvokeOutcome,
   type Review,
   type TxRecord,
+  type WebSerialPort,
 } from "orak-stellar-sdk/browser";
 import { RUNS } from "../data";
-import { MOVED } from "../live";
+import { MOVED, SOFT, recordInUse, recordOf, switchRecord } from "../live";
+import type { Device } from "./device";
 import { SoftDevice, browserFlash, forgetDevice, hasDevice } from "./engine";
+import { UsbDevice } from "./usb";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
 
 export const TIMELOCK = 60; // seconds; the demo vault uses 120, a real account would use days
@@ -100,7 +107,9 @@ interface Saved {
   v: 1;
   payer: string;
   account?: string;
-  /** which software Orak holds slot 0, and which one it replaced */
+  /** the address of the real Orak that signs, or once signed, for this account */
+  usb?: string;
+  /** which Orak holds slot 0 ("usb": the real one, else the name of a software one), and which one it replaced */
   current: string;
   previous?: string;
   otherIs?: "new" | "old";
@@ -114,12 +123,18 @@ interface Saved {
   last?: { ed: string; pq: string; amount: string };
   log: LogRow[];
 }
+/** The real Orak on this computer's USB port. "pin": it waits for its PIN; "empty": it has no keys yet; "gone": this account is
+ *  its own, and it isn't plugged in. */
+export interface Usb { state: "off" | "opening" | "pin" | "empty" | "on" | "gone"; error?: string; /** a chip in an emulator */ emulated?: boolean }
 export interface State {
   ready: boolean;
   bootError?: string;
-  device: SoftDevice | null;
+  /** the account in use belongs to a real Orak */
+  real: boolean;
+  usb: Usb;
+  device: Device | null;
   /** the replacement, while a key swap is under way, or the replaced one afterwards */
-  other: SoftDevice | null;
+  other: Device | null;
   otherIs?: "new" | "old";
   account?: string;
   info: AccountInfo | null;
@@ -144,12 +159,18 @@ export interface State {
   log: LogRow[];
 }
 
-const KEY = "orak.soft.account.v1";
 /** where the treasury's other two Oraks keep their keys */
 const CREW = ["t2", "t3"] as const;
 const s = server();
+/** the record in use; "" while a real Orak has no keys, and so no address, yet */
+let key = SOFT;
 let saved: Saved | null = null;
-let state: State = { ready: false, device: null, other: null, info: null, opening: null, run: null, treasuryInfo: null, crew: [null, null], log: [] };
+let usb: UsbDevice | null = null;
+/** Software Oraks that belong to a real Orak's account keep their keys under a name of their own. */
+const flashName = (name: string) => (key === SOFT ? name : `${name}.${key.slice(9, 25)}`);
+const flash = (name: string) => browserFlash(flashName(name));
+const BLANK = { device: null, other: null, otherIs: undefined, account: undefined, info: null, infoError: undefined, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, treasury: undefined, treasuryInfo: null, crew: [null, null] as [null, null], teamCost: undefined, teamDear: undefined, log: [] };
+let state: State = { ...BLANK, ready: false, real: false, usb: { state: "off" } };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => {
   state = { ...state, ...p };
@@ -158,7 +179,7 @@ const set = (p: Partial<State>) => {
 const setRun = (p: Partial<Run>) => set({ run: { ...(state.run as Run), ...p } });
 const save = (p: Partial<Saved>) => {
   saved = { ...(saved as Saved), ...p };
-  localStorage.setItem(KEY, JSON.stringify(saved));
+  if (key) localStorage.setItem(key, JSON.stringify(saved));
 };
 const log = (row: Omit<LogRow, "at">) => {
   save({ log: [{ ...row, at: Date.now() }, ...(saved?.log ?? [])].slice(0, 60) });
@@ -198,21 +219,93 @@ let booting: Promise<void> | undefined;
 export function boot() {
   return (booting ??= (async () => {
     try {
-      const raw = localStorage.getItem(KEY);
-      saved = raw ? JSON.parse(raw) : null;
-      const device = await SoftDevice.start(browserFlash(saved?.current ?? "a"));
-      const other = saved?.previous && hasDevice(saved.previous) ? await SoftDevice.start(browserFlash(saved.previous)) : null;
-      device.onRestored = restored;
-      const crew = (await Promise.all(CREW.map((n) => (hasDevice(n) ? SoftDevice.start(browserFlash(n)) : null)))) as State["crew"];
-      set({ ready: true, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], bootError: undefined });
-      if (saved?.account) void refresh();
-      else void priceOpening();
+      key = recordInUse();
+      await load();
+      // a port this browser still remembers needs no click: a reload keeps the Orak
+      if (state.real || saved?.usb) await back();
+      onPortBack(() => state.usb.state === "gone" && void back());
     } catch (e) {
       booting = undefined;
       set({ bootError: readable(e) });
     }
   })());
 }
+
+const wake = async (name: string): Promise<Device | null> => (name === "usb" ? (usb?.keys && (!saved?.usb || usb.keys.address === saved.usb) ? usb : null) : SoftDevice.start(flash(name)));
+/** Reads the record in use and wakes its Oraks. */
+async function load() {
+  const raw = key && localStorage.getItem(key);
+  saved = raw ? JSON.parse(raw) : null;
+  const mine = key, device = key ? await wake(saved?.current ?? (key === SOFT ? "a" : "usb")) : usb;
+  const other = saved?.previous && (saved.previous === "usb" || hasDevice(flashName(saved.previous))) ? await wake(saved.previous) : null;
+  const crew = (await Promise.all(CREW.map((n) => (key && hasDevice(flashName(n)) ? SoftDevice.start(flash(n)) : null)))) as State["crew"];
+  if (mine !== key) return void [device, other, ...crew].forEach((d) => d !== usb && d?.stop()); // another record took over meanwhile
+  if (device) device.onRestored = restored;
+  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: { ...state.usb, state: usb ? state.usb.state : key !== SOFT || saved?.current === "usb" ? "gone" : "off" } });
+  if (saved?.account) void refresh();
+  else void priceOpening();
+}
+/** Another account takes the page over. */
+async function enter(k: string) {
+  for (const d of [state.device, state.other, ...state.crew]) if (d !== usb) d?.stop();
+  key = k;
+  if (k) switchRecord(k);
+  await load();
+  dispatchEvent(new Event(MOVED));
+}
+
+// ------------------------------------------------------------------ a real Orak
+/** Opens the browser's own list of ports and talks to the Orak on the one the person picks. Only from a click. */
+export async function connect(known?: WebSerialPort) {
+  if (state.usb.state === "opening" || busy()) return;
+  const off = () => (key !== SOFT || saved?.current === "usb" ? "gone" : "off");
+  try {
+    const port = known ?? (await askForPort());
+    if (!port) return;
+    usb?.stop();
+    set({ usb: { state: "opening" } });
+    usb = await UsbDevice.start(port);
+  } catch (e) {
+    usb = null;
+    return set({ usb: { state: off(), error: readable(e) } });
+  }
+  const d = usb;
+  d.subscribe(() => void plugged(d));
+  await plugged(d);
+}
+/** The ports this browser remembers and that are there now. */
+async function back() {
+  for (const port of await knownPorts()) {
+    await connect(port);
+    if (usb) return;
+  }
+}
+async function plugged(d: UsbDevice) {
+  if (d !== usb) return;
+  const was = state.usb.state, emulated = d.emulated;
+  if (d.gone) {
+    usb = null;
+    return set({ usb: { state: key !== SOFT || saved?.current === "usb" ? "gone" : "off" }, ...(state.device === d && { device: null }), ...(state.other === d && { other: null }) });
+  }
+  if (d.locked) return void (was !== "pin" && set({ usb: { state: "pin", emulated } }));
+  if (!d.keys) {
+    set({ usb: { state: "empty", emulated } });
+    if (state.device !== d) await enter("");
+    return;
+  }
+  if (was === "on") return set({});
+  const k = recordOf(d.keys.address);
+  set({ usb: { state: "on", emulated } });
+  // keys made or typed on it just now belong to the account that is being opened; otherwise it brings its own
+  if (key || localStorage.getItem(k)) return enter(k);
+  key = k;
+  switchRecord(k);
+  if (saved) save({ usb: d.keys.address });
+  set({ real: true });
+}
+/** Back to the Orak in this browser; the real one stays connected. */
+export const toBrowserOrak = () => enter(SOFT);
+export const toRealOrak = () => (usb?.keys ? enter(recordOf(usb.keys.address)) : connect());
 
 export async function refresh() {
   if (!saved?.account) return;
@@ -224,17 +317,13 @@ export async function refresh() {
   }
 }
 
-/** Forgets the throwaway keys and the account in this browser. The account stays on testnet; nobody can sign for it. */
+/** Forgets the throwaway keys and the account in this browser. The account stays on testnet; nobody can sign for it. A real
+ *  Orak keeps its keys: only the page forgets the account it opened for it. */
 export function startOver() {
-  for (const n of new Set([saved?.current ?? "a", saved?.previous, ...CREW].filter(Boolean) as string[])) forgetDevice(n);
-  localStorage.removeItem(KEY);
-  state.device?.stop();
-  state.other?.stop();
-  for (const d of state.crew) d?.stop();
-  saved = null;
-  booting = undefined;
-  set({ ready: false, device: null, other: null, otherIs: undefined, account: undefined, info: null, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, treasury: undefined, treasuryInfo: null, crew: [null, null], teamCost: undefined, teamDear: undefined, log: [] });
-  return boot();
+  for (const n of new Set([saved?.current ?? "a", saved?.previous, ...CREW])) if (n && n !== "usb") forgetDevice(flashName(n));
+  if (key) localStorage.removeItem(key);
+  set({ ready: false });
+  return enter(key);
 }
 
 // ------------------------------------------------------------------ opening the account
@@ -242,7 +331,7 @@ let funding: Promise<string | undefined> | undefined;
 const payer = () => Keypair.fromSecret(saved!.payer);
 
 const begin = () => {
-  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: "a", log: [] });
+  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: key === SOFT ? "a" : "usb", usb: key === SOFT ? undefined : usb?.keys?.address, log: [] });
 };
 /** Keys typed on the Orak as 24 words, instead of made there. An account of theirs that this browser knows stays as it is. */
 const restored = () => (saved?.account ? undefined : open());
@@ -313,8 +402,8 @@ export async function open() {
 
 // ------------------------------------------------------------------ asking the Orak
 /** One Orak that must hold for a request, and its slot in the account. */
-interface Holder { slot: number; device: SoftDevice }
-interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: SoftDevice; /** the treasury asks these two, one after the other */ team?: Holder[]; account?: string; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean }
+interface Holder { slot: number; device: Device }
+interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: Device; /** the treasury asks these two, one after the other */ team?: Holder[]; account?: string; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean }
 
 const askFee: NonNullable<FeeWatch["ask"]> = (xlm, was) =>
   new Promise((done) => set({ feeAsk: { xlm, was, answer: (yes) => (set({ feeAsk: undefined }), done(yes)) } }));
@@ -446,7 +535,7 @@ export const agentPaid = (what: string, hash: string, landed: boolean) => {
 // ------------------------------------------------------------------ the treasury: three Oraks, any two pay
 /** Orak 1 is yours; 2 and 3 are software Oraks of their own, each with its own 24 words. After a key swap on your own account the
  *  treasury still knows the Orak it was opened with: while this browser has that one, it signs; once it is gone, 2 and 3 do. */
-export const oraks = (): (SoftDevice | null)[] => {
+export const oraks = (): (Device | null)[] => {
   const first = !saved?.first || saved.first === saved.current ? state.device : saved.first === saved.previous ? state.other : null;
   return [first, ...state.crew];
 };
@@ -466,8 +555,8 @@ export async function priceTreasury() {
 /** Orak 2 or 3 boots empty and makes its own 24 words. */
 export async function makeCrew(i: 0 | 1) {
   state.crew[i]?.stop();
-  forgetDevice(CREW[i]);
-  const d = await SoftDevice.start(browserFlash(CREW[i]));
+  forgetDevice(flashName(CREW[i]));
+  const d = await SoftDevice.start(flash(CREW[i]));
   set({ crew: state.crew.map((x, n) => (n === i ? d : x)) as State["crew"] });
   await d.makeKeys();
   set({}); // the device object now has keys
@@ -515,10 +604,13 @@ async function forge(kind: string, title: string, amount: string, halves: Run["h
   }
 }
 
+/** A real Orak's key is out of any page's reach. */
+export const canSteal = () => saved?.current !== "usb";
 /** The page reads the software Orak's storage, so it can really take the ed25519 half: the quantum-computer case. A PIN keeps
  *  it out: what is stored then is encrypted. */
 const stolen = () => {
-  const entropy = readKeys(browserFlash(saved!.current).load());
+  if (!canSteal()) throw new Error("Its key is in the phone. This page can’t reach it.");
+  const entropy = readKeys(flash(saved!.current).load());
   if (!entropy) throw new Error("Your PIN kept this page out. Remove it to try.");
   return ed25519FromEntropy(entropy);
 };
@@ -558,11 +650,11 @@ export async function addPasskey() {
 /** The new Orak boots empty and makes its own 24 words. */
 export async function newOrak() {
   const name = saved!.current === "a" ? "b" : "a";
-  if (saved!.previous === name) forgetDevice(name);
-  state.other?.stop();
+  if (saved!.previous === name) forgetDevice(flashName(name));
+  if (state.other !== usb) state.other?.stop();
   save({ previous: undefined, otherIs: "new" });
-  forgetDevice(name);
-  const other = await SoftDevice.start(browserFlash(name));
+  forgetDevice(flashName(name));
+  const other = await SoftDevice.start(flash(name));
   other.onRestored = () => (save({ previous: name }), set({}));
   set({ other, otherIs: "new", run: null });
   await other.makeKeys();

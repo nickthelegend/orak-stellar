@@ -82,3 +82,5 @@ export function reason(error: string): string {
   if (/Crypto|Auth|signature check failed/.test(error)) return "The network’s own signature check failed";
   return error.split("|")[0].slice(0, 140);
 }
+/** Alice's real testnet address, from the recorded payments to her. */
+export const ALICE_ADDRESS = (RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?.device as any)?.[0]?.review?.to as string | undefined;

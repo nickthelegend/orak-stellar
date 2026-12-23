@@ -4,7 +4,7 @@
 // metal, in the phone's scene: phone/keys3d.ts. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef } from "react";
 import { useMotionValueEvent, useReducedMotion, useSpring, type MotionValue } from "motion/react";
-import type { SoftDevice } from "./engine";
+import type { Device } from "./device";
 import { HUNG_PICTURE, KEY_PICTURE, type Kind } from "./phone/pose";
 import type { Run } from "./store";
 
@@ -43,7 +43,7 @@ export function HungKeys({ look }: { look: KeyLook }) {
 }
 
 /** What each key looks like for the request at hand: ring first, then lattice. */
-export function useKeys(dev: SoftDevice | null, run: Asked | null): [KeyLook, KeyLook] {
+export function useKeys(dev: Device | null, run: Asked | null): [KeyLook, KeyLook] {
   const spring = { stiffness: 260, damping: 34, restDelta: 0.001 };
   const ring = useSpring(0, spring), lattice = useSpring(0, spring);
   const still = useReducedMotion();

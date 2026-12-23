@@ -1,8 +1,8 @@
 // The software Orak in this page: the firmware's own logic and screens (firmware/web, compiled to WebAssembly), ticked by
 // one animation loop. It is for trying Orak without the board. Its keys sit in this browser, so they are NOT hardware
 // protected; every place that shows it says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { motionValue, type MotionValue } from "motion/react";
-import { OrakLink, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type Keys, type ScreenName } from "orak-stellar-sdk/browser";
+import { OrakLink, SoftwareOrak, fromB64, memoryFlash, toB64, type Flash, type ScreenName } from "orak-stellar-sdk/browser";
+import { Device } from "./device";
 
 /** The screens with something for the person to read or type: the phone stands up for them. */
 export const READ_SCREENS: ScreenName[] = ["review", "words", "restore", "entry", "pin", "pin_menu", "wiped", "pin_power"];
@@ -42,36 +42,13 @@ const loop = () => {
 
 type Paint = (px: Uint8ClampedArray<ArrayBuffer>) => void;
 
-export class SoftDevice {
-  /** 0..1 of the 1.2 s hold on the Orak's own button */
-  readonly hold: MotionValue<number> = motionValue(0);
-  keys: Keys | null = null;
-  /** It waits for its PIN. */
-  locked = false;
-  screen: ScreenName;
-  /** The person typed their 24 words on the Orak and held to confirm, without this page having asked for anything. */
-  onRestored?: () => unknown;
-  private asked = false;
+export class SoftDevice extends Device {
+  readonly kind = "software";
   private paints = new Set<Paint>();
-  private subs = new Set<() => void>();
   private finger?: { x: number; y: number };
 
-  private constructor(readonly orak: SoftwareOrak, readonly link: OrakLink) {
-    this.screen = orak.screen();
-    link.on("message", (m: { t: string }) => {
-      if (m.t === "locked" || m.t === "unlocked" || m.t === "wiped") this.locked = m.t === "locked";
-      if (m.t === "wiped") this.keys = null;
-      if (m.t === "unlocked") void link.keys().then((k) => {
-        this.keys = k;
-        for (const f of this.subs) f();
-      });
-      if (m.t !== "restored" || this.asked) return;
-      void link.keys().then((k) => {
-        this.keys = k;
-        this.onRestored?.();
-        for (const f of this.subs) f();
-      });
-    });
+  private constructor(readonly orak: SoftwareOrak, link: OrakLink) {
+    super(link, orak.screen());
   }
 
   static async start(flash: Flash): Promise<SoftDevice> {
@@ -79,9 +56,7 @@ export class SoftDevice {
     const d = new SoftDevice(orak, new OrakLink(orak));
     live.add(d);
     if (!raf) raf = requestAnimationFrame(loop);
-    const hello = await d.link.getHello();
-    d.locked = !!hello.locked;
-    if (hello.has_keys && !d.locked) d.keys = await d.link.keys();
+    await d.meet();
     return d;
   }
 
@@ -99,14 +74,10 @@ export class SoftDevice {
     const s = this.orak.screen();
     if (s !== this.screen) {
       this.screen = s;
-      for (const f of this.subs) f();
+      this.changed();
     }
   }
 
-  subscribe = (f: () => void) => {
-    this.subs.add(f);
-    return () => void this.subs.delete(f);
-  };
   onPaint(p: Paint) {
     this.paints.add(p);
     p(this.orak.frame());
@@ -131,17 +102,6 @@ export class SoftDevice {
   /** Leaves a Signed / Rejected / Won't-sign screen. */
   dismiss() {
     if (DONE_SCREENS.includes(this.screen)) this.key("*", true);
-  }
-  /** The Orak makes 24 words and shows them; resolves once the person has held "I wrote them". */
-  async makeKeys(): Promise<Keys> {
-    const answer = this.link.wait((m) => m.t === "new_keys" || m.t === "restored" || m.t === "error", 30 * 60_000, "new keys");
-    this.asked = true;
-    this.link.send({ t: "new_keys" });
-    const m = await answer.finally(() => (this.asked = false));
-    if (m.t === "error") throw new Error(m.error === "cancelled on the device" ? "Cancelled on the Orak" : m.error);
-    this.keys = await this.link.keys();
-    for (const f of this.subs) f();
-    return this.keys;
   }
   stop() {
     live.delete(this);

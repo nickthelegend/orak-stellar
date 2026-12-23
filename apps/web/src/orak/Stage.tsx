@@ -1,7 +1,8 @@
 // Small pieces every signing screen shares. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Fee, Icons } from "../components/kit";
-import { READ_SCREENS, type SoftDevice } from "./engine";
+import type { Device } from "./device";
+import { READ_SCREENS } from "./engine";
 import { useScreen } from "./phone/Phone";
 import type { Light } from "./phone/rig";
 import type { Run } from "./store";
@@ -34,7 +35,7 @@ export function lightOf(run: Run | null, waiting: boolean): Light {
   if (run?.phase === "landed") return "ok";
   return waiting ? "ask" : "idle";
 }
-export const useWaiting = (dev: SoftDevice | null) => READ_SCREENS.includes(useScreen(dev));
+export const useWaiting = (dev: Device | null) => READ_SCREENS.includes(useScreen(dev));
 
 /** In the account app a small screen has the slip on top and the Orak below it: when the Orak waits for a hold it comes into view,
  *  and the slip comes back when it is done. */

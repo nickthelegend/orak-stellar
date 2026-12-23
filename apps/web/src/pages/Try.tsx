@@ -9,7 +9,8 @@ import { Icons, feeXlm } from "../components/kit";
 import { m, Pill, useCountUp } from "../components/motion";
 import { LOCAL } from "../api";
 import { fmtXlm, shortAddr } from "../data";
-import { PIN_SCREENS, type SoftDevice } from "../orak/engine";
+import { drawn, type Device } from "../orak/device";
+import { PIN_SCREENS } from "../orak/engine";
 import { KeyGlyph, NAMES, useKeys, type KeyLook } from "../orak/Keys";
 import { passkeysWork } from "../orak/passkey";
 import { Phone, useScreen } from "../orak/phone/Phone";
@@ -137,7 +138,7 @@ function OpenAccount({ o, x: [err, act] }: { o: State; x: ReturnType<typeof useA
       <OpenCost o={o} />
       <Err>{err ?? o.bootError ?? o.tooDear}</Err>
       {o.bootError ? <Go onClick={() => act(boot)}>Try again</Go> : <Go disabled={!o.device || !!o.tooDear || o.openCost === undefined} onClick={() => act(makeKeys)}>Make my keys</Go>}
-      {LOCAL && narrow && screen === "no_keys" && <button type="button" className="quiet" onClick={() => o.device?.key("#", true)}>I have my 24 words</button> /* the phone's own button is below the fold here. A web site has no business asking for them */}
+      {LOCAL && narrow && screen === "no_keys" && <button type="button" className="quiet" onClick={() => drawn(o.device)?.key("#", true)}>I have my 24 words</button> /* the phone's own button is below the fold here. A web site has no business asking for them */}
     </div>
   );
 }
@@ -368,7 +369,7 @@ function Mine({ o }: { o: State }) {
         {sure ? (
           <p className="forget">Forget these keys? This account locks forever. <button className="btn" onClick={() => { setSure(false); void startOver(); window.scrollTo(0, 0); }}>Forget them</button> <button className="quiet" onClick={() => setSure(false)}>Keep them</button></p>
         ) : (
-          <><button className="quiet" onClick={() => setSure(true)}>Start over</button> {screen === "home" && <button className="quiet" onClick={() => { o.device?.pin(); window.scrollTo(0, 0); }}>PIN</button>}</>
+          <><button className="quiet" onClick={() => setSure(true)}>Start over</button> {screen === "home" && <button className="quiet" onClick={() => { drawn(o.device)?.pin(); window.scrollTo(0, 0); }}>PIN</button>}</>
         )}
       </div>
     </section>
@@ -393,7 +394,7 @@ export default function Try() {
   const two = view === "rotate" && !!o.other && !none;
   const wants = two ? (w2 ? "other" : w1 ? "device" : null) : "device";
   const front = wants ?? pick ?? (two && (o.run?.kind === "old" || o.otherIs === "new") ? "other" : "device");
-  const dev: SoftDevice | null = front === "other" ? o.other : o.device;
+  const dev: Device | null = front === "other" ? o.other : o.device;
   const screen = useScreen(dev);
   const waiting = useWaiting(dev);
   useEffect(() => setPick(null), [o.otherIs, view]);

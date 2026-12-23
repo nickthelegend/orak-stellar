@@ -16,23 +16,35 @@ export const readActivity = async (id: string): Promise<ActivityRow[]> => {
   return m.accountActivity(m.server(), id);
 };
 
-/** The account this browser's software Orak opened on /try, if any. Reads the address only. */
-export function browserAccount(): string | undefined {
+/** What this browser remembers of an Orak: the account it opened, its fee payer, what it did. One such record for the browser
+ *  Orak, and one for every real Orak that was plugged in here, by its address. */
+export const SOFT = "orak.soft.account.v1";
+const AT = "orak.at.v1";
+export const usbRecord = (address: string) => `orak.usb.${address}.v1`;
+const parse = (k: string) => {
   try {
-    return JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}").account;
+    return JSON.parse(localStorage.getItem(k) ?? "{}");
   } catch {
-    return undefined;
+    return {};
   }
+};
+/** The record in use, on every page. */
+export const recordInUse = () => localStorage.getItem(AT) ?? SOFT;
+export const switchRecord = (key: string) => (key === SOFT ? localStorage.removeItem(AT) : localStorage.setItem(AT, key));
+export const readRecord = (key = recordInUse()): any => parse(key);
+/** The record a real Orak belongs to: one that it joined by a key swap, or its own. */
+export function recordOf(address: string): string {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)!;
+    if (/^orak\.(soft\.account|usb\.G[A-Z2-7]{55})\.v1$/.test(k) && parse(k).usb === address) return k;
+  }
+  return usbRecord(address);
 }
 
-/** The treasury it opened with three software Oraks, if any. */
-export function browserTreasury(): string | undefined {
-  try {
-    return JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}").treasury;
-  } catch {
-    return undefined;
-  }
-}
+/** The account of the Orak in use, if it opened one here. Reads the address only. */
+export const browserAccount = (): string | undefined => readRecord().account;
+/** The treasury it opened with two more software Oraks, if any. */
+export const browserTreasury = (): string | undefined => readRecord().treasury;
 
 /** Sent by this browser's own Orak when a transaction landed: what the page shows of the account is old from then on. */
 export const MOVED = "orak:moved";

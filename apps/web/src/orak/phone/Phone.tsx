@@ -4,7 +4,7 @@
 // everything still works. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
-import type { SoftDevice } from "../engine";
+import { drawn, type Device } from "../device";
 import { KEYS, KEY_AT, SCREEN_AT, asStill, onto, outline, project, projectStill, stillBox, under, type Key, type PoseFor, type V3 } from "./pose";
 import type { KeysAt } from "./Keys";
 import { Rig, type Light } from "./rig";
@@ -13,7 +13,7 @@ import "./phone.css";
 const loadScene = () => import("./Scene");
 const Scene = lazy(loadScene);
 const idle = () => () => {};
-export const useScreen = (dev: SoftDevice | null) => useSyncExternalStore(dev?.subscribe ?? idle, () => dev?.screen ?? "boot");
+export const useScreen = (dev: Device | null) => useSyncExternalStore(dev?.subscribe ?? idle, () => dev?.screen ?? "boot");
 
 const SAYS: Record<string, string> = {
   boot: "starting", home: "home, waiting", review: "a request to review", signing: "signing", signed: "signed",
@@ -37,7 +37,7 @@ const hasWebGL = () => {
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 export interface PhoneProps {
-  dev: SoftDevice | null;
+  dev: Device | null;
   /** no firmware here: a recorded picture of its screen instead (an address), or none for a phone that is switched off */
   picture?: string;
   /** you can turn it in your hand */
@@ -77,7 +77,7 @@ const WARNING = 236; // how wide the line about words is, in phone.css
 
 export const pin = (x: number, y: number, z: number, half: "top" | "bottom") => ({ "data-pin": `${x},${y},${z},${half}` });
 
-export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", below = 0, keys, children, className = "" }: PhoneProps) {
+export function Phone({ dev: orak, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", below = 0, keys, children, className = "" }: PhoneProps) {
   const box = useRef<HTMLDivElement>(null);
   const glass = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLImageElement>(null);
@@ -87,6 +87,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
   const [mode, setMode] = useState<"still" | "loading" | "live">(() => (hasWebGL() ? "loading" : "still"));
   const rig = useMemo(() => new Rig(), []);
   const calm = !!useReducedMotion();
+  const dev = drawn(orak); // a real one keeps its screen to itself
   const screen = useScreen(dev);
   const live = mode === "live";
   const words = !!dev && !shut && (screen === "entry" || screen === "restore"); // somebody is typing 24 words, in a browser
