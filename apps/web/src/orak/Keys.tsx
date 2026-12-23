@@ -66,7 +66,7 @@ function says(run: Asked | null): [[KeyState, string], [KeyState, string]] {
   if (!run || !h || p === "stopped" || p === "error") return both(p === "review" ? "sign" : "wait");
   if (p === "landed") return both("ok");
   if (run.kind === "old" && p === "refused") return both("bad", "Old key");
-  if (h.ed && h.pq) return both("sign");
+  if (h.ed && h.pq) return both("ok"); // checked against its public keys the moment they were made
   const pq: [KeyState, string] = ["bad", run.kind === "steal" ? "Missing" : run.kind === "replay" ? "Reused" : "Forged"];
   return [h.ed ? ["ok", "Stolen"] : ["bad", "Reused"], pq];
 }

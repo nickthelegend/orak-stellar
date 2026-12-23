@@ -45,6 +45,8 @@
 .claim.thief > div:not(.read, .stolen) { visibility: hidden; }
 .if-tall { display: none; }
 .claim.thief .on-chain { margin: 14px 0 0; }
+.answer { transition: opacity 0.3s; }
+.answer[data-said] { opacity: 0; pointer-events: none; }
 .beside { justify-self: end; width: calc(100vw - var(--lid-r) - 104px - max(0px, calc(50vw - 656px))); }
 
 .ck { display: grid; gap: 14px; justify-items: start; }
@@ -75,7 +77,7 @@
   .claim > span { font-size: 16px; margin: 0; }
   .claim > strong, .claim > b { font: 600 16px/1.4 var(--sans); letter-spacing: 0; margin: 0; color: #f1f6f2; }
   .claim > strong small { font-size: 1em; color: inherit; }
-  .lines14 { width: 100%; margin: 2px 0 6px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }
+  .lines14 { width: 100%; margin: 0 0 4px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }
   .claim :is(h1, h2) { width: 100%; max-width: none; margin: 0; text-align: center; font-size: 21px; }
   .claim .run { width: 100%; margin-top: 14px; }
   /* under the phone: the same screen, one line high */
@@ -94,12 +96,15 @@
   .claim .laptop + h1 br { display: none; }
   .beside { width: 100%; }
   /* over the buttons: two keys, one line */
-  .kp { gap: 8px; margin-bottom: 10px; }
-  .kp figure { flex: 1; display: flex; justify-content: center; align-items: center; gap: 10px; height: 58px; }
-  .kp .keyglyph, .kp.big .keyglyph { height: 54px; }
+  .kp { gap: 8px; margin-bottom: 6px; }
+  .kp figure { flex: 1; display: flex; justify-content: center; align-items: center; gap: 10px; height: 48px; }
+  .kp.big figure { height: 58px; }
+  .kp .keyglyph { height: 46px; }
+  .kp.big .keyglyph { height: 54px; }
   .kp figcaption { justify-items: start; min-height: 0; font-size: 15px; gap: 1px; }
   .kp b { font-size: 16px; }
   .claim.honest h1 { display: none; }
+  .claim.paired h2 { font-size: 19px; }
   .if-tall { display: inline; }
   .if-wide, .stolen .soft-chip { display: none; } /* the phone's own chip says that it is a demo */
   .stolen { width: 100%; }
@@ -107,7 +112,7 @@
   .kp.big figure { gap: 10px; }
   .claim .stolen + h1 { margin-top: 8px; }
   .claim.thief > div:not(.stolen) { display: none; }
-  [data-at="open"] .claim.honest { margin-bottom: 146px; }
+  [data-at="open"] .claim:is(.honest, .paired) { margin-bottom: 126px; }
   [data-at="open"] .claim { margin-bottom: 78px; }
 }
 /* the two signatures, to scale: one cell of light is one byte */
@@ -118,7 +123,7 @@
 .tape .none :is(b, small), .tape .none { color: #ff8f85; }
 .tape > div { width: 100%; height: var(--tape-h); }
 .tape canvas { display: block; }
-.first .tape .on-chain { position: relative; margin: 0; padding: 0; min-height: 0; }
+.table .tape .on-chain { position: relative; margin: 0; padding: 0; min-height: 0; }
 .tape .on-chain::after { content: ""; position: absolute; inset: -14px -10px; }
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .tape { --tape-h: 46px; gap: 8px 20px; }

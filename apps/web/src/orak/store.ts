@@ -95,6 +95,8 @@ export interface Run {
   signedBy?: number[];
   /** the halves of the approval that were attached: true = genuine, false = missing or forged */
   halves?: { ed: boolean; pq: boolean };
+  /** the two signatures themselves, as the Orak made them */
+  made?: { ed: Uint8Array; pq: Uint8Array };
   review?: Review;
   signMs?: number;
   /** network fee in XLM, simulated once it is signed. The page's own fee payer pays it, not the account */
@@ -428,7 +430,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
       onSigned: (x) => {
         if (a.team) setRun({ signedBy: [...(state.run?.signedBy ?? []), slot] });
         if (i < holders.length - 1) return; // the next Orak's turn
-        setRun({ phase: "signed", halves: { ed: true, pq: true }, signMs: x.signMs });
+        setRun({ phase: "signed", halves: { ed: true, pq: true }, ...(!a.team && { made: { ed: x.ed, pq: x.pq } }), signMs: x.signMs });
         if (a.keep) save({ last: { ed: toB64(x.ed), pq: toB64(x.pq), amount: a.amount ?? "" } });
       },
     })),
