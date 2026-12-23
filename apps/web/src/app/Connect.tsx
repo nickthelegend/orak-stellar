@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { hasWebSerial } from "orak-stellar-sdk/browser";
-import { LOCAL, usePoll, type Status } from "../api";
+import { LOCAL, api, usePoll, type Status } from "../api";
 import { feeXlm, Icons } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { shortAddr } from "../data";
@@ -17,9 +17,16 @@ const STEPS: [OpenStep, string][] = [["payer", "Test money for the fees"], ["dep
 
 export default function Connect() {
   const o = useOrak(), { usb } = o;
-  const st = usePoll<Status>(LOCAL ? "/api/status" : null, 4000), bridge = st.state === "ok" ? st.data.signer : null;
+  const st = usePoll<Status>(LOCAL ? "/api/status" : null, 4000), bridge = st.state === "ok" ? st.data.signer : null, waits = st.state === "ok" ? st.data.waits : undefined;
   const [words, setWords] = useState(false), [err, setErr] = useState<string | null>(null);
   useEffect(() => void boot(), []);
+  // a browser that can't open the port itself, beside the bridge that can
+  const [looking, setLooking] = useState(false);
+  const look = () => {
+    setErr(null);
+    setLooking(true);
+    api<{ signer: boolean }>("/api/usb", { method: "POST" }).then((r) => r.signer || setErr("Nothing answered. Use a data cable."), (e) => setErr((e as Error).message)).finally(() => setLooking(false));
+  };
   const keys = async () => {
     setErr(null);
     setWords(true);
@@ -28,7 +35,8 @@ export default function Connect() {
   };
   const can = hasWebSerial(), mine = usb.state === "on" && o.real, opening = o.opening && o.opening.step !== "done" ? o.opening : null;
   const [key, title, body]: [string, ReactNode, ReactNode] =
-    !can ? ["cannot", <>Not in this <br />browser.</>, <><p>Chrome or Edge, on a computer.</p><div className="desk-go"><Go to="/try">Use one that runs here</Go></div></>]
+    !can && st.state === "ok" ? ["bridge", waits === "pin" ? <>Type your PIN <br />on it.</> : waits ? <>It has no <br />keys yet.</> : <>Plug in <br />your Orak.</>, waits ? null : <div className="desk-go">{!bridge && <button type="button" className="btn primary big" disabled={looking} onClick={look}>{looking ? "Looking" : "Look on USB"}</button>}<Link to="/try" className="btn on-deck big">I don’t have one</Link></div>]
+    : !can ? ["cannot", <>Not in this <br />browser.</>, <><p>Chrome or Edge, on a computer.</p><div className="desk-go"><Go to="/try">Use one that runs here</Go></div></>]
     : usb.state === "opening" ? ["opening", <>Listening.</>, <p>Keep it plugged in.</p>]
     : usb.state === "pin" ? ["pin", <>Type your PIN <br />on it.</>, null]
     : words ? ["words", <>Write down its <br />24 words.</>, <p>Then hold # on it.</p>]
@@ -39,13 +47,13 @@ export default function Connect() {
     : ["off", <>Plug in <br />your Orak.</>, <><div className="desk-go"><button type="button" className="btn primary big" onClick={() => void connect()}>Connect</button><Link to="/try" className="btn on-deck big">I don’t have one</Link></div></>];
   const rose = o.feeAsk, trouble = err ?? usb.error ?? (mine ? opening?.error ?? o.tooDear : undefined);
   return (
-    <Table call={{ room: [84, 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: key === "off" || key === "cannot" ? "off" : "ask" }} className="desk plug">
+    <Table call={{ room: [84, 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug">
       <div className="desk-in">
         <AnimatePresence mode="wait" initial={false}>
           <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>
             {rose ? <><h1 id="fee-h">{feeXlm(rose.xlm)} XLM fee</h1><div className="desk-go"><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn on-deck big" onClick={() => rose.answer(false)}>Stop</button></div></> : <><h1>{title}</h1>{body}</>}
             {trouble && <p className="note-err" role="alert">{trouble}{opening?.error && <> <button type="button" className="quiet" onClick={() => void open()}>Try again</button></>}</p>}
-            {bridge && key === "off" && <Link to="/app" className="on-chain">{bridge.kind === "qemu" ? "A QEMU Orak" : "An Orak"} answers on the bridge {Icons.arrow}</Link>}
+            {bridge && (key === "off" || key === "bridge") && <Link to="/app" className="on-chain">{bridge.kind === "qemu" ? "A QEMU Orak" : "An Orak"} answers on the bridge {Icons.arrow}</Link>}
           </m.div>
         </AnimatePresence>
       </div>
