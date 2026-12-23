@@ -87,13 +87,14 @@ try {
   });
   must(seen.y === 0 && seen.whole, "the refused payment is in view, and the page didn't scroll by itself");
   must((await p.getByText("Paid 0.01 USDC", { exact: true }).count()) === 2, "the page shows two payments and one refusal");
-  const left = p.locator(".talk-left");
-  must((await left.locator("b").textContent()) === "0.0049" && (await left.getAttribute("title")) === "0.0049999 USDC", "0.0049 USDC left today, and the exact 0.0049999 in its title");
+  // An account's first agent payment writes a record. While storage is dear the service won't pay for that, and the page pays 0.0000001 first.
+  const small = p.locator(".talk-did", { hasText: "First payment ever" }), own = (await small.count()) === 1, exact = own ? "0.0049999" : "0.005";
+  const left = p.locator(".talk-left"), shown = own ? "0.0049" : "0.005";
+  must((await left.locator("b").textContent()) === shown && (await left.getAttribute("title")) === `${exact} USDC`, `${shown} USDC left today, and ${exact} in its title${own ? "" : ": the service paid for the record itself"}`);
   const { log } = await saved(), info = await fetch(`${BASE}/api/account?id=${account}`).then((r) => r.json());
-  must(info.agent.perPayment === 0.01 && info.agent.perDay === 0.025 && info.spentToday.agent === 0.0200001, "testnet has the allowance, and 0.0200001 USDC of it is spent");
+  must(info.agent.perPayment === 0.01 && info.agent.perDay === 0.025 && info.spentToday.agent === (own ? 0.0200001 : 0.02), `testnet has the allowance, and ${info.spentToday.agent} USDC of it is spent`);
   for (const x of log) if (x.tx) txs.push({ what: x.what, hash: x.tx.hash, landed: x.result === "landed" });
-  const first = await p.locator(".talk-did", { hasText: "First payment ever" }).locator("a").getAttribute("href");
-  txs.unshift({ what: "The first 0.0000001 USDC", hash: first.split("/").pop(), landed: true });
+  if (own) txs.unshift({ what: "The first 0.0000001 USDC", hash: (await small.locator("a").getAttribute("href")).split("/").pop(), landed: true });
   await p.goto(BASE + "/app/approvals");
   await said("Your Orak");
   await snap("agent-approvals");

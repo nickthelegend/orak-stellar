@@ -7,10 +7,12 @@ import { RefusedError, asCall, firstPayment, pay } from "../src/x402.js";
 import { check, fee, s, usdc, withAllowance, xlm } from "./orak.js";
 
 const { offer, payer, account, key } = await withAllowance();
+let first = 0n; // only while storage is dear: then the service won't pay for the account's first record
 const had = await usdc(account), from = {
   account, key,
   start: async () => {
     const { tx } = await firstPayment(s, payer, { account, key }, offer, fee);
+    first = 1n;
     console.log(`      ${tx!.hash}  0.0000001 USDC first: it writes the account's record of the day, which the service won't pay for  (${xlm(tx!.feeCharged)})`);
   },
 };
@@ -21,13 +23,13 @@ for (let i = 1; i <= 2; i++) {
   console.log(`      ${got.tx}  0.01 USDC for the page  (${xlm(on.fee_charged)}, paid by ${on.fee_account.slice(0, 6)}…)`);
   check(on.successful === true && on.fee_account !== payer.publicKey(), "Horizon: successful, and the service's side paid the fee");
 }
-check(had - (await usdc(account)) === offer.units * 2n + 1n, `the account paid exactly twice 0.01 USDC, and that 0.0000001`);
+check(had - (await usdc(account)) === offer.units * 2n + first, `the account paid exactly twice 0.01 USDC${first ? ", and that 0.0000001" : ""}`);
 const over = await pay(offer, from).then(() => undefined, (e: Error) => e);
 check(over instanceof RefusedError, "payment 3: it is refused before it reaches the service; this code has no limit of its own");
 const why = await whyRefused(s, asCall(offer, from, payer));
 check(/#7\)/.test(why ?? ""), `by the account's contract: ${why?.split(" |")[0]}, over the agent's cap`);
 const onChain = await submitRefused(s, { ...asCall(offer, from, payer), fee });
 console.log(`      ${onChain.tx!.hash}  the same payment, sent anyway: FAILED`);
-check(had - (await usdc(account)) === offer.units * 2n + 1n, `nothing more left the account; it spent ${(Number(((await viewAs(s, account, "spent_today")) as any).agent) / 1e7).toFixed(7)} USDC today`);
+check(had - (await usdc(account)) === offer.units * 2n + first, `nothing more left the account; it spent ${(Number(((await viewAs(s, account, "spent_today")) as any).agent) / 1e7).toFixed(7)} USDC today`);
 console.log("\nPASS on testnet. The Orak was the firmware as WebAssembly, which says nothing about the phone.");
 process.exit(0);

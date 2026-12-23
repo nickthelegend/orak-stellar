@@ -79,12 +79,12 @@ const attack = async (label) => {
   await button(/^Attack$/).click();
 };
 
-/** Sends the page's fee money away, all but the XLM it has to keep and one or two more, so the next step needs a top-up even when storage is
- *  cheap. A throwaway faucet key, read from this test's own browser. */
+/** Sends the page's fee money away, all but the XLM it has to keep and 0.01 more, so the next step needs a top-up even when storage is
+ *  cheap: on Dec 23 2026 it cost under 1 XLM. A throwaway faucet key, read from this test's own browser. */
 const emptyPurse = async () => {
   const s = new rpc.Server("https://soroban-testnet.stellar.org"), k = Keypair.fromSecret((await saved()).payer);
   const from = await s.getAccount(k.publicKey()), h = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${k.publicKey()}`)).json();
-  const amount = String(Math.floor(Number(h.balances.find((x) => x.asset_type === "native").balance)) - 2);
+  const amount = (Number(h.balances.find((x) => x.asset_type === "native").balance) - 1.011).toFixed(7); // 1 it must keep, 0.001 for this payment
   const tx = new TransactionBuilder(from, { fee: "10000", networkPassphrase: Networks.TESTNET }).addOperation(Operation.payment({ destination: ALICE, asset: Asset.native(), amount })).setTimeout(60).build();
   tx.sign(k);
   await s.sendTransaction(tx);

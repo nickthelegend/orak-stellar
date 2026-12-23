@@ -33,6 +33,7 @@ else {
 const paid = steps.filter((x) => x.tool === "pay_for_page" && x.ok), refused = steps.filter((x) => x.refused), left = had - (await usdc(account));
 check(paid.length === 2 && paid.every((x) => x.tx), `${paid.length} pages paid for`);
 check(refused.length >= 1 && refused.every((x) => /over the allowance/.test(x.says) && x.tx), `${refused.length} refused by the account's contract, over the allowance`);
-check(left === offer.units * 2n + 1n, `${Number(left) / 1e7} USDC left the account: the two pages, and the first 0.0000001`);
+const first = steps.some((x) => x.first); // only while storage is dear: then the service won't pay for the account's first record
+check(left === offer.units * 2n + (first ? 1n : 0n), `${Number(left) / 1e7} USDC left the account: the two pages${first ? ", and the first 0.0000001" : ""}`);
 console.log(`\nPASS on testnet. ${scripted ? "A script chose the calls, not an AI." : "Claude chose the calls."} The Orak was the firmware as WebAssembly, which says nothing about the phone.`);
 process.exit(0);
