@@ -19,13 +19,16 @@
 | The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
 | An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS (Dec 23): 10 landed, 2 refused on chain, 1 stopped on the Orak, [each linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
+| The same on a phone page | `pnpm test:browser:testnet --phone` | PASS (Dec 23): 26 steps that wait for a person, each at three sizes, and every step in between | the whole story at 390 x 844: every step of Send, Attack it and Lose it. Each step that waits for a person is also looked at in 360 x 740 and in 390 x 664, a phone with the browser's own bar. No words or buttons may lie on the Orak, on its label or on each other, and the clock's Cancel button and the old/new switch must be in view without scrolling |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS (Dec 17), 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
 | Every server starts, answers and stops | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, 13 of its 14 routes asked once, and the web app's dev server; no key, no Orak, nothing sent |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
 
-**Which code the numbers are from.** A result without a date is from one full run on December 23 2026: every step, on a clean clone of one commit. `main` moved to that commit only
-after the run had passed, so it is the code you have here. A result with a date is from that day's code; where it matters, the text names the commit.
+**Which code the numbers are from.** A result without a date is from one of two runs on December 23 2026, each on a clean clone of one commit. The contract, the firmware and
+everything in the emulator ran in full on `b3699e6`. After that only the web app, its tests and these documents changed (`git diff --stat b3699e6 -- . ':!apps/web' ':!*.md'` prints
+nothing), so the second run, on the commit `main` moved to, repeated the install, the web build, every page check and the browser story at both widths. A result with a date is from that
+day's code; where it matters, the text names the commit.
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
 phone itself is only tested on a computer that can draw it.

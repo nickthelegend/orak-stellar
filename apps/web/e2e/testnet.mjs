@@ -6,6 +6,8 @@
 //   pnpm start                      (in one terminal)
 //   pnpm test:browser:testnet       (in another; about four minutes, a minute of it the timelock)
 // --record writes demos/results/9-browser-orak.json and the Orak's screens for `pnpm verify` and the site.
+// --phone does the same on a 390 x 844 page, and looks at every step of Send, Attack it and Lose it there, at 360 x 740 and
+// at 390 x 664 (the browser's own bar showing) for words or buttons that lie on the Orak, on its label or on each other.
 // SHOTS=dir saves the whole page at the moments that matter.
 // The passkey comes from Chrome's virtual authenticator. Every hash is checked on Horizon before it counts.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -13,14 +15,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
-import { BASE, budget, chrome, finger, picture, reachable, screen } from "./lib.mjs";
+import { BASE, budget, chrome, finger, onTop, picture, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const record = process.argv.includes("--record");
+const record = process.argv.includes("--record"), phone = process.argv.includes("--phone"), SIZE = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+if (record && phone) throw new Error("the kept run is the wide one: --record without --phone");
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/", HORIZON = "https://horizon-testnet.stellar.org/transactions/";
 await reachable();
 const b = await chrome();
-const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+const ctx = await b.newContext({ viewport: SIZE });
 const p = await ctx.newPage();
 const errors = [];
 p.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -67,6 +70,30 @@ const expect = async (kind, result, why) => {
   if (why && !why.test(row.why ?? "")) throw new Error(`${kind}: expected ${why}, got "${row.why}"`);
   say(`${result.padEnd(8)} ${row.what}${row.why ? ` (${row.why})` : ""}${row.tx ? `  ${row.tx.hash.slice(0, 12)}…` : ""}`);
 };
+// what lies on top of something else, at every step the page shows while the Orak stands still
+const crowded = new Set(), walked = new Set();
+const look = async () => {
+  const now = await p.evaluate(`({ at: document.querySelector(".bench-orak")?.dataset.outline, says: document.querySelector(".bench-ui h1")?.innerText, w: innerWidth, h: innerHeight, bad: (${onTop})() })`).catch(() => null);
+  if (now?.at && now.says && now.at === look.was?.at && now.says === look.was.says && now.w === look.was.w) {
+    walked.add(`${now.w} ${now.says}`);
+    for (const x of now.bad) if (!crowded.has(`${now.w} x ${now.h}, "${now.says}": ${x}`)) crowded.add(`${now.w} x ${now.h}, "${now.says}": ${x}`), say(`crowded  ${[...crowded].at(-1)}`);
+  }
+  look.was = now;
+};
+let walking = true;
+const walk = (async () => { for (; walking; await new Promise((f) => setTimeout(f, 200))) await look(); })();
+/** A step that waits for a person, on three phones. `inView` has to be there without scrolling. */
+const fits = async (name, ...inView) => {
+  if (!phone) return settle();
+  for (const [width, height] of [[360, 740], [390, 664], [390, 844]]) {
+    await p.setViewportSize({ width, height });
+    await p.evaluate(() => scrollTo(0, 0));
+    await settle(1300);
+    await look(), await look();
+    for (const x of inView) if (!(await p.locator(x).first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))) crowded.add(`${width} x ${height}, ${name}: ${x} is not in view`), say(`crowded  ${[...crowded].at(-1)}`);
+    if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `${name}-${width}x${height}.png`) });
+  }
+};
 const shots = {};
 const shoot = async (kind, name) => {
   if (!record) return;
@@ -103,27 +130,30 @@ try {
   await p.goto(BASE + "/try");
   await text(/The faucet pays the \d+/); // the price is there before anyone agrees to it
   await snap("open-cost");
+  await fits("first");
   await button(/Make my keys/).click();
   await heading(/Your keys are made/);
-  await settle();
+  await fits("keys-made");
   await hold(); // "I wrote them"
   await heading(/^Send$/);
   await expect("open", "landed");
   const first = Date.now();
 
   // the amount is typed on the phone's own keys
-  for (const k of ["2", "5"]) await p.getByRole("button", { name: k, exact: true }).click();
+  await fits("send");
+  if (phone) await p.getByLabel("Amount in XLM").fill("25"); // its keys are further down there
+  else for (const k of ["2", "5"]) await p.getByRole("button", { name: k, exact: true }).click();
   if ((await p.getByLabel("Amount in XLM").inputValue()) !== "25") throw new Error("the phone's keypad did not type the amount");
   await button(/Ask the Orak/).click();
   await heading(/Check the Orak/);
-  await settle();
+  await fits("review");
   await shoot("pay", "browser-review");
   await letGoEarly(); // letting go early must sign nothing
   await settle(300);
   if ((await saved()).log[0].kind !== "open") throw new Error("letting go early must not sign");
   await hold();
   await heading(/^Landed$/);
-  await settle();
+  await fits("landed");
   await shoot("pay", "browser-signed");
   await expect("pay", "landed");
   await feePaid();
@@ -131,13 +161,16 @@ try {
   say(`first payment ${((Date.now() - T0) / 1000).toFixed(0)} s after the page opened (${((Date.now() - first) / 1000).toFixed(0)} s after the account did)`);
 
   await p.goto(BASE + "/try/attack");
+  await heading(/Swap the address/);
+  await fits("attack");
   await attack(/Swap the address/);
   await heading(/Different address/);
-  await settle();
+  await fits("wont-sign");
   await shoot("swap", "browser-wont-sign");
   await hold(); // there is no Sign button: holding there does nothing but press the wide Reject
   await heading(/Nothing was signed/);
   await expect("swap", "stopped", /would not sign/);
+  await fits("swap-stopped");
   for (const [label, kind, why] of [
     [/Steal today’s key/, "steal", /PqSignatureMissing/],
     [/Forge the quantum-safe key/, "fake", /signature check failed/],
@@ -146,13 +179,15 @@ try {
     await attack(label);
     await heading(/Refused on chain/);
     await expect(kind, "refused", why);
+    await fits(`${kind}-refused`);
   }
   await attack(/Lie to the Orak/);
   await heading(/Is that Alice/);
-  await settle();
+  await fits("lie");
   await reject();
   await heading(/Nothing was signed/);
   await expect("lie", "stopped");
+  await fits("lie-stopped");
 
   // storage priced far past what the wallet can get, however cheap it is today (testnet's own replies, scaled): the recorded swap, with the price
   const dear = await ctx.newPage(), k = 200_000 / (await saved()).log.find((x) => x.kind === "open").tx.fee;
@@ -175,26 +210,31 @@ try {
   await dear.close();
 
   await p.goto(BASE + "/try/rotate");
+  await heading(/Add a way back/);
+  await fits("way-back");
   await button(/Add a passkey/).click();
   await heading(/Set a new passkey/);
-  await settle();
+  await fits("passkey");
   await shoot("passkey", "browser-passkey");
   await hold();
   await heading(/Unbox a new Orak/);
   await expect("passkey", "landed");
+  await fits("unbox");
   await button(/Start the new Orak/).click();
   await heading(/It made its own keys/);
-  await settle();
+  await fits("new-keys");
   await hold();
   await heading(/Ask to switch/);
   await settle(1500);
   await snap("ask-to-switch");
+  await fits("ask-to-switch");
   await button(/Use my passkey/).click();
   await heading(/clock is running/);
   await expect("propose", "landed");
+  await fits("clock", ...(phone ? [".rotate .deed .btn", ".which"] : []));
   await button(/Cancel with the old Orak/).click();
   await heading(/Cancel the key rotation/);
-  await settle();
+  await fits("cancel");
   await shoot("cancel", "browser-cancel");
   await hold();
   await heading(/Ask to switch/);
@@ -208,22 +248,26 @@ try {
   for (const h of (await topUps(payer)).slice(0, -had || undefined)) extra.push(h), say(`topped up by a merge  ${h}`);
   if (!extra.length) throw new Error("the page said it was getting more test XLM, but Horizon has no merge");
   await button(/Finish the swap/).waitFor({ timeout: 120_000 });
+  await fits("wait-over", ...(phone ? [".rotate .deed .btn", ".which"] : []));
   await button(/Finish the swap/).click();
   await heading(/The new Orak is in/);
   await expect("finish", "landed");
+  await fits("new-in");
   const showing = (re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector(".orak-glass").getAttribute("aria-label")), re, { timeout: 30_000 });
   await button(/Let the old one try/).click();
   await showing("Send 5 XLM");
-  await settle();
+  await fits("old-asks");
   await hold();
   await heading(/Refused on chain/);
   await expect("old", "refused", /signature check failed/);
+  await fits("old-refused");
   await button(/Pay with the new one/).click();
   await showing("Send 5 XLM");
-  await settle();
+  await fits("new-asks");
   await hold();
   await heading(/5 XLM landed/);
   await expect("pay", "landed");
+  await fits("new-pays");
 
   await p.goto(BASE + "/app/send");
   await button(/Ask the Orak/).click(); // the slip starts with 10 XLM to Alice
@@ -255,11 +299,18 @@ try {
   failed = e.message.split("\n")[0];
   await picture(p, { path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
 }
+walking = false;
+await walk;
 const st = await saved().catch(() => ({}));
 const secs = Math.round((Date.now() - T0) / 1000);
 await b.close();
 if (failed) {
   console.error(`\nFAILED: ${failed}`);
+  process.exit(1);
+}
+say(`walked   ${walked.size} steps and sizes, nothing on top of anything: ${crowded.size === 0}`);
+if (crowded.size) {
+  console.error(`\nFAILED: words or buttons lie on something, or are out of view, in ${crowded.size} places`);
   process.exit(1);
 }
 if (errors.length) {

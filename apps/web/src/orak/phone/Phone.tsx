@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
 import type { SoftDevice } from "../engine";
-import { KEYS, KEY_AT, SCREEN_AT, asStill, onto, project, projectStill, stillBox, type Key, type PoseFor, type V3 } from "./pose";
+import { KEYS, KEY_AT, SCREEN_AT, asStill, onto, outline, project, projectStill, stillBox, under, type Key, type PoseFor, type V3 } from "./pose";
 import type { KeysAt } from "./Keys";
 import { Rig, type Light } from "./rig";
 import "./phone.css";
@@ -65,6 +65,8 @@ export interface PhoneProps {
   chip?: string;
   /** "under": on a phone, folded, there is no room at either side */
   chipSide?: "left" | "right" | "under";
+  /** the page's words end here, in pixels from the top of its box: no part of the phone stands higher */
+  below?: number;
   /** things that keep their place beside the phone: `pin(x, y, z, half)` puts an element's corner on that point of it, in
    *  millimetres, and `--mm` is how large a millimetre is */
   children?: ReactNode;
@@ -75,7 +77,7 @@ const WARNING = 236; // how wide the line about words is, in phone.css
 
 export const pin = (x: number, y: number, z: number, half: "top" | "bottom") => ({ "data-pin": `${x},${y},${z},${half}` });
 
-export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", keys, children, className = "" }: PhoneProps) {
+export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", below = 0, keys, children, className = "" }: PhoneProps) {
   const box = useRef<HTMLDivElement>(null);
   const glass = useRef<HTMLCanvasElement>(null);
   const still = useRef<HTMLImageElement>(null);
@@ -140,15 +142,15 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
       if (!w || !h) return;
       rig.w = w;
       rig.h = h;
-      const p = pose(w, h);
-      rig.go(live ? p : asStill(p, shut, dev ? undefined : { w, h: wired && w > 1024 ? h * 0.66 : h }), jump || calm || !live || wired);
+      const as = pose(w, h), p = live ? as : asStill(as, shut, dev ? undefined : { w, h: wired && w > 1024 ? h * 0.66 : h });
+      rig.go(below ? under(p, below, h, w, live) : p, jump || calm || !live || wired);
     };
     place(false);
     // its first report counts too: the window may have changed since the line above
     const ro = new ResizeObserver(() => (el.clientWidth !== rig.w || el.clientHeight !== rig.h ? place(true) : undefined));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [rig, pose, calm, live, shut, wired, !dev]);
+  }, [rig, pose, below, calm, live, shut, wired, !dev]);
   // the page's screen and keys follow it
   useLayoutEffect(() => {
     let q = 0;
@@ -167,6 +169,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
         if (el) set(el, out ? null : onto(60, 60, KEY_AT(k).map((v) => at(v, "bottom"))));
       }
       box.current!.style.setProperty("--mm", p.s.toFixed(3));
+      box.current!.dataset.outline = JSON.stringify(outline(p, rig.h, rig.w, live).map((q) => q.map((c) => c.map(Math.round)))); // the tests look for words on top of it
       for (const el of box.current!.querySelectorAll<HTMLElement>("[data-pin]")) {
         const [x, y, z, half] = el.dataset.pin!.split(","), [px, py] = at([+x, +y, +z], half as "top" | "bottom");
         el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
@@ -190,7 +193,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
         } else if (x + cw > rig.w - 6 || x < 6) { // no room beside the lid: over its corner
           const over = [-38, 38].flatMap((a) => [at([a, 124, 0], "top"), at([a, -4, 0], "top")]);
           x = rig.w - cw - 16;
-          y = Math.min(...over.map((v) => v[1])) - ch - 6;
+          y = Math.min(...over.map((v) => v[1])) - (chipSide === "under" ? ch / 2 : ch + 6); // on /try it is stuck to the corner itself, clear of the words above
         }
         tag.current.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       }

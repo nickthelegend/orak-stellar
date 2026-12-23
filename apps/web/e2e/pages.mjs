@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Every page in a real Chrome, at six widths from 1440 to 390: no sideways scroll, no words cut off, no console errors, nothing
-// to press under 44 px.
+// to press under 44 px, and on /try nothing that lies on the phone, on its label or on something else.
 // Then the landing page's live Orak: a short hold signs nothing, a full hold gives two signatures that verify.
 // Then the same pages as a copy hosted elsewhere, without a bridge: nothing asks for one, and every link leads somewhere.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
-import { BASE, camera, chrome, cutOff, finger, hostedCopy, reachable } from "./lib.mjs";
+import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, reachable } from "./lib.mjs";
 
 const half = process.argv[2];
 if (half && !["pages", "states"].includes(half)) {
@@ -73,7 +73,7 @@ async function look(b, routes, how = "", setup, expected, sizes = TWO) {
         return { wide: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll("h1").length, small: small.slice(0, 4).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 24)}" ${Math.round(e.getBoundingClientRect().height)}px`) };
       });
       const at = `${String(width).padEnd(4)} ${route.replace(/^http:..orak.localhost:\d+/, "hosted ")}${how}`;
-      const cut = await p.evaluate(cutOff);
+      const cut = [...(await p.evaluate(cutOff)), ...(await p.evaluate(onTop))]; // onTop: only on /try, where the words and the phone share a page
       if (cut.length) fail(`${at}  ${cut.slice(0, 4).join(", ")}`);
       if (r.wide > 0) fail(`${at}  scrolls sideways by ${r.wide}px`);
       if (r.h1 !== 1) fail(`${at}  has ${r.h1} h1 headings`);

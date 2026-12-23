@@ -62,6 +62,19 @@ export function projectStill(p: Pose, at: V3, half: "top" | "bottom"): [number, 
   return [x + b.left, y + b.top];
 }
 
+/** The phone's outline on the page: the corners of its two halves, at their glass and at their back. The hinge is round and sticks out a little. */
+export const outline = (p: Pose, h: number, w: number, live = true) =>
+  (["top", "bottom"] as const).flatMap((half) => [0, -11].map((z) => {
+    const a = GEO.width / 2, end = half === "top" ? GEO.top : GEO.bottom, hinge = half === "top" ? -3 : 3, at: V3[] = [[-a, end, z], [a, end, z], [a, hinge, z], [-a, hinge, z]];
+    return at.map((v) => (live ? project(p, h, w, v, half) : projectStill(p, v, half)));
+  }));
+/** The same pose, moved down until no part of the phone is higher than `top`: it stands under the words, however long they are. */
+export function under(p: Pose, top: number, h: number, w: number, live: boolean): Pose {
+  const more = (q: Pose) => top - Math.min(...outline(q, h, w, live).flat().map((c) => c[1]));
+  if (more(p) > 0) for (let i = 0; i < 3; i++) p = { ...p, y: p.y + more(p) }; // three times: nearer the camera, a step on the page is longer
+  return p;
+}
+
 /** The account's two keys (keys3d.ts), and the frame their pictures are drawn in: a 120 x 246 board, with room round it for a shadow. */
 export type Kind = "ring" | "lattice";
 export const KEY_PICTURE = { w: 200, h: 326, left: 40, top: 28 };

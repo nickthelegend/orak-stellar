@@ -2,7 +2,7 @@
 // keys, no wallet, no bridge: the firmware itself runs here as WebAssembly and everything lands on Stellar testnet.
 // The flip phone is the same one on all three views; it stands up when there is something to read, and folds when done.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Page } from "../components/Shell";
 import { Icons, feeXlm } from "../components/kit";
@@ -335,8 +335,10 @@ function RotatePanel({ o, keys, children }: { o: State; keys: [KeyLook, KeyLook]
       {step === 3 && !busy && <div className="figure count" role="timer" aria-label={`${left} seconds left`}><span>{left}</span><b>seconds</b><i style={{ transform: `scaleX(${1 - left / Math.max(1, o.info?.timelockSecs ?? TIMELOCK)})` }} /></div>}
       <RunErr o={o} err={err} />
       <div className="deed">{body}</div>
-      {r && (busy || r.phase === "landed") && <Cost topping={o.toppingUp} xlm={r.cost} paid={busy ? undefined : r.tx?.fee} />}
-      {r?.tx && ["landed", "refused"].includes(r.phase) && <p className="said">{said} <OnChain tx={r.tx} /></p>}
+      <div className="trace">
+        {r && (busy || r.phase === "landed") && <Cost topping={o.toppingUp} xlm={r.cost} paid={busy ? undefined : r.tx?.fee} />}
+        {r?.tx && ["landed", "refused"].includes(r.phase) && <p className="said">{said && <span>{said}</span>} <OnChain tx={r.tx} /></p>}
+      </div>
       {children}
     </div>
   );
@@ -403,7 +405,7 @@ export default function Try() {
   // how it stands: up to be read, down when it is done, folded while an attacker works without it
   const run = o.run, pin = PIN_SCREENS.includes(screen);
   const between = open && view === "attack" && !pin;
-  const up = between ? !!run && ["swap", "lie"].includes(run.kind) && (working(o) ? run.phase !== "asking" : false) : !(narrow && o.feeAsk) && (waiting || (!!run && ["signed", "sent"].includes(run.phase)));
+  const up = between ? !!run && ["swap", "lie"].includes(run.kind) && (working(o) ? run.phase !== "asking" : false) : !(narrow && o.feeAsk) && (waiting || (!!run && ["review", "signed", "sent"].includes(run.phase)));
   const shut = between ? !up : view === "send" && run?.phase === "landed";
   useEffect(() => {
     if (narrow && up) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -412,6 +414,19 @@ export default function Try() {
   const keys = useKeys(dev, run);
   const draft = useDraft(o);
   const attack = useAttack(o);
+  // on a small screen the phone stands under the words: here is where they end
+  const words = useRef<HTMLDivElement>(null), [foot, setFoot] = useState(0);
+  useLayoutEffect(() => {
+    const el = narrow ? words.current?.querySelector(".ask, .hud-top") : null;
+    if (!el) return setFoot(0);
+    const read = () => stage.current && setFoot(Math.ceil(el.getBoundingClientRect().bottom - stage.current.getBoundingClientRect().top));
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }); // after every render, since each step brings its own words
+  const notice = !!attack.err || run?.phase === "error", folded = useMemo(() => (notice ? attackNotice : underAttack)(foot), [notice, foot]);
+  const below = !foot || (between && !up) ? 0 : foot + (up ? 10 : shut ? 14 : 26);
   const start = useAct();
   const first = !open && !o.opening && !o.device?.keys && !(start[0] ?? o.bootError ?? o.tooDear); // the first page, with nothing to say but its two buttons
   const onDigit = useCallback((k: string) => (!open ? undefined : view === "send" ? !o.run && draft.key(k) : view === "attack" ? attack.key(k) : undefined), [open, view, o.run, draft, attack]);
@@ -420,7 +435,7 @@ export default function Try() {
   const describe = screen === "review" && review ? `${review.title}${review.to ? ` to ${review.to}` : ""}${review.mismatch ? ". Won't sign: the laptop showed something else" : ""}` : undefined;
   return (
     <Page tone={between ? "deck" : undefined} cta={false}>
-      <section ref={stage} className={`bench ${between ? "deck" : "on-bone"}${up ? " risen" : ""}${none ? " none" : ""}`}>
+      <section ref={stage} className={`bench ${between ? "deck" : "on-bone"}${up ? " risen" : ""}${none ? " none" : ""}`} style={below && !up && !none ? { minHeight: below + 230 } : undefined}>
         <Phone
           chipSide="under"
           className="bench-orak"
@@ -428,7 +443,8 @@ export default function Try() {
           picture={none ? shared.picture : undefined}
           shut={none ? !shared.picture : shut}
           open={between ? attackRead : up || (none && narrow) ? toRead : o.feeAsk || run?.phase === "error" || draft.err ? underNotice : first ? underKeys : besideForm}
-          closed={between ? (attack.err || run?.phase === "error" ? attackNotice : underAttack) : none ? sharedShut : putDown}
+          closed={between ? folded : none ? sharedShut : putDown}
+          below={below}
           ground={between ? "#0b231d" : "#e4e9e3"}
           light={lightOf(run, waiting)}
           keys={between ? { looks: keys, how: "beside", away: up } : undefined}
@@ -450,7 +466,7 @@ export default function Try() {
             </nav>
             {open && <Balance o={o} />}
           </div>
-          <m.div key={open ? view : "open"} className="bench-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+          <m.div key={open ? view : "open"} ref={words} className="bench-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
             {o.feeAsk ? <FeeRose a={o.feeAsk} /> : pin ? <OnPin screen={screen} /> : none ? <div className="ask shared"><SharedHead x={shared} />{!narrow && <SharedList o={o} x={shared} />}</div> : !open ? <OpenAccount o={o} x={start} /> : view === "send" ? <SendPanel o={o} d={draft} keys={keys} /> : view === "attack" ? <AttackPanel o={o} x={attack} keys={keys} up={up} /> : (
               <RotatePanel o={o} keys={keys}>
                 {two && (

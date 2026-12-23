@@ -93,6 +93,32 @@ export function cutOff() {
   }
   return [...out];
 }
+/** Runs in the page, on /try: words and buttons that lie on the phone, on its label or on each other, or come closer to the phone or its label than 4 px. */
+export function onTop() {
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), phone = document.querySelector(".bench-orak"), chip = phone?.querySelector(".soft-chip"), at = phone?.getBoundingClientRect();
+  const box = (r, by = 0, cut = 0) => [[r.left - by, r.top + cut - by], [r.right + by, r.top + cut - by], [r.right + by, r.bottom - cut + by], [r.left - by, r.bottom - cut + by]];
+  const things = [];
+  for (const e of document.querySelectorAll(".bench-ui :is(h1, p, b, dt, dd, label, li, strong, a, button, .cue, .who, .which)")) {
+    if (!seen(e) || e.closest(".keyglyph")) continue;
+    const range = document.createRange(), button = /^(A|BUTTON)$/.test(e.tagName) && !e.matches(".on-chain, .quiet, .hint") ? e : e.matches(".which, .who") ? e : null;
+    range.selectNodeContents(e);
+    // a line of type is lower than its line box: a fifth off at the top and at the bottom
+    const rects = button ? [button.getBoundingClientRect()] : [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 6), cut = (r) => (button ? 0 : r.height * 0.2);
+    if (rects.length) things.push({ e, name: `"${(e.innerText || e.textContent).trim().replace(/\s+/g, " ").slice(0, 30)}"`, near: rects.map((r) => box(r, 4, cut(r))), self: rects.map((r) => box(r, -1, cut(r))) });
+  }
+  // two shapes with straight sides and no dents touch, unless a line fits between them
+  const touch = (a, b) => [a, b].every((s) => s.every(([x, y], i) => {
+    const [u, v] = s[(i + 1) % s.length], n = [v - y, x - u], on = (q) => q.map((c) => c[0] * n[0] + c[1] * n[1]), p = on(a), r = on(b);
+    return Math.min(Math.max(...p), Math.max(...r)) - Math.max(Math.min(...p), Math.min(...r)) > 0;
+  }));
+  const out = new Set(), lid = JSON.parse(phone?.dataset.outline ?? "[]").map((q) => q.map(([x, y]) => [x + at.left, y + at.top])), tag = chip && seen(chip) ? box(chip.getBoundingClientRect()) : null;
+  for (const [i, a] of things.entries()) {
+    if (a.near.some((x) => lid.some((y) => touch(x, y)))) out.add(`${a.name} on the phone`);
+    if (tag && a.near.some((x) => touch(x, tag))) out.add(`${a.name} on the label "${chip.innerText}"`);
+    for (const b of things.slice(i + 1)) if (!a.e.contains(b.e) && !b.e.contains(a.e) && a.self.some((x) => b.self.some((y) => touch(x, y)))) out.add(`${a.name} on ${b.name}`);
+  }
+  return [...out];
+}
 /** The Orak's own frame buffer, as a PNG. */
 export const screen = (page) =>
   page.locator(".orak-glass").first().evaluate((c) => c.toDataURL("image/png")).then((d) => Buffer.from(d.split(",")[1], "base64"));
