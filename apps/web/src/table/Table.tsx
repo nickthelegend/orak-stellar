@@ -191,7 +191,9 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     if (call.dev) return call.dev.onPaint((px) => (scene.current ? (scene.current.paint(px), wake.current()) : flatPaint(px)));
     if (!call.picture) return void (call.past && (scene.current ? (scene.current.paint(new Uint8ClampedArray(NIGHT), 1, 1), wake.current()) : flatPaint(new Uint8ClampedArray(NIGHT), 1, 1))); // it was never asked: its screen stays dark
     let off = false;
-    void fetch(call.picture).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => !off && (scene.current ? (scene.current.paint(b), wake.current()) : flatPaint(b, b.width, b.height)), () => {});
+    const img = new Image(); // not fetch: the page may only connect to other hosts, and a picture kept on this computer is none
+    img.src = call.picture;
+    void img.decode().then(() => createImageBitmap(img)).then((b) => !off && (scene.current ? (scene.current.paint(b), wake.current()) : flatPaint(b, b.width, b.height)), () => {});
     return () => void (off = true);
   }, [call.dev, call.picture, call.past, flat, still]);
 
