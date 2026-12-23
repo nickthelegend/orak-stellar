@@ -12,11 +12,14 @@ extern "C" {
 static const esp_partition_t *part(uint8_t subtype, const char *name) {
   return esp_partition_find_first((esp_partition_type_t)0x40, (esp_partition_subtype_t)subtype, name);
 }
-/* Not there when only the app was updated and the partition table is still the old one. Then every answer is "no", and
- * the vault changes nothing. */
+/* Our two sectors, and only where partitions.csv has them. Orak Solana and Orak Base call theirs "keys" too, right behind ours: with the
+ * partition table of one of them under this app, as an install that stopped halfway can leave it, theirs would be opened, or wiped. None,
+ * too, when only the app was updated and the table is still an older one. Then every answer is "no", nothing is read, written or erased,
+ * and the settings aren't started either. */
+#define KEYS_AT 0x310000
 static const esp_partition_t *vault_part(void) {
   static const esp_partition_t *p = part(1, "keys");
-  return p;
+  return p && p->address == KEYS_AT && p->size == KV_SECTOR * KV_SECTORS ? p : nullptr;
 }
 /* Does this chip's flash read right through the driver that the vault uses? The partition table's first bytes are known. If they
  * come back wrong, so would the keys, and they could be taken for a torn record and cleared. (Found in Espressif QEMU, whose
@@ -36,7 +39,7 @@ static uint32_t v_now(void) { return millis(); }
 
 /* A crash dump from older firmware can hold a piece of a key. This one has no partition to write any. */
 static bool v_tidy(void) {
-  const esp_partition_t *p = part(2, "olddump");
+  const esp_partition_t *p = vault_part() ? part(2, "olddump") : nullptr;
   static uint32_t b[256];
   for (uint32_t at = 0; p && at < p->size; at += KV_SECTOR) {
     bool blank = true;
@@ -76,6 +79,7 @@ static const kv_port VAULT = {v_read, v_write, v_erase, v_rng, v_now, v_tidy, v_
 #endif
 extern "C" esp_err_t __real_nvs_flash_init(void);
 extern "C" esp_err_t __wrap_nvs_flash_init(void) {
+  if (!vault_part()) return NVS_OFF = true, ESP_FAIL;
   const st_port p = nvs_port();
   OLD = p.size ? st_look(&p, NVS_SPACE, NVS_ENT) : ST_UNSURE;
   NVS_OFF = OLD == ST_UNSURE && !kv_there(&VAULT);

@@ -2,7 +2,7 @@
 // plug pulled again and again, a crash with the opened keys in memory, and the wipe. After each step the whole 4 MB flash is
 // searched for the keys and the words.
 //   pnpm test:pin:qemu     after firmware/tools/get-qemu.sh and firmware/tools/build.sh qemu
-//   pnpm test:pin:qemu set locked   only those parts, of: update, unread, set, locked, crash, ten. Each passes or fails on its own; the last
+//   pnpm test:pin:qemu set locked   only those parts, of: update, unread, table, set, locked, crash, ten. Each passes or fails on its own; the last
 //                          three start from the phone that `set` locked, and only if it has the same firmware
 //   PIN_IMAGE=<merged.bin> another image than the one that was just built, to see a part fail on it
 //   OLD_IMAGE=<merged.bin> an image from before the vault (d9cccda or older), for the update. Without it that part can't run, and the test fails
@@ -265,6 +265,72 @@ async function unread() {
   check(await on("words"), "and a phone with empty settings makes new keys");
 }
 
+/** The partition table's own checksum, after a change to an entry. */
+const seal = (b: Buffer) => {
+  const md5 = b.indexOf(Buffer.concat([Buffer.from([0xeb, 0xeb]), Buffer.alloc(14, 0xff)]), FLASH.table);
+  if (md5 < 0 || md5 > FLASH.nvs) throw new Error("FAIL: that partition table has no checksum");
+  crypto.createHash("md5").update(b.subarray(FLASH.table, md5)).digest().copy(b, md5 + 16);
+};
+
+/** This firmware with keys, under a partition table that isn't its own: the "keys" of another edition, an older layout, or none. */
+async function table() {
+  console.log("\nThis firmware under another partition table:");
+  const file = path.join(QEMU_STATE, "old.bin");
+  if (!fs.existsSync(file)) throw new Error("FAIL: no old Orak yet. Run the part `update` first");
+  const old = fs.readFileSync(file), ent = SECRETS["the 32 bytes the words stand for"], home = async () => (await on("home")) && (await q.link.keys()).address === KEYS.address;
+  keep(old);
+  if (updateFlash(FILE, fs.readFileSync(IMAGE)) !== "ours") throw new Error("FAIL: the install took it for a phone without keys of ours");
+  const unmoved = flash(); // the wallet is still in the settings
+  await start();
+  check((await home()) && within(flash(), ent, FLASH.keys, FLASH.keysEnd), "its own table: the keys are at 0x310000, and it opens them");
+  await q.stop();
+  const mine = flash(), entry = (b: Buffer) => b.indexOf("keys\0", FLASH.table) - 12;
+  // the two editions beside it have a wallet each, in the same kind of vault. Here they are copies of this one, so opening one would show
+  for (const at of [0x312000, 0x314000]) mine.copy(mine, at, FLASH.keys, FLASH.keysEnd);
+  const to = (at: number, size = 0x2000) => (b: Buffer) => (b.writeUInt32LE(at, entry(b) + 4), b.writeUInt32LE(size, entry(b) + 8), seal(b));
+  const older = (b: Buffer) => old.copy(b, FLASH.table, FLASH.table, FLASH.nvs);
+  const cases: [string, Buffer, (b: Buffer) => void][] = [
+    ["Orak Solana's table", mine, to(0x312000)],
+    ["Orak Base's table", mine, to(0x314000)],
+    ["a place of another size", mine, to(FLASH.keys, 0x1000)],
+    ["an older Orak Stellar's table", mine, older],
+    ["an older Orak Stellar's table, and the wallet still in the settings", unmoved, older],
+    ["a table without a place for keys", mine, (b) => {
+      const e = entry(b), end = b.indexOf(Buffer.from([0xeb, 0xeb, 0xff, 0xff]), FLASH.table);
+      b.copy(b, e, e + 32, end + 32);
+      b.fill(0xff, end, end + 32);
+      seal(b);
+    }],
+  ];
+  for (const [what, phone, change] of cases) {
+    const b = Buffer.from(phone);
+    change(b);
+    if (b.equals(phone)) throw new Error(`FAIL: ${what}: the table is still this firmware's own`);
+    keep(b);
+    for (let i = 0; i < 2; i++) { // and at the start after it
+      await start();
+      if (!(await on("no_keys")) || q.link.hello!.has_keys) throw new Error(`FAIL: ${what}: it shows ${await q.link.screen(SLOW)}`);
+      for (const ask of ["new_keys", "restore"]) {
+        const no = q.link.wait((m) => m.t === "error", 15_000, "a refusal").catch(() => null);
+        q.link.send({ t: ask });
+        const m = await no;
+        if (!m || !/memory doesn't answer/.test(m.error)) throw new Error(`FAIL: ${what}: asked for ${ask}, it ${m ? `says "${m.error}"` : `shows ${await q.link.screen(SLOW)}`}`);
+      }
+      await type("#");
+      if ((await q.link.screen(SLOW)) !== "no_keys") throw new Error(`FAIL: ${what}: # leads to ${await q.link.screen(SLOW)}`);
+      if (!i && what === cases[0][0]) await shot("1c-another-table");
+      await q.stop();
+      const now = flash(), at = now.findIndex((x, k) => x !== b[k]);
+      if (at >= 0) throw new Error(`FAIL: ${what}: it changed the flash at 0x${at.toString(16)}`);
+    }
+    phone.copy(b, FLASH.table, FLASH.table, FLASH.nvs);
+    keep(b);
+    await start();
+    check(await home(), `${what}: it opens nothing, makes no keys, takes no words, and two starts change no byte of the 4 MB. With its own table back it has its keys`);
+    await q.stop();
+  }
+}
+
 async function set() {
   console.log("\nA new Orak, its words typed on it, and a PIN:");
   await start({ fresh: true });
@@ -384,8 +450,7 @@ async function crash() {
   const table = Buffer.from(normal), entry = table.indexOf("olddump\0", 0x8000) - 12;
   table[entry + 2] = 1; // type data
   table[entry + 3] = 3; // subtype coredump
-  const md5 = table.indexOf(Buffer.concat([Buffer.from([0xeb, 0xeb]), Buffer.alloc(14, 0xff)]), 0x8000);
-  crypto.createHash("md5").update(table.subarray(0x8000, md5)).digest().copy(table, md5 + 16);
+  seal(table);
   keep(table);
   await start({ once: true });
   await now();
@@ -455,7 +520,7 @@ async function ten() {
   check(!stored.includes("OVK1"), "nor any trace of the vault's record");
 }
 
-const PARTS = { update, unread, set, locked, crash, ten }, asked = process.argv.slice(2) as (keyof typeof PARTS)[];
+const PARTS = { update, unread, table, set, locked, crash, ten }, asked = process.argv.slice(2) as (keyof typeof PARTS)[];
 try {
   const wrong = asked.find((x) => !(x in PARTS));
   if (wrong) throw new Error(`There is no part called ${wrong}. There are: ${Object.keys(PARTS).join(", ")}`);
