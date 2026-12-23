@@ -118,7 +118,8 @@ export interface Signed {
   attempts: number;
 }
 export interface Claim {
-  to: string;
+  /** the Orak compares it with the bytes. Without it there is only a name, and the Orak says that the caller calls itself so */
+  to?: string;
   amount?: string;
   label?: string;
   /** the token's code: XLM, USDC */
@@ -237,7 +238,7 @@ export class OrakLink extends Emitter {
     const p = this.wait((m) => m.id === id && ["review", "refused", "error"].includes(m.t), 30000, "the review");
     const msg: Record<string, unknown> = { t: "sign", id, preimage: toB64(preimage) };
     if (claim) {
-      msg.claim_to = claim.to;
+      if (claim.to) msg.claim_to = claim.to;
       if (claim.amount) msg.claim_amount = claim.amount;
       if (claim.label) msg.claim_label = claim.label;
       if (claim.asset) msg.claim_asset = claim.asset;

@@ -52,6 +52,8 @@ export interface Hands {
   tap?(at: { x: number; y: number }): void;
   /** time passes with nobody touching it */
   idle?(ms: number): void;
+  /** what its 320x480 screen shows */
+  seen?(): Uint8ClampedArray;
   /** every byte that is kept */
   flash(): Uint8Array;
   /** and its two sectors, as they are on the chip */
@@ -94,6 +96,7 @@ async function software(flash: ReturnType<typeof memoryFlash>): Promise<Hands> {
     enter: () => key("#"),
     menu: () => press({ x: 160, y: 450 }, 60),
     idle: run,
+    seen: () => (run(200), o.frame().slice()),
     flash: () => flash.load() ?? new Uint8Array(0),
     sectors: () => unpackFlash(flash.load()),
     again: () => software(memoryFlash(flash.load()?.slice())),

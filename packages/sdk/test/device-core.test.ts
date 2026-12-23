@@ -183,6 +183,22 @@ describe("signing a Soroban authorization", () => {
     await refused;
   });
 
+  it("a caller that only gives its name: the name is shown as what it calls itself, and nothing else on the screen changes", async () => {
+    const pre = preimage(transferInvocation(ACCOUNT, A_TO, 50_000_000_000n)), quiet = await device(), named = await device();
+    expect((await quiet.link.request(pre)).review.mismatch).toBe(false);
+    const { id, review } = await named.link.request(pre, { label: "Quantum computer, demo" });
+    expect(review).toMatchObject({ mismatch: false, to: A_TO, amount: "5000" });
+    if (build === "wasm") {
+      const a = quiet.seen!(), b = named.seen!(), rows = new Set<number>();
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) rows.add(Math.floor(i / 1280));
+      expect(Math.min(...rows)).toBeGreaterThan(330); // under the last fact, which ends there
+      expect(Math.max(...rows)).toBeLessThan(356);
+    }
+    const signed = named.link.outcome(id, 8000);
+    named.approve();
+    verifyOrak(named.keys, sha256(pre), await signed); // a name is no reason to refuse: the person decides
+  });
+
   it("an amount the laptop understated is a mismatch too", async () => {
     const { link } = await device();
     const pre = preimage(transferInvocation(ACCOUNT, A_TO, 9_000_000_000n));

@@ -287,7 +287,10 @@ static void draw_review(void) {
     char from[16];
     snprintf(from, sizeof from, "%.4s...%.4s", r->from, r->from + strlen(r->from) - 4);
     ou_fact(y, "From", from, C_TEXT);
+    y += 28;
   }
+  /* a caller that gives a name and nothing to compare: a name is only what it says of itself */
+  if (!c->present && c->label[0] && y <= 384) ou_fact(y, "Calls itself", c->label, C_DOWN);
   ou_button(16, 412, 96, "Reject", false, true, reject_click);
   ou_hold_button(120, 412, 184, "Hold to sign", NULL);
 }
