@@ -136,6 +136,7 @@ p { margin: 0; }
 [data-call] .top.deck:not(.off) .nav, [data-call] .top.deck:not(.off) .top-right { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
 .top.deck .logo, .top.deck .logo:hover { color: var(--on-deck); }
 .top.deck .logo small { background: rgba(227, 154, 104, 0.14); color: var(--copper-on-deck); }
+[data-call] .top.deck .logo small { background: #1c2a22; }
 .top .wrap { display: flex; align-items: center; gap: 24px; height: 70px; }
 .logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font: 500 21px/1 var(--display); letter-spacing: -0.01em; min-height: 44px; }
 .logo:hover { color: var(--ink); }
