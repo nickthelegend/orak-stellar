@@ -48,6 +48,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 - The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
 - Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
 - Payment links were paid live, but the shop in that run was ours: its account is real, its web site a stand-in.
-- Claude choosing the agent's calls is built and hasn't run live yet. What ran is a script with the same tools, and it says so.
+- Claude chose the agent's calls in three live runs ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-2026)). You need your own `ANTHROPIC_API_KEY` for that. Without one, and
+  on the online copy, a script uses the same tools, and it says so.
 - The app's treasury runs its three Oraks in one browser. It shows the rule, not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)).
-- Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed.
+- Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed. The online copy is the static site alone: no bridge, so no Orak on USB.

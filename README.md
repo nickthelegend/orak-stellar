@@ -3,7 +3,7 @@
 **A pocket signer that keeps a hacked laptop from moving your money: every large payment from your Stellar account needs a
 classic signature and a post-quantum one, made only while you hold the Orak's button.**
 
-Built for Stellar Hacks: Full Orbit. Testnet only, unaudited.
+Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)**
 
 ![A payment of 25 XLM signed by both keys and landed on testnet](docs/media/try-landed.jpg)
 
@@ -110,7 +110,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
 | A shop's payment link (SEP-7) | **Real**: open, paste or scan a `web+stellar:pay` link. The shop's signature is checked against its own domain, and the Orak shows the address, the amount and the memo it signs. A shop that wants USDC is paid with XLM through Soroswap, in two approvals. Paid live on testnet; the shop's web site was a stand-in, because no real shop's was at hand. Links that need a written memo, a callback or another token are refused, with the reason |
 | An agent that pays over x402 | **Real**, on testnet: it bought pages from Stellar's own x402 demo service in USDC, with its own key, from an allowance set on the browser Orak. Its key is software, by design: all it can spend is the allowance. The Orak can't know that an address belongs to stellar.org, so that name is the laptop's word |
-| Claude choosing what the agent does | **Built, not run live yet.** It needs `ANTHROPIC_API_KEY`; without it the page says "Setup required" and offers the same tools as a script, labelled as one. That script is what has run |
+| Claude choosing what the agent does | **Real**, run live on Dec 23 with Claude Haiku 5.5: asked to read the paid page three times, it paid twice, and the contract refused the third ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-2026)). It needs `ANTHROPIC_API_KEY`; without it the page says "Setup required" and offers the same tools as a script, labelled as one |
 | An allowance for an agent, in the app | **Real**: the Orak shows the amounts and the address and holds once; after that the agent's key pays alone, and the contract refuses what is over the limits. Its key is in the browser. The screen takes one address; the contract could take more |
 | A treasury, in the app | **A real account on testnet that needs two of three Oraks.** All three run in the one browser, so it shows the rule and not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)) |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
@@ -181,8 +181,9 @@ pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_AP
 
 `pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 
-**Hosting it.** `vercel.json` builds the site as static files; the browser Orak and live reads need no server. `docker compose up
---build` runs the app and its bridge in one container, on this computer only; CI builds and tests it on every push. Neither has been deployed.
+**Hosting it.** `vercel.json` builds the site as static files, and that is how it is online: the browser Orak and live reads need no server. A hosted copy
+has no bridge, so no Orak on USB and no Claude; its agent runs as a script, through one forward to Stellar's paid page. `docker compose up
+--build` runs the app and its bridge in one container, on this computer only; CI builds and tests it on every push. It hasn't been deployed.
 
 ## The recorded demos
 

@@ -24,7 +24,7 @@ The same account carries the rules people need day to day, all enforced on chain
 passkey daily limit for small payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
 and a timelocked key swap the old Orak can cancel. It also pays a shop's SEP-7 payment link: opened, pasted or scanned, checked against the shop's own
 domain, and paid in USDC through Soroswap when that is what the shop wants. An agent with an allowance buys pages from Stellar's own x402 demo
-service, which isn't ours, until the contract refuses the third: its code has no limit. So far a script chose its calls; Claude is built in and not run live yet. Eight demos ran on testnet with 45 Horizon-checked transactions,
+service, which isn't ours, until the contract refuses the third: its code has no limit. Claude chooses its calls (Haiku 5.5, live on December 23); without an API key a script does, and says so. Eight demos ran on testnet with 45 Horizon-checked transactions,
 including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
 Anyone can try it with `pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account

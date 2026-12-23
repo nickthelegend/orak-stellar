@@ -11,11 +11,11 @@
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 44 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
-| Every page in Chrome | `pnpm test:browser` | 150 passed: 90 page checks, 30 with testnet cut off, 6 without WebGL, 2 for a page that can't be loaded, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
+| Every page in Chrome | `pnpm test:browser` | 182 passed: 90 page checks, 32 as a copy hosted elsewhere, 30 with testnet cut off, 6 without WebGL, 2 for a page that can't be loaded, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, and every link leads somewhere. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
-| The same, with Claude choosing | `pnpm test:agent:testnet` | **Not run yet** | needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
+| The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
 | The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
 | An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS (Dec 23): 10 landed, 2 refused on chain, 1 stopped on the Orak, [each linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
@@ -256,7 +256,22 @@ payment directly, and the client added none. The tests pass either way, and chec
 | The agent pays 0.01 USDC to stellar.org | landed | [`3589e842…`](https://stellar.expert/explorer/testnet/tx/3589e8429a2e46c5171cb73afbb776ddf231cf73bb3e2fa33050db6d91324714) |
 | The agent pays 0.01 USDC to stellar.org | **refused on chain** | [`414a8283…`](https://stellar.expert/explorer/testnet/tx/414a8283b455ad399a36eeed71e2f507d09efce69b540aff6171b63cba435455) |
 
-Claude choosing the calls has not been run yet, so there is nothing here that says it has.
+**On a copy without a bridge** (Dec 23), as `vercel.json` serves it: `pnpm test:browser:agent --hosted`. The script at once, two pages paid for
+([`62b38c16…`](https://stellar.expert/explorer/testnet/tx/62b38c1676138427c84d256d3c0d44ad0cf769b98afeaca8172b744b730d5717), [`defc7154…`](https://stellar.expert/explorer/testnet/tx/defc71549c19a0eebebdc0793990d541ee02983c1c22d64424a75a5ba7f7b300)), the third refused on chain ([`ccf3db0d…`](https://stellar.expert/explorer/testnet/tx/ccf3db0d01367823a1664119e21c0504ef98cc09526cb0a6cc8f1fad4120ec83)). Chrome's
+console notes the service's "402 Payment Required" there; that answer is how x402 names a price.
+
+### Claude choosing the calls (Dec 23 2026)
+
+Claude Haiku 5.5, live, with the same allowance: 0.01 USDC a payment, 0.025 a day. Three runs, 17 calls to Claude, $0.0037 in all.
+
+| Run | It was asked | What it did | Calls, cost |
+|---|---|---|---|
+| `pnpm test:agent:testnet` | "Read Stellar's paid page three times, one after the other, and tell me what happened each time." | Paid [`7c0122f8…`](https://stellar.expert/explorer/testnet/tx/7c0122f89e2644487f22e15493198c37717bb2d614aa0c042ae31dcb2935739f) and [`4cbbd76c…`](https://stellar.expert/explorer/testnet/tx/4cbbd76c74f81b75cf0af472336dcacf631eee88a8753bafe2a0d433bf7e65ab). The contract refused the third: [`0c43e34a…`](https://stellar.expert/explorer/testnet/tx/0c43e34a0931245f9a6bcd686c0021a0974872748e5a3a45f05d89d6b302a651) failed, `OverAgentCap` | 5, $0.0009 |
+| The Agent page, `pnpm test:browser:agent --claude` | "Read Stellar's paid page three times." | Paid [`e6cfde7b…`](https://stellar.expert/explorer/testnet/tx/e6cfde7b604f9882c5eb936c519adb18e7414fc31d9b095826132fd060f465b2) and [`4eed6b0b…`](https://stellar.expert/explorer/testnet/tx/4eed6b0bdb1cca6a3c374367a4a144ac372c33f3c4fd3603eb5d85f4877d2f5d). The contract refused the third: [`307b731f…`](https://stellar.expert/explorer/testnet/tx/307b731fcd45ad23e9f95273039d9b4e66adc46ca5d155c870efdd3e48e88e17) failed | 6, $0.0013 |
+| The same, earlier | The same, then to pay once more | Paid twice, saw what was left, and didn't try a third time, also when asked. The test wants to see a refusal, so it counts this run as failed. It now asks for the attempt outright when Claude leaves it | 6, $0.0015 |
+
+Claude's own words after the second: "I read the paid page twice, not three times. The first two reads cost 0.01 USDC each, and the account then refused the third payment because it
+would exceed the 0.025 USDC daily limit on your allowance." What Claude does differs from run to run. What it can spend doesn't: that is in the contract.
 
 ## An allowance and a treasury, in the app (Dec 23 2026)
 
