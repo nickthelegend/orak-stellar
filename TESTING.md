@@ -18,7 +18,7 @@
 | The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
 | The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
 | An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS (Dec 23): 10 landed, 2 refused on chain, 1 stopped on the Orak, [each linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
-| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). Latest run, on `da4ad36`: PASS, 15 transactions, [each linked below](#the-latest-browser-story-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
+| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). On `da4ad36` (Dec 22): PASS, 15 transactions, [each linked below](#the-browser-story-transaction-by-transaction-dec-22-2026). On `e2a8fef` (Dec 23): PASS, 15 transactions, 250 s | live testnet from an empty browser; each hash checked on Horizon |
 | The same on a phone page | `pnpm test:browser:testnet --phone` | PASS (Dec 23): 26 steps that wait for a person, each at three sizes, and every step in between | the whole story at 390 x 844: every step of Send, Attack it and Lose it. Each step that waits for a person is also looked at in 360 x 740 and in 390 x 664, a phone with the browser's own bar. No words or buttons may lie on the Orak, on its label or on each other, and the clock's Cancel button and the old/new switch must be in view without scrolling |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS (Dec 17), 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
@@ -26,8 +26,8 @@
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
 
 **Which code the numbers are from.** A result without a date is from one of two runs on December 23 2026, each on a clean clone of one commit. The contract, the firmware and
-everything in the emulator ran in full on `b3699e6`. After that only the web app, its tests and these documents changed (`git diff --stat b3699e6 -- . ':!apps/web' ':!*.md'` prints
-nothing), so the second run, on the commit `main` moved to, repeated the install, the web build, every page check and the browser story at both widths. A result with a date is from that
+everything in the emulator ran in full on `b3699e6`. After that only the web app, its tests, these documents and one picture changed (`git diff --stat b3699e6 -- . ':!apps/web' ':!*.md' ':!docs/media'` prints
+nothing), so the second run, on `e2a8fef`, repeated the install, the web build, every page check and the browser story at both widths. A result with a date is from that
 day's code; where it matters, the text names the commit.
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
@@ -161,7 +161,7 @@ labelled as recorded and link to their transactions.
   ([`4b55a330…`](https://stellar.expert/explorer/testnet/tx/4b55a330d001453b8d4162bb608224baa216df38d4b555a43993092e114853ee)). With testnet's price
   scaled to 4,000 per KB, opening a second one from that wallet stops before anything is sent: "Testnet is too dear now: 42,908 XLM. We can get 38,934."
 
-## The latest browser story (Dec 22 2026)
+## The browser story, transaction by transaction (Dec 22 2026)
 
 **PASS** in 201 s on commit `da4ad36`, 19:35 UTC, in GitHub Actions, from an empty browser, after testnet's storage got cheap again. All 15 transactions match what Horizon
 says, four of them refused on chain as they should be, and two attacks were stopped on the Orak. Account
@@ -410,6 +410,25 @@ cores: 128,280 tries at 10,000 rounds, the least the firmware ever uses (2,138 a
 Each key reads as its own pair of wires. Setup on first boot: a key held at boot isn't taken as key 1, the same key twice and two keys at once
 are asked again, the map is saved once. After that: one scan alone is a bounce; `#` goes down once and stays down; a second key, a ghost made
 by three others, or an expander that stops answering lets go of `#`; a damaged map isn't used.
+
+## The README on a fresh clone (Dec 23 2026)
+
+`e2a8fef`, cloned from GitHub into an empty folder (with a login, because the repository was still private). The home folder, pnpm's store and Cargo's cache were empty too. Already there: Node 22.22.2, git and clang
+from macOS, Rust 1.94.0 and Google Chrome. Each command as the README has it, in a terminal:
+
+| Command | Time | Result |
+|---|---:|---|
+| `npm install -g pnpm@10` | 1 s | done. Into a folder that belongs to the system it ends with `EACCES`; the README now says what to do then |
+| `git clone` | 2 s | 22 MB |
+| `pnpm start` | 18 s | packages, the web app, `Orak on http://localhost:7457`; the page and `/try` answered. Ctrl-C ended it in 0.1 s and the port was free |
+| `/try`, the README's steps 1 and 2, in Chrome | 20 s | the account was open 12 s after the page, 25 XLM had landed after 20: [`b0529980…`](https://stellar.expert/explorer/testnet/tx/b0529980c512a6463173f80d8da5a179893d2cf9277ede95ded28077400e7aad), [`7c8860b1…`](https://stellar.expert/explorer/testnet/tx/7c8860b1afb4c301f22ae1733d5f13d4879f2db92400b0d417c6750ecb905d40) |
+| `pnpm verify` | 19 s | every server started, answered and stopped; `45 transactions match Horizon, 0 do not.` |
+| `pnpm test:contract` | 128 s | 26 passed, Cargo's downloads and the first build included |
+| `git submodule update --init` | 90 s | 179 MB. With `--depth 1`, as the README now has it, 4 s and the same commit |
+| `pnpm test:firmware` | 56 s | 190 passed, 1,116,697 and 309,940 checks, 18 and 20 passed |
+| `npx -y pnpm@10 start`, no pnpm installed, a second clone | 16 s | the same page; `verify` and `test:firmware` passed that way too |
+
+After all of them `git status` was empty. The page checks and the browser story weren't repeated here: they ran the same day on another clean clone of `e2a8fef`.
 
 ## Fresh clone, one command (Dec 22 2026)
 

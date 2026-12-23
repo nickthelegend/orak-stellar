@@ -17,6 +17,9 @@ git clone https://github.com/nickthelegend/orak-stellar && cd orak-stellar
 pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops everything
 ```
 
+If npm answers `EACCES`, the folder for global packages belongs to the system, as it can with the installer from nodejs.org. Skip that line, and write
+`npx -y pnpm@10` wherever this page says `pnpm`.
+
 1. Open **http://localhost:7457/try**, press **Make my keys**, then hold **I wrote them** on the Orak. It opens your own
    account on testnet, funded by friendbot (about 15 seconds).
 2. Press **Ask the Orak**, check the amount on its screen, and **hold** "Hold to sign" (or the phone's `#` key). 25 XLM lands on testnet, about
@@ -162,8 +165,8 @@ pnpm test:contract           # 26 contract tests
 pnpm test:firmware           # 85 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 6 of installing, 20 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 12 pages at 6 widths in Chrome, with `pnpm start` running
-pnpm test:browser:testnet    # the whole browser story on testnet, about 3.5 minutes
+pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 186 checks. `pnpm start` has to be running
+pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
 pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_API_KEY, at most 8 calls. --script: no AI, no key
@@ -173,7 +176,7 @@ pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_AP
 |---|---|
 | `pnpm verify` | nothing: Node and the internet |
 | `pnpm test:contract`, `pnpm build:contract` | [Rust](https://rustup.rs) with `wasm32v1-none` (1.94.0 on macOS arm64 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
-| `pnpm test:firmware` | a C/C++ compiler with ASan, and `git submodule update --init` for mldsa-native |
+| `pnpm test:firmware` | a C/C++ compiler with ASan, and `git submodule update --init --depth 1` for mldsa-native |
 | `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
 | `pnpm build:firmware` | `arduino-cli`, then `arduino-cli core install esp32:esp32@3.3.10` and `arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0` |

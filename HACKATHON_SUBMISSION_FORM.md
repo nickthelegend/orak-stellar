@@ -1,20 +1,19 @@
 # Submission form draft: Stellar Hacks: Full Orbit
 
-Deadline: Dec 29 2026 20:00 UTC. Fields marked **Nick** need Nick (accounts, links, video, final yes to publish).
+Deadline: Dec 29 2026 20:00 UTC.
 
 | Field | Answer |
 |---|---|
 | Project name | Orak Stellar |
 | One-liner | A post-quantum hardware signer for Stellar smart accounts: every large payment needs ed25519 and ML-DSA-65 from a device that reads the transaction bytes itself. |
-| Repository | https://github.com/nickthelegend/orak-stellar is **private**. **Nick**: make it public before submitting |
-| Demo video | **Nick**: not recorded yet |
+| Repository | https://github.com/nickthelegend/orak-stellar |
+| Demo video | Not recorded yet |
 | Live testnet contracts | Vault `CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG`, treasury `CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN` |
-| Team | **Nick** |
 
 ## Description
 
 Post-quantum vaults on Stellar keep the PQ key in a browser or a CLI, on the same internet-connected laptop an attacker
-would own. Orak Stellar puts both keys in a $15 ESP32 handheld. The account is a Soroban contract whose `__check_auth`
+would own. Orak Stellar puts both keys in an ESP32 handheld. The account is a Soroban contract whose `__check_auth`
 requires an ed25519 signature and an ML-DSA-65 signature (Protocol 30's `ml_dsa_65_verify`, context
 `"orak-stellar/v1"`) over the same authorization payload. The Orak parses the Soroban authorization preimage itself,
 shows destination and amount, and signs only while you hold its button; if the laptop's claim differs from the bytes,
@@ -34,7 +33,7 @@ That browser Orak is software and is labelled so.
 ## How it was built
 
 soroban-sdk 30 contract (26 tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang (85 tests over both builds); TypeScript SDK (@stellar/stellar-sdk 17.5, noble); local bridge; React web app.
+Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 190 tests over the firmware and the SDK); local bridge; React web app (186 checks in Chrome).
 
 ## Honest status
 
