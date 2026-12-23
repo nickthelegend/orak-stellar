@@ -187,11 +187,12 @@ export class TableScene {
     this.fit = slowly && this.fit.view === this.to.view ? { ...this.to, rest: now } : this.to;
   }
   /** One step of the way there. */
-  settle(secs: number) {
+  settle(secs: number): boolean {
     const a = this.fit.rest, b = this.to.rest;
-    if (a === b) return;
-    const k = 1 - Math.exp(-7 * secs), next = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, scale: a.scale + (b.scale - a.scale) * k };
+    if (a === b) return true;
+    const k = 1 - Math.exp(-9 * secs), next = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, scale: a.scale + (b.scale - a.scale) * k };
     this.fit = { ...this.fit, rest: Math.hypot(b.x - next.x, b.y - next.y) < 0.2 ? b : next };
+    return false;
   }
   resize(w: number, h: number, px: number) {
     this.box = { w, h, px };

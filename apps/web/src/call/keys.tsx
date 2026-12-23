@@ -55,6 +55,8 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, war
     soft.key("*", true);
     soft.key("*", false);
   }, [screen, soft]);
+  // whoever still holds a key when these go away has let go of it: nobody else would tell the phone
+  useEffect(() => () => void (soft?.key("#", false), soft?.key("*", false)), [soft]);
   // Enter is # while nothing else would take it
   useOwnKeys((e) => (e.key === "#" || e.key === "*" ? e.key : e.key === "Enter" && (document.activeElement ?? document.body) === document.body && "#"), soft ? key : undefined);
   if (!soft)

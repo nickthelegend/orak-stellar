@@ -198,6 +198,11 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     return () => void (off = true);
   }, [call.dev, call.picture, call.past, flat, still]);
 
+  // it folds, or another one takes its place, under a finger that is still down: nobody would tell it that the finger is gone, and it
+  // would take the next press for the same one
+  const glass = call.at === "open" ? call.dev : undefined;
+  useEffect(() => () => glass?.touch(), [glass]);
+
   /** Where a press lands on the phone's own touch screen. */
   const at = (e: PointerEvent) => {
     const r = box.current!.getBoundingClientRect(), m = inverse(square(screenAt(place, LAST)));

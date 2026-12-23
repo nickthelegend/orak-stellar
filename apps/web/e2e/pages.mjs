@@ -168,6 +168,16 @@ if (["call", "race", "hosted", "flat"].some(does)) {
       ["a held button when the window loses the focus", 0, async (p) => { const r = await p.getByRole("button", { name: /Hold to sign/ }).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(500); await p.evaluate(() => dispatchEvent(new Event("blur"))); await p.waitForTimeout(2500); await p.mouse.up(); }],
       ["a finger that lifts early, 1.5 s a frame", 1500, (p) => glass(p, 0.66, 500)],
       ["a finger that lifts at once, 1.5 s a frame", 1500, (p) => glass(p, 0.66, 30)],
+      ...["glass", "button", "#"].map((what) => [`a hold on the ${what === "#" ? "# key" : what} that outlasts the phone`, 0, async (p) => {
+        const spot = await p.locator(what === "glass" ? ".table-glass" : ".ck-sign").boundingBox();
+        await p.mouse.move(spot.x + (what === "glass" ? 0.66 : 0.5) * spot.width, spot.y + (what === "glass" ? 0.91 : 0.5) * spot.height);
+        await (what === "#" ? p.keyboard.down("#") : p.mouse.down());
+        await p.getByRole("button", { name: "Try again" }).waitFor({ timeout: 20_000 }); // signed, folded shut, and still held
+        await (what === "#" ? p.keyboard.up("#") : p.mouse.up());
+        await p.waitForTimeout(500);
+        await p.getByRole("button", { name: "Try again" }).click();
+        await take(p, "thief");
+      }]),
       ["# held for half a second, 1.5 s a frame", 1500, async (p) => { await p.keyboard.down("#"); await p.waitForTimeout(500); await p.keyboard.up("#"); }],
     ];
     await Promise.all(lets.map(async ([how, frame, act]) => {
