@@ -23,26 +23,32 @@ const fetched = (u: string) => {
 
 /** Where the shut phone lies, in the pictures' own pixels: left, top, width, height. */
 const REST = { wide: [1095, 190, 545, 440], tall: [70, 240, 405, 405] } as const;
-/** Which framing, and where its pixels land: the picture covers the box, centred on the open phone. `pan`: how much further it is
- *  moved while the phone lies shut, so a narrow window has all of it. */
-export interface Fit { view: View; scale: number; x: number; y: number; pan: number }
-export function fit(w: number, h: number): Fit {
-  const view: View = w / h < 1.12 ? "tall" : "wide", f = frames[view];
-  const scale = Math.max(h / f.h, w / f.w);
-  const x = (w - f.w * scale) / 2, [left, , wide] = REST[view];
-  const pan = view === "tall" ? Math.min(0, Math.max(w - f.w * scale, w / 2 - (left + wide / 2) * scale)) - x : Math.min(0, w - 40 - (left + wide) * scale - x);
-  return { view, scale, x, y: (h - f.h * scale) / 2, pan };
+interface Spot { x: number; y: number; scale: number }
+/** Which framing, and where its pixels land: open, the picture covers the box, centred on the phone. `rest`: where it is while the
+ *  phone lies shut, so that all of it is seen. */
+export interface Fit extends Spot { view: View; rest: Spot }
+/** What the words need above and below the phone, in CSS pixels. Only a tall window has them there. */
+export type Room = readonly [top: number, bottom: number];
+export function fit(w: number, h: number, [top, bottom]: Room = [0, 0]): Fit {
+  const view: View = w / h < 1.12 ? "tall" : "wide", f = frames[view], [l, t, pw, ph] = REST[view];
+  const scale = Math.max(h / f.h, w / f.w), x = (w - f.w * scale) / 2, y = (h - f.h * scale) / 2;
+  if (view === "wide") return { view, scale, x, y, rest: { scale, x: Math.min(x, w - 40 - (l + pw) * scale), y } };
+  const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(180, Math.min(w, free)) / ph);
+  return { view, scale, x, y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
 }
-const left = (f: Fit, frame: number) => f.x + f.pan * (1 - Math.min(1, frame / (LAST * 0.6))) ** 2;
+const spot = (f: Fit, frame: number): Spot => {
+  const k = (1 - Math.min(1, frame / (LAST * 0.6))) ** 2, to = (a: number, b: number) => a + (b - a) * k;
+  return { x: to(f.x, f.rest.x), y: to(f.y, f.rest.y), scale: to(f.scale, f.rest.scale) };
+};
 /** The shut phone, in the box's own CSS pixels. */
-export const restAt = (f: Fit) => {
-  const [x, y, w, h] = REST[f.view];
-  return { left: f.x + f.pan + x * f.scale, top: f.y + y * f.scale, width: w * f.scale, height: h * f.scale };
+export const restAt = ({ view, rest }: Fit) => {
+  const [x, y, w, h] = REST[view];
+  return { left: rest.x + x * rest.scale, top: rest.y + y * rest.scale, width: w * rest.scale, height: h * rest.scale };
 };
 /** The screen's corners in the box's own CSS pixels, from the top left, clockwise. */
 export function screenAt(f: Fit, frame: number): Quad {
-  const all = frames[f.view].screen, i = Math.min(LAST - 1, Math.floor(frame)), k = frame - i, l = left(f, frame);
-  return all[i].map(([x, y], n) => [l + f.scale * (x + (all[i + 1][n][0] - x) * k), f.y + f.scale * (y + (all[i + 1][n][1] - y) * k)]);
+  const all = frames[f.view].screen, i = Math.min(LAST - 1, Math.floor(frame)), k = frame - i, p = spot(f, frame);
+  return all[i].map(([x, y], n) => [p.x + p.scale * (x + (all[i + 1][n][0] - x) * k), p.y + p.scale * (y + (all[i + 1][n][1] - y) * k)]);
 }
 /** The projective map from the unit square to a quad, row by row. */
 export function square([a, b, c, d]: Quad): number[] {
@@ -101,6 +107,8 @@ export class TableScene {
   private box = { w: 1, h: 1, px: 1 };
   private dead = false;
   fit: Fit = fit(1440, 900);
+  private to = this.fit;
+  private room?: Room;
   frame = 0;
   awake = 0;
   light: Light = { amber: 0, red: 0, day: 1, buzz: 0 };
@@ -171,9 +179,22 @@ export class TableScene {
       }
   }
 
+  /** The words around it changed: it moves to its new place, or is there at once. */
+  make(room: Room | undefined, slowly: boolean) {
+    const now = this.fit.rest;
+    this.to = fit(this.box.w, this.box.h, (this.room = room));
+    this.fit = slowly && this.fit.view === this.to.view ? { ...this.to, rest: now } : this.to;
+  }
+  /** One step of the way there. */
+  settle() {
+    const a = this.fit.rest, b = this.to.rest;
+    if (a === b) return;
+    const next = { x: a.x + (b.x - a.x) * 0.11, y: a.y + (b.y - a.y) * 0.11, scale: a.scale + (b.scale - a.scale) * 0.11 };
+    this.fit = { ...this.fit, rest: Math.hypot(b.x - next.x, b.y - next.y) < 0.2 ? b : next };
+  }
   resize(w: number, h: number, px: number) {
     this.box = { w, h, px };
-    this.fit = fit(w, h);
+    this.make(this.room, false);
     this.canvas.width = Math.round(w * px);
     this.canvas.height = Math.round(h * px);
     this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -204,7 +225,8 @@ export class TableScene {
     const q = screenAt(f, t), m = inverse(square(q)), l = this.light;
     gl.uniform2f(at.box, box.w, box.h);
     gl.uniform2f(at.size, all.w, all.h);
-    gl.uniform3f(at.place, left(f, t), f.y, f.scale);
+    const p = spot(f, t);
+    gl.uniform3f(at.place, p.x, p.y, p.scale);
     gl.uniform1f(at.px, box.px);
     gl.uniform1f(at.part, a === b ? 0 : (t - a) / (b - a));
     gl.uniform1f(at.awake, this.awake);
@@ -212,7 +234,7 @@ export class TableScene {
     gl.uniformMatrix3fv(at.toGlass, true, m);
     gl.uniform3f(at.mean, this.mean[0], this.mean[1], this.mean[2]);
     const cx = (q[0][0] + q[2][0]) / 2, cy = (q[0][1] + q[2][1]) / 2;
-    gl.uniform3f(at.phone, cx, cy, 300 * f.scale);
+    gl.uniform3f(at.phone, cx, cy, 300 * p.scale);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }

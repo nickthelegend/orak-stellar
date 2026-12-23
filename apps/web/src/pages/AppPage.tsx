@@ -240,6 +240,7 @@ function Approvals() {
 
 // ------------------------------------------------------------------ the app
 const REST: Call = { at: "still" };
+const HOME: Call = { at: "still", room: [240, 286] };
 const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury" } as const;
 export default function AppPage() {
   const loc = useLocation(), nav = useNavigate();
@@ -286,7 +287,7 @@ export default function AppPage() {
       <main className={"app at-" + view}>
         {onTable && vault && (
           <>
-            <Table call={sends ? call : REST} className="desk" onPick={pickUp}>
+            <Table call={sends ? call : view === "overview" ? HOME : REST} className="desk" onPick={pickUp}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
                 <AnimatePresence mode="wait" initial={false}>

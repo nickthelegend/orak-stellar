@@ -4,7 +4,7 @@
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { SoftDevice } from "../orak/engine";
-import { LAST, TableScene, css, fit, inverse, restAt, screenAt, square, type Fit, type Light } from "./scene";
+import { LAST, TableScene, css, fit, inverse, restAt, screenAt, square, type Fit, type Light, type Room } from "./scene";
 import "./table.css";
 
 export interface Call {
@@ -16,6 +16,8 @@ export interface Call {
   picture?: string;
   /** what the screen says, for somebody who can't see it */
   says?: string;
+  /** what the words need above and below the phone, in a tall window */
+  room?: Room;
 }
 /** Two short bursts and a pause, as phones ring. 0..1 */
 const RING = 2.1;
@@ -23,13 +25,15 @@ const burst = (t: number, from: number) => (t > from && t < from + 0.36 ? Math.s
 export const ringing = (s: number) => Math.max(burst(s % RING, 0.05), burst(s % RING, 0.52));
 
 export function Table({ call, className, children, onPick, onOpen }: { call: Call; className?: string; children?: ReactNode; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void }) {
+  const room = call.room;
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plain = useRef<HTMLCanvasElement>(null);
   const scene = useRef<TableScene | null>(null), wake = useRef(() => {});
   const [flat, setFlat] = useState(false); // no WebGL: a picture, and the screen laid over it
-  const [place, setPlace] = useState<Fit>(() => fit(innerWidth, innerHeight));
+  const [place, setPlace] = useState<Fit>(() => fit(innerWidth, innerHeight, room));
   const still = !!useReducedMotion();
-  const now = useRef(call), opened = useRef(onOpen), since = useRef(0);
+  const now = useRef(call), roomy = useRef(room), opened = useRef(onOpen), since = useRef(0);
   now.current = call;
+  roomy.current = room;
   opened.current = onOpen;
 
   useLayoutEffect(() => {
@@ -37,9 +41,10 @@ export function Table({ call, className, children, onPick, onOpen }: { call: Cal
     let s: TableScene;
     try {
       s = scene.current = new TableScene(canvas.current!);
+      s.make(roomy.current, false);
     } catch {
       setFlat(true);
-      const ro = new ResizeObserver(() => setPlace(fit(el.clientWidth, el.clientHeight)));
+      const ro = new ResizeObserver(() => setPlace(fit(el.clientWidth, el.clientHeight, roomy.current)));
       ro.observe(el);
       return () => ro.disconnect();
     }
@@ -49,12 +54,13 @@ export function Table({ call, className, children, onPick, onOpen }: { call: Cal
       const env = c.at === "ringing" && !still ? ringing(t) : 0;
       const on = c.lamp === "off" || !c.lamp ? 0 : c.at === "ringing" ? (still ? 0.6 : 0.1 + 0.85 * env) : c.at === "open" ? 0.4 : 0.1;
       const want: Light = { amber: c.lamp === "ask" ? on : 0, red: c.lamp === "bad" ? on * 1.5 : 0, day: c.at === "still" ? 1.2 : c.at === "ringing" ? 1 : 1.25, buzz: env > 0.25 ? 1.1 * Math.sin(t * 190) : 0 };
+      s.settle();
       const k = still ? 1 : c.at === "ringing" ? 0.45 : 0.09;
       l.amber += (want.amber - l.amber) * k;
       l.red += (want.red - l.red) * k;
       l.day += (want.day - l.day) * (still ? 1 : 0.07);
       l.buzz = want.buzz;
-      const sig = [l.amber, l.red, l.day].map((v) => v.toFixed(3)).join() + l.buzz.toFixed(1) + s.frame.toFixed(3) + s.awake.toFixed(2);
+      const sig = [l.amber, l.red, l.day].map((v) => v.toFixed(3)).join() + l.buzz.toFixed(1) + s.frame.toFixed(3) + s.awake.toFixed(2) + s.fit.rest.y.toFixed(1);
       if (dirty || sig !== last) {
         if (s.draw()) canvas.current?.classList.add("drawn");
         dirty = false;
@@ -69,7 +75,7 @@ export function Table({ call, className, children, onPick, onOpen }: { call: Cal
     s.onPicture = wake.current;
     const size = () => {
       s.resize(el.clientWidth, el.clientHeight, Math.min(2, devicePixelRatio || 1));
-      setPlace(s.fit);
+      setPlace(fit(el.clientWidth, el.clientHeight, roomy.current));
       void s.load(now.current.at === "open" ? "open" : "shut").catch(() => setFlat(true));
       wake.current();
     };
@@ -83,6 +89,12 @@ export function Table({ call, className, children, onPick, onOpen }: { call: Cal
       scene.current = null;
     };
   }, [still]);
+
+  useEffect(() => {
+    const s = scene.current, el = box.current!;
+    if (s) s.make(room, !still), wake.current();
+    setPlace(fit(el.clientWidth, el.clientHeight, room));
+  }, [room?.[0], room?.[1], still]);
 
   // shut, ringing, picked up
   useEffect(() => {
