@@ -6,6 +6,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { Page, Reveal } from "../components/Shell";
 import { Icons } from "../components/kit";
+import { useReducedMotion } from "motion/react";
 import { m } from "../components/motion";
 import { RUNS, SCREENS, STATS, shotUrl } from "../data";
 import { Lid } from "../table/Lid";
@@ -18,7 +19,7 @@ const shot = (name: string) => SCREENS.find((s) => s.file.endsWith(`${name}.png`
 const CALLERS = [
   { who: "A shop", says: "Its invoice, from a link.", shot: shot("7-sep7-review"), lamp: "ask" },
   { who: "A lying laptop", says: "It won’t sign.", shot: shot("9-browser-wont-sign"), lamp: "bad" },
-  { who: "Your AI agent", says: "Over its limit. You decide.", shot: shot("4-agent-escalation-review"), lamp: "ask" },
+  { who: "Your AI agent", says: "Over its limit.", shot: shot("4-agent-escalation-review"), lamp: "ask" },
   { who: "The treasury", says: "Two of three must hold.", shot: shot("6-one-of-three-review"), lamp: "ask" },
   { who: "A thief", says: "Hold, and the swap is off.", shot: shot("5-cancel-review"), lamp: "bad" },
 ].filter((c) => c.shot) as { who: string; says: string; shot: (typeof SCREENS)[number]; lamp: "ask" | "bad" }[];
@@ -76,6 +77,15 @@ function Board() {
   );
 }
 
+/** The phone lies there. Then it doesn't: the same table, the same light, rendered without it. */
+function Gone() {
+  return (
+    <div className="gone" aria-hidden="true">
+      {!useReducedMotion() && <m.img src="/table/wide-shut.webp" alt="" loading="lazy" initial={{ opacity: 1 }} whileInView={{ opacity: 0 }} viewport={{ once: true, amount: 0.75 }} transition={{ delay: 1.1, duration: 1.2, ease: "easeInOut" }} />}
+    </div>
+  );
+}
+
 export default function Landing() {
   return (
     <Page tone="deck" foot="big">
@@ -93,6 +103,7 @@ export default function Landing() {
         </div>
       </section>
       <section className="lose">
+        <Gone />
         <div className="wrap">
           <h2>Lose it. <br />Keep the money.</h2>
           <Link to="/try/rotate" className="btn on-deck big">Practise losing it</Link>
