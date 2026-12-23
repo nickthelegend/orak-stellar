@@ -29,7 +29,7 @@ It does everything in order, waits for you, and says what to press. If it stops,
 It reads and writes in pieces of 128 KB, starts the chip again before each, checks each against the chip's own MD5, and does a piece again when the cable
 loses a byte. The minutes are estimates until the day itself.
 
-It never writes to the phone before it has a full copy of what was there. Nobody runs it on the real phone before Nick says yes.
+It never writes to the phone before it has a full copy of what was there. Nobody runs it on the real phone before its owner says yes.
 
 ### What happens to what the phone has stored
 
