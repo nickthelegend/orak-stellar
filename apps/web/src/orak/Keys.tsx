@@ -14,20 +14,21 @@ type Asked = Pick<Run, "kind" | "phase" | "halves">;
 export const NAMES: Record<Kind, { says: string; is: string }> = { ring: { says: "Today’s key", is: "ed25519" }, lattice: { says: "Quantum-safe key", is: "ML-DSA-65" } };
 /** Where the board lies in the picture, in percent of its height. */
 const BOARD_AT = { top: (100 * KEY_PICTURE.top) / KEY_PICTURE.h, high: (100 * 246) / KEY_PICTURE.h };
+/** How much of a lit picture shows, from below, with a soft edge: a straight cut draws a line across the key's shadow. */
+const upTo = (v: number, top: number, high: number) => (v >= 1 ? "none" : v <= 0 ? "linear-gradient(transparent, transparent)" : `linear-gradient(to bottom, transparent ${(top + high * (1 - v)).toFixed(2)}%, #000 ${(top + high * (1 - v) + 5).toFixed(2)}%)`);
 
 /** A picture of one key, drawn by the phone's own scene (tools/phone-stills.mjs): where a key is small, and wherever there is
  *  no WebGL to draw the real one. It keeps the key's 120 x 246 board; the picture is larger, for the shadow. */
 export function KeyGlyph({ kind, look }: { kind: Kind; look: KeyLook }) {
-  const lit = useRef<HTMLImageElement>(null);
-  const cut = (v: number) => `inset(${(BOARD_AT.top + BOARD_AT.high * (1 - v)).toFixed(2)}% 0 0 0)`;
-  useMotionValueEvent(look.fill, "change", (v) => void (lit.current && (lit.current.style.clipPath = cut(v))));
+  const lit = useRef<HTMLImageElement>(null), cut = (v: number) => upTo(v, BOARD_AT.top, BOARD_AT.high);
+  useMotionValueEvent(look.fill, "change", (v) => void (lit.current && (lit.current.style.maskImage = cut(v))));
   const at = (state: "wait" | "ok" | "bad") => `/orak/key-${kind}-${state}.webp`;
   return (
     <span className={`keyglyph ${look.state}`} data-key={kind} aria-hidden="true">
       {look.state === "bad" ? <img src={at("bad")} alt="" draggable={false} /> : (
         <>
           <img src={at("wait")} alt="" draggable={false} />
-          <img ref={lit} src={at("ok")} alt="" draggable={false} style={{ clipPath: cut(look.fill.get()) }} />
+          <img ref={lit} src={at("ok")} alt="" draggable={false} style={{ maskImage: cut(look.fill.get()) }} />
         </>
       )}
     </span>
@@ -37,9 +38,9 @@ export function KeyGlyph({ kind, look }: { kind: Kind; look: KeyLook }) {
 /** The same for both on their cord, hung from its corner: on the landing page they fill together. */
 export function HungKeys({ look }: { look: KeyLook }) {
   const lit = useRef<HTMLImageElement>(null), from = HUNG_PICTURE.top + 20, long = 48;
-  const cut = (v: number) => `inset(${((100 * (from + long * (1 - v))) / HUNG_PICTURE.h).toFixed(2)}% 0 0 0)`;
-  useMotionValueEvent(look.fill, "change", (v) => void (lit.current && (lit.current.style.clipPath = cut(v))));
-  return <><img src="/orak/key-hung-wait.webp" alt="" /><img ref={lit} src="/orak/key-hung-ok.webp" alt="" style={{ clipPath: cut(look.fill.get()) }} /></>;
+  const cut = (v: number) => upTo(v, (100 * from) / HUNG_PICTURE.h, (100 * long) / HUNG_PICTURE.h);
+  useMotionValueEvent(look.fill, "change", (v) => void (lit.current && (lit.current.style.maskImage = cut(v))));
+  return <><img src="/orak/key-hung-wait.webp" alt="" /><img ref={lit} src="/orak/key-hung-ok.webp" alt="" style={{ maskImage: cut(look.fill.get()) }} /></>;
 }
 
 /** What each key looks like for the request at hand: ring first, then lattice. */
