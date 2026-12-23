@@ -7,7 +7,7 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 
 **No physical Orak has signed on Stellar yet.** The one online is the phone's own program running in your browser, and it says so.
 
-![A payment of 25 XLM signed by both keys and landed on testnet](docs/media/try-landed.jpg)
+![A payment of 10 XLM landed on testnet, with its two signatures drawn byte by byte: 64 bytes of ed25519 and 3,309 of ML-DSA-65](docs/media/try-landed.jpg)
 
 ## A quantum computer that has your key
 
@@ -83,9 +83,9 @@ storage code, compiled for a computer: no wallet lost ([the test](firmware/test/
 
 | The Orak won't sign a swapped address | A stolen key, refused on chain |
 |---|---|
-| ![The Orak shows the attacker's address in red and offers only Reject](docs/media/clear-signing.jpg) | ![The account refuses the payment with PqSignatureMissing](docs/media/attack-refused.jpg) |
+| ![The Orak shows the attacker's address in red and offers only Reject](docs/media/clear-signing.jpg) | ![Refused on chain: the ed25519 signature is genuine, the ML-DSA-65 one is missing](docs/media/attack-refused.jpg) |
 | **Your account, live from testnet** | **The first page: pick up, and the Orak in it works** |
-| ![Account overview with balance, signers and rules](docs/media/account.jpg) | ![The landing page: The post-quantum hardware wallet, with the phone ringing on a table](docs/media/landing.jpg) |
+| ![An account's balance, with the Orak folded shut beside it](docs/media/account.jpg) | ![The landing page: The post-quantum hardware wallet, with the phone ringing on a table](docs/media/landing.jpg) |
 
 ## Built during the hackathon
 
