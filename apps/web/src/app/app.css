@@ -20,8 +20,7 @@
 .desk-in > * { grid-area: 1 / 1; }
 .desk-in :is(a, button, input, label, form, dialog) { pointer-events: auto; }
 .at-overview .desk-in { padding-bottom: 262px; }
-.desk-chip { position: absolute; right: 32px; bottom: 28px; }
-.at-overview .desk-chip { bottom: 262px; }
+.at-overview .table-foot { bottom: 262px; }
 .on-chain { white-space: nowrap; }
 .desk .on-chain { color: var(--on-deck-2); }
 .desk .on-chain:hover { color: #fff; }
@@ -121,7 +120,7 @@
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .desk-in { padding: 84px 20px calc(100px + env(safe-area-inset-bottom)); }
   .at-overview .desk-in { padding-bottom: 220px; align-items: stretch; }
-  .at-overview .desk-chip { top: 244px; bottom: auto; right: 20px; }
+  .at-overview .table-foot { top: 244px; bottom: auto; }
   .purse { height: 100%; grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: stretch; }
   .accts { gap: 16px; margin: 0 -20px; padding: 0 20px; max-width: 100vw; overflow-x: auto; scrollbar-width: none; }
   .accts :is(button, a) { font-size: 16px; gap: 6px; }
@@ -155,9 +154,8 @@
   .desk .slip-end { padding-top: 22px; justify-items: stretch; }
   .desk-slip { gap: 14px; }
   .desk-slip .fee { justify-self: center; }
-  .at-send .desk-chip, .plug .desk-chip { top: 82px; bottom: auto; right: 20px; }
   [data-at="open"] .desk-in, [data-at="ringing"] .desk-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
-  [data-at="open"] .desk-chip { display: none; }
+  .desk[data-at="open"] .table-foot { display: none; }
 
   .app-top .nav { display: none; }
   .app-top .top-right .btn { display: inline-flex; }

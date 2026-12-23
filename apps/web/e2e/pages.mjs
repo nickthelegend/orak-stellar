@@ -113,6 +113,26 @@ if (half !== "states") {
     await p.waitForTimeout(1300);
   };
   const lies = async (p) => (await says(p, "Two signatures. Yours."), p.getByRole("button", { name: "Take the lie again" }).click());
+  // it makes no sound before somebody switched it on, and a mute stays a mute
+  {
+    const q = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), bell = q.getByRole("button", { name: "Sound", exact: true });
+    await q.addInitScript(() => { const n = AudioContext.prototype.createOscillator; window.notes = 0; AudioContext.prototype.createOscillator = function () { return window.notes++, n.call(this); }; });
+    const notes = async (ms) => { const from = await q.evaluate(() => window.notes); await q.waitForTimeout(ms); return (await q.evaluate(() => window.notes)) - from; };
+    await q.goto(BASE + "/");
+    await q.mouse.click(700, 700);
+    const before = await notes(2500);
+    await bell.click();
+    const loud = await notes(2500);
+    await q.reload();
+    await bell.waitFor();
+    const untouched = await notes(2500), kept = await bell.getAttribute("aria-pressed");
+    await bell.click();
+    const muted = await notes(2500);
+    await q.reload();
+    const off = await bell.getAttribute("aria-pressed");
+    !before && loud && !untouched && kept === "true" && !muted && off === "false" ? console.log("ok    silent until its sound is switched on, and after a reload until the first press; a mute stays") : fail(`sound: ${JSON.stringify({ before, loud, untouched, kept, muted, off })}`);
+    await q.context().close();
+  }
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await p.goto(BASE + "/", { waitUntil: "commit" });
   (await p.locator(".table.first").getAttribute("data-lamp")) === "ask" ? console.log("ok    a shut phone rings amber, whoever calls") : fail("the shut phone already knows it is a lie");

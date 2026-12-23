@@ -5,6 +5,7 @@ import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { SoftDevice } from "../orak/engine";
 import { LAST, TableScene, css, fit, inverse, restAt, screenAt, square, type Fit, type Light, type Room } from "./scene";
+import { play, setSound, useSound } from "./sound";
 import "./table.css";
 
 export interface Call {
@@ -16,6 +17,10 @@ export interface Call {
   picture?: string;
   /** what the screen says, for somebody who can't see it */
   says?: string;
+  /** how it ended: it says yes or no before it folds */
+  end?: "yes" | "no" | null;
+  /** what the phone is, in one or two words: software, a render */
+  chip?: string;
   /** what the words need above and below the phone, in a tall window */
   room?: Room;
 }
@@ -24,7 +29,21 @@ const RING = 2.1;
 const burst = (t: number, from: number) => (t > from && t < from + 0.36 ? Math.sin((Math.PI * (t - from)) / 0.36) ** 0.7 : 0);
 export const ringing = (s: number) => Math.max(burst(s % RING, 0.05), burst(s % RING, 0.52));
 
-export function Table({ call, className, children, onPick, onOpen }: { call: Call; className?: string; children?: ReactNode; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void }) {
+/** The bell, on or off. */
+function Bell() {
+  const on = useSound();
+  return (
+    <button type="button" className="bell" aria-label="Sound" aria-pressed={on} title={on ? "Sound on" : "Sound off"} onClick={() => setSound(!on)}>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 7.8v4.4h2.8L9.6 15.6V4.4L5.8 7.8z" />
+        {on ? <path d="M12.6 7.4a3.8 3.8 0 0 1 0 5.2M14.9 5.2a6.9 6.9 0 0 1 0 9.6" /> : <path d="M13 8l4 4M17 8l-4 4" />}
+      </svg>
+    </button>
+  );
+}
+
+/** `bell`: it can ring here. */
+export function Table({ call, className, children, bell, onPick, onOpen }: { call: Call; className?: string; children?: ReactNode; bell?: boolean; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void }) {
   const room = call.room;
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), plain = useRef<HTMLCanvasElement>(null);
   const scene = useRef<TableScene | null>(null), wake = useRef(() => {});
@@ -130,6 +149,20 @@ export function Table({ call, className, children, onPick, onOpen }: { call: Cal
   }, [call.at, still, flat]);
   useEffect(() => wake.current(), [call.lamp]);
 
+  // what it sounds like, when that is switched on
+  const loud = useSound(), was = useRef(call.at);
+  useEffect(() => {
+    const before = was.current;
+    was.current = call.at;
+    if (!bell || !loud) return;
+    if (call.at !== "ringing") return void (before !== call.at && play(call.at === "open" ? "open" : "shut"));
+    play("ring");
+    const t = setInterval(() => play("ring"), RING * 1000);
+    return () => clearInterval(t);
+  }, [call.at, bell, loud]);
+  useEffect(() => void (bell && call.end && play(call.end)), [bell, call.end]);
+  useEffect(() => void (bell && call.at === "open" && call.lamp === "bad" && play("bad")), [bell, call.at, call.lamp]);
+
   // its screen: the firmware's own pixels, or a recorded picture of them
   useEffect(() => {
     const flatPaint = (px: Uint8ClampedArray<ArrayBuffer> | ImageBitmap, w = 320, h = 480) => {
@@ -177,6 +210,7 @@ export function Table({ call, className, children, onPick, onOpen }: { call: Cal
       )}
       {call.at !== "open" && onPick && <button type="button" className="table-pick" aria-label="Pick up the Orak" onClick={onPick} style={restAt(place)} />}
       {children}
+      {(call.chip || bell) && <div className="table-foot">{bell && <Bell />}{call.chip && <span className="soft-chip">{call.chip}</span>}</div>}
     </div>
   );
 }

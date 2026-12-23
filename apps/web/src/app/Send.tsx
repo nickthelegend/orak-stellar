@@ -67,7 +67,8 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: (call: 
   const who = asked?.shop?.domain ?? (r?.to === ALICE ? "Alice" : r?.to ? shortAddr(r.to) : "");
   const rose = o.feeAsk, done = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase);
   const at = rose ? "fee" : done ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
-  useEffect(() => onCall({ ...call, room: [84, ROOM[at]] }, call.at === "ringing" && soft ? pick : undefined), [call.at, call.lamp, call.dev, call.says, at]);
+  const chip = !soft ? undefined : team ? `Orak ${held.indexOf(front) + 1}, software` : "Software";
+  useEffect(() => onCall({ ...call, chip, room: [84, ROOM[at]] }, call.at === "ringing" && soft ? pick : undefined), [call.at, call.lamp, call.dev, call.says, call.end, chip, at]);
   const sum = <><strong>{r?.amount} <small>{r?.asset ?? "XLM"}</small></strong><b title={r?.to}>{r?.kind === "swap" ? r.title : `to ${who}`}</b></>;
   return (
     <>
@@ -123,7 +124,6 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: (call: 
           {locked ? <p className="desk-pin">Type your PIN on the phone.</p> : <CallKeys dev={front} lie={r?.review?.mismatch} />}
         </m.div>
       )}
-      {soft && <span className="soft-chip desk-chip">{team ? `Orak ${held.indexOf(front) + 1}, software` : "Software"}</span>}
     </>
   );
 }

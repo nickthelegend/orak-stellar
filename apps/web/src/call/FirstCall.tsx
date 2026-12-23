@@ -44,9 +44,9 @@ export default function FirstCall() {
     return () => document.documentElement.removeAttribute("data-call");
   }, [at]);
 
-  const call: Call = { room: [84, 262], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && read ? "bad" : "ask", dev, says: lie ? "Review: send 5,000 XLM to a stranger. That is not what the laptop gave. It won’t sign." : "Review: send 5 XLM to Sena. Hold # to sign." };
+  const call: Call = { chip: "Software demo", room: [84, 262], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && read ? "bad" : "ask", dev, end: said === "signed" ? "yes" : said === "hung" ? "no" : null, says: lie ? "Review: send 5,000 XLM to a stranger. That is not what the laptop gave. It won’t sign." : "Review: send 5 XLM to Sena. Hold # to sign." };
   return (
-    <Table call={call} className="first" onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
+    <Table call={call} className="first" bell onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
       <div className="wrap first-in">
         <AnimatePresence mode="wait" initial={false}>
           {at === "ringing" ? (
@@ -76,7 +76,6 @@ export default function FirstCall() {
         </AnimatePresence>
         {at === "open" && <m.div className="beside" initial={{ opacity: 0 }} animate={{ opacity: said ? 0 : 1 }} transition={{ delay: said || still ? 0 : 0.8, duration: 0.3 }}><CallKeys dev={dev} lie={lie} /></m.div>}
       </div>
-      <span className="soft-chip first-chip">Software demo</span>
     </Table>
   );
 }

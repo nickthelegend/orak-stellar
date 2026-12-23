@@ -8,4 +8,11 @@
 .table-glass { position: absolute; touch-action: none; cursor: pointer; border-radius: 6px; }
 .table-pick { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 40px; }
 .table-pick:focus-visible { outline: 2px solid var(--copper-on-deck); outline-offset: 6px; }
+.table-foot { position: absolute; right: 32px; bottom: 28px; display: flex; align-items: center; gap: 6px; }
+.bell { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--on-deck-2); cursor: pointer; }
+.bell:hover, .bell[aria-pressed="true"] { color: #fff; }
+@media (max-width: 1023px), (max-aspect-ratio: 112/100) {
+  .table-foot { top: 74px; bottom: auto; right: 20px; flex-direction: row-reverse; }
+  .bell { margin-right: -12px; }
+}
 @media (prefers-reduced-motion: reduce) { .table-gl { transition: none; } }
