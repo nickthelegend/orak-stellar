@@ -160,7 +160,7 @@ if (["call", "race", "hosted", "flat"].some(does)) {
     };
     const lets = [
       ["# let go by Shift first", 0, async (p) => { for (const k of ["Shift", "Digit3"]) await p.keyboard.down(k); await p.waitForTimeout(500); for (const k of ["Shift", "Digit3"]) await p.keyboard.up(k); }],
-      ["a held button when the window loses the focus", 0, async (p) => { const r = await p.getByRole("button", { name: /Hold to sign/ }).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(500); await p.evaluate(() => dispatchEvent(new Event("blur"))); }],
+      ["a held button when the window loses the focus", 0, async (p) => { const r = await p.getByRole("button", { name: /Hold to sign/ }).boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); await p.waitForTimeout(500); await p.evaluate(() => dispatchEvent(new Event("blur"))); await p.waitForTimeout(2500); await p.mouse.up(); }],
       ["a finger that lifts early, 1.5 s a frame", 1500, (p) => glass(p, 0.66, 500)],
       ["a finger that lifts at once, 1.5 s a frame", 1500, (p) => glass(p, 0.66, 30)],
       ["# held for half a second, 1.5 s a frame", 1500, async (p) => { await p.keyboard.down("#"); await p.waitForTimeout(500); await p.keyboard.up("#"); }],
