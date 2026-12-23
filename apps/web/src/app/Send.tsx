@@ -18,7 +18,7 @@ import type { Call } from "../table/Table";
 const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.4, ease: [0.2, 0.7, 0.2, 1] } } as const;
 
 /** What the words need under the phone, in a tall window. */
-const ROOM = { slip: 424, call: 236, sending: 236, done: 330, fee: 330 };
+const ROOM = { slip: 424, call: 236, sending: 236, done: 376, fee: 376 };
 
 export default function Send({ team, onCall }: { team?: boolean; onCall: (call: Call, pick?: () => void) => void }) {
   const o = useOrak();
