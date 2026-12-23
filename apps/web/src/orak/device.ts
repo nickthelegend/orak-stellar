@@ -30,7 +30,7 @@ export abstract class Device {
     });
   }
 
-  /** What its screen shows now, as a picture. A real one keeps that to itself. */
+  /** The request it was last asked to sign, as it stood on its screen. A real one keeps that to itself. */
   shot(): string | undefined {
     return undefined;
   }

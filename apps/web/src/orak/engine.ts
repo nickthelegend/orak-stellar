@@ -61,6 +61,8 @@ export class SoftDevice extends Device {
   private fresh = 0;
   /** It is up again, but the firmware hasn't read yet that it was down. */
   private lifting?: { x: number; y: number };
+  /** The last request it was asked, as it stood on its screen before anybody held. */
+  private request?: Uint8ClampedArray;
 
   private constructor(readonly orak: SoftwareOrak, link: OrakLink) {
     super(link, orak.screen());
@@ -93,6 +95,7 @@ export class SoftDevice extends Device {
     const h = this.orak.hold();
     if (h !== this.hold.get()) this.hold.set(h);
     const s = this.orak.screen();
+    if (s === "review" && !h && (changed || !this.request)) this.request = this.orak.frame().slice();
     if (s !== this.screen) {
       this.screen = s;
       this.changed();
@@ -106,7 +109,7 @@ export class SoftDevice extends Device {
   }
   override shot() {
     const c = Object.assign(document.createElement("canvas"), { width: 320, height: 480 });
-    c.getContext("2d")!.putImageData(new ImageData(this.orak.frame().slice(), 320, 480), 0, 0);
+    c.getContext("2d")!.putImageData(new ImageData((this.request ?? this.orak.frame()).slice(), 320, 480), 0, 0);
     return c.toDataURL("image/png");
   }
   /** A finger on the glass; without a place, it lifts. */
@@ -141,6 +144,7 @@ export class SoftDevice extends Device {
   }
   /** Leaves a Signed / Rejected / Won't-sign screen. */
   dismiss() {
+    this.request = undefined;
     if (DONE_SCREENS.includes(this.screen)) this.key("*", true);
   }
   stop() {

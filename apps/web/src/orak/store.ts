@@ -419,7 +419,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
   if (holders.some((h) => h.device.locked)) throw new Error("Type your PIN on the Orak first.");
   set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, on: a.team && holders[0].slot } });
   for (const h of holders) await h.device.dismiss();
-  let shot: string | undefined; // what it showed, once it has drawn all of it
+  const read: { by?: Device } = {}; // the Orak that read it last
   const sign: AuthSigner = orakSigner(
     holders.map(({ slot, device }, i) => ({
       slot,
@@ -429,7 +429,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
       waitMs: 9 * 60_000, // the authorization itself expires after about ten minutes
       onReview: (review) => {
         setRun({ phase: "review", review, ...(a.team && { on: slot }) });
-        setTimeout(() => state.run?.phase === "review" && (shot ??= device.shot()), 600);
+        read.by = device;
       },
       onSigned: (x) => {
         if (a.team) setRun({ signedBy: [...(state.run?.signedBy ?? []), slot] });
@@ -442,11 +442,11 @@ async function ask(a: Ask): Promise<TxRecord | null> {
   const go = a.expectRefusal ? submitRefused : invokeAuthorized;
   try {
     const out = await go(s, { payer: payer(), account, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
-    return finish({ ...a, shot }, out);
+    return finish({ ...a, shot: read.by?.shot() }, out);
   } catch (e) {
     const stopped = e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused");
     failed(e, stopped ? "stopped" : "error");
-    if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak", shot });
+    if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak", shot: read.by?.shot() });
     return null;
   }
 }
