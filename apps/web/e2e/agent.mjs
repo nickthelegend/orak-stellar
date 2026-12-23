@@ -101,13 +101,21 @@ try {
     if (!(await over.count())) await asked(again, async () => (await p.getByLabel("Give the agent a task").fill(again), p.keyboard.press("Enter"))); // it had seen that the rest isn't enough, and left it
     must((await over.count()) >= 1, "the account refused what was over the limit");
   } else {
+    if (HOSTED) await p.setViewportSize({ width: 390, height: 844 }); // on a phone the talk is longer than the window
     await button(HOSTED ? "Run the script" : "Run a script instead").click();
     await said("Script, no AI");
     await said("Over the limit. Your account said no.", 180_000);
     await button("Run it again").waitFor({ timeout: 60_000 });
   }
   await p.waitForTimeout(2500);
+  const lastSeen = () => p.evaluate(() => {
+    const r = document.querySelector(".talk-lines > li:last-child").getBoundingClientRect(), box = document.querySelector(".talk-lines").getBoundingClientRect();
+    return r.top >= Math.max(0, box.top) - 1 && r.bottom <= Math.min(box.bottom, innerHeight) + 1;
+  });
+  must(await lastSeen(), `the last line is whole and in view at ${p.viewportSize().width}`);
+  if (HOSTED) await p.evaluate(() => scrollTo(0, 0));
   await snap(CLAUDE ? "claude-ran" : "agent-ran");
+  must(await lastSeen(), "and still is after the window changed");
   const seen = await p.evaluate(() => {
     const r = [...document.querySelectorAll(".talk-did.bad")].at(-1).getBoundingClientRect(), box = document.querySelector(".talk-lines").getBoundingClientRect();
     return { y: scrollY, whole: r.top >= box.top && r.bottom <= Math.min(box.bottom, innerHeight) + 1 };

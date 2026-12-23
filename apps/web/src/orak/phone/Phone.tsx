@@ -71,6 +71,8 @@ export interface PhoneProps {
   className?: string;
 }
 
+const WARNING = 236; // how wide the line about words is, in phone.css
+
 export const pin = (x: number, y: number, z: number, half: "top" | "bottom") => ({ "data-pin": `${x},${y},${z},${half}` });
 
 export function Phone({ dev, picture, turn, cable, shut = false, open, closed, light = "idle", ground = "#0b231d", describe, onDigit, onOpen, onSettled, chip = "Software", chipSide = "right", keys, children, className = "" }: PhoneProps) {
@@ -85,6 +87,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
   const calm = !!useReducedMotion();
   const screen = useScreen(dev);
   const live = mode === "live";
+  const words = !!dev && !shut && (screen === "entry" || screen === "restore"); // somebody is typing 24 words, in a browser
 
   // the firmware's frame buffer, on the page's canvas and on the model's glass
   const paints = useRef(new Set<() => void>());
@@ -169,11 +172,18 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
         el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
       }
       if (tag.current) {
-        const right = chipSide !== "left", { offsetWidth: cw, offsetHeight: ch } = tag.current, low = chipSide === "under" && out && rig.w <= 1024;
+        const right = chipSide !== "left";
         let [x, y] = at([right ? 44 : -44, 74, 0], "top");
+        const hinge = words && x + WARNING > rig.w - 6; // no room beside it for a longer line: over the hinge, between its screen and its keys
+        tag.current.toggleAttribute("data-hinge", hinge);
+        const { offsetWidth: cw, offsetHeight: ch } = tag.current, low = chipSide === "under" && out && rig.w <= 1024;
         if (!right) x -= cw;
         y -= ch / 2;
-        if (low) {
+        if (hinge) {
+          const [hx, hy] = at([0, 0, 0], "top");
+          x = Math.max(6, Math.min(rig.w - cw - 6, hx - cw / 2));
+          y = hy - ch / 2;
+        } else if (low) {
           const ends = [-26, 26].map((a) => at([a, -138, -8], "bottom")); // the strap's tab sticks out at one end
           x = (ends[0][0] + ends[1][0] - cw) / 2;
           y = Math.max(ends[0][1], ends[1][1]) + 12;
@@ -192,7 +202,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
     lay();
     const off = rig.onChange(() => (q ||= requestAnimationFrame(lay)));
     return () => (off(), cancelAnimationFrame(q));
-  }, [rig, live, dev, children, chip, chipSide]);
+  }, [rig, live, dev, children, chip, chipSide, words]);
 
   // the lights in the case
   useEffect(() => {
@@ -340,7 +350,7 @@ export function Phone({ dev, picture, turn, cable, shut = false, open, closed, l
       )}
       {shut && onOpen && <button type="button" className="phone-lid" aria-label="Open the Orak" onClick={onOpen} />}
       {children}
-      <span ref={tag} className="soft-chip">{chip}</span>
+      <span ref={tag} className={words ? "soft-chip words" : "soft-chip"}>{chip}{words && <b role="note">Test words only. Never type a real wallet’s words into a website.</b>}</span>
     </div>
   );
 }

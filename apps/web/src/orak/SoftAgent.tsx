@@ -40,9 +40,21 @@ export default function SoftAgent() {
   const [task, setTask] = useState("");
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => void boot(), []);
-  // the newest line is in view inside the list; the page itself stays where it is
+  // the newest line is in view inside the list, also after the window changed; the page moves only if an answer would be out of sight
+  const some = t.lines.length > 0;
   useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    const el = list.current;
+    if (!el) return;
+    const end = () => void (el.scrollTop = el.scrollHeight), ro = new ResizeObserver(end);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [some]);
+  const was = useRef(t.busy);
+  useEffect(() => {
+    const el = list.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    if (was.current && !t.busy) el?.lastElementChild?.scrollIntoView({ block: "nearest" });
+    was.current = t.busy;
   }, [t.lines.length, t.busy]);
   const a = o.info?.agent, mine = !!a && agentIs(a.key), left = a && Math.max(0, a.perDay - o.info!.spentToday.agent);
   const send = (what: string) => (setTask(""), void give(what));

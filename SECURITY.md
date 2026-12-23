@@ -41,6 +41,8 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   read them. The "Steal the ed25519 key" attack on `/try/attack` really does read the key from there.
 - So it shows the account's rules (one stolen key is not enough) and the Orak's review screen. It does **not** show protection
   from a hacked laptop, because it runs on the laptop. Only a separate device gives that.
+- It can take 24 words, for tests. While it does, the page beside it says: "Test words only. Never type a real wallet's words into a
+  website." On a copy hosted elsewhere, no control of the page offers it; only the Orak's own screen does.
 - The page is served with a Content-Security-Policy: its own scripts only. It may open connections to any https site, because a payment link
   is checked against a file on the shop's own domain, and that can be any domain. Before payment links it could reach only Stellar's testnet
   servers. So if somebody got a script to run on the page, the policy would no longer stop it from sending what it reads elsewhere. That costs

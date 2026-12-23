@@ -21,6 +21,22 @@ if (half && !["pages", "states"].includes(half)) {
   process.exit(1);
 }
 await reachable();
+/** The line beside the phone is there, whole, in the window, and on nothing else that is written there. */
+const seesWarning = async (p) => {
+  const line = p.getByText("Test words only. Never type a real wallet’s words into a website.", { exact: true });
+  await line.waitFor({ timeout: 5000 });
+  await p.waitForTimeout(1300); // the phone comes up
+  const bad = await line.evaluate((el) => {
+    const r = el.parentElement.getBoundingClientRect();
+    if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) return `out of the window: ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`;
+    const on = [...document.querySelectorAll("h1, h2, p, a, button, canvas.orak-glass")].filter((x) => {
+      const q = x.getBoundingClientRect();
+      return !el.parentElement.contains(x) && q.width && getComputedStyle(x).visibility !== "hidden" && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1;
+    });
+    return on.length ? `it covers ${on.map((x) => x.innerText || x.getAttribute("aria-label") || x.className).join(", ")}` : "";
+  });
+  if (bad) throw new Error(`the warning about real words: ${bad}`);
+};
 const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/costs", "/device", "/docs", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
@@ -128,6 +144,24 @@ if (half !== "states") {
       if ((await w.locator(".lost").count()) || (id && !(await w.locator(`[id="${id}"]`).waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false)))) dead.push(l);
     }
     dead.length ? fail(`hosted: links to nowhere: ${dead.join(", ")}`) : console.log(`ok    hosted: ${links.size} links, and each leads to a page of the site`);
+    // a web site has no business asking for 24 words: no control of the page offers it, and where the Orak's own screen takes them the page warns
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      const p = await (await h.newContext({ viewport: { width, height } })).newPage(), at = `${width} hosted, the 24 words`;
+      try {
+        await p.goto(away + "/try");
+        await p.getByText(/The faucet pays the/).waitFor({ timeout: 45_000 });
+        await p.waitForTimeout(1500);
+        const offers = await p.evaluate(() => [...document.querySelectorAll("a, button, h1, h2, label, input")].map((x) => x.innerText || x.getAttribute("aria-label") || x.placeholder || "").filter((x) => /24 words|seed|phrase/i.test(x)));
+        if (offers.length) throw new Error(`the page offers: ${offers.join(", ")}`);
+        await p.keyboard.press("#", { delay: 60 });
+        await seesWarning(p);
+        if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/words-hosted-${width}.png` });
+        console.log(`ok    ${at}: not offered by the page, and a warning while the Orak takes them`);
+      } catch (e) {
+        fail(`${at}: ${e.message.split("\n")[0]}`);
+      }
+      await p.context().close();
+    }
   }
   await h.close();
   close();
@@ -255,6 +289,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     const f = finger(p), glass = (k) => ((i) => f.tap(62 + (i % 3) * 98, 275 + Math.floor(i / 3) * 56))("123456789*0#".indexOf(k));
     await p.getByRole("button", { name: width < 981 ? "I have my 24 words" : /^Hash/ }).click();
     await p.getByRole("heading", { name: "Type your 24 words." }).waitFor({ timeout: 5000 });
+    await seesWarning(p);
     for (const [i, k] of [...PHRASE].entries()) {
       if (i >= 12) await p.keyboard.press(k, { delay: 20 }); // the rest on this computer's
       else if (width < 981) await glass(k);

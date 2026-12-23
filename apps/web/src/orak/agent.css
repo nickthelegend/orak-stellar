@@ -8,6 +8,7 @@
 .talk .soft-chip { white-space: nowrap; }
 .talk-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: min(430px, 52vh); overflow-y: auto; overscroll-behavior: contain; }
 .talk-lines .you { justify-self: end; max-width: 86%; margin: 4px 0 12px; padding: 12px 18px; border-radius: 20px 20px 6px 20px; background: var(--deck); color: var(--on-deck); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.talk-lines li { scroll-margin-bottom: 20px; }
 .talk-lines .agent { margin: 12px 0 4px; font-size: 18px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
 .talk-lines .note { margin: 14px 0 4px; font-size: 16px; color: var(--ink-3); text-align: center; }
 .talk-did { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 46px; font-size: 17px; color: var(--ink-2); }

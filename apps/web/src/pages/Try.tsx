@@ -7,6 +7,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { Page } from "../components/Shell";
 import { Icons, feeXlm } from "../components/kit";
 import { m, Pill, useCountUp } from "../components/motion";
+import { LOCAL } from "../api";
 import { fmtXlm, shortAddr } from "../data";
 import { PIN_SCREENS, type SoftDevice } from "../orak/engine";
 import { KeyGlyph, NAMES, useKeys, type KeyLook } from "../orak/Keys";
@@ -85,7 +86,7 @@ function OnPin({ screen }: { screen: string }) {
   return (
     <div className="ask">
       <h1>{wiped ? "Keys erased." : "Your PIN."}</h1>
-      <p className="hint">{wiped ? "Your 24 words bring them back." : screen === "pin" ? "Type it on the phone." : screen === "pin_power" ? "It went off. Read the phone." : "Choose on the phone."}</p>
+      <p className="hint">{wiped ? (LOCAL ? "Your 24 words bring them back." : "They were test keys.") : screen === "pin" ? "Type it on the phone." : screen === "pin_power" ? "It went off. Read the phone." : "Choose on the phone."}</p>
     </div>
   );
 }
@@ -106,8 +107,8 @@ function OpenAccount({ o, x: [err, act] }: { o: State; x: ReturnType<typeof useA
   if (screen === "entry" || screen === "restore")
     return (
       <div className="ask">
-        <h1>{screen === "entry" ? "Type your 24 words." : "Use these keys?"}</h1>
-        <p className="hint">{screen === "entry" ? "Test words only. This Orak is software." : "Then your account opens."}</p>
+        <h1>{screen === "restore" ? "Use these keys?" : LOCAL ? "Type your 24 words." : "Your test words."}</h1>
+        {screen === "restore" && <p className="hint">Then your account opens.</p>}
         {screen === "restore" && <Cue k="#">Hold</Cue>}
       </div>
     );
@@ -136,7 +137,7 @@ function OpenAccount({ o, x: [err, act] }: { o: State; x: ReturnType<typeof useA
       <OpenCost o={o} />
       <Err>{err ?? o.bootError ?? o.tooDear}</Err>
       {o.bootError ? <Go onClick={() => act(boot)}>Try again</Go> : <Go disabled={!o.device || !!o.tooDear || o.openCost === undefined} onClick={() => act(makeKeys)}>Make my keys</Go>}
-      {narrow && screen === "no_keys" && <button type="button" className="quiet" onClick={() => o.device?.key("#", true)}>I have my 24 words</button> /* the phone's own button is below the fold here */}
+      {LOCAL && narrow && screen === "no_keys" && <button type="button" className="quiet" onClick={() => o.device?.key("#", true)}>I have my 24 words</button> /* the phone's own button is below the fold here. A web site has no business asking for them */}
     </div>
   );
 }

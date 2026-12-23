@@ -121,7 +121,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
 
           <h2 id="keys">Keys and backup words</h2>
           <p>24 BIP39 words → BIP39 seed. ed25519 is SEP-0005 (SLIP-0010, m/44′/148′/0′), so the same words give the same G-address in any SEP-5 wallet. The ML-DSA-65 seed is <code>HMAC-SHA512("Orak ML-DSA-65 seed v1", seed)[0..32]</code>, fed to FIPS 204 key generation. Demo 5 restores a fresh Orak from the words and signs with the same keys.</p>
-          <p>To restore, press <b>I have my 24 words</b> on an Orak without keys and type them with its 12 keys: one press per letter, <code>0</code> for the next match, <code>#</code> to take it. If the 24 don’t add up, the Orak lists them and you pick the wrong one.</p>
+          <p>To restore, press <b>I have my 24 words</b> on an Orak without keys and type them with its 12 keys: one press per letter, <code>0</code> for the next match, <code>#</code> to take it. If the 24 don’t add up, the Orak lists them and you pick the wrong one. The Orak in the browser takes them too, for tests: never type a real wallet’s words into a website.</p>
 
           <h2 id="software">The Orak in your browser</h2>
           <p><a href="/try">Try an Orak</a> runs the Orak’s own C and C++ (screens, 24 words, transaction decoding, ed25519, ML-DSA-65) compiled to WebAssembly. The page around it plays the laptop: it builds each payment, asks, and submits what comes back.</p>
