@@ -74,7 +74,7 @@ const expect = async (kind, result, why) => {
 const crowded = new Set(), walked = new Set();
 const look = async () => {
   const now = await p.evaluate(`({ at: document.querySelector(".bench-orak")?.dataset.outline, says: document.querySelector(".bench-ui h1")?.innerText, w: innerWidth, h: innerHeight, bad: (${onTop})() })`).catch(() => null);
-  if (now?.at && now.says && now.at === look.was?.at && now.says === look.was.says && now.w === look.was.w) {
+  if (now?.at && now.says && now.at === look.was?.at && now.says === look.was.says && now.w === look.was.w && now.h === look.was.h) {
     walked.add(`${now.w} ${now.says}`);
     for (const x of now.bad) if (!crowded.has(`${now.w} x ${now.h}, "${now.says}": ${x}`)) crowded.add(`${now.w} x ${now.h}, "${now.says}": ${x}`), say(`crowded  ${[...crowded].at(-1)}`);
   }
