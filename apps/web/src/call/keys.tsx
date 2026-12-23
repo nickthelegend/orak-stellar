@@ -9,21 +9,34 @@ import "./call.css";
 const ZERO = motionValue(0);
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
 
+/** This computer's own keys, from down to up. By the key itself: Shift may be up before 3 is, and # must still let go. */
+function useOwnKeys(of: (e: globalThis.KeyboardEvent) => string | null | false, key: ((k: string, down: boolean) => void) | undefined) {
+  const which = useRef(of);
+  which.current = of;
+  useEffect(() => {
+    if (!key) return;
+    const held = new Map<string, string>();
+    const down = (e: globalThis.KeyboardEvent) => {
+      const k = !e.repeat && !e.metaKey && !e.ctrlKey && !typing() && which.current(e);
+      if (!k) return;
+      e.preventDefault();
+      held.set(e.code || k, k);
+      key(k, true);
+    };
+    const up = (e: globalThis.KeyboardEvent) => {
+      const k = held.get(e.code || e.key);
+      if (k) held.delete(e.code || e.key), key(k, false);
+    };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => (removeEventListener("keydown", down), removeEventListener("keyup", up), held.forEach((k) => key(k, false)));
+  }, [key]);
+}
+
 /** While the Orak wants something typed (24 words, a PIN), this computer's number keys are its keys too. */
 export function CallTyping({ dev, children }: { dev: Device | null; children: ReactNode }) {
-  const soft = drawn(dev), screen = useScreen(dev);
-  useEffect(() => {
-    if (!soft) return;
-    const go = (down: boolean) => (e: globalThis.KeyboardEvent) => {
-      if (!/^[0-9*#]$/.test(e.key) || typing() || (down && e.repeat)) return;
-      e.preventDefault();
-      soft.key(e.key, down);
-    };
-    const [d, u] = [go(true), go(false)];
-    addEventListener("keydown", d);
-    addEventListener("keyup", u);
-    return () => (removeEventListener("keydown", d), removeEventListener("keyup", u));
-  }, [soft]);
+  const soft = drawn(dev), screen = useScreen(dev), key = useCallback((k: string, down: boolean) => void soft?.key(k, down), [soft]);
+  useOwnKeys((e) => /^[0-9*#]$/.test(e.key) && e.key, soft ? key : undefined);
   return <p className="desk-pin ck" data-screen={screen}>{children}</p>;
 }
 
@@ -42,19 +55,8 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, war
     soft.key("*", true);
     soft.key("*", false);
   }, [screen, soft]);
-  useEffect(() => {
-    if (!soft) return;
-    const go = (down: boolean) => (e: globalThis.KeyboardEvent) => {
-      const k = e.key === "Enter" && (document.activeElement ?? document.body) === document.body ? "#" : e.key; // Enter is # while nothing else would take it
-      if ((k !== "#" && k !== "*") || typing() || (down && e.repeat)) return;
-      e.preventDefault();
-      key(k, down);
-    };
-    const [d, u] = [go(true), go(false)];
-    addEventListener("keydown", d);
-    addEventListener("keyup", u);
-    return () => (removeEventListener("keydown", d), removeEventListener("keyup", u));
-  }, [soft, key]);
+  // Enter is # while nothing else would take it
+  useOwnKeys((e) => (e.key === "#" || e.key === "*" ? e.key : e.key === "Enter" && (document.activeElement ?? document.body) === document.body && "#"), soft ? key : undefined);
   if (!soft)
     return (
       <div className="ck real">

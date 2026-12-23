@@ -40,12 +40,27 @@ const loop = () => {
   raf = live.size ? requestAnimationFrame(loop) : 0;
 };
 
+/** The firmware reads the glass every 33 ms, if the page gives it a turn. A tap stays down until that has happened. */
+const SEEN_MS = 40;
+/** Screens with a button that is held. */
+const HOLDS: ScreenName[] = ["review", "words", "restore"];
+// a window that loses the focus never hears a key or a finger come up: it lets go of both
+if (typeof window !== "undefined") {
+  const drop = () => live.forEach((d) => (d.touch(), d.key("#", false)));
+  addEventListener("blur", drop);
+  document.addEventListener("visibilitychange", () => document.hidden && drop());
+}
+
 type Paint = (px: Uint8ClampedArray<ArrayBuffer>) => void;
 
 export class SoftDevice extends Device {
   readonly kind = "software";
   private paints = new Set<Paint>();
   private finger?: { x: number; y: number };
+  /** When the finger came down, until the firmware has read it. */
+  private fresh = 0;
+  /** It is up again, but the firmware hasn't read yet that it was down. */
+  private lifting?: { x: number; y: number };
 
   private constructor(readonly orak: SoftwareOrak, link: OrakLink) {
     super(link, orak.screen());
@@ -68,6 +83,12 @@ export class SoftDevice extends Device {
   /** One turn of the firmware's loop. */
   turn() {
     const changed = this.orak.tick();
+    if (this.fresh && performance.now() - this.fresh >= SEEN_MS) {
+      const at = this.lifting;
+      this.fresh = 0;
+      this.lifting = undefined;
+      if (at) this.lift(at);
+    }
     if (changed) for (const p of this.paints) p(this.orak.frame());
     const h = this.orak.hold();
     if (h !== this.hold.get()) this.hold.set(h);
@@ -85,10 +106,24 @@ export class SoftDevice extends Device {
   }
   /** A finger on the glass; without a place, it lifts. */
   touch(at?: { x: number; y: number }) {
-    if (!at && !this.finger) return;
-    const { x, y } = at ?? this.finger!;
+    const was = this.finger;
+    if (!at && !was) return;
     this.finger = at;
-    this.orak.touch(x, y, !!at);
+    if (at) {
+      if (!was) this.fresh = performance.now();
+      this.lifting = undefined;
+      this.orak.touch(at.x, at.y, true);
+    } else if (this.fresh) (this.lifting = was), this.letGo();
+    else this.lift(was!);
+  }
+  private lift({ x, y }: { x: number; y: number }) {
+    this.orak.touch(x, y, false);
+    this.letGo();
+  }
+  /** The firmware reads the glass in its next turn, and measures a hold before that: if that turn comes late, what was let go in time
+   *  would count as held. So the hold ends here and now, the way the phone's # key ends it. */
+  private letGo() {
+    if (this.orak.hold() || HOLDS.includes(this.orak.screen())) this.orak.key("#", true), this.orak.key("#", false);
   }
   /** One of the phone's 12 keys, straight to the firmware. False when it means nothing on the screen it shows. */
   key(k: string, down: boolean): boolean {
@@ -97,7 +132,7 @@ export class SoftDevice extends Device {
   /** The firmware's own menu for its PIN, from its home screen: a finger on the button there. */
   pin() {
     this.touch({ x: 160, y: 450 });
-    setTimeout(() => this.touch(), 90);
+    this.touch();
   }
   /** Leaves a Signed / Rejected / Won't-sign screen. */
   dismiss() {
