@@ -1,5 +1,7 @@
 /* The table is the ground of the page: one canvas, everything else stands on it. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 .table { position: relative; isolation: isolate; overflow: hidden; background: #0a1c17; color: var(--on-deck); }
+/* the page fades in with a small rise: under it is night too, not the light page */
+body:has(.table-gl, .table-flat) { background: linear-gradient(#0a1c17 100svh, var(--bg) 0); }
 .table-gl, .table-flat { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .table-gl { opacity: 0; transition: opacity 0.5s; }
 .table-gl.drawn { opacity: 1; }

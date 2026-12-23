@@ -150,6 +150,12 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
   }, [call.at, still, flat]);
   useEffect(() => wake.current(), [call.lamp]);
   useEffect(() => void (flat && shown.current?.()), [flat]);
+  // a phone browser's own bar takes the page's colour
+  useEffect(() => {
+    const bar = document.querySelector<HTMLMetaElement>("meta[name=theme-color]"), day = bar?.content;
+    if (bar) bar.content = "#0a1c17";
+    return () => void (bar && day && (bar.content = day));
+  }, []);
 
   // what it sounds like, when that is switched on
   const loud = useSound(), was = useRef(call.at);
