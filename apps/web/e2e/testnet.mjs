@@ -176,6 +176,7 @@ try {
     await asks("Send 25 XLM");
     await text(/The phone read something else/);
     await fits("wont-sign");
+    if (!phone) await snap("wont-sign");
     await shoot("swap", "browser-wont-sign");
     await hold(); // there is no Sign button: holding there does nothing but press the wide Reject
     await heading(/Nothing was signed/);
@@ -190,6 +191,7 @@ try {
       await heading(/Refused on chain/);
       await expect(kind, "refused", why);
       await fits(`${kind}-refused`);
+      if (!phone) await settle(900), await snap(`${kind}-refused`);
     }
     await attack(/Lie to the Orak/);
     await asks("Send 25 XLM");

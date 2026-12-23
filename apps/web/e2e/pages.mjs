@@ -220,6 +220,14 @@ if (["call", "race", "hosted", "flat"].some(does)) {
     !before && loud && !untouched && kept === "true" && !muted && off === "false" ? console.log("ok    silent until its sound is switched on, and after a reload until the first press; a mute stays") : fail(`sound: ${JSON.stringify({ before, loud, untouched, kept, muted, off })}`);
     await q.context().close();
   }
+  if (process.env.SHOTS) for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const q = await (await b.newContext({ viewport: { width, height } })).newPage();
+    await q.goto(BASE + "/");
+    await up(q).waitFor();
+    await q.waitForTimeout(2500);
+    await q.screenshot({ path: path.join(process.env.SHOTS, `landing-${width}.png`) });
+    await q.context().close();
+  }
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await p.goto(BASE + "/", { waitUntil: "commit" });
   (await p.locator(".table.first[data-lamp]").getAttribute("data-lamp")) === "ask" ? console.log("ok    a shut phone rings amber, whoever calls") : fail("the shut phone already knows it is a lie");
@@ -227,6 +235,7 @@ if (["call", "race", "hosted", "flat"].some(does)) {
   await picked(p, "quantum computer asks").then(() => console.log("ok    a press before the Orak is awake is kept, and opens it"), () => fail("a press before the Orak is awake is lost"));
   await p.waitForTimeout(1300);
   const { hold, reject, letGoEarly } = finger(p), open = '.table[data-at="open"] .ck[data-screen="review"]';
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, "first-call-1440.png") });
   // the quantum computer: its one signature is genuine, the other is missing, and the real refusal is one click away
   const pair = await p.evaluate(() => [...document.querySelectorAll(".claim .kp figure")].map((x) => x.innerText.replace(/\s+/g, " "))), link = await p.locator('.claim a[href*="/tx/"]').getAttribute("href");
   /ed25519: genuine/.test(pair[0]) && /ML-DSA-65: missing/.test(pair[1]) ? console.log("ok    it has the ed25519 key, and ML-DSA-65 is missing") : fail(`the two keys say ${JSON.stringify(pair)}`);
