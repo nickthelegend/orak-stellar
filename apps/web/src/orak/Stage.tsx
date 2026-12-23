@@ -8,16 +8,6 @@ import type { Light } from "./phone/rig";
 import type { Run } from "./store";
 import "./orak.css";
 
-export function useMedia(q: string) {
-  const [on, set] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const f = () => set(mq.matches);
-    mq.addEventListener("change", f);
-    return () => mq.removeEventListener("change", f);
-  }, [q]);
-  return on;
-}
 /** /try is a phone page up to here (orak.css and poses.ts say the same). */
 export const NARROW = "(max-width: 980px)";
 

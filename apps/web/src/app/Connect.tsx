@@ -7,8 +7,9 @@ import { LOCAL, api, usePoll, type Status } from "../api";
 import { feeXlm, Icons } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { shortAddr } from "../data";
-import { OnChain, useMedia } from "../orak/Stage";
+import { OnChain } from "../orak/Stage";
 import { boot, connect, makeKeys, open, useOrak, type OpenStep } from "../orak/store";
+import { useMedia } from "../table/useTall";
 import { Table } from "../table/Table";
 
 const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] } } as const;

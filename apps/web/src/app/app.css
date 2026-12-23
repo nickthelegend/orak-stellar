@@ -162,6 +162,7 @@
   .desk-in { padding: 84px 20px calc(100px + env(safe-area-inset-bottom)); }
   .at-overview .desk-in { padding-bottom: 220px; align-items: stretch; }
   .at-overview .table-foot { top: 244px; bottom: auto; }
+  @media (min-width: 480px) { .at-overview .table-foot { top: 334px; } }
   .purse { height: 100%; grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: stretch; }
   .accts { gap: 16px; margin: 0 -20px; padding: 0 20px; max-width: 100vw; overflow-x: auto; scrollbar-width: none; }
   .accts :is(button, a) { font-size: 16px; gap: 6px; }
@@ -216,6 +217,7 @@
   .desk[data-at="open"] .table-foot { display: none; }
 
   .app-top .nav { display: none; }
+  .app-top .top-right { margin-left: auto; }
   .app-top .top-right .btn { display: inline-flex; }
   .app-top .wide-only { display: none; }
   .app-top .signer.soft { display: none; }

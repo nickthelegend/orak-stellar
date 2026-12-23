@@ -7,7 +7,7 @@ import { Icons } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { useReducedMotion } from "motion/react";
 import { useKeys } from "../orak/Keys";
-import { useMedia } from "../orak/Stage";
+import { useMedia } from "../table/useTall";
 import { Table, type Call } from "../table/Table";
 import { PRACTICE_TO } from "../orak/practice";
 import { Laptop } from "./Laptop";

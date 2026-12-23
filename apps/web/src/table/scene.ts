@@ -89,6 +89,7 @@ void main(){
   css.x+=light.w*near;
   vec2 u=(css-place.xy)/(size*place.z);
   vec3 day=mix(lin(texture(dayA,u).rgb),lin(texture(dayB,u).rgb),part)/3.;
+  vec2 past=max(max(-u,u-1.),0.);day=mix(day,vec3(.0056,.0125,.01),smoothstep(0.,.4,max(past.x,past.y))); // past the picture: the bare table, not its last row of pixels
   vec3 l=mix(lit(litA,u),lit(litB,u),part);
   vec3 q=toGlass*vec3(css,1);vec2 g=q.xy/q.z;
   vec2 off=max(max(-g,g-1.),0.);float in_=1.-smoothstep(.004,.03,max(off.x,off.y));
