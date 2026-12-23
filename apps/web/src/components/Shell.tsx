@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Icons, Mark } from "./kit";
+import { Mark } from "./kit";
 import { Pill } from "./motion";
 
 export { Mark };
@@ -17,10 +17,17 @@ const LINKS: [string, string][] = [
 
 export function TopBar({ tone, cta = true }: { tone?: "deck"; cta?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [off, setOff] = useState(false); // scrolled away from the top: it needs a ground of its own
   const loc = useLocation();
+  useEffect(() => {
+    const on = () => setOff(scrollY > 24);
+    on();
+    addEventListener("scroll", on, { passive: true });
+    return () => removeEventListener("scroll", on);
+  }, []);
   useEffect(() => setOpen(false), [loc.pathname, loc.hash]);
   return (
-    <header className={"top" + (tone ? ` ${tone}` : "")}>
+    <header className={"top" + (tone ? ` ${tone}` : "") + (off ? " off" : "")}>
       <div className="wrap">
         <Link to="/" className="logo" aria-label="Orak Stellar home">
           <Mark tone={tone} /> Orak <small>Stellar</small>
@@ -33,13 +40,10 @@ export function TopBar({ tone, cta = true }: { tone?: "deck"; cta?: boolean }) {
               <NavLink key={to} to={to} className={({ isActive }) => (isActive ? "on" : "")}>{({ isActive }) => <>{isActive && <Pill id="top-nav" />}{label}</>}</NavLink>
             ),
           )}
-          <Link to="/try" className="nav-more">Try an Orak</Link>
-          <Link to="/start" className="nav-more">Plug in your Orak</Link>
         </nav>
         <div className="top-right">
           <span className="chip net"><span className="dot" style={{ background: "var(--up)" }} /> Testnet</span>
-          <Link to="/start" className="btn sm cta plug">Plug in your Orak</Link>
-          {cta && <Link to="/try" className="btn primary sm has-disc cta">Try an Orak <span className="btn-disc">{Icons.arrow}</span></Link>}
+          {cta && <Link to="/start" className="btn sm cta">Connect your Orak</Link>}
         </div>
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -78,7 +82,7 @@ export function Footer({ big }: { big?: boolean }) {
         <div className="foot-col">
           <h4>Product</h4>
           <Link to="/try">Try an Orak</Link>
-          <Link to="/start">Plug in your Orak</Link>
+          <Link to="/start">Connect your Orak</Link>
           <Link to="/app">Account</Link>
           <Link to="/device">Device screens</Link>
         </div>
