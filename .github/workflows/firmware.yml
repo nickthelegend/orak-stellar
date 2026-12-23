@@ -88,6 +88,8 @@ jobs:
       - run: firmware/tools/get-qemu.sh
       - name: 24 words, typed on its keypad
         run: pnpm test:words:qemu
+      - name: The web page's own USB connection, through a bad cable too
+        run: pnpm test:serial:qemu
       - name: The PIN, power cuts, the update, and a crash whose flash is searched for the keys
         run: OLD_IMAGE="$PWD/old-image/orak_stellar.ino.merged.bin" pnpm test:pin:qemu
       - name: What the phone day checks

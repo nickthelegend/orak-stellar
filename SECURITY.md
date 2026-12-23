@@ -123,7 +123,7 @@ firmware, so nobody was affected.
   which still comes before the check. The tries start again only after the keys have really opened. Changing or removing it takes the old
   one, and no older copy of the keys stays behind. It locks again after ten idle minutes, or from its menu.
 - **The PIN: what it can't do.** It slows down somebody who holds the phone. **It does not stop somebody who copies the chip's flash**,
-  which takes a USB cable and about a minute. On their own computer nothing counts the tries, and a million PINs aren't many. The phone's
+  which takes a USB cable and a few minutes. On their own computer nothing counts the tries, and a million PINs aren't many. The phone's
   chip decides how much work one try is: as many rounds as it does in 1.5 seconds, measured when the PIN is set, and
   never fewer than 10,000. **Measured on a laptop** (Apple M4, ten cores, `firmware/test/guess.py`): 2,138 tries a second at 10,000 rounds, so
   every six-digit PIN in 8 minutes; 1,723 at 15,000, so 10 minutes. On average it takes half that, and a graphics card takes less. The rounds the
@@ -152,6 +152,11 @@ firmware, so nobody was affected.
   screen shows the address, the amount and the shop's memo as they are in the bytes it signs. Whoever controls a shop's domain can make links in its name.
 - **A payment in USDC** can take a swap first, on Soroswap's testnet contracts, which aren't ours. The Orak has that router's address built in and reads
   only its exact swap for this account: how much XLM goes, and the least USDC that comes back. Anything else is shown as a plain call.
+- **An Orak on the page's own port (Web Serial, in Chrome and Edge).** The browser asks you which port, names the site that wants it, and gives the page
+  that one and no other. The Orak trusts this page as little as it trusts the bridge: it reads the bytes itself, signs after a hold, and never sends a key.
+  Every line has a checksum, so a byte lost in the cable costs a repeat and not a wrong signature. **What a page with the port could do is write other
+  firmware to the board**, as every program on the laptop could: it can restart the chip into its boot loader, and there is no secure boot to refuse. This
+  site has no code that does it. Another site that asks for the port might, so give it only to the one you mean to use.
 - **The bridge** listens on 127.0.0.1 only (the Docker file publishes it on 127.0.0.1 too) and refuses cross-origin requests from other sites. It holds the fee payer
   key (testnet) but no key that can authorize the account.
 - **Sliding off the button.** Moving the finger off "Hold to sign" used to finish the hold. It now cancels it (`ui.c`), and a

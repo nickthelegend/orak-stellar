@@ -3,52 +3,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Address, StrKey, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { afterEach } from "vitest";
-import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, TESTNET, memoryFlash, packFlash, unpackFlash } from "../src/index.js";
+import { OrakLink, PANEL, ProcessTransport, REPO, SoftwareOrak, memoryFlash, packFlash, unpackFlash } from "../src/index.js";
+import { ABANDON } from "./asks.js";
 import { typeAll } from "./backup-words.js";
 
+export * from "./asks.js";
+
 export const HOST = path.join(REPO, "firmware/test/build/orak-host");
-// A public test vector: BIP39's all-"abandon" phrase.
-export const ABANDON = [...Array(23).fill("abandon"), "art"].join(" ");
 
 export const enc = new TextEncoder();
 export const WASM = process.env.ORAK_WASM ?? path.join(REPO, "apps/web/public/orak/orak.wasm");
 export const links: OrakLink[] = [];
-
-/** What a site asks an Orak to sign: an authorization for a call, as the bytes that are hashed. */
-export const XLM: string = TESTNET.xlmSac;
-
-export function transferInvocation(from: string, to: string, stroops: bigint, token = XLM) {
-  return new xdr.SorobanAuthorizedInvocation({
-    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
-      new xdr.InvokeContractArgs({
-        contractAddress: new Address(token).toScAddress(),
-        functionName: "transfer",
-        args: [new Address(from).toScVal(), new Address(to).toScVal(), nativeToScVal(stroops, { type: "i128" })],
-      }),
-    ),
-    subInvocations: [],
-  });
-}
-export const ACCOUNT = StrKey.encodeContract(Buffer.alloc(32, 7));
-export function preimage(inv: xdr.SorobanAuthorizedInvocation, withAddress = true) {
-  const networkId = hash(Buffer.from(TESTNET.passphrase));
-  const p = withAddress
-    ? xdr.HashIdPreimage.envelopeTypeSorobanAuthorizationWithAddress(
-        new xdr.HashIdPreimageSorobanAuthorizationWithAddress({
-          networkId,
-          nonce: 42n,
-          signatureExpirationLedger: 6_300_000,
-          address: new Address(ACCOUNT).toScAddress(),
-          invocation: inv,
-        }),
-      )
-    : xdr.HashIdPreimage.envelopeTypeSorobanAuthorization(
-        new xdr.HashIdPreimageSorobanAuthorization({ networkId, nonce: 42n, signatureExpirationLedger: 6_300_000, invocation: inv }),
-      );
-  return p.toXdr() as Uint8Array;
-}
 
 /** The software Orak on a virtual clock: 16 ms a tick, so a 1.2 s hold takes no real time. */
 export async function wasmOrak(flash = memoryFlash()) {

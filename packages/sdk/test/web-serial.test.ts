@@ -109,6 +109,17 @@ describe("the browser's serial port", () => {
     expect(Date.now() - from).toBeLessThan(3000);
   });
 
+  it("gives up on a stream that broke for good, instead of reading it forever", async () => {
+    let end!: ReadableStreamDefaultController<Uint8Array>, asked = 0;
+    const readable = new ReadableStream<Uint8Array>({ start: (c) => void (end = c) }), read = readable.getReader.bind(readable);
+    readable.getReader = ((...a: []) => (asked++, read(...a))) as typeof readable.getReader;
+    const t = await new WebSerialTransport({ readable, writable: new WritableStream(), open: async () => {}, close: async () => {} }).open();
+    const gone = new Promise((r) => t.on("close", () => r(true)));
+    end.error(new Error("The device has been lost."));
+    expect(await gone).toBe(true);
+    expect(asked).toBe(1);
+  });
+
   it("closes, and opens again on the same port", async () => {
     const { port } = plug();
     const first = await new WebSerialTransport(port).open();

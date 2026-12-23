@@ -57,14 +57,21 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
   RGB[RGB_STATUS] = 1;
   lv_display_flush_ready(d);
 }
-/* a finger from the serial port: {"t":"touch","x":..,"y":..,"ms":..} */
-static volatile int32_t T_X, T_Y;
-static volatile uint32_t T_UNTIL;
+/* a finger from the serial port: {"t":"touch","x":..,"y":..,"ms":..}. Each one is a new finger: the last one lifts first, also when
+ * the chip was too busy to look at the panel in between. */
+static int32_t T_X, T_Y;
+static uint32_t T_UNTIL;
+static struct { int32_t x, y; uint32_t ms; } T_NEXT;
 static void touch_read(lv_indev_t *i, lv_indev_data_t *data) {
   (void)i;
   data->point.x = T_X;
   data->point.y = T_Y;
-  data->state = (int32_t)(T_UNTIL - millis()) > 0 ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  data->state = !T_NEXT.ms && (int32_t)(T_UNTIL - millis()) > 0 ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+  if (!T_NEXT.ms) return;
+  T_X = T_NEXT.x;
+  T_Y = T_NEXT.y;
+  T_UNTIL = millis() + T_NEXT.ms;
+  T_NEXT.ms = 0;
 }
 static long jnum(const char *line, const char *key) {
   const char *p = strstr(line, key);
@@ -103,9 +110,7 @@ static bool qemu_touch(const char *line) {
   if (!strstr(line, "\"t\":\"touch\"")) return false;
   long x = jnum(line, "\"x\":"), y = jnum(line, "\"y\":"), ms = jnum(line, "\"ms\":");
   if (x < 0 || y < 0) return true;
-  T_X = x;
-  T_Y = y;
-  T_UNTIL = millis() + (uint32_t)(ms > 0 ? ms : 80);
+  T_NEXT = {(int32_t)x, (int32_t)y, (uint32_t)(ms > 0 ? ms : 80)};
   Serial.printf("{\"t\":\"touched\",\"x\":%ld,\"y\":%ld,\"ms\":%ld,\"note\":\"QEMU: injected over serial\"}\n", x, y,
                 ms > 0 ? ms : 80);
   return true;

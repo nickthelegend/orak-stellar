@@ -65,8 +65,9 @@ export class WebSerialTransport extends Emitter implements Transport {
   /** Reads until the cable goes. A framing error only ends the stream it happened on: the port then has a new one. */
   private async read() {
     const lines = new LineSplitter((l) => this.emit("line", l));
-    while (this.open_ && this.port.readable) {
-      const reader = (this.reader = this.port.readable.getReader());
+    let broke: ReadableStream<Uint8Array> | undefined;
+    while (this.open_ && this.port.readable && this.port.readable !== broke) {
+      const now = this.port.readable, reader = (this.reader = now.getReader());
       try {
         for (;;) {
           const { value, done } = await reader.read();
@@ -75,7 +76,7 @@ export class WebSerialTransport extends Emitter implements Transport {
         }
         break; // cancelled, or the other side ended
       } catch {
-        // the next round takes the new stream, if there is one
+        broke = now; // the next round takes the new stream, if there is one; the same one again would only fail again, forever
       } finally {
         reader.releaseLock();
       }
