@@ -10,7 +10,7 @@ import { shortAddr } from "../data";
 import { OnChain } from "../orak/Stage";
 import { boot, connect, makeKeys, open, useOrak, type OpenStep } from "../orak/store";
 import { useMedia } from "../table/useTall";
-import { Table } from "../table/Table";
+import { RENDER, Table } from "../table/Table";
 
 const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] } } as const;
 const Go = ({ to, children }: { to: string; children: string }) => <Link to={to} className="btn primary big has-disc">{children} <span className="btn-disc">{Icons.arrow}</span></Link>;
@@ -49,7 +49,7 @@ export default function Connect() {
     : ["off", <>Plug in <br />your Orak.</>, <><div className="desk-go"><button type="button" className="btn primary big" onClick={() => void connect()}>Connect</button><Link to="/try" className="btn on-deck big">I don’t have one</Link></div></>];
   const rose = o.feeAsk, trouble = err ?? usb.error ?? (mine ? opening?.error ?? o.tooDear : undefined);
   return (
-    <Table call={{ chip: "Render", room: [104, big ? 376 : 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
+    <Table call={{ chip: RENDER, room: [104, big ? 376 : 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
       <div className="desk-in">
         <AnimatePresence mode="wait" initial={false}>
           <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>

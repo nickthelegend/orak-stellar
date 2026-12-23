@@ -15,7 +15,7 @@ import { useScreen } from "../orak/phone/Phone";
 import { SharedHead, SharedList, blocked, noSwap, useShared } from "../orak/Shared";
 import { OnChain } from "../orak/Stage";
 import { boot, clearRun, startOver, useOrak, type State } from "../orak/store";
-import { Table, type Call } from "../table/Table";
+import { DEMO, Table, type Call } from "../table/Table";
 import Attack from "../try/Attack";
 import Lose from "../try/Lose";
 import Open, { Pin } from "../try/Open";
@@ -26,7 +26,7 @@ import "../try/try.css";
 
 const VIEWS = { "/try": "send", "/try/attack": "attack", "/try/rotate": "rotate" } as const;
 const TABS = [["/try", "Send"], ["/try/attack", "Attack it"], ["/try/rotate", "Lose it"]] as const;
-const REST: Call = { at: "still", chip: "Render", room: [EDGE[0], 404] };
+const REST: Call = { at: "still", chip: DEMO, room: [EDGE[0], 404] };
 
 // ------------------------------------------------------------------ what you did
 const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak" };

@@ -56,7 +56,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
       locked={!!locked}
       same={team ? `Same on Orak ${held.indexOf(front ?? null) + 1}?` : undefined}
       crew={team && <span className="slip-two" role="img" aria-label={`Signed by ${r?.signedBy?.length ? r.signedBy.map((i) => `Orak ${i + 1}`).join(" and ") : "nobody yet"}`}>{two.map((i) => <i key={i} className={r?.signedBy?.includes(i) ? "signed" : r?.on === i ? "wait" : ""}>{i + 1}</i>)}</span>}
-      chip={team && r && drawn(front) ? `Orak ${held.indexOf(front ?? null) + 1}, software` : undefined}
+      chip={team && r && drawn(front) ? `Orak ${held.indexOf(front ?? null) + 1}, software demo` : undefined}
       sum={[<>{r?.amount} <small>{unit}</small></>, r?.kind === "swap" ? r.title : `to ${who}`, r?.to]}
       end={{ landed: "Landed.", stopped: team ? "Nothing sent." : undefined, line: `${r?.amount} ${unit} to ${who}`, go: <>{r?.phase === "landed" && next}<button type="button" className={"btn big " + (r?.phase === "landed" && next ? "on-deck" : "primary")} onClick={again}>Send another</button></> }}
       slip={(pick) => (

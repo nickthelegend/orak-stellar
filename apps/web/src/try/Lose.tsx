@@ -64,14 +64,14 @@ export default function Lose({ onCall }: { onCall: OnCall }) {
       </>
     );
   }
-  const pays = r?.kind === "pay" || r?.kind === "old", said = r?.phase === "landed" && step < 4 ? DONE[r.kind] : null;
+  const pays = r?.kind === "pay" || r?.kind === "old", said = r?.phase === "landed" && step < 4 ? DONE[r.kind] : null, named = !!name && (!!own || busy);
   return (
     <Ask
       onCall={onCall}
       front={front}
-      chip={name && (own || busy) ? `${name}, software` : undefined}
+      chip={named ? `${name}, software demo` : undefined}
       own={own}
-      edge={EDGE}
+      edge={named ? [EDGE[0] + 34, EDGE[1]] : EDGE} // on a phone the longer label takes a line of its own
       through={!pays}
       by={r?.kind === "old" ? "The old Orak tries" : r?.kind === "finish" ? "Finishing the swap" : r?.kind === "propose" && /passkey/.test(r.title) ? "Your passkey asks" : undefined}
       sum={pays ? [<>5 <small>XLM</small></>, "to Alice", ALICE] : [<span className="word">{r?.kind === "finish" ? "New Orak in" : r?.kind === "propose" ? "Switch to the new Orak" : r?.review?.title ?? r?.title}</span>, null]}

@@ -10,6 +10,7 @@ import { Slip } from "../components/Slip";
 import { ALICE_ADDRESS as ALICE } from "../data";
 import type { AccountInfo, Live } from "../live";
 import { RISE, type OnCall } from "./Ask";
+import { RENDER } from "../table/Table";
 import { useTall } from "../table/useTall";
 
 type Signer = NonNullable<Status["signer"]>;
@@ -18,7 +19,7 @@ const friends = ALICE ? [{ name: "Alice", address: ALICE }] : [];
 /** Asks the Orak through the bridge, then shows it there. */
 function useAsk(signer: Signer, onCall: OnCall) {
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), nav = useNavigate(), [seen, room] = useTall();
-  useEffect(() => onCall({ at: "still", chip: signer.kind === "qemu" ? signer.label : "Render", room: [118, room] }), [signer.kind, signer.label, room]);
+  useEffect(() => onCall({ at: "still", chip: signer.kind === "qemu" ? signer.label : RENDER, room: [118, room] }), [signer.kind, signer.label, room]);
   const ask = async (path: string, body: object, then?: () => void) => {
     setErr(null);
     setBusy(true);

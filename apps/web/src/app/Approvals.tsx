@@ -9,6 +9,7 @@ import { RUNS, ended, isOrak, nameOf, reason, shotUrl, signerKind, stepName } fr
 import { readRecord } from "../live";
 import type { LogRow } from "../orak/store";
 import { TALL } from "../table/scene";
+import { DEMO, RENDER } from "../table/Table";
 import { RISE, type OnCall } from "./Ask";
 import { useMedia, useTall } from "../table/useTall";
 import { nameFor } from "./Home";
@@ -72,7 +73,7 @@ const END = { landed: "Landed", refused: "Refused on chain", never: "Never signe
 function mineStory(): Story[] {
   try {
     const log = (readRecord().log ?? []) as LogRow[], asked = (l: LogRow) => /Orak/.test(l.by);
-    return log.length ? [{ id: "mine", name: "Your Orak", items: log.slice(0, 8).map((l, i) => ({ i, name: l.what, what: l.what, end: l.result === "stopped" ? "never" : l.result, tx: l.tx, shot: l.shot, chip: l.shot ? "Software" : asked(l) ? "No picture" : "Not asked" })) }] : [];
+    return log.length ? [{ id: "mine", name: "Your Orak", items: log.slice(0, 8).map((l, i) => ({ i, name: l.what, what: l.what, end: l.result === "stopped" ? "never" : l.result, tx: l.tx, shot: l.shot, chip: l.shot ? DEMO : asked(l) ? "No picture" : "Not asked" })) }] : [];
   } catch {
     return [];
   }
@@ -98,7 +99,7 @@ export default function Approvals({ onCall }: { onCall: OnCall }) {
   const stage = d?.stage, bad = !!d?.review?.mismatch, says = d ? d.review?.title : `${item.what}. ${item.chip}`;
   useEffect(() => {
     if (!stage) return onCall({ at: "open", past: true, lamp: !item.shot ? "off" : item.end === "landed" ? "ask" : "bad", picture: item.shot, says, chip: tall ? undefined : item.chip, room: [84, 254, 48] });
-    const chip = now.qemu ? "QEMU, not the device" : "Render"; // the real one is in your hand
+    const chip = now.qemu ? "QEMU, not the device" : RENDER; // the real one is in your hand
     onCall(over(stage) || stage === "submitting" ? { at: "still", chip, room: [118, over(stage) ? room + 18 : 236] } : { at: now.screen ? "open" : "ringing", lamp: bad ? "bad" : "ask", picture: now.screen, says, chip, room: [118, 236] });
   }, [stage, bad, says, now.screen, now.qemu, item, tall, room]);
 

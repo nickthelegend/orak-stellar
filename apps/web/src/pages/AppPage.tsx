@@ -14,7 +14,7 @@ import { Icons } from "../components/kit";
 import { AnimatePresence, EASE_OUT, m } from "../components/motion";
 import { STATS } from "../data";
 import { MOVED, SOFT, browserAccount, browserTreasury, readAccount, recordInUse, useLive } from "../live";
-import { Table, type Call } from "../table/Table";
+import { DEMO, RENDER, Table, type Call } from "../table/Table";
 import { useMedia, useTall } from "../table/useTall";
 import "../orak/orak.css";
 import "../app/app.css";
@@ -30,7 +30,7 @@ const CableAllow = lazy(() => import("../app/Cable").then((x) => ({ default: x.C
 
 // ------------------------------------------------------------------ the app
 const REST: Call = { at: "still" };
-const HOME: Call = { at: "still", chip: "Render", room: [240, 286] };
+const HOME: Call = { at: "still", chip: DEMO, room: [240, 286] };
 const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", agent: "Your agent needs", treasury: "A treasury takes" };
 const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury" } as const;
 export default function AppPage() {
@@ -80,7 +80,7 @@ export default function AppPage() {
       <main className={"app at-" + view}>
         {vault && (
           <>
-            <Table call={asks ? call : { ...HOME, room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && !call.past} onPick={asks ? pickUp : undefined}>
+            <Table call={asks ? call : { ...HOME, ...(real || cable ? { chip: RENDER } : {}), room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && !call.past} onPick={asks ? pickUp : undefined}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
                 <AnimatePresence mode="wait" initial={false}>

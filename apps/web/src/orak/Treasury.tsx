@@ -50,7 +50,7 @@ function Open({ onCall }: { onCall: OnCall }) {
     <Ask
       onCall={onCall}
       front={making === null ? o.device : held[making]}
-      chip={making === null ? undefined : `Orak ${making + 1}, software`}
+      chip={making === null ? undefined : `Orak ${making + 1}, software demo`}
       own={making === null || !held[making] ? null : { says: `Orak ${making + 1} shows its 24 new words`, name: `Orak ${making + 1}`, what: "makes its own keys", todo: "Write its words down." }}
       by="Opening the treasury"
       sum={[<>2 <small>of 3 sign</small></>, null]}

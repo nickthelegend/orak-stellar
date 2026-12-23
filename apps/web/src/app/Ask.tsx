@@ -13,7 +13,7 @@ import { drawn, type Device } from "../orak/device";
 import { useKeys } from "../orak/Keys";
 import { OnChain } from "../orak/Stage";
 import { clearRun, useOrak, why } from "../orak/store";
-import type { Call } from "../table/Table";
+import { DEMO, RENDER, type Call } from "../table/Table";
 import { useTall } from "../table/useTall";
 
 export type OnCall = (call: Call, pick?: () => void) => void;
@@ -67,7 +67,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
     if (rings && scrollY) scrollTo(0, 0);
   }, [rings]);
   useEffect(
-    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft ? "Software" : undefined), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
+    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft || !o.real ? DEMO : RENDER), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
     [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, own?.says, top, foot],
   );
   return (

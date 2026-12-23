@@ -189,7 +189,7 @@ try {
       const is = (c) => p.locator(`.claim .slip-two .${c}`).allTextContents().then((x) => x.join());
       await p.waitForFunction((w) => [...document.querySelectorAll(".claim .slip-two .wait")].map((x) => x.textContent).join() === w, wait, { timeout: 60_000 });
       must((await is("signed")) === filled, `${filled ? `signed by ${filled}` : "nobody has signed"}, waiting for ${wait}`);
-      must((await p.locator(".soft-chip").first().textContent()) === `Orak ${wait}, software`, `and the phone on the table is Orak ${wait}`);
+      must((await p.locator(".soft-chip").first().textContent()) === `Orak ${wait}, software demo`, `and the phone on the table is Orak ${wait}`);
     };
     const two = async (a, c, amount, end = "Landed.") => {
       await button(`Ask Oraks ${a} and ${c}`).waitFor({ timeout: 30_000 });

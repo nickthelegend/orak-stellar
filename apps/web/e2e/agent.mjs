@@ -62,7 +62,7 @@ try {
   say(`         ${account}`);
 
   await p.goto(BASE + "/app/agent");
-  await said("It has no money yet.");
+  await said("Your agent has no money yet.");
   await snap("agent-none");
   await p.getByRole("link", { name: /Set an allowance/ }).click();
   await button("Only to Alice, change").click();

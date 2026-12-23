@@ -267,7 +267,7 @@ try {
     await fits("new-in");
     await button(/Let the old one try/).click();
     await asks("Send 5 XLM");
-    await text("Old Orak, software");
+    await text("Old Orak, software demo");
     await fits("old-asks");
     await hold();
     await heading(/Refused on chain/);
@@ -301,7 +301,7 @@ try {
     await snap("app-send-landed");
     // and Approvals keeps the screen it was read on
     await p.getByRole("link", { name: "Approvals" }).first().click();
-    await p.waitForFunction(() => document.querySelector('.table[data-at="open"] > p[role=status]')?.textContent.endsWith("Software"), undefined, { timeout: 20_000 });
+    await p.waitForFunction(() => document.querySelector('.table[data-at="open"] > p[role=status]')?.textContent.endsWith("Software demo"), undefined, { timeout: 20_000 });
     const kept = (await saved()).log[0].shot;
     if (!/^data:image\/png/.test(kept ?? "")) throw new Error("the payment's screen wasn't kept");
     await settle(1600);

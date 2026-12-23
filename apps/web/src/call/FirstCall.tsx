@@ -8,7 +8,7 @@ import { AnimatePresence, m } from "../components/motion";
 import { useReducedMotion } from "motion/react";
 import { useKeys } from "../orak/Keys";
 import { useMedia } from "../table/useTall";
-import { Table, type Call } from "../table/Table";
+import { DEMO, Table, type Call } from "../table/Table";
 import { PRACTICE_TO } from "../orak/practice";
 import { Laptop } from "./Laptop";
 import { BothKeys, Pair, Thief } from "./Pair";
@@ -64,7 +64,7 @@ export default function FirstCall() {
   const looks = useKeys(dev, { kind: "pay", phase: signed ? "landed" : at === "open" ? "review" : "stopped", halves: signed ? { ed: true, pq: true } : undefined });
   /** Under the words: the two keys; then the signature Stellar refused for want of the other, or the two you just made. */
   const tape = at === "ringing" ? who === "thief" && "keys" : who === "thief" ? !signed && "one" : signed && made && "yours";
-  const call: Call = { chip: "Software demo", room: [108, at === "open" ? 262 : (!tape ? 322 : at === "over" ? 428 : 372) + (big ? 80 : 0)], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
+  const call: Call = { chip: DEMO, room: [108, at === "open" ? 262 : (!tape ? 322 : at === "over" ? 428 : 372) + (big ? 80 : 0)], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : who === "lie" && read ? "bad" : "ask", dev, end: signed ? "yes" : said === "hung" ? "no" : null, says: SAYS[who] };
   const real = <Link to="/try" className="btn primary big has-disc">Try it for real <span className="btn-disc">{Icons.arrow}</span></Link>;
   const next = (to: Asks, says: string, main = true) => <button type="button" className={"btn big " + (main ? "primary" : "on-deck")} onClick={() => ring(to)}>{says}</button>;
   const proof = (of: { explorer: string }, says: string) => <a className="on-chain" href={of.explorer} target="_blank" rel="noreferrer">{says} {Icons.ext}</a>;
