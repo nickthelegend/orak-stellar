@@ -299,6 +299,13 @@ try {
     await feePaid();
     await settle();
     await snap("app-send-landed");
+    // and Approvals keeps the screen it was read on
+    await p.getByRole("link", { name: "Approvals" }).first().click();
+    await p.waitForFunction(() => document.querySelector('.table[data-at="open"] > p[role=status]')?.textContent.endsWith("Software"), undefined, { timeout: 20_000 });
+    const kept = (await saved()).log[0].shot;
+    if (!/^data:image\/png/.test(kept ?? "")) throw new Error("the payment's screen wasn't kept");
+    await settle(1600);
+    await snap("app-approvals");
 
     // the whole way at phone width
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });

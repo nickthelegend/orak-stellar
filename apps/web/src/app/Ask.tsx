@@ -66,6 +66,11 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   const at = rose ? "fee" : own ? "own" : over ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
   const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own;
   useEffect(() => () => (onCall({ at: "still" }), void clearRun()), []);
+  // it rings: whoever had scrolled away from it sees it
+  const rings = open || busy;
+  useEffect(() => {
+    if (rings && scrollY) scrollTo(0, 0);
+  }, [rings]);
   useEffect(
     () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft ? "Software" : undefined), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
     [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, own?.says, top, foot],

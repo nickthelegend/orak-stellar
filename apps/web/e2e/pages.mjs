@@ -4,11 +4,12 @@
 // Then the landing page's live Orak: a quantum computer that has the old key, a lie it won't sign, a short hold that signs nothing, a full
 // one that gives two signatures that verify.
 // Then the same pages as a copy hosted elsewhere, without a bridge: nothing asks for one, and every link leads somewhere.
+// Then Approvals: every recorded step, and the screen the phone showed for it.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
 // Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
-//   pnpm test:browser call hosted   only those parts. All of them: pages call race hosted flat offline vault words pin link; `states` is the last five
+//   pnpm test:browser call hosted   only those parts. All of them: pages call race hosted flat approvals offline vault words pin link; `states` is the last five
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +17,7 @@ import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, picked, reachable } from "./lib.mjs";
 
-const PARTS = ["pages", "call", "race", "hosted", "flat", "offline", "vault", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(5) : [x]));
+const PARTS = ["pages", "call", "race", "hosted", "flat", "approvals", "offline", "vault", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(-5) : [x]));
 const odd = asked.find((x) => !PARTS.includes(x)), does = (x) => !asked.length || asked.includes(x);
 if (odd) {
   console.error(`There is no part called ${odd}. There are: ${PARTS.join(", ")}, and states for the last five`);
@@ -131,7 +132,9 @@ if (["call", "race", "hosted", "flat"].some(does)) {
       const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), says = `Reject ${how}, ${ms} ms after Pick up${slow > 1 ? `, on a computer ${slow} times slower` : ""}`;
       if (slow > 1) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: slow });
       await p.goto(BASE + "/");
-      await up(p).click();
+      await up(p).waitFor({ timeout: 60_000 });
+      const pick = await up(p).boundingBox(); // a plain press: Playwright's own click first waits for two quiet frames, which a slow computer with three pages open may not draw
+      await p.mouse.click(pick.x + pick.width / 2, pick.y + pick.height / 2);
       await p.waitForTimeout(ms);
       if (how === "beside the phone") await press(p, /Reject/, 120);
       else if (how === "on the keyboard") await p.keyboard.press("*");
@@ -362,6 +365,46 @@ const noWrites = (price) => (ctx) =>
 const offline = (ctx) => ctx.route(TESTNET, (route) => route.abort());
 
 // ------------------------------------------------------------------ the connection goes while a part of the app loads
+// Approvals: every story of the recorded runs, with the screen the phone showed for each step that has one
+if (does("approvals")) {
+  const b = await chrome();
+  for (const [width, height] of TWO) {
+    const p = await (await b.newContext({ viewport: { width, height } })).newPage(), pics = new Map(), at = `${width} approvals`;
+    p.on("response", (r) => /\/device\/.*\.png/.test(r.url()) && pics.set(r.url().split("/").pop(), r.status()));
+    await p.goto(BASE + "/app/approvals");
+    await p.locator('.table[data-at="open"]').waitFor({ timeout: 20_000 });
+    const says = () => p.locator(".table > p[role=status]").textContent(), seen = new Set();
+    if (!/Recorded$/.test(await says())) fail(`${at}: the first one has no picture: ${await says()}`);
+    if (width > height) {
+      for (const story of await p.locator(".ap-names button").all()) {
+        await story.click();
+        for (const step of await p.locator(".ap-steps button").all()) {
+          await step.click();
+          const s = await says(), link = await step.locator("xpath=..").locator("a").count(), end = await step.locator("small").innerText();
+          if (!/(Recorded|No picture|Not asked)$/.test(s) || !!link === (end === "Never signed")) fail(`${at}: "${s}" ended as "${end}", ${link} links`);
+          seen.add(s);
+        }
+      }
+      await p.getByRole("button", { name: "Stopped" }).click();
+      const ends = await p.locator(".ap-names .ticks i").evaluateAll((x) => x.filter((e) => e.classList.contains("landed")).length);
+      if (ends) fail(`${at}: "Stopped" lists ${ends} that landed`);
+    } else {
+      const next = p.getByRole("button", { name: "The next one" }), first = await says();
+      do seen.add(await says()), await next.click(); while ((await says()) !== first && seen.size < 99);
+      await p.getByRole("button", { name: /All$/ }).click();
+      await p.getByRole("button", { name: "Hacked laptop" }).click();
+      await p.getByRole("button", { name: "25 XLM to Alice" }).click();
+      if (await p.locator("dialog[open]").count()) fail(`${at}: the list stays open over the phone`);
+      if (!/25 XLM to Alice/.test(await says())) fail(`${at}: picked 25 XLM to Alice, shows ${await says()}`);
+    }
+    await p.waitForTimeout(600);
+    const lost = [...pics].filter(([, s]) => s !== 200);
+    if (lost.length || pics.size < 12 || seen.size < 40) fail(`${at}: ${seen.size} steps, ${pics.size} pictures, missing ${lost.join()}`);
+    else console.log(`ok    ${at}: ${seen.size} steps, and the phone's own screen for ${pics.size} of them`);
+    await p.context().close();
+  }
+  await b.close();
+}
 if (does("offline")) {
 for (const [width, height] of TWO) {
   const ctx = await t.newContext({ viewport: { width, height }, reducedMotion: "reduce" }), p = await ctx.newPage(), at = `${width} a page that can't be loaded`;

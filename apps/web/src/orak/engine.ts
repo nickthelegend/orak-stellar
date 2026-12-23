@@ -104,6 +104,11 @@ export class SoftDevice extends Device {
     p(this.orak.frame());
     return () => void this.paints.delete(p);
   }
+  override shot() {
+    const c = Object.assign(document.createElement("canvas"), { width: 320, height: 480 });
+    c.getContext("2d")!.putImageData(new ImageData(this.orak.frame().slice(), 320, 480), 0, 0);
+    return c.toDataURL("image/png");
+  }
   /** A finger on the glass; without a place, it lifts. */
   touch(at?: { x: number; y: number }) {
     const was = this.finger;

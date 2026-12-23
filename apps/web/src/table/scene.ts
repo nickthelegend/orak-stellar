@@ -27,12 +27,13 @@ interface Spot { x: number; y: number; scale: number }
 /** Which framing, and where its pixels land: open, the picture covers the box, centred on the phone. `rest`: where it is while the
  *  phone lies shut, so that all of it is seen. */
 export interface Fit extends Spot { view: View; rest: Spot }
-/** What the words need above and below the phone, in CSS pixels. Only a tall window has them there. */
-export type Room = readonly [top: number, bottom: number];
-export function fit(w: number, h: number, [top, bottom]: Room = [0, 0]): Fit {
+/** What the words need above and below the phone, in CSS pixels. Only a tall window has them there. `drop`: how much lower it stands
+ *  open in a wide one, where a bar stays above it. */
+export type Room = readonly [top: number, bottom: number, drop?: number];
+export function fit(w: number, h: number, [top, bottom, drop = 0]: Room = [0, 0]): Fit {
   const view: View = w / h < 1.12 ? "tall" : "wide", f = frames[view], [l, t, pw, ph] = REST[view];
   const scale = Math.max(h / f.h, w / f.w), x = (w - f.w * scale) / 2, y = (h - f.h * scale) / 2;
-  if (view === "wide") return { view, scale, x, y, rest: { scale, x: Math.min(x, w - 40 - (l + pw) * scale), y } };
+  if (view === "wide") return { view, scale, x, y: y + drop, rest: { scale, x: Math.min(x, w - 40 - (l + pw) * scale), y } };
   const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(130, Math.min(w, free)) / ph);
   return { view, scale, x, y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
 }
@@ -186,10 +187,10 @@ export class TableScene {
     this.fit = slowly && this.fit.view === this.to.view ? { ...this.to, rest: now } : this.to;
   }
   /** One step of the way there. */
-  settle() {
+  settle(secs: number) {
     const a = this.fit.rest, b = this.to.rest;
     if (a === b) return;
-    const next = { x: a.x + (b.x - a.x) * 0.11, y: a.y + (b.y - a.y) * 0.11, scale: a.scale + (b.scale - a.scale) * 0.11 };
+    const k = 1 - Math.exp(-7 * secs), next = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, scale: a.scale + (b.scale - a.scale) * k };
     this.fit = { ...this.fit, rest: Math.hypot(b.x - next.x, b.y - next.y) < 0.2 ? b : next };
   }
   resize(w: number, h: number, px: number) {

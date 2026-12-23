@@ -76,7 +76,7 @@ export const ATTACKER: string = (swap?.steps[0]?.device as any)?.to ?? "";
 export interface TxRef { hash: string; explorer: string; fee?: number }
 /** A fee that rose, or is worth a look: nothing is sent until somebody answers. */
 export interface FeeAsk { xlm: number; was?: number; answer(yes: boolean): void }
-export interface LogRow { at: number; kind: string; what: string; by: string; result: "landed" | "refused" | "stopped"; tx?: TxRef; why?: string }
+export interface LogRow { at: number; kind: string; what: string; by: string; result: "landed" | "refused" | "stopped"; tx?: TxRef; why?: string; /** the screen it was read on, as a picture: only the newest few keep theirs */ shot?: string }
 export type OpenStep = "payer" | "deploy" | "fund";
 export interface Opening { step: OpenStep | "done"; txs: Partial<Record<OpenStep, TxRef>>; error?: string }
 export type Phase = "asking" | "review" | "signed" | "sent" | "landed" | "refused" | "stopped" | "error";
@@ -184,7 +184,7 @@ const save = (p: Partial<Saved>) => {
   if (key) localStorage.setItem(key, JSON.stringify(saved));
 };
 const log = (row: Omit<LogRow, "at">) => {
-  save({ log: [{ ...row, at: Date.now() }, ...(saved?.log ?? [])].slice(0, 60) });
+  save({ log: [{ ...row, at: Date.now() }, ...(saved?.log ?? [])].slice(0, 60).map((x, i) => (i < 8 || !x.shot ? x : { ...x, shot: undefined })) });
   set({ log: saved!.log });
 };
 const ref = (t: TxRecord): TxRef => ({ hash: t.hash, explorer: t.explorer, fee: t.feeCharged ? Number(t.feeCharged) / 1e7 : undefined });
@@ -419,6 +419,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
   if (holders.some((h) => h.device.locked)) throw new Error("Type your PIN on the Orak first.");
   set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, on: a.team && holders[0].slot } });
   for (const h of holders) await h.device.dismiss();
+  let shot: string | undefined; // what it showed, once it has drawn all of it
   const sign: AuthSigner = orakSigner(
     holders.map(({ slot, device }, i) => ({
       slot,
@@ -426,7 +427,10 @@ async function ask(a: Ask): Promise<TxRecord | null> {
       keys: device.keys!,
       claim: a.claim,
       waitMs: 9 * 60_000, // the authorization itself expires after about ten minutes
-      onReview: (review) => setRun({ phase: "review", review, ...(a.team && { on: slot }) }),
+      onReview: (review) => {
+        setRun({ phase: "review", review, ...(a.team && { on: slot }) });
+        setTimeout(() => state.run?.phase === "review" && (shot ??= device.shot()), 600);
+      },
       onSigned: (x) => {
         if (a.team) setRun({ signedBy: [...(state.run?.signedBy ?? []), slot] });
         if (i < holders.length - 1) return; // the next Orak's turn
@@ -438,26 +442,26 @@ async function ask(a: Ask): Promise<TxRecord | null> {
   const go = a.expectRefusal ? submitRefused : invokeAuthorized;
   try {
     const out = await go(s, { payer: payer(), account, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
-    return finish(a, out);
+    return finish({ ...a, shot }, out);
   } catch (e) {
     const stopped = e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused");
     failed(e, stopped ? "stopped" : "error");
-    if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak" });
+    if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak", shot });
     return null;
   }
 }
 
-function finish(a: { kind: string; title: string; by?: string }, out: InvokeOutcome): TxRecord | null {
+function finish(a: { kind: string; title: string; by?: string; shot?: string }, out: InvokeOutcome): TxRecord | null {
   const tx = out.tx && ref(out.tx);
   if (out.tx?.status === "SUCCESS") {
     setRun({ phase: "landed", tx, instructions: out.simulation.instructions });
-    log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "landed", tx });
+    log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "landed", tx, shot: a.shot });
     void refresh();
     dispatchEvent(new Event(MOVED));
     return out.tx;
   }
   setRun({ phase: "refused", tx, error: out.simulation.error });
-  log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "refused", tx, why: why(out.simulation.error) });
+  log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "refused", tx, why: why(out.simulation.error), shot: a.shot });
   return null;
 }
 

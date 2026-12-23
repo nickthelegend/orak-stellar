@@ -30,6 +30,11 @@ export abstract class Device {
     });
   }
 
+  /** What its screen shows now, as a picture. A real one keeps that to itself. */
+  shot(): string | undefined {
+    return undefined;
+  }
+
   protected changed() {
     for (const f of this.subs) f();
   }

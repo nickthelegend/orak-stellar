@@ -64,11 +64,17 @@ export function finger(page) {
     } while (!r || Math.hypot(r.x - was.x, r.y - was.y, r.width - was.width) > 0.5);
     await page.mouse.move(r.x + (x / 320) * r.width, r.y + (y / 480) * r.height);
     await page.mouse.down();
-    await page.waitForTimeout(ms);
+    await (typeof ms === "number" ? page.waitForTimeout(ms) : ms());
     await page.mouse.up();
     await page.waitForTimeout(60); // its screen reads the finger every 33 ms
   };
-  return { hold: () => press(212, 437, 1500), reject: () => press(64, 437, 120), letGoEarly: () => press(212, 437, 500), tap: (x, y) => press(x, y, 90) };
+  // as a person does: until the phone has taken it. On a computer that stutters its 1.2 seconds take longer than a clock's
+  const shows = () => page.evaluate(() => document.querySelector(".ck")?.dataset.screen);
+  const taken = async () => {
+    const was = await shows();
+    for (const t0 = Date.now(); Date.now() - t0 < 1500 || ((await shows()) === was && Date.now() - t0 < 8000); ) await page.waitForTimeout(100);
+  };
+  return { hold: () => press(212, 437, taken), reject: () => press(64, 437, 120), letGoEarly: () => press(212, 437, 500), tap: (x, y) => press(x, y, 90) };
 }
 /** The Orak on the table (src/table), once it is picked up: open, with this on its screen. Its firmware's own word for that screen is on the keys beside it. */
 export const picked = (page, says, screen = "review", ms = 45_000) =>

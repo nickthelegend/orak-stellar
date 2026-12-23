@@ -12,6 +12,8 @@ export interface Call {
   at: "still" | "ringing" | "open";
   /** what the lamps say: somebody asks, something is wrong, or nothing */
   lamp?: "ask" | "bad" | "off";
+  /** it is over, and only shown again: nothing steps back for it */
+  past?: boolean;
   /** whose screen it shows. Without one, `picture`: a recorded screen */
   dev?: SoftDevice | null;
   picture?: string;
@@ -25,7 +27,7 @@ export interface Call {
   room?: Room;
 }
 /** Two short bursts and a pause, as phones ring. 0..1 */
-const RING = 2.1;
+const RING = 2.1, NIGHT = [0, 0, 0, 255];
 const burst = (t: number, from: number) => (t > from && t < from + 0.36 ? Math.sin((Math.PI * (t - from)) / 0.36) ** 0.7 : 0);
 export const ringing = (s: number) => Math.max(burst(s % RING, 0.05), burst(s % RING, 0.52));
 
@@ -42,6 +44,9 @@ function Bell() {
   );
 }
 
+/** The window is tall: the words stand under the phone, not beside it. The style sheets say the same. */
+export const TALL = "(max-width: 1023px), (max-aspect-ratio: 112/100)";
+
 /** `bell`: it can ring here. */
 export function Table({ call, className, children, bell, onPick, onOpen, onShown }: { call: Call; className?: string; children?: ReactNode; bell?: boolean; /** a press on the shut phone */ onPick?: () => void; onOpen?: () => void; /** its first picture is there, or won't be */ onShown?: () => void }) {
   const room = call.room;
@@ -50,7 +55,7 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
   const [flat, setFlat] = useState(false); // no WebGL: a picture, and the screen laid over it
   const [place, setPlace] = useState<Fit>(() => fit(innerWidth, innerHeight, room));
   const still = !!useReducedMotion();
-  const now = useRef(call), roomy = useRef(room), opened = useRef(onOpen), shown = useRef(onShown), since = useRef(0);
+  const now = useRef(call), roomy = useRef(room), opened = useRef(onOpen), shown = useRef(onShown), since = useRef(0), born = useRef(performance.now());
   now.current = call;
   roomy.current = room;
   opened.current = onOpen;
@@ -74,9 +79,9 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
       const env = c.at === "ringing" && !still ? ringing(t) : 0;
       const on = c.lamp === "off" || !c.lamp ? 0 : c.at === "ringing" ? (still ? 0.6 : 0.1 + 0.85 * env) : c.at === "open" ? 0.4 : 0;
       const want: Light = { amber: c.lamp === "ask" ? on : 0, red: c.lamp === "bad" ? on * 1.5 : 0, day: c.at === "still" ? 1.2 : c.at === "ringing" ? 1 : 1.25, buzz: env > 0.25 ? 1.1 * Math.sin(t * 190) : 0 };
-      s.settle();
       // by the clock, not by the frame: a slow computer sees the lamps go out as fast as any
       const clock = performance.now() / 1000, secs = Math.min(0.5, clock - before), near = (rate: number) => (still ? 1 : 1 - Math.exp(-rate * secs)), k = near(c.at === "ringing" ? 36 : 5.6);
+      s.settle(secs);
       before = clock;
       l.amber += (want.amber - l.amber) * k;
       l.red += (want.red - l.red) * k;
@@ -114,9 +119,9 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
 
   useEffect(() => {
     const s = scene.current, el = box.current!;
-    if (s) s.make(room, !still), wake.current();
+    if (s) s.make(room, !still && performance.now() - born.current > 1500), wake.current(); // the first words have only just been measured: no slide for that
     setPlace(fit(el.clientWidth, el.clientHeight, room));
-  }, [room?.[0], room?.[1], still]);
+  }, [room?.[0], room?.[1], room?.[2], still]);
 
   // shut, ringing, picked up
   useEffect(() => {
@@ -126,12 +131,14 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     if (!s) return void (call.at === "open" && opened.current?.());
     let off = false, a: { stop(): void } | undefined, b: { stop(): void } | undefined;
     const go = async () => {
-      if (call.at === "ringing") return void s.load("move").catch(() => {});
+      const ready = () => call.at === "ringing" && void s.load("move").catch(() => {});
+      if (call.at === "ringing" && !s.frame) return ready(); // else it folds first: the next call came before it was shut
       const to = call.at === "open" ? LAST : 0;
       if (s.frame !== to) await Promise.race([s.load(still ? (to ? "open" : "shut") : "move").catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
       if (off) return;
       const done = () => {
         s.rest();
+        ready();
         if (to) opened.current?.();
       };
       const seen = (v: number) => ((s.awake = v), wake.current());
@@ -185,11 +192,11 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
       else x.putImageData(new ImageData(px, w, h), 0, 0);
     };
     if (call.dev) return call.dev.onPaint((px) => (scene.current ? (scene.current.paint(px), wake.current()) : flatPaint(px)));
-    if (!call.picture) return;
+    if (!call.picture) return void (call.past && (scene.current ? (scene.current.paint(new Uint8ClampedArray(NIGHT), 1, 1), wake.current()) : flatPaint(new Uint8ClampedArray(NIGHT), 1, 1))); // it was never asked: its screen stays dark
     let off = false;
     void fetch(call.picture).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((b) => !off && (scene.current ? (scene.current.paint(b), wake.current()) : flatPaint(b, b.width, b.height)), () => {});
     return () => void (off = true);
-  }, [call.dev, call.picture, flat, still]);
+  }, [call.dev, call.picture, call.past, flat, still]);
 
   /** Where a press lands on the phone's own touch screen. */
   const at = (e: PointerEvent) => {
