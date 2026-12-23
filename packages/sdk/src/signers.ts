@@ -73,13 +73,15 @@ export async function orakApprove(o: OrakSignerOptions, req: AuthRequest): Promi
   const { id, review } = await o.link.request(req.preimage, o.claim);
   if (review.payload !== toHex(req.payload))
     throw new Error(`the Orak hashed a different payload (${review.payload}) than the laptop (${toHex(req.payload)})`);
+  const answer = o.link.outcome(id, o.waitMs); // listening before anything else is awaited: a quick hang-up must not be missed
+  answer.catch(() => {});
   await o.onReview?.(review);
   if (signer === "qemu" && o.qemuAction !== "manual") {
     const act = o.qemuAction ?? "hold";
     const at = act === "hold" ? PANEL.hold : review.mismatch ? PANEL.rejectWide : PANEL.reject;
     await o.link.touch(at.x, at.y, act === "hold" ? PANEL.holdMs : 120);
   }
-  const signed = await o.link.outcome(id, o.waitMs);
+  const signed = await answer;
   verifyOrak(o.keys, req.payload, signed);
   await o.onSigned?.(signed);
   o.events?.push({
