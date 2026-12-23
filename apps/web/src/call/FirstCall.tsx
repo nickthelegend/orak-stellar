@@ -1,0 +1,73 @@
+// The landing page's first screen: the Orak rings, you pick up, and it is up to you. Real firmware, throwaway keys, nothing sent.
+// Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Icons } from "../components/kit";
+import { AnimatePresence, m } from "../components/motion";
+import { useReducedMotion } from "motion/react";
+import { Table, type Call } from "../table/Table";
+import { CallKeys } from "./keys";
+import { usePractice } from "./practice";
+
+type At = "ringing" | "open" | "over";
+const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] } } as const;
+
+export default function FirstCall() {
+  const { dev, said, ask } = usePractice();
+  const [at, setAt] = useState<At>("ringing");
+  const [lie, setLie] = useState(true);
+  const asked = useRef(false), still = useReducedMotion();
+  const pick = useCallback(() => {
+    if (!dev || at === "open") return;
+    if (!asked.current) void ask(lie);
+    asked.current = true;
+    setAt("open");
+  }, [dev, at, ask, lie]);
+  const ring = (honest: boolean) => ((asked.current = false), setLie(!honest), setAt("ringing"));
+  // answered: read what it says, then it folds shut
+  useEffect(() => {
+    if (!said || at !== "open") return;
+    const t = setTimeout(() => setAt("over"), said === "signed" ? 1700 : still ? 200 : 650);
+    return () => clearTimeout(t);
+  }, [said, at, still]);
+  // a call page is all call: the site's own bar steps back while the phone is open
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-call", at === "open");
+    return () => document.documentElement.removeAttribute("data-call");
+  }, [at]);
+
+  const call: Call = { at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && at === "open" ? "bad" : "ask", dev, says: lie ? "Review: the address is not the one the laptop gave. It won’t sign." : "Review: send 25 XLM to Alice. Hold # to sign." };
+  return (
+    <Table call={call} className="first" onPick={at === "ringing" ? pick : undefined}>
+      <div className="wrap first-in">
+        <AnimatePresence mode="wait" initial={false}>
+          {at === "ringing" ? (
+            <m.div key="ring" className="first-type" {...RISE}>
+              <h1>Your money <br />is calling.</h1>
+              <p>A flip phone that signs on Stellar.</p>
+              <button type="button" className="btn primary big" onClick={pick} disabled={!dev && !said}>Pick up</button>
+              {said && typeof said === "object" && <p className="note-err" role="alert">{said.error}</p>}
+            </m.div>
+          ) : at === "open" ? (
+            <m.div key="open" className="claim" {...RISE}>
+              <span>Your laptop says</span>
+              <strong>25 <small>XLM</small></strong>
+              <b>to Alice</b>
+              <h1>{said === "signed" ? "Signed twice." : lie ? "The phone read somebody else." : "The phone agrees."}</h1>
+            </m.div>
+          ) : (
+            <m.div key="over" className="first-type" {...RISE}>
+              <h1>{said === "signed" ? <>Two signatures. <br />Yours.</> : <>Nothing <br />was signed.</>}</h1>
+              <div className="first-go">
+                <Link to="/start" className="btn primary big has-disc">Get your own <span className="btn-disc">{Icons.arrow}</span></Link>
+                <button type="button" className="btn on-deck big" onClick={() => ring(lie)}>{lie ? "Take an honest call" : "Take the lie again"}</button>
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
+        {at === "open" && <m.div className="beside" initial={{ opacity: 0 }} animate={{ opacity: said ? 0 : 1 }} transition={{ delay: said || still ? 0 : 0.8, duration: 0.3 }}><CallKeys dev={dev} lie={lie} /></m.div>}
+      </div>
+      <span className="soft-chip first-chip">Software</span>
+    </Table>
+  );
+}

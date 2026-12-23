@@ -1,110 +1,56 @@
-/* The landing page. Six pictures, six different compositions. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+/* The landing page: a table with the Orak on it, then what it is for. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 .btn.big { min-height: 58px; padding: 0 30px; font-size: 18px; }
 .btn.big.has-disc { padding-right: 24px; gap: 16px; }
-
-/* 1. The phone stands in the middle and runs past the first screen; type, keys and button hold the four corners. */
-.hero { position: relative; background: var(--deck); color: var(--on-deck); padding: 0; height: max(860px, calc((100svh - 116px) * 1.2 + 50px)); overflow: clip; }
-.hero-orak { position: absolute; inset: 0; }
-.hero-type { position: absolute; top: 0; left: max(40px, calc(50vw - 720px)); right: max(40px, calc(50vw - 720px)); height: max(640px, calc(100svh - 70px)); pointer-events: none; }
-.hero-type > * { pointer-events: auto; position: absolute; }
-.hero-type h1 { inset: 0; pointer-events: none; font-size: clamp(58px, 6.5vw, 112px); line-height: 0.94; letter-spacing: -0.045em; color: #f1f6f2; }
-.hero-type h1 span { position: absolute; white-space: nowrap; }
-.hero-type h1 span:first-child { left: 0; top: 13%; }
-.hero-type h1 span:last-child { right: 0; bottom: 17%; }
-.hero .hero-go { left: 0; bottom: 9%; }
-/* the phone carries its two keys on a cord, and the cue stands beside the key it means */
-.charm, .hero-cue, .hero-said { position: absolute; left: 0; top: 0; white-space: nowrap; }
-.charm > * { position: absolute; }
-/* without WebGL: a picture of the keys on their cord, 40 x 90 mm with its lug at 4, 6 (pose.ts, HUNG_PICTURE) */
-.charm { --k: 1; }
-.charm img { position: absolute; left: calc(var(--mm) * var(--k) * -4px); top: calc(var(--mm) * var(--k) * -6px); width: calc(var(--mm) * var(--k) * 40px); max-width: none; }
-.phone.live .charm { display: none; }
-.hero-cue { margin: 0; }
-.hero-cue span { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 500; transform: translateY(-50%); }
 kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 11px; background: #111413; color: #fff; font: 600 20px/1 var(--display); }
-.hero-word { display: flex; align-items: center; gap: 18px; pointer-events: auto; }
-.hero-word p { font: 480 30px/1 var(--display); color: var(--copper-on-deck); }
-.again { min-height: 44px; padding: 0 16px; border: 1px solid var(--deck-line); border-radius: 999px; background: none; color: var(--on-deck); font-size: 16px; font-weight: 600; cursor: pointer; }
-.again:hover { border-color: var(--on-deck-2); }
-@media (min-width: 1025px) and (max-width: 1340px) { .hero-type h1 { font-size: 5.6vw; } } /* clear of the phone's edge */
-@media (max-width: 1024px) {
-  /* the lid and its hinge end above the button */
-  .hero { --top: calc(39px + 2.94 * clamp(41px, 11.4vw, 76px)); display: flex; flex-direction: column; height: max(980px, calc(var(--top) + 30px + (100svh - 162px - var(--top)) * 1.8134)); } /* --top: three lines of title */
-  /* the phone slides under the button, not past it */
-  .hero::after { content: ""; position: sticky; bottom: 0; z-index: 3; flex: none; margin-top: auto; height: 84px; background: linear-gradient(transparent, var(--deck) 34px); pointer-events: none; }
-  .hero-type { position: relative; left: 0; right: 0; height: auto; padding: 26px 22px 0; }
-  .hero-type h1 { position: static; font-size: clamp(41px, 11.4vw, 76px); line-height: 0.98; }
-  .hero-type h1 span { position: static; }
-  .hero-type h1 span:first-child br { display: none; }
-  .hero-orak { top: var(--top); bottom: 0; }
-  .hero .hero-go { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 30; justify-content: space-between; padding-left: 28px; }
-  .hero-cue { display: none; }
-  .charm { --k: 0.56; }
-  .hero-said { left: 16px; right: 16px; top: 6px; z-index: 4; transform: none !important; padding: 14px 14px 14px 22px; border-radius: 22px; background: #12302a; box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.8); }
-  .hero-word { justify-content: space-between; }
-  .hero-word p { font-size: 26px; }
-}
-@media (min-width: 981px) and (max-width: 1024px) { .hero { --top: 188px; } }
 
-/* 2. The phone again, so close it leaves the page on two sides. */
-.caught { position: relative; padding: 0; height: min(900px, 62vw); min-height: 640px; overflow: clip; }
-.caught-orak { position: absolute; max-width: none; height: 132%; width: auto; right: calc(50vw - 96px); top: -9%; }
-.caught .wrap { height: 100%; display: grid; align-items: center; justify-items: end; }
-.caught-type { width: min(540px, 40vw); display: grid; gap: 34px; justify-items: start; }
-.caught h2 { font-size: clamp(48px, 6vw, 92px); line-height: 0.94; letter-spacing: -0.04em; }
-.swap { margin: 0; width: 100%; display: grid; }
-.swap > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid var(--line-2); }
-.swap dt { font-size: 18px; color: var(--ink-2); }
-.swap dd { margin: 0; font: 400 clamp(20px, 2vw, 28px)/1 var(--mono); }
-.swap .bad dd { color: var(--down); }
-.caught .soft-chip { position: absolute; right: 40px; bottom: 28px; }
-@media (max-width: 820px) {
-  .caught { height: auto; min-height: 0; padding: 56px 0 0; }
-  .caught-type { width: 100%; gap: 22px; }
-  .caught .wrap { display: block; }
-  .caught-orak { position: relative; right: auto; top: 0; left: -22%; height: auto; width: 150%; margin-top: 8px; margin-bottom: -34%; display: block; }
-  .caught { display: flex; flex-direction: column-reverse; }
-  .caught .soft-chip { right: auto; left: 16px; bottom: 16px; }
+/* 1. It rings. The bar lies over the table, and steps back while the phone is open. */
+.first { height: 100svh; min-height: 620px; margin-top: -70px; background: #0a1c17; }
+.first-in { height: 100%; max-width: 1440px; padding: 0 64px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; pointer-events: none; }
+.first-in > * { grid-area: 1 / 1; }
+.first-in :is(a, button) { pointer-events: auto; }
+.first-type { display: grid; justify-items: start; gap: 26px; width: min(620px, 46vw); }
+.first-type h1 { font-size: clamp(56px, 6.1vw, 104px); line-height: 0.94; letter-spacing: -0.045em; color: #f1f6f2; }
+.first-type p { font-size: 21px; line-height: 1.4; color: var(--on-deck-2); }
+.first-type .note-err { color: #ff9b93; }
+.first-go { display: flex; flex-wrap: wrap; gap: 12px; }
+.first-chip { position: absolute; right: 32px; bottom: 28px; }
+.table .soft-chip { color: var(--on-deck-2); background: rgba(8, 20, 17, 0.5); border-color: var(--deck-line); }
+@media (max-width: 1023px), (max-aspect-ratio: 112/100) {
+  .first-in { padding: 0 20px; align-items: end; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .first-type { width: 100%; gap: 16px; }
+  .first-type h1 { font-size: clamp(50px, 14.4vw, 96px); }
+  .first-type p { font-size: 18px; }
+  .first-type .btn { width: 100%; }
+  .first-go { width: 100%; }
+  .first-chip { top: 84px; bottom: auto; right: 20px; }
+  .first[data-at="open"] .first-chip { display: none; }
+  /* what the laptop says is one line under the phone, the keys are at the thumb */
 }
 
-/* 3. One payment, drawn as the board would route it. */
-.how { background: var(--surface); padding: 112px 0 96px; }
-.how h2 { font-size: clamp(36px, 4.6vw, 68px); letter-spacing: -0.035em; max-width: 11em; }
-.route { position: relative; margin-top: 78px; }
-.route-track { display: block; width: 100%; fill: none; stroke: var(--copper); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-.route-track .ask { stroke: var(--ink); }
-.route-track.tall { display: none; }
-.route ol { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
-.route li { position: absolute; display: grid; justify-items: center; gap: 14px; }
-.route li b { font: 480 21px/1.2 var(--display); letter-spacing: -0.01em; white-space: nowrap; }
-.r-laptop { left: 0; top: 17%; width: 24%; }
-.r-orak { left: 31%; top: -13%; width: 25%; }
-.r-orak img { height: 43.5vw; max-height: 664px; width: auto; max-width: none; margin-bottom: -4px; }
-.r-check { left: 60%; top: 13%; width: 21.5%; }
-.r-ledger { right: 0; top: 34%; width: 13.5%; }
-@media (max-width: 820px) {
-  .how { padding: 72px 0 64px; }
-  .route { width: 354px; height: 960px; margin: 36px auto 0; }
-  .route-track.wide { display: none; }
-  .route-track.tall { display: block; }
-  .route li { display: block; width: auto; }
-  .route li b { position: absolute; white-space: normal; font-size: 22px; line-height: 1.12; }
-  .route li img { display: block; }
-  .route .r-laptop { left: 0; top: 0; }
-  .r-laptop img { width: 186px; }
-  .r-laptop b { left: 214px; top: 44px; width: 120px; }
-  .route .r-orak { left: 45px; top: 160px; }
-  .route .r-orak img { height: 485px; margin: 0; }
-  .r-orak b { left: -45px; top: 194px; width: 122px; }
-  .route .r-check { left: 0; top: 606px; }
-  .r-check img { width: 212px; }
-  .r-check b { left: 232px; top: 48px; width: 122px; }
-  .route .r-ledger { right: 0; top: 816px; }
-  .r-ledger img { width: 126px; }
-  .r-ledger b { right: 146px; top: 52px; width: 124px; text-align: right; }
+/* 2. Who calls: names large enough to press, and the phone with that call on it. */
+.callers { position: relative; background: var(--surface); padding: 128px 0; overflow: clip; }
+.callers h2 { font-size: clamp(38px, 4.6vw, 68px); letter-spacing: -0.035em; margin-bottom: 40px; }
+.callers ul { list-style: none; margin: 0; padding: 0; width: min(660px, 50%); }
+.callers button { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 24px 0; border: 0; border-top: 1px solid var(--line-2); background: none; text-align: left; cursor: pointer; color: var(--ink-3); transition: color 0.2s; }
+.callers li:last-child button { border-bottom: 1px solid var(--line-2); }
+.callers button b { font: 480 clamp(24px, 2.4vw, 34px)/1.1 var(--display); letter-spacing: -0.02em; }
+.callers button span { font-size: 17px; opacity: 0; transform: translateX(-8px); transition: opacity 0.2s, transform 0.3s var(--ease); }
+.callers button:hover, .callers [aria-checked="true"] { color: var(--ink); }
+.callers [aria-checked="true"] span { opacity: 1; transform: none; }
+.callers > .callers-lid { position: absolute; right: max(0px, calc(50vw - 720px)); top: 0; height: 100%; width: auto; }
+.lid { position: relative; margin: 0; overflow: hidden; background: #0a1c17; }
+.lid > img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.35s; }
+.lid > img.on { opacity: 1; }
+.lid > .lid-screen { inset: auto; left: 0; top: 0; width: 1px; height: 1px; opacity: 1; max-width: none; transform-origin: 0 0; }
+.lid .soft-chip { position: absolute; right: 20px; bottom: 20px; color: var(--on-deck-2); background: rgba(8, 20, 17, 0.5); border-color: var(--deck-line); }
+@media (max-width: 900px) {
+  .callers { padding: 72px 0 0; }
+  .callers ul { width: 100%; }
+  .callers button { padding: 18px 0; flex-wrap: wrap; gap: 4px 16px; }
+  .callers > .callers-lid { position: relative; right: auto; width: 100%; height: auto; margin-top: 36px; }
 }
 
-/* 4. Every transaction we sent, as vias on the board. */
+/* 3. Every transaction we sent, as vias on the board. */
 .proof { background: var(--deck); color: var(--on-deck); padding: 120px 0; }
 .proof .wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 72px; align-items: center; }
 .proof-type { display: grid; justify-items: start; }
@@ -128,37 +74,28 @@ kbd { display: inline-grid; place-items: center; min-width: 40px; height: 40px; 
   .board .no i { width: 36px; height: 36px; }
 }
 
-/* 5. Who may spend what: three bars to one scale, the last one leaves the page. */
-.spend { padding: 112px 0; overflow: clip; }
-.spend h2 { font-size: clamp(36px, 4.6vw, 68px); letter-spacing: -0.035em; }
-.spend ul { list-style: none; margin: 52px 0 0; padding: 0; display: grid; gap: 14px; }
-.spend li { --edge: max(var(--pad), calc(50vw - var(--wrap) / 2 + var(--pad))); display: grid; grid-template-columns: 220px auto; align-items: center; height: 148px; padding: 0 34px 0 var(--edge); border-radius: 0 40px 40px 0; background: var(--surface-3); justify-content: start; }
-.spend li b { font: 480 26px/1 var(--display); letter-spacing: -0.015em; }
-.spend li strong { font: 440 clamp(44px, 5vw, 76px)/1 var(--display); letter-spacing: -0.045em; white-space: nowrap; }
-.spend li small { font-size: 0.34em; letter-spacing: 0; }
-.s-agent { width: 47%; }
-.s-passkey { width: 72%; background: #cdd8cf !important; }
-.spend .s-orak { width: 100%; grid-template-columns: 220px auto 1fr; border-radius: 0; background: var(--deck); color: #f1f6f2; }
-.spend .s-orak img { order: 1; justify-self: end; width: 250px; height: auto; margin: -190px 40px -210px 0; }
+/* 4. What goes without a call, to scale: 5, 50, and no end. */
+.reach { background: var(--bg); padding: 128px 0; overflow: clip; }
+.reach h2 { font-size: clamp(38px, 4.6vw, 68px); letter-spacing: -0.035em; line-height: 1; }
+.reach ul { list-style: none; margin: 60px 0 0; padding: 0; display: grid; gap: 0; }
+.reach li { --edge: max(var(--pad), calc(50vw - var(--wrap) / 2 + var(--pad))); --unit: calc((100vw - var(--edge)) / 72); position: relative; display: flex; align-items: baseline; gap: 22px; height: 132px; padding: 42px 0 0 var(--edge); border-top: 1px solid var(--line-2); isolation: isolate; }
+.reach li i { position: absolute; z-index: -1; left: var(--edge); bottom: 0; height: 12px; transform-origin: 0 50%; background: var(--copper); }
+.r-agent i { width: calc(var(--unit) * 5); }
+.r-pass i { width: calc(var(--unit) * 50); }
+.reach .r-orak { height: 190px; padding-top: 60px; color: #f1f6f2; border-top: 0; }
+.reach .r-orak i { left: 0; right: 0; height: 100%; background: var(--deck); }
+.reach b { font: 480 26px/1 var(--display); letter-spacing: -0.015em; width: 190px; }
+.reach strong { font: 440 clamp(40px, 4.4vw, 68px)/1 var(--display); letter-spacing: -0.045em; white-space: nowrap; }
+.reach small { font-size: 0.36em; letter-spacing: 0; }
 @media (max-width: 820px) {
-  .spend { padding: 72px 0; }
-  .spend ul { margin-top: 32px; gap: 8px; }
-  .spend li { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: 118px; align-content: center; row-gap: 6px; padding-right: 14px; border-radius: 0 28px 28px 0; }
-  .spend li b { font-size: 18px; }
-  .spend li strong { font-size: 40px; }
-  .spend .s-orak { grid-template-columns: minmax(0, 1fr) 96px; grid-template-rows: 20px 44px; }
-  .s-agent { width: 60%; }
-  .s-passkey { width: 84%; }
-  .spend .s-orak img { grid-column: 2; grid-row: 1 / 3; width: 118px; margin: -70px 0 -90px; }
+  .reach { padding: 72px 0; }
+  .reach ul { margin-top: 36px; }
+  .reach li, .reach .r-orak { flex-direction: column; gap: 8px; height: 124px; padding-top: 24px; }
+  .reach b { font-size: 18px; }
+  .reach strong { font-size: 40px; }
 }
 
-/* 6. The phone, left behind. */
-.lose { position: relative; background: var(--deck); color: var(--on-deck); padding: 150px 0 170px; overflow: clip; }
+/* 5. The same table, without the phone. */
+.lose { position: relative; background: #0a1c17 url(/table/empty.webp) 60% 50% / cover; color: var(--on-deck); padding: 170px 0 190px; }
 .lose h2 { font-size: clamp(52px, 8.6vw, 136px); line-height: 0.92; letter-spacing: -0.05em; color: #f1f6f2; margin-bottom: 44px; }
-.lose > img { position: absolute; right: -2%; top: 10px; height: auto; width: min(560px, 38vw); max-width: none; opacity: 0.96; transform: rotate(24deg); pointer-events: none; }
-.lose .wrap { position: relative; z-index: 1; }
-@media (max-width: 820px) {
-  .lose { padding: 84px 0 330px; }
-  .lose > img { width: 330px; right: -10px; top: auto; bottom: -262px; transform: rotate(20deg); }
-  main:has(.hero) + .foot .wrap { padding-bottom: 110px; }
-}
+@media (max-width: 820px) { .lose { padding: 110px 0 130px; } }
