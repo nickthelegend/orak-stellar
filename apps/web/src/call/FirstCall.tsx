@@ -45,18 +45,18 @@ export default function FirstCall() {
     return () => document.documentElement.removeAttribute("data-call");
   }, [at]);
 
-  const call: Call = { chip: "Software demo", room: [84, 262], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && read ? "bad" : "ask", dev, end: said === "signed" ? "yes" : said === "hung" ? "no" : null, says: lie ? "Review: send 5,000 XLM to a stranger. That is not what the laptop gave. It won’t sign." : "Review: send 5 XLM to Sena. Hold # to sign." };
+  const call: Call = { chip: "Software demo", room: [84, at === "open" ? 262 : 322], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && read ? "bad" : "ask", dev, end: said === "signed" ? "yes" : said === "hung" ? "no" : null, says: lie ? "Review: send 5,000 XLM to a stranger. That is not what the laptop gave. It won’t sign." : "Review: send 5 XLM to Sena. Hold # to sign." };
   return (
     <Table call={call} className="first" bell onShown={() => setShown(true)} onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
       <div className="wrap first-in">
         <AnimatePresence mode="wait" initial={false}>
           {at === "ringing" ? (
             <m.div key="ring" className="first-type" {...RISE}>
-              <h1>Your money <br />is calling.</h1>
-              <p>A flip phone that signs on Stellar.</p>
+              <h1>The post-quantum <br />hardware wallet.</h1>
+              <p>Every payment is signed twice on the phone. The second signature, ML-DSA-65, is built to survive a quantum computer.</p>
               <div className="first-go">
               <button type="button" className="btn primary big" onClick={pick} aria-busy={early} disabled={!!said && typeof said === "object"}>Pick up</button>
-              <a className="on-chain" href={PROOF} target="_blank" rel="noreferrer" title="A payment on testnet that needed both signatures">Post-quantum: ML-DSA-65 on chain {Icons.ext}</a>
+              <a className="on-chain" href={PROOF} target="_blank" rel="noreferrer" title="A payment on testnet that needed both signatures">ML-DSA-65 (FIPS 204) on chain {Icons.ext}</a>
               </div>
               {said && typeof said === "object" && <p className="note-err" role="alert">{said.error}</p>}
             </m.div>
