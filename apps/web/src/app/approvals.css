@@ -22,8 +22,8 @@
 
 .ap-steps { max-height: calc(100svh - 148px); overflow-y: auto; scrollbar-width: none; margin-right: -14px; }
 .ap-steps li { display: flex; align-items: center; min-height: 48px; border-radius: 14px; }
-.ap-steps li.on { background: rgba(227, 236, 230, 0.09); }
-.ap-steps button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 6px 0 6px 12px; border: 0; background: none; cursor: pointer; text-align: left; font: 500 18px/1.25 var(--sans); color: var(--on-deck-2); }
+.ap-steps li.on { background: rgba(6, 18, 14, 0.62); }
+.ap-steps button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 6px 0 6px 12px; border: 0; background: none; cursor: pointer; text-align: left; font: 500 18px/1.25 var(--sans); color: #dbe5df; }
 .ap-steps button:hover, .ap-steps .on button { color: #f1f6f2; }
 .ap-steps span { min-width: 0; overflow-wrap: anywhere; }
 .ap-steps button:last-child { padding-right: 44px; } /* no link beside it: its words still end where the others do */
@@ -31,7 +31,7 @@
 .ap-steps i { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(227, 236, 230, 0.13); color: #cfdad3; }
 .ap-steps i svg { width: 14px; height: 14px; }
 .ap-steps i:not(.landed) { background: rgba(255, 143, 133, 0.16); color: #ff8f85; }
-.ap-steps .on i:not(.landed) ~ span small { color: #ff8f85; }
+.ap-steps .on i:not(.landed) ~ span small { color: #ffa29a; }
 .ap-steps .on-chain { flex: none; width: 44px; min-height: 44px; justify-content: center; }
 .ap-answer { display: grid; justify-items: start; gap: 14px; }
 .ap-answer .btn { min-width: 150px; }

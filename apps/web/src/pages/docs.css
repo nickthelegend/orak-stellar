@@ -10,6 +10,7 @@
 .docs-body li::marker { color: var(--copper); }
 .docs-body p { color: var(--ink-2); }
 .docs-body b { color: var(--ink); }
+.docs-body .seen { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -10px 0; }
 .docs-body code { font-family: var(--mono); font-size: 14px; color: var(--copper-ink); background: var(--surface); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; word-break: break-word; }
 .code-block { font-family: var(--mono); font-size: 15px; line-height: 1.75; background: var(--deck); color: var(--on-deck); border-radius: 18px; padding: 20px 22px; overflow-x: auto; margin: 0; }
 .code-block i { font-style: normal; color: var(--on-deck-2); }

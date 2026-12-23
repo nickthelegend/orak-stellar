@@ -27,7 +27,7 @@
 
 .purse { display: grid; justify-items: start; gap: 0; }
 .accts { display: flex; gap: 26px; }
-.accts :is(button, a) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--on-deck-2); font: 500 18px/1 var(--sans); cursor: pointer; white-space: nowrap; box-shadow: none; }
+.accts :is(button, a) { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--on-deck-2); font: 500 18px/1 var(--sans); cursor: pointer; white-space: nowrap; box-shadow: none; }
 .accts :is(button, a):hover { color: #fff; }
 .accts [aria-checked="true"] { color: #f1f6f2; box-shadow: inset 0 -2px 0 var(--copper-hi); }
 .accts svg { width: 14px; }
@@ -219,6 +219,12 @@
     .desk-type { gap: 16px; }
     .desk-type:has(.tape) h1 { font-size: clamp(36px, 10vw, 60px); }
     .desk-type p { font-size: 18px; }
+    .desk-slip:has(.slip-facts) { gap: 10px; }
+    .desk .slip-facts div { min-height: 40px; }
+    .desk .slip-end { padding-top: 16px; }
+    .desk-slip:has(.slip-facts) .slip-amount { padding-bottom: 12px; }
+    .desk-slip:has(.slip-facts) .slip-amount strong { height: 76px; font-size: calc(96px * var(--fit, 1)); }
+    .desk-slip:has(.slip-facts) .slip-to { min-height: 50px; }
     .desk-type:has(.tape) .desk-go .btn { flex: 1 1 40%; min-width: 0; padding: 0 12px; }
     [data-at="open"] .desk-in { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   }

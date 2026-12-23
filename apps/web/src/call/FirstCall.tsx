@@ -82,7 +82,7 @@ export default function FirstCall() {
               {who === "thief" ? (
                 <>
                   <h1>The post-quantum <br />hardware wallet.</h1>
-                  <p>Two keys sign. One is built to survive a quantum computer.</p>
+                  <p>One key is built to survive quantum computers.</p>
                 </>
               ) : (
                 <>

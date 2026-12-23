@@ -39,11 +39,13 @@ export function fit(w: number, h: number, [top, bottom, drop = 0]: Room = [0, 0]
     const z = Math.min(scale, (0.38 * w) / pw), right = w - 40 - (l + pw) * z; // a narrow window: the phone gives way to the words beside it
     return { view, scale, x, y: y + drop, rest: { scale: z, x: z < scale ? right : Math.min(x, right), y: y + (t + ph / 2) * (scale - z) } };
   }
-  const free = h - top - bottom, z = Math.min(1.15 * scale, Math.max(110, Math.min(w, free)) / ph);
+  // no room under the label: it lies beside it, up to the bar on top
+  const free = h - top - bottom, tight = free < 110, over = h - bottom, size = tight ? Math.max(84, Math.min(110, over - (top < 120 ? 58 : top))) : Math.min(w, free);
+  const z = Math.min(1.15 * scale, size / ph), mid = tight ? Math.min(w / 2, w - 189 - size / 2) : w / 2, down = tight ? over - size / 2 : top + free / 2;
   // open in a short window, it gets smaller instead of standing behind the words: its screen and 12 px of its frame end above them
-  const at = f.screen[LAST].map((c) => c[1]), high = Math.min(...at), low = Math.max(...at), from = Math.min(high * scale, 78), end = h - bottom - 12;
+  const at = f.screen[LAST].map((c) => c[1]), high = Math.min(...at), low = Math.max(...at), from = Math.min(high * scale, 78), end = over - 12;
   const s = low * scale <= end ? scale : Math.max(0.78 * scale, Math.min(scale, (end - from) / (low - high)));
-  return { view, scale: s, x: (w - f.w * s) / 2, y: s < scale ? from - high * s : y, rest: { scale: z, x: w / 2 - (l + pw / 2) * z, y: top + free / 2 - (t + ph / 2) * z } };
+  return { view, scale: s, x: (w - f.w * s) / 2, y: s < scale ? from - high * s : y, rest: { scale: z, x: mid - (l + pw / 2) * z, y: down - (t + ph / 2) * z } };
 }
 const spot = (f: Fit, frame: number): Spot => {
   const k = (1 - Math.min(1, frame / (LAST * 0.6))) ** 2, to = (a: number, b: number) => a + (b - a) * k;
@@ -91,9 +93,14 @@ void main(){
   float near=1.-smoothstep(.55,1.,length((css-phone.xy)/phone.z));
   css.x+=light.w*near;
   vec2 u=(css-place.xy)/(size*place.z);
-  vec3 day=mix(lin(texture(dayA,u).rgb),lin(texture(dayB,u).rgb),part)/3.;
-  vec2 past=max(max(-u,u-1.),0.);day=mix(day,vec3(.0056,.0125,.01),smoothstep(0.,.4,max(past.x,past.y))); // past the picture: the bare table, not its last row of pixels
-  vec3 l=mix(lit(litA,u),lit(litB,u),part);
+  // past the picture: its last row, softer and softer, and then the bare table. As it is, that row would be drawn out into lines
+  vec2 past=max(max(-u,u-1.),0.);float far=max(past.x,past.y),wide=.05*smoothstep(0.,.01,far)+far;vec3 day=vec3(0),l=vec3(0);
+  int n=far>0.?6:1;
+  for(int i=0;i<n;i++){
+    vec2 v=u+(past.x>past.y?vec2(0,1):vec2(1,0))*wide*(n>1?(float(i)+grain(gl_FragCoord.xy))/3.-1.:0.);
+    day+=mix(lin(texture(dayA,v).rgb),lin(texture(dayB,v).rgb),part)/3.;l+=mix(lit(litA,v),lit(litB,v),part);
+  }
+  day=mix(day/float(n),vec3(.0056,.0125,.01),smoothstep(0.,.4,far));l/=float(n);
   vec3 q=toGlass*vec3(css,1);vec2 g=q.xy/q.z;
   vec2 off=max(max(-g,g-1.),0.);float in_=1.-smoothstep(.004,.03,max(off.x,off.y));
   float cover=min(l.z,1.);

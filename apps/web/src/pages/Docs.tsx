@@ -43,7 +43,7 @@ function Seen({ id }: { id: string }) {
     <>
       {(["SUCCESS", "FAILED"] as const).map((st) => {
         const tx = steps.find((s) => s.tx?.status === st)?.tx;
-        return tx && <span key={st}>{" "}<a href={tx.explorer} target="_blank" rel="noreferrer" title={tx.hash}>{st === "SUCCESS" ? "Landed" : "Refused"} {Icons.ext}</a></span>;
+        return tx && <span key={st}>{" "}<a className="seen" href={tx.explorer} target="_blank" rel="noreferrer" title={tx.hash}>{st === "SUCCESS" ? "Landed" : "Refused"} {Icons.ext}</a></span>;
       })}
     </>
   );
