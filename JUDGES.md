@@ -10,7 +10,7 @@ Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an accou
 **Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
 Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen.
 
-Opening an account costs about 2.2 test XLM. It cost over 1,000 for part of December 22, 2026, when testnet's storage was full, and that can come back.
+Opening an account cost 0.52 test XLM on the morning of December 23, 2026. It cost over 1,000 for part of the day before, when testnet's storage was full, and that can come back.
 The page shows the price first and the faucet pays it, more than once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
 
 ## The chain, in one command

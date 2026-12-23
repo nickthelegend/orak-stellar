@@ -25,7 +25,7 @@ pnpm start        # installs, builds, prints http://localhost:7457; Ctrl-C stops
    real and links to its failed transaction.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
 
-**Opening costs about 2.2 test XLM today, and it has cost over 1,000.** It pays for 120 days of storage, at a price that moves; you see it before
+**Opening cost 0.52 test XLM on the morning of December 23, 2026, and over 1,000 the day before.** It pays for 120 days of storage, at a price that moves; you see it before
 you press. On December 22, 2026 testnet held more than its storage target, and 1 KB for 30 days went from 10 to 190 XLM in hours. At 18:40 UTC the network
 raised the target and it fell to 0.20. It can come back when testnet fills up again, so the app is ready for it. A plain transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
 ([fee-bump.ts](packages/sdk/src/fee-bump.ts)). If the faucet's first 10,000 XLM runs out, the app gets more from it, up to four times
@@ -150,8 +150,8 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Checking one ML-DSA-65 signature | 2,772,270 | |
 | Signing on the ESP32 | **BLOCKED**, no board; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
-Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves: about 2.2 XLM
-now, over 1,100 on the afternoon of Dec 22 2026, before testnet raised its storage target. A payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
+Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves: 0.52 XLM
+on the morning of Dec 23 2026, over 1,100 the afternoon before, until testnet raised its storage target. A payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
 What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:storage`](demos/src/extend-storage.ts) shows it).
 
 ## Run the rest
