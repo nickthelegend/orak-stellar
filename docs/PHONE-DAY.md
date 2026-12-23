@@ -1,6 +1,6 @@
 # The day the real phone is plugged in
 
-Orak Stellar has not run on the real phone yet. This is how it will, in about 15 minutes.
+Orak Stellar has not run on the real phone yet. This is how it will, in about 25 minutes.
 
 **Before you start:** a USB-C cable that carries data, this repo, and nothing else on USB that looks like an ESP32. **Write down the 24 words of every
 wallet on the phone before you update it.** Nothing here should need them, and only they help if the phone itself loses something.
@@ -20,11 +20,15 @@ It does everything in order, waits for you, and says what to press. If it stops,
 
 | It does | You do |
 |---|---|
-| **Saves** everything on the phone to `~/orak-backup` (1 min) | Nothing |
-| **Measures** 500 ML-DSA-65 signatures on the phone's chip (3 min) | Nothing. The screen may stay dark |
-| **Flashes** Orak Stellar (1 min) | Nothing |
+| **Saves** everything on the phone to `~/orak-backup` (5 min) | Nothing |
+| **Measures** 500 ML-DSA-65 signatures on the phone's chip (5 min) | Nothing. The screen may stay dark |
+| **Flashes** Orak Stellar (3 min) | Nothing |
 | **Checks** the phone, with no network (5 min) | Tap the tip of each arrow, press each key it names, then hold or reject four times as it asks |
 | **Pays** 1 test XLM from a new testnet account (2 min) | Hold `#` once |
+
+It reads and writes in pieces of 128 KB, checks each against the chip's own MD5, and does a piece again when the cable loses a byte.
+`pnpm test:cable:qemu` tests that with the real esptool, on the ESP32's boot loader in Espressif QEMU, through a cable that loses bytes. The minutes are
+estimates until the day itself.
 
 It never writes to the phone before it has a full copy of what was there. Nobody runs it on the real phone before Nick says yes.
 
