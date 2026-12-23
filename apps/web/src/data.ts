@@ -100,5 +100,3 @@ export const LIMIT = 100_000_000;
 export const FEE = med(TXS.filter((s) => proofOf(s) === "Orak" && s.tx!.status === "SUCCESS").map((s) => Number(s.tx!.horizonChecked?.feeCharged ?? s.tx!.feeCharged ?? 0) / 1e7));
 /** Checking one ML-DSA-65 signature in a contract, measured by the contract's own test (spikes/GATE.md). */
 export const PQ_CHECK = 2_772_270;
-/** The firmware in Espressif QEMU, not the phone: how long both signatures took it, the middle one of the recorded runs. */
-export const SIGN_MS = med(ALL_STEPS.flatMap((s) => (Array.isArray(s.device) ? s.device : []).map((d: any) => d.qemuSignMs as number)).filter(Boolean));

@@ -8,7 +8,7 @@ import { Page, Reveal } from "../components/Shell";
 import { Icons } from "../components/kit";
 import { useReducedMotion } from "motion/react";
 import { m } from "../components/motion";
-import { FEE, LIMIT, PHONE, PQ_CHECK, RUNS, SCREENS, SIGN_MS, STATS, fmtXlm, shotUrl } from "../data";
+import { FEE, LIMIT, PHONE, PQ_CHECK, RUNS, SCREENS, STATS, fmtXlm, shotUrl } from "../data";
 import { Lid } from "../table/Lid";
 import { Cells, PAID } from "../call/Tape";
 import "./home.css";
@@ -40,7 +40,7 @@ function Checks() {
         <dl>
           <div><dt>fee for a payment</dt><dd>{fmtXlm(+FEE.toFixed(4))} <small>XLM</small></dd></div>
           <div title={`${PQ_CHECK.toLocaleString("en-US")} of ${LIMIT.toLocaleString("en-US")} instructions`}><dt>of a transaction’s limit, for ML-DSA-65</dt><dd>{((PQ_CHECK / LIMIT) * 100).toFixed(1)}%</dd></div>
-          {PHONE.sign ? <div><dt>to sign, on the phone</dt><dd>{Math.round(PHONE.sign.p50)} <small>ms</small></dd></div> : <div><dt>to sign, on an emulated chip</dt><dd>{SIGN_MS} <small>ms</small></dd></div>}
+          {PHONE.sign ? <div><dt>to sign, on the phone</dt><dd>{Math.round(PHONE.sign.p50)} <small>ms</small></dd></div> : <div><dt>the ML-DSA-65 public key your account stores</dt><dd>1,952 <small>bytes</small></dd></div>}
         </dl>
       </div>
     </section>
@@ -123,7 +123,7 @@ function Gone() {
 export default function Landing() {
   return (
     <Page tone="deck" foot="big">
-      <Suspense fallback={<div className="first" />}><FirstCall /></Suspense>
+      <Suspense fallback={<div className="table first" />}><FirstCall /></Suspense>
       <Checks />
       <Callers />
       <Reach />

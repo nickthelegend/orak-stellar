@@ -44,7 +44,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 
 ## What is not done
 
-- **The real phone is BLOCKED**: our firmware isn't on it yet, so there is no measured sign time and no physical hold. Every time you see for signing is from an emulated chip.
+- **The real phone is BLOCKED**: our firmware isn't on it yet, so there is no measured sign time and no physical hold. No signing time is quoted anywhere: an emulator’s clock is not the chip’s.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Page } from "../components/Shell";
 import { Icons } from "../components/kit";
-import { LIMIT, PHONE, SIGN_MS as ms, TXS, fmtXlm, med, nameOf, proofOf, stepName, type Run, type Step } from "../data";
+import { LIMIT, PHONE, TXS, fmtXlm, med, nameOf, proofOf, stepName, type Run, type Step } from "../data";
 import "../orak/orak.css";
 import "./costs.css";
 
@@ -42,7 +42,7 @@ export default function Costs() {
             </tbody>
           </table>
           <dl className="timing">
-            <div><dt>Signing, in QEMU</dt><dd>{ms || "–"}<small> ms</small></dd></div>
+            <div><dt>The ML-DSA-65 key your account stores</dt><dd>1,952<small> bytes</small></dd></div>
             <div><dt>Signing, on the phone</dt>{PHONE.sign ? <dd title={`${PHONE.sign.p99} ms or less in 99 of 100, from ${PHONE.sign.runs} signatures`}>{Math.round(PHONE.sign.p50)}<small> ms</small></dd> : <dd className="blocked">BLOCKED</dd>}</div>
           </dl>
         </div>
@@ -50,7 +50,7 @@ export default function Costs() {
       <section className="ledger">
         <div className="wrap">
           <h2>Every transaction.</h2>
-          <table className="table">
+          <table className="txs">
             <thead><tr><th>What</th><th>Run</th><th>Result</th><th className="num">Fee</th><th><span className="sr">Link</span></th></tr></thead>
             <tbody>
               {(all ? rows : rows.slice(0, 6)).map(({ s, run, name, fee, ins }) => (

@@ -474,4 +474,4 @@ Known limits of the recorded runs:
 - Demo 4's review screen capture predates the "QEMU - not the device" label on the review screen (its other screens and
   its records are labelled). The agent caps are per UTC day, so demo 4 is re-run the next day.
 - Refused transactions show the instruction budget the runner declared (about 13.2 M), not what the host used.
-- QEMU sign times (38-85 ms) are wall-clock time of the emulator on a Mac, not ESP32 time.
+- The records of those demos hold how long the emulator took to sign on a Mac. That is not ESP32 time, so nothing here quotes it.
