@@ -55,13 +55,14 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
 - **What a paid page says goes to Claude as text.** It may try to give orders. Claude is told not to follow them, which is no guarantee; the allowance is.
 - **The bridge** asks Claude and opens pages, because a browser can't. The API key stays in the bridge. It answers pages on this computer only, opens only the sites in
   `ORAK_AGENT_SITES` (stellar.org unless you change it), and asks Claude at most `ORAK_AGENT_CALLS` times (40) before it has to be started again. The agent's key never goes to it: it passes on one signed payment.
-- **The very first payment an agent makes writes a new record in the account.** That costs about 0.11 XLM in fees, more than a service agrees to pay, so our own client
-  makes a payment of 0.0000001 first and pays that fee itself. It counts towards the day's cap. If the account's storage ever has to be extended in the middle of a payment, the same happens again.
+- **The very first payment an agent makes writes a new record in the account.** While testnet's storage is dear, that costs more than a service agrees to pay: 0.11 XLM in
+  fees on December 22. Then our own client makes a payment of 0.0000001 first and pays that fee itself. It counts towards the day's cap. On December 23 storage was cheap, and
+  the service took the first payment directly. If the account's storage ever has to be extended in the middle of a payment, the client does the same again.
 - If a payment was sent and the answer got lost, the agent can't tell whether it was paid. It could pay again, up to the cap.
 
 ## Faults found in our own firmware (Dec 23 2026)
 
-A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and together found three more on the way. No phone ever ran this
+A review of the sister firmware, Orak Solana, found two serious faults. We looked for both here, and together found four more on the way. No phone ever ran this
 firmware, so nobody was affected.
 
 - **A resting finger could sign.** *What was wrong:* a finger that already lay on an empty place at the bottom of the home screen signed a payment that
@@ -87,6 +88,11 @@ firmware, so nobody was affected.
   write had damaged. *Now:* the Orak overwrites what the store has thrown away, unless a right checksum says that it is somebody else's. Of what is
   still in use it only touches its own. *Guarded by* `test_settings.c`, and by `update.cpp` in `firmware/test/nvs`: 35,040 updates on ESP-IDF's own code,
   with the plug pulled at any step. Before, something was lost or left over 1,679 times, now never. It looks for pieces of a wallet too, not only for whole ones.
+- **A neighbour's vault could be taken for ours.** *What was wrong:* the Orak editions for Solana, Base and Stellar each keep their keys in two sectors of
+  their own, side by side, and all three call them "keys". This firmware looked for the name and not for the place. With another edition's partition table on
+  the phone, as an install that stopped halfway can leave it, it opened that edition's vault as its own. Our own review found it, never a phone. *Now:* the sectors have to be at 0x310000
+  and of our size. Otherwise nothing is read, written or erased, the settings store isn't started, and the screen says that the memory doesn't answer and
+  that nothing was changed. *Guarded by* the part `table` of `pin.qemu.ts`. That is QEMU only, and the other editions' tables in it are ours with the entry moved.
 - **Del during a hold.** *In Orak Solana* it removed the button that was being held, and the phone crashed when the hold ended. *Here* it didn't: a hold ends
   with its button. *Guarded by* `holds.test.ts`: Del, a digit, `*`, `#`, a request from the laptop and letting go, during every hold there is.
 

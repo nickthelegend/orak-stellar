@@ -10,7 +10,7 @@
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
-| The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 37 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
+| The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 44 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
 | Every page in Chrome | `pnpm test:browser` | 150 passed: 90 page checks, 30 with testnet cut off, 6 without WebGL, 2 for a page that can't be loaded, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words and the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
@@ -36,7 +36,7 @@ depend on friendbot.
 The server test exists because of a mistake on a side branch: a commit cut off the end of the bridge's file, and type checks still passed. On that
 same cut the server test fails.
 
-`pnpm test:pin:qemu` has five parts, `update set locked crash ten`, and runs all of them, or the ones you name. `update` needs the firmware from
+`pnpm test:pin:qemu` has seven parts, `update unread table set locked crash ten`, and runs all of them, or the ones you name. `update` needs the firmware from
 before the PIN (`OLD_IMAGE=<merged.bin>`, which CI builds); without it the whole test fails, and says why.
 
 No test that proves something on a chain uses a mocked client or a stub RPC. The page checks do break the network on purpose, to see what the app
@@ -240,8 +240,9 @@ The payer is an Orak account, a contract, with an allowance of 0.01 USDC a payme
 | Page 2 | [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7) | [`c5abaf55…`](https://stellar.expert/explorer/testnet/tx/c5abaf5558502865308398b9a14c6c826bbbbe402b5177a464f751732df256cf) |
 | Page 3: refused before it reached the service, then sent anyway | [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed, `OverAgentCap` | [`6596a7b1…`](https://stellar.expert/explorer/testnet/tx/6596a7b1796b84dd4e342b17eb33a2483802b0dfcd7b1528b8896df11b391bf1) failed, `OverAgentCap` |
 
-That tiny first payment is there because an account's first agent payment writes a new record. Its fee is over the 0.005 XLM the facilitator accepts
-(`fee_exceeds_maximum`), so the client makes that payment itself, once. Later ones cost 0.0013 XLM.
+That tiny first payment is there because an account's first agent payment writes a new record. On that day its fee was over the 0.005 XLM the facilitator accepts
+(`fee_exceeds_maximum`), so the client made that payment itself, once. Later ones cost 0.0013 XLM. On December 23 storage was cheap: the service took the first
+payment directly, and the client added none. The tests pass either way, and check the exact amount for the way it went.
 
 **The same on the app's Agent page** (Dec 23), with the script that the page offers when there is no key for Claude: `pnpm test:browser:agent`, in Chrome.
 
@@ -343,6 +344,10 @@ keys over the old ones. Now "can't tell" is an answer of its own, and with it no
   stored byte. A wallet that another firmware keeps on the phone stays, byte for byte.
 - **An update onto settings that can't be read:** one wrong bit in five places, each time two starts. No new keys, no words taken, and no stored byte changed. The
   fifth is the state of another page, and the image from before that change fails there: ESP-IDF erased the wallet's page.
+- **Another partition table under this firmware**, six of them: Orak Solana's, Orak Base's, our own with a place of another size, an older Orak Stellar's, the same
+  with the wallet still in the settings, and one without a place for keys. Each time two starts: it opens nothing, makes no keys, takes no words, and all
+  4 MB are the same byte for byte. With its own table back it has its keys. The two other editions' tables are ours with the entry moved to their address, not
+  taken from their builds. The firmware from before this check fails at the first of the six: it opened the neighbour's vault. It wasn't tried on the other five.
 - **The plug pulled at the worst moments.** How long each change takes is measured first, then the emulator is killed at moments from before it until after it.
   In the run of Dec 22, 21:37 UTC: 24 times in the update's first starts (of the 12 first cuts, 2 fell before the keys had moved, 2 with both copies there, 8 after), 7 times
   while a PIN was being saved, 4 times while a wrong one was checked, 3 times while the right one was, and 6 times during the wipe. The keys were the same each

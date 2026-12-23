@@ -8,6 +8,8 @@ wallet on the phone before you update it.** Nothing here should need them, and o
 **The order counts: the words, the copy, the update.** `pnpm phone` makes the copy itself before it writes anything. Don't start the old firmware "once
 more" before the copy is made: if the phone last lost power while it saved a wallet, that start can lose the wallet, and the copy can't.
 
+**There is no copy of an older Orak Stellar.** Its keys may lie open in it, so `pnpm phone save` reads the phone and keeps no file. Then only the 24 words help.
+
 ## 1. Run this
 
 ```sh
@@ -86,7 +88,7 @@ private and never commit it. This erases the keys Orak Stellar had, so write its
 | "Plug the phone into this computer" and it is plugged in | Try another cable. Many only charge |
 | "The phone didn't answer" | Hold BOOT, tap RST, let go of BOOT, run the command again |
 | "Nothing from the phone yet" or a dark screen | Press RST once |
-| "Orak's memory doesn't answer" on its screen | Its flash is half updated. Nothing is lost: `pnpm phone flash` again |
+| "Orak's memory doesn't answer" on its screen | Its flash layout isn't this firmware's: the update stopped halfway, or it is another edition's. Nothing was changed: `pnpm phone flash` puts all of it on |
 | "Orak can't read its settings" | Nothing was changed. Press RST once. If it stays, [see below](#orak-cant-read-its-settings) |
 | "Orak can't open its keys" | They are still there. Press RST once |
 | "The keys here are damaged" | Nothing was changed. Press `#` and type the 24 words: only then are the damaged ones replaced |
@@ -97,6 +99,9 @@ private and never commit it. This erases the keys Orak Stellar had, so write its
 | Anything else | `pnpm phone back`. The copy always works, even if the phone's own firmware doesn't start |
 
 ### "Orak can't read its settings"
+
+If the phone ran an older Orak Stellar there is no copy to put back: go on [without the old settings](#going-on-without-the-old-settings), with its 24 words.
+If it ran Orak Solana:
 
 1. Check that the 24 words are written down and that `~/orak-backup` has the copy.
 2. `pnpm phone back` puts back the old firmware and everything it had. Let it start once: that settles what the power cut left open.
