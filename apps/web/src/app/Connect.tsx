@@ -12,7 +12,7 @@ import { boot, connect, makeKeys, open, useOrak, type OpenStep } from "../orak/s
 import { useMedia } from "../table/useTall";
 import { RENDER, Table } from "../table/Table";
 
-const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] } } as const;
+const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10, transition: { duration: 0.16 } }, transition: { duration: 0.35, ease: [0.2, 0.7, 0.2, 1] } } as const;
 const Go = ({ to, children }: { to: string; children: string }) => <Link to={to} className="btn primary big has-disc">{children} <span className="btn-disc">{Icons.arrow}</span></Link>;
 const STEPS: [OpenStep, string][] = [["payer", "Test money for the fees"], ["deploy", "The account, on chain"], ["fund", "10,000 test XLM in it"]];
 

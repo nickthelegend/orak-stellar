@@ -14,6 +14,7 @@ import { useKeys } from "../orak/Keys";
 import { OnChain } from "../orak/Stage";
 import { clearRun, useOrak, why } from "../orak/store";
 import { DEMO, RENDER, type Call } from "../table/Table";
+import type { Room } from "../table/scene";
 import { useTall } from "../table/useTall";
 
 export type OnCall = (call: Call, pick?: () => void) => void;
@@ -47,7 +48,8 @@ export interface AskProps {
   /** in a tall window: where the phone may begin, and what the words leave free under them */
   edge?: [top: number, foot: number];
 }
-export const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.4, ease: [0.2, 0.7, 0.2, 1] } } as const;
+/** Words go faster than they come: the phone needs their place. */
+export const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10, transition: { duration: 0.16 } }, transition: { duration: 0.4, ease: [0.2, 0.7, 0.2, 1] } } as const;
 /** What the words of a call need under the phone, in a tall window; a form and a result are measured. */
 const ROOM = { call: 236, own: 236, sending: 236, fee: 376 };
 
@@ -66,13 +68,17 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   useEffect(() => {
     if (rings && scrollY) scrollTo(0, 0);
   }, [rings]);
+  // the phone grows only once the words at rest have left their place
+  const rest = at === "slip" || at === "done", [left, setLeft] = useState(!rest), want: Room = at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at as "fee"] + foot - 106], place = useRef(want);
+  if (rest || left) place.current = want;
+  useEffect(() => void (rest && setLeft(false)), [rest]);
   useEffect(
-    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft || !o.real ? DEMO : RENDER), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
-    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, own?.says, top, foot],
+    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft || !o.real ? DEMO : RENDER), room: place.current }, !own && call.at === "ringing" && soft ? pick : undefined),
+    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, left, own?.says, top, foot],
   );
   return (
     <>
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" onExitComplete={() => setLeft(!rest)}>
         {at === "fee" ? (
           <m.div key="fee" className="desk-type" role="alertdialog" aria-labelledby="fee-h" {...RISE}>
             <h1 id="fee-h">{feeXlm(rose!.xlm)} XLM fee</h1>

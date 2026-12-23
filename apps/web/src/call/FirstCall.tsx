@@ -17,7 +17,7 @@ import { CallKeys } from "./keys";
 import { usePractice, type Asks } from "./practice";
 
 type At = "ringing" | "open" | "over";
-const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] } } as const;
+const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10, transition: { duration: 0.16 } }, transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] } } as const;
 const SAYS: Record<Asks, string> = {
   thief: "Review: send 5,000 XLM to a stranger. A quantum computer asks, and it has your old key already. Without your second signature, Stellar refuses it. Hold # to sign, * to reject.",
   lie: "Review: send 5,000 XLM to a stranger. That is not what the laptop gave. It won’t sign.",
