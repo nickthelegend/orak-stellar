@@ -11,7 +11,7 @@ pnpm start        # installs, builds, prints http://localhost:7457
 
 Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an account on testnet, and hold to sign a payment. Then
 **Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
-Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen.
+Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen. No physical Orak has signed on Stellar yet.
 
 Opening an account cost 0.52 test XLM on the morning of December 23, 2026. It cost over 1,000 for part of the day before, when testnet's storage was full, and that can come back.
 The page shows the price first and the faucet pays it, more than once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
@@ -38,7 +38,6 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
    Reject. There is no transaction for that one, by design.
 5. **A shop's payment link:** `packages/sdk/src/sep7.ts`, then paste one on `/app/send`. The live run is in
    [TESTING.md](TESTING.md#a-shops-payment-link-dec-22-2026), with its transactions.
-
 6. **An agent with an allowance:** `packages/agent/src/x402.ts` pays, and nothing in `packages/agent` checks a limit; `__check_auth` does.
    The live run against Stellar's own x402 service is in [TESTING.md](TESTING.md#an-agent-that-pays-over-x402-dec-22-2026). On the page: `/app/allowance`, then `/app/agent`.
 
@@ -54,5 +53,5 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 - Claude chose the agent's calls in four live runs ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-2026)). You need your own `ANTHROPIC_API_KEY` for that. Without one, and
   on the online copy, a script uses the same tools, and it says so.
 - The app's treasury runs its three Oraks in one browser. It shows the rule, not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)).
-- Testnet only, unaudited. The Docker image is built and tested in CI, but never deployed. The online copy is the static site alone. It reaches an Orak on USB from
+- Testnet only, unaudited. The Docker image was last built and tested by GitHub's runners on December 22, and never deployed. The online copy is the static site alone. It reaches an Orak on USB from
   Chrome or Edge without anything installed; that was tested against the ESP32 firmware in Espressif QEMU, not with the real phone. When its agent runs, Chrome's console shows stellar.org's "402" in red; that is how x402 names a price.

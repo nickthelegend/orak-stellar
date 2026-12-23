@@ -5,6 +5,8 @@ button: with ed25519, and with ML-DSA-65 (FIPS 204), which is built to survive a
 
 Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)**
 
+**No physical Orak has signed on Stellar yet.** The one online is the phone's own program running in your browser, and it says so.
+
 ![A payment of 25 XLM signed by both keys and landed on testnet](docs/media/try-landed.jpg)
 
 ## A quantum computer that has your key
@@ -82,8 +84,8 @@ storage code, compiled for a computer: no wallet lost ([the test](firmware/test/
 | The Orak won't sign a swapped address | A stolen key, refused on chain |
 |---|---|
 | ![The Orak shows the attacker's address in red and offers only Reject](docs/media/clear-signing.jpg) | ![The account refuses the payment with PqSignatureMissing](docs/media/attack-refused.jpg) |
-| **Your account, live from testnet** | **Landing page: the Orak in it works** |
-| ![Account overview with balance, signers and rules](docs/media/account.jpg) | ![Landing: a hacked laptop can't move your money](docs/media/landing.jpg) |
+| **Your account, live from testnet** | **The first page: pick up, and the Orak in it works** |
+| ![Account overview with balance, signers and rules](docs/media/account.jpg) | ![The landing page: The post-quantum hardware wallet, with the phone ringing on a table](docs/media/landing.jpg) |
 
 ## Built during the hackathon
 
@@ -120,7 +122,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | The flip phone on the site | A **render**: "Software demo" stands beside it while this browser is the Orak, "Render" while a real one in your hand signs. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
-| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day the phone is plugged in](docs/PHONE-DAY.md)) |
+| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day it happens](docs/PHONE-DAY.md)) |
 | A PIN on the Orak | **Real**, and optional: six digits that encrypt its keys, ten wrong tries erase them, the 24 words bring them back ([vault.c](firmware/orak_stellar/src/core/vault.c)). It slows down somebody who holds the phone. **It doesn't stop somebody who copies the chip's flash and tries every PIN on a computer**: all million took a laptop 8 to 10 minutes, measured ([SECURITY.md](SECURITY.md)). Tested with the power cut at every flash write, and in Espressif QEMU; not on the phone |
 | How it connects | **USB only**, straight from the web page in Chrome or Edge on a computer ([web-serial.ts](packages/sdk/src/web-serial.ts)), or through the bridge in any browser. Tested against the ESP32 firmware in Espressif QEMU, through its serial port, with bytes lost and the cable pulled; not with the real phone yet. No Wi-Fi and no Bluetooth in this edition |
 | Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
@@ -131,7 +133,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | An allowance for an agent, in the app | **Real**: the Orak shows the amounts and the address and holds once; after that the agent's key pays alone, and the contract refuses what is over the limits. Its key is in the browser. The screen takes one address; the contract could take more |
 | A treasury, in the app | **A real account on testnet that needs two of three Oraks.** All three run in the one browser, so it shows the rule and not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)) |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
-| Docker files | **Tested in CI**, on every push: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
+| Docker files | **Tested on December 22**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container; not built again since. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
 
 ## How it works
@@ -199,8 +201,8 @@ pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_AP
 `pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 
 **Hosting it.** `vercel.json` builds the site as static files, and that is how it is online: the browser Orak and live reads need no server. A hosted copy
-has no bridge, so no Orak on USB and no Claude; its agent runs as a script, through one forward to Stellar's paid page. `docker compose up
---build` runs the app and its bridge in one container, on this computer only; CI builds and tests it on every push. It hasn't been deployed.
+has no bridge, so no Claude: its agent runs as a script, through one forward to Stellar's paid page. An Orak on USB connects from the page itself, in Chrome or Edge
+on a computer. `docker compose up --build` runs the app and its bridge in one container, on this computer only. It hasn't been deployed.
 
 ## The recorded demos
 

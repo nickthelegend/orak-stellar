@@ -12,11 +12,13 @@ Deadline: Dec 29 2026 20:00 UTC.
 
 ## Description
 
+**No physical Orak has signed on Stellar yet.** The one online is the same firmware running in the browser, and it is labelled as software.
+
 A large enough quantum computer could work out the key behind an ed25519 signature, the kind Stellar accounts use today. An Orak account asks for a
 second one, ML-DSA-65, NIST's FIPS 204, which is built to survive that. We played the quantum computer ourselves on testnet, with a copy of our own
 key: its signature was genuine, and Stellar refused the payment because the second was missing (https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5).
 
-Both keys live in an ESP32 flip phone, not on the laptop an attacker would own. The account is a Soroban contract whose `__check_auth`
+The Orak rings when a payment wants to leave, and you pick up. Both keys live in the Orak, an ESP32 flip phone, and not on the laptop an attacker would own. The account is a Soroban contract whose `__check_auth`
 requires an ed25519 signature and an ML-DSA-65 signature (Protocol 30's `ml_dsa_65_verify`, context
 `"orak-stellar/v1"`) over the same authorization payload. The Orak parses the Soroban authorization preimage itself,
 shows destination and amount, and signs only while you hold its button; if the laptop's claim differs from the bytes,
@@ -31,7 +33,6 @@ including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 
 
 Anyone can try it with `pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account
 on testnet, signs a real payment while you hold its button, lets you attack that account five ways, and replaces a lost Orak.
-That browser Orak is software and is labelled so.
 
 ## How it was built
 
@@ -40,6 +41,6 @@ Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar
 
 ## Honest status
 
-Our firmware is not on the real phone yet, so on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). Every Orak signature
+Our firmware is not on the real phone yet, so on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
 came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. This edition talks over USB only.
 The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.
