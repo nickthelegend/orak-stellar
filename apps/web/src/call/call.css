@@ -27,6 +27,24 @@
 .laptop.off strong { color: var(--down); transition: color 0.3s; }
 .claim h1:not(.read) { visibility: hidden; }
 .claim .laptop + h1 { margin-top: 38px; max-width: none; }
+/* the two keys: each fills as its signature is made */
+.kp { display: flex; gap: 26px; margin-bottom: 40px; }
+.kp figure { margin: 0; display: grid; justify-items: center; gap: 12px; }
+.kp .keyglyph { height: 172px; }
+.kp figcaption { display: grid; justify-items: center; gap: 3px; min-height: 48px; font: 500 16px/1.3 var(--sans); color: var(--on-deck-2); white-space: nowrap; }
+.kp b { font: 500 18px/1.2 var(--display); color: var(--on-deck); }
+.kp .ok span { color: var(--copper-on-deck); }
+.kp .bad :is(b, span) { color: #ff8f85; }
+/* the thief: two large keys, one of them missing */
+.stolen { width: min(356px, 100%); }
+.stolen > p { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; font-size: 19px; color: var(--on-deck); margin: 0 0 26px; }
+.kp.big { gap: 0; margin: 0; justify-content: space-between; }
+.kp.big figure { gap: 16px; }
+.kp.big .keyglyph { height: 262px; }
+.claim .stolen + h1 { margin-top: 30px; max-width: none; }
+.claim.thief > div:not(.read, .stolen) { visibility: hidden; }
+.if-tall { display: none; }
+.claim.thief .on-chain { margin: 14px 0 0; }
 .beside { justify-self: end; width: calc(100vw - var(--lid-r) - 104px - max(0px, calc(50vw - 656px))); }
 
 .ck { display: grid; gap: 14px; justify-items: start; }
@@ -39,21 +57,16 @@
 .ck-row:active .ck-cap { transform: translateY(2px); }
 .ck-row:focus-visible { outline: none; }
 .ck-row:focus-visible .ck-cap { outline: 2px solid var(--copper-on-deck); outline-offset: 4px; }
-.ck-sign:disabled { cursor: default; }
-.ck-sign:disabled .ck-cap { color: rgba(227, 236, 230, 0.4); background: transparent; }
-.ck-sign:disabled b { color: var(--on-deck-2); }
-.ck.lie { grid-auto-flow: dense; }
-.ck.lie .ck-hang { order: -1; }
-.ck.lie .ck-hang .ck-cap { background: var(--down); box-shadow: none; }
+.ck.wary .ck-hang { order: -1; }
+.ck:is(.lie, .wary) .ck-hang .ck-cap { background: var(--down); box-shadow: none; }
 .ck.real .ck-row { cursor: default; }
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .ck { grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; justify-items: stretch; }
-  .ck.real { grid-template-columns: 1fr; }
+  .ck.real, .ck.lie { grid-template-columns: 1fr; }
   .ck-row { position: relative; justify-content: center; gap: 12px; min-height: 66px; border-radius: 18px; font-size: 17px; font-weight: 600; background: #111a17; box-shadow: inset 0 0 0 1px rgba(227, 236, 230, 0.16); overflow: hidden; isolation: isolate; }
-  .ck-cap, .ck-row:hover .ck-cap, .ck.lie .ck-hang .ck-cap { position: static; display: block; width: auto; height: auto; padding: 0; background: none; box-shadow: none; overflow: visible; font-size: 24px; line-height: 1; border-radius: 0; isolation: auto; }
+  .ck-cap, .ck-row:hover .ck-cap, .ck:is(.lie, .wary) .ck-hang .ck-cap { position: static; display: block; width: auto; height: auto; padding: 0; background: none; box-shadow: none; overflow: visible; font-size: 24px; line-height: 1; border-radius: 0; isolation: auto; }
   .ck-hang .ck-cap { padding-top: 7px !important; }
-  .ck.lie .ck-hang { background: var(--down); box-shadow: none; }
-  .ck-sign:disabled { background: rgba(17, 26, 23, 0.7); }
+  .ck:is(.lie, .wary) .ck-hang { background: var(--down); box-shadow: none; }
   /* the words over the hinge need a ground */
   .table[data-at="open"]::after { content: ""; position: absolute; inset: auto 0 0; height: 260px; z-index: -1; background: linear-gradient(transparent, rgba(6, 18, 14, 0.94) 46%); pointer-events: none; }
 }
@@ -80,5 +93,20 @@
   .claim .laptop + h1 { margin-top: 12px; }
   .claim .laptop + h1 br { display: none; }
   .beside { width: 100%; }
+  /* over the buttons: two keys, one line */
+  .kp { gap: 8px; margin-bottom: 10px; }
+  .kp figure { flex: 1; display: flex; justify-content: center; align-items: center; gap: 10px; height: 58px; }
+  .kp .keyglyph, .kp.big .keyglyph { height: 54px; }
+  .kp figcaption { justify-items: start; min-height: 0; font-size: 15px; gap: 1px; }
+  .kp b { font-size: 16px; }
+  .claim.honest h1 { display: none; }
+  .if-tall { display: inline; }
+  .if-wide, .stolen .soft-chip { display: none; } /* the phone's own chip says that it is a demo */
+  .stolen { width: 100%; }
+  .stolen > p { display: block; text-align: center; font-size: 17px; margin-bottom: 8px; }
+  .kp.big figure { gap: 10px; }
+  .claim .stolen + h1 { margin-top: 8px; }
+  .claim.thief > div:not(.stolen) { display: none; }
+  [data-at="open"] .claim.honest { margin-bottom: 146px; }
   [data-at="open"] .claim { margin-bottom: 78px; }
 }

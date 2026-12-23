@@ -9,7 +9,7 @@ import "./call.css";
 const ZERO = motionValue(0);
 const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
 
-export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie }: { dev: Device | null; hold?: string; hang?: string; /** the phone won't sign this one */ lie?: boolean }) {
+export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, wary }: { dev: Device | null; hold?: string; hang?: string; /** the phone won't sign this one */ lie?: boolean; /** better not: rejecting comes first */ wary?: boolean }) {
   const soft = drawn(dev), screen = useScreen(dev);
   const fill = useTransform(dev?.hold ?? ZERO, (v) => `inset(${(100 * (1 - v)).toFixed(1)}% 0 0 0)`);
   const held = useRef(0);
@@ -50,8 +50,8 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie }: {
     },
   });
   return (
-    <div className={"ck" + (lie ? " lie" : "")} data-screen={screen}>
-      <button type="button" className="ck-row ck-sign" disabled={lie} aria-description="Hold it down for a second. With a screen reader, press once; press again to stop." {...(lie ? {} : press("#"))}><span className="ck-cap"><m.i style={{ clipPath: fill }} />#</span><b>{lie ? "Won’t sign" : hold}</b></button>
+    <div className={"ck" + (lie ? " lie" : wary ? " wary" : "")} data-screen={screen}>
+      {!lie && <button type="button" className="ck-row ck-sign" aria-description="Hold it down for a second. With a screen reader, press once; press again to stop." {...press("#")}><span className="ck-cap"><m.i style={{ clipPath: fill }} />#</span><b>{hold}</b></button>}
       <button type="button" className="ck-row ck-hang" {...press("*")}><span className="ck-cap">*</span><b>{hang}</b></button>
     </div>
   );

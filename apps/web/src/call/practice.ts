@@ -1,5 +1,5 @@
-// A practice call for the landing page: the real firmware with throwaway keys, asked for 5 XLM to Sena, honestly or with the
-// amount and the address changed on the way. What it signs is checked here with the same code the bridge uses, and nothing is sent.
+// A practice call for the landing page: the real firmware with throwaway keys, asked by a thief for 5,000 XLM, or for 5 XLM to
+// Sena, honestly or with the amount and the address changed on the way. What it signs is checked here with the same code the bridge uses, and nothing is sent.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TESTNET, fromB64, orakApprove, payloadOf, type AuthRequest } from "orak-stellar-sdk/browser";
@@ -15,6 +15,8 @@ const RECORDED = 6_405_120;
 /** A request is good for five minutes: 60 ledgers. Its place in the bytes: after the kind, the network and the nonce. */
 const until = (preimage: Uint8Array, now: number) => (new DataView(preimage.buffer, preimage.byteOffset).setUint32(44, now + 60), preimage);
 
+/** Who asks: a thief who has the old key, a laptop that lies about what it asks for, or an honest one. */
+export type Asks = "thief" | "lie" | "honest";
 export type Said = "signed" | "hung" | { error: string } | null;
 /** `go`: not before the page's picture is there, because its firmware is 200 KB too. */
 export function usePractice(go: boolean) {
@@ -32,14 +34,14 @@ export function usePractice(go: boolean) {
     };
   }, [go]);
   /** Asks; the review is on its screen a moment later. */
-  const ask = useCallback(async (lie: boolean) => {
+  const ask = useCallback(async (who: Asks) => {
     if (!dev) return;
     setSaid(null);
     await dev.dismiss();
-    const preimage = until(fromB64(lie ? PRACTICE_LIE : PRACTICE), now.current);
+    const preimage = until(fromB64(who === "honest" ? PRACTICE : PRACTICE_LIE), now.current);
     try {
       // orakApprove throws unless both signatures verify against this Orak's public keys
-      await orakApprove({ slot: 0, link: dev.link, keys: dev.keys!, claim: { to: PRACTICE_TO, amount: "5", label: "Sena" }, waitMs: 24 * 3600_000 }, { preimage, payload: payloadOf(preimage), validUntil: 1 } as AuthRequest);
+      await orakApprove({ slot: 0, link: dev.link, keys: dev.keys!, claim: who === "thief" ? undefined : { to: PRACTICE_TO, amount: "5", label: "Sena" }, waitMs: 24 * 3600_000 }, { preimage, payload: payloadOf(preimage), validUntil: 1 } as AuthRequest);
       if (alive.current) setSaid("signed");
     } catch (e) {
       const err = e as Error & { kind?: string };
