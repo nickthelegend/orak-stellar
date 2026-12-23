@@ -72,7 +72,7 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     const turn = () => {
       const c = now.current, t = performance.now() / 1000 - since.current, l = s.light;
       const env = c.at === "ringing" && !still ? ringing(t) : 0;
-      const on = c.lamp === "off" || !c.lamp ? 0 : c.at === "ringing" ? (still ? 0.6 : 0.1 + 0.85 * env) : c.at === "open" ? 0.4 : 0.1;
+      const on = c.lamp === "off" || !c.lamp ? 0 : c.at === "ringing" ? (still ? 0.6 : 0.1 + 0.85 * env) : c.at === "open" ? 0.4 : 0;
       const want: Light = { amber: c.lamp === "ask" ? on : 0, red: c.lamp === "bad" ? on * 1.5 : 0, day: c.at === "still" ? 1.2 : c.at === "ringing" ? 1 : 1.25, buzz: env > 0.25 ? 1.1 * Math.sin(t * 190) : 0 };
       s.settle();
       const k = still ? 1 : c.at === "ringing" ? 0.45 : 0.09;
