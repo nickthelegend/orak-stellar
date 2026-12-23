@@ -2,6 +2,7 @@
 // hold. With a real Orak the phone that rings is the one in your hand. `team`: from the treasury, where any two of three hold, one
 // after the other. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState } from "react";
+import { Address } from "../call/Address";
 import { CallKeys } from "../call/keys";
 import { useCall } from "../call/useCall";
 import { feeXlm } from "../components/kit";
@@ -15,6 +16,9 @@ import { ALICE, boot, clearRun, oraks, pay, price, useOrak, why } from "../orak/
 import type { Call } from "../table/Table";
 
 const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: 0.4, ease: [0.2, 0.7, 0.2, 1] } } as const;
+
+/** What the words need under the phone, in a tall window. */
+const ROOM = { slip: 424, call: 236, sending: 236, done: 330, fee: 330 };
 
 export default function Send({ team, onCall }: { team?: boolean; onCall: (call: Call, pick?: () => void) => void }) {
   const o = useOrak();
@@ -31,7 +35,6 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: (call: 
   const front = locked ?? (team ? held[o.run?.on ?? two[0] ?? 0] : o.device);
   const r = o.run, soft = drawn(front);
   const { call, up, pick } = useCall(r, front);
-  useEffect(() => onCall(call, call.at === "ringing" && soft ? pick : undefined), [call.at, call.lamp, call.dev, call.says]);
   useEffect(() => {
     void boot();
     return () => (onCall({ at: "still" }), void clearRun());
@@ -64,6 +67,7 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: (call: 
   const who = asked?.shop?.domain ?? (r?.to === ALICE ? "Alice" : r?.to ? shortAddr(r.to) : "");
   const rose = o.feeAsk, done = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase);
   const at = rose ? "fee" : done ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
+  useEffect(() => onCall({ ...call, room: [84, ROOM[at]] }, call.at === "ringing" && soft ? pick : undefined), [call.at, call.lamp, call.dev, call.says, at]);
   const sum = <><strong>{r?.amount} <small>{r?.asset ?? "XLM"}</small></strong><b title={r?.to}>{r?.kind === "swap" ? r.title : `to ${who}`}</b></>;
   return (
     <>
@@ -84,6 +88,7 @@ export default function Send({ team, onCall }: { team?: boolean; onCall: (call: 
           <m.div key="call" className="claim" {...RISE} aria-live="polite">
             <span>{at === "sending" ? (r!.phase === "asking" ? "Asking your Orak" : "Sending") : r?.of ? `You asked for, ${r.of[0]} of 2` : "You asked for"}</span>
             {sum}
+            {at === "call" && r?.to && <Address of={r.to} />}
             {at === "call" && <h2>{r?.review?.mismatch ? "The phone read somebody else." : soft ? (busy && r?.phase !== "review" ? "Signed twice." : "Same on the phone?") : "Same on your Orak?"}</h2>}
             {at === "sending" && <i className="run" aria-hidden="true" />}
           </m.div>

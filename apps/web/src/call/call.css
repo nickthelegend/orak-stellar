@@ -6,7 +6,9 @@
 .claim > strong { font: 440 clamp(60px, 6.6vw, 104px)/0.9 var(--display); letter-spacing: -0.05em; color: #f1f6f2; white-space: nowrap; }
 .claim > strong small { font-size: 0.36em; letter-spacing: 0; color: var(--on-deck-2); }
 .claim > b { font: 480 30px/1.2 var(--display); margin-top: 14px; overflow-wrap: anywhere; }
-.claim :is(h1, h2) { font-size: clamp(24px, 2.05vw, 32px); line-height: 1.16; letter-spacing: -0.02em; margin-top: 56px; max-width: 9.5em; color: var(--on-deck); }
+.lines14 { position: relative; display: grid; margin-top: 16px; font: 500 17px/1.45 var(--sans); color: var(--on-deck-2); white-space: nowrap; }
+.lines14 i { display: inline-block; width: 0.8em; text-align: center; font-style: normal; }
+.claim :is(h1, h2) { font-size: clamp(24px, 2.05vw, 32px); line-height: 1.16; letter-spacing: -0.02em; margin-top: 44px; max-width: 9.5em; color: var(--on-deck); }
 .table[data-lamp="bad"] .claim :is(h1, h2) { color: #ff8f85; }
 .claim .run { display: block; width: 220px; height: 3px; margin-top: 44px; border-radius: 2px; background: linear-gradient(90deg, var(--copper-hi) 40%, rgba(227, 236, 230, 0.14) 0) 0 0 / 250% 100%; animation: run 1.5s linear infinite; }
 @keyframes run { from { background-position: 100% 0; } to { background-position: -66% 0; } }
@@ -38,13 +40,14 @@
   .ck.lie .ck-hang { background: var(--down); box-shadow: none; }
   .ck-sign:disabled { background: rgba(17, 26, 23, 0.7); }
   /* the words over the hinge need a ground */
-  .table[data-at="open"]::after { content: ""; position: absolute; inset: auto 0 0; height: 210px; z-index: -1; background: linear-gradient(transparent, rgba(6, 18, 14, 0.94) 46%); pointer-events: none; }
+  .table[data-at="open"]::after { content: ""; position: absolute; inset: auto 0 0; height: 260px; z-index: -1; background: linear-gradient(transparent, rgba(6, 18, 14, 0.94) 46%); pointer-events: none; }
 }
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .claim { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 8px; }
   .claim > span { font-size: 16px; margin: 0; }
   .claim > strong, .claim > b { font: 600 16px/1.4 var(--sans); letter-spacing: 0; margin: 0; color: #f1f6f2; }
   .claim > strong small { font-size: 1em; color: inherit; }
+  .lines14 { width: 100%; margin: 2px 0 6px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }
   .claim :is(h1, h2) { width: 100%; max-width: none; margin: 0; text-align: center; font-size: 21px; }
   .claim .run { width: 100%; margin-top: 14px; }
   .beside { width: 100%; }

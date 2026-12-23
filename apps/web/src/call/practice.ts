@@ -12,11 +12,10 @@ export function usePractice() {
   const [said, setSaid] = useState<Said>(null);
   const alive = useRef(true);
   useEffect(() => {
-    alive.current = true;
-    let d: SoftDevice | undefined;
-    SoftDevice.practice().then((x) => (alive.current ? setDev((d = x)) : x.stop()), (e) => alive.current && setSaid({ error: (e as Error).message }));
+    let on = (alive.current = true), d: SoftDevice | undefined; // `on` is this mount's own: an Orak that comes up after it is gone must not be the one that rings
+    SoftDevice.practice().then((x) => (on ? setDev((d = x)) : x.stop()), (e) => on && setSaid({ error: (e as Error).message }));
     return () => {
-      alive.current = false;
+      on = alive.current = false;
       d?.stop();
     };
   }, []);

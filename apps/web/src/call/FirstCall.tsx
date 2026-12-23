@@ -6,6 +6,8 @@ import { Icons } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { useReducedMotion } from "motion/react";
 import { Table, type Call } from "../table/Table";
+import { PRACTICE_TO } from "../orak/practice";
+import { Address } from "./Address";
 import { CallKeys } from "./keys";
 import { usePractice } from "./practice";
 
@@ -15,14 +17,16 @@ const RISE = { initial: { opacity: 0, y: 18 }, animate: { opacity: 1, y: 0 }, ex
 export default function FirstCall() {
   const { dev, said, ask } = usePractice();
   const [at, setAt] = useState<At>("ringing");
-  const [lie, setLie] = useState(true);
+  const [lie, setLie] = useState(true), [early, setEarly] = useState(false);
   const asked = useRef(false), still = useReducedMotion();
   const pick = useCallback(() => {
-    if (!dev || at === "open") return;
+    if (at === "open") return;
+    if (!dev) return setEarly(true); // still waking up: it opens as soon as it can
     if (!asked.current) void ask(lie);
     asked.current = true;
     setAt("open");
   }, [dev, at, ask, lie]);
+  useEffect(() => void (early && dev && (setEarly(false), pick())), [early, dev, pick]);
   const ring = (honest: boolean) => ((asked.current = false), setLie(!honest), setAt("ringing"));
   // answered: read what it says, then it folds shut
   useEffect(() => {
@@ -36,7 +40,7 @@ export default function FirstCall() {
     return () => document.documentElement.removeAttribute("data-call");
   }, [at]);
 
-  const call: Call = { at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && at === "open" ? "bad" : "ask", dev, says: lie ? "Review: the address is not the one the laptop gave. It won’t sign." : "Review: send 25 XLM to Alice. Hold # to sign." };
+  const call: Call = { room: [84, 262], at: at === "over" ? "still" : at, lamp: at === "over" ? "off" : lie && at === "open" ? "bad" : "ask", dev, says: lie ? "Review: the address is not the one the laptop gave. It won’t sign." : "Review: send 25 XLM to Alice. Hold # to sign." };
   return (
     <Table call={call} className="first" onPick={at === "ringing" ? pick : undefined}>
       <div className="wrap first-in">
@@ -45,7 +49,7 @@ export default function FirstCall() {
             <m.div key="ring" className="first-type" {...RISE}>
               <h1>Your money <br />is calling.</h1>
               <p>A flip phone that signs on Stellar.</p>
-              <button type="button" className="btn primary big" onClick={pick} disabled={!dev && !said}>Pick up</button>
+              <button type="button" className="btn primary big" onClick={pick} aria-busy={early} disabled={!!said && typeof said === "object"}>Pick up</button>
               {said && typeof said === "object" && <p className="note-err" role="alert">{said.error}</p>}
             </m.div>
           ) : at === "open" ? (
@@ -53,6 +57,7 @@ export default function FirstCall() {
               <span>Your laptop says</span>
               <strong>25 <small>XLM</small></strong>
               <b>to Alice</b>
+              <Address of={PRACTICE_TO} />
               <h1>{said === "signed" ? "Signed twice." : lie ? "The phone read somebody else." : "The phone agrees."}</h1>
             </m.div>
           ) : (
