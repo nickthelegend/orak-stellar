@@ -12,12 +12,12 @@ glass. Cutouts were trimmed and converted to WebP. `favicon.svg` is drawn by han
 
 | File | Used on | What |
 |---|---|---|
-| `laptop.webp` | landing, the route of a payment | a laptop whose screen shows a broken key |
-| `step-check.webp`, `step-ledger.webp` | landing, the route of a payment | two copper keys in a lock block; a stack of plates |
 | `cost-scale.webp` | costs | a level scale: a circuit block against one copper disc |
 | `notfound.webp` | 404 | a copper-braided cable with nothing at either end |
 | `docs-head.webp` | docs | a book whose pages are boards |
-| `/orak/phone-*.webp` | landing, and wherever the live phone is loading | the flip phone's own 3D model, drawn by `apps/web/tools/phone-stills.mjs`; not ChatGPT |
+| `/table/*.webp` | the landing page, `/try`, `/start` and the app | the flip phone's own 3D model on a dark table, shut and opening, path-traced in Blender (`model/scene.py`), with its lamps and its screen as separate light; not ChatGPT |
+| `/orak/key-*.webp` | the same pages, beside the phone | the two keys, each in steel, copper and red: 3D models drawn by `apps/web/tools/phone-stills.mjs`; not ChatGPT |
+| `/orak/phone-*.webp` | the device page, while the turning model loads | the same 3D model, drawn by `apps/web/tools/phone-stills.mjs`; not ChatGPT |
 | `/orak/real.jpg` | device page, labelled "Real device" | a photo of the real Orak, cropped, its metadata removed. The phone in it runs another edition's firmware |
 | `/art/og.jpg` | link previews | the 3D phone with the site's own type, drawn by `apps/web/tools/phone-stills.mjs` |
 | `/apple-touch-icon.png` | home-screen icon | a solder-mask tile with one copper track and via |
@@ -25,8 +25,7 @@ glass. Cutouts were trimmed and converted to WebP. `favicon.svg` is drawn by han
 Every other file under `art/` is kept but not on a page.
 
 The Orak itself is no longer generated art. It is a 3D model of the real flip phone (`model/build.py`, shipped by
-`model/ship.py`), drawn live in the page with the firmware's own picture on its screen. The connect page's cable is drawn
-with it (`apps/web/src/orak/phone/cable.ts`). The renders that showed the Orak as a silver slab, or a dock or a puck in its
+`model/ship.py`), with the firmware's own live picture on its screen. The renders that showed the Orak as a silver slab, or a dock or a puck in its
 place (`orak-front`, `hero-bench`, `attack-scene`, `rotate-scene`, `exploded`, `agent`, `device`, `plug`, `qemu`, `hero`,
 `multisig`, `docs-run`, `searching`, `approvals-empty`, `agent-puck`), were removed on Dec 22 2026; their prompts stay below
 as a record.

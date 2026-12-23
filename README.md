@@ -36,10 +36,10 @@ If npm answers `EACCES`, the folder for global packages belongs to the system, a
 
 1. Open **http://localhost:7457/try**, press **Make my keys**, then hold **I wrote them** on the Orak. It opens your own
    account on testnet, funded by friendbot (about 15 seconds).
-2. Press **Ask the Orak**, check the amount on its screen, and **hold** "Hold to sign" (or the phone's `#` key). 25 XLM lands on testnet, about
-   30 seconds after you opened the page.
-3. **Attack it**: steal today's key, forge the quantum-safe one, reuse an approval, swap the address. Each one runs for
-   real and links to its failed transaction.
+2. Press **Ask the Orak**. It opens and shows what it read; check the amount, and **hold** "Hold to sign" (or your keyboard's `#`). 10 XLM lands on
+   testnet, about 30 seconds after you opened the page.
+3. **Attack it**: steal today's key, forge the quantum-safe one, reuse an approval, swap the address, or lie to the Orak. Each one runs for
+   real. Three end as failed transactions on testnet, with a link; the other two are never signed.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
 
 **Opening cost 0.52 test XLM on the morning of December 23, 2026, and over 1,000 the day before.** It pays for 120 days of storage, at a price that moves; you see it before
@@ -109,7 +109,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | December 17 | The account contract: two signatures, daily limit, agent allowance, 2 of 3, timed key swap. The signing app on the Orak: it reads Stellar's authorization bytes and signs with ed25519 and ML-DSA-65. The SDK, the local bridge, the first web app, and the demos on testnet |
 | December 18 and 19 | The web app's design, and setup steps that work from a fresh clone |
 | December 22 | That firmware running in a browser, so anybody can try it. The 3D phone. The keypad as signing keys, the 24 words typed on it, and the PIN. Fee bumps and top-ups for the week storage was dear. The script for the real phone |
-| December 23 | Payment links from shops (SEP-7). An agent's allowance and a 2-of-3 treasury, set up in the app. An agent that pays Stellar's x402 demo service from that allowance. A phone that went off during a PIN check says so. Three faults in the firmware, looked for after a review of its sister, two of them found here and fixed ([SECURITY.md](SECURITY.md#faults-found-in-our-own-firmware-dec-23-2026)) |
+| December 23 | Payment links from shops (SEP-7). An agent's allowance and a 2-of-3 treasury, set up in the app. An agent that pays Stellar's x402 demo service from that allowance. An Orak on USB straight from the web page. The site rebuilt around one table, where the Orak rings and you pick up. A phone that went off during a PIN check says so. Three faults in the firmware, looked for after a review of its sister, two of them found here and fixed ([SECURITY.md](SECURITY.md#faults-found-in-our-own-firmware-dec-23-2026)) |
 
 ## What's real, and what's not
 
@@ -117,7 +117,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap | **Real**, on testnet, 26 contract tests |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
-| The flip phone on the site | A **3D model** of the real Orak's case, made from photos ([model/build.py](model/build.py); the site loads a compressed copy, [model/ship.py](model/ship.py)), with the firmware's live picture on its screen. The device page shows a photo of the real one beside it. The keys go straight to the firmware: `#` holds, `*` goes back or rejects. The Stellar firmware has not run on the real phone |
+| The flip phone on the site | A **render**, and labelled so. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
 | The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day the phone is plugged in](docs/PHONE-DAY.md)) |
