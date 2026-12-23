@@ -92,7 +92,7 @@
 
 /* send: the slip is written on the table, and a call puts what you asked for beside what the phone read */
 .desk-type { display: grid; justify-items: start; gap: 24px; width: min(640px, 46vw); }
-.desk-type h1 { font-size: clamp(52px, 6.1vw, 104px); line-height: 0.94; letter-spacing: -0.045em; color: #f1f6f2; }
+.desk-type :is(h1, .h1) { font-size: clamp(52px, 6.1vw, 104px); line-height: 0.94; letter-spacing: -0.045em; color: #f1f6f2; }
 .desk-type p { font-size: 21px; color: var(--on-deck-2); }
 .desk-type.refused:not(.win) h1 { color: #ff8f85; }
 .desk-go { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
@@ -108,7 +108,7 @@
 .desk .slip-unit { font-size: 32px; }
 .desk .slip-unit:not([disabled]):hover { color: #fff; }
 .desk .slip-msg { margin-bottom: 0; }
-.desk .slip-msg + .slip-amount { margin-top: -10px; }
+.desk .slip-msg + .slip-amount { margin-top: 4px; }
 .desk .slip-facts dd { color: #f1f6f2; }
 .desk .crew i { box-shadow: inset 0 0 0 1px var(--deck-line); }
 .desk .crew.has i { background: var(--copper); color: #fff; }
@@ -184,7 +184,7 @@
   .desk-type, .desk-slip { width: 100%; }
   .app:not(.at-overview) .desk-in, .plug .desk-in, .try .desk-in { align-items: end; }
   .plug .desk-in { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
-  .desk-type h1 { font-size: clamp(48px, 13.6vw, 92px); }
+  .desk-type :is(h1, .h1) { font-size: clamp(48px, 13.6vw, 92px); }
   .desk-go { width: 100%; }
   .desk-go .btn { flex: 1 1 100%; }
   .desk-go .on-chain { margin: 6px auto 0; }
@@ -196,7 +196,7 @@
   .desk .slip-facts div { min-height: 46px; }
   .desk .slip-end.two .btn { flex: 1 1 40%; min-width: 0; }
   .desk .slip-msg { font-size: 16px; }
-  .desk .slip-msg + .slip-amount { margin-top: 0; }
+  .desk .slip-msg + .slip-amount { margin-top: 10px; }
   .desk .slip-msg + .slip-amount :is(input, strong) { height: 84px; min-height: 0; }
   .desk .talk-left b { font-size: 64px; }
   .claim > strong .word, .claim > strong.word { font-size: 1em; letter-spacing: 0; }

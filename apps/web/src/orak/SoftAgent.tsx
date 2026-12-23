@@ -41,7 +41,7 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
   useEffect(() => (void boot(), () => onCall({ at: "still" })), []);
   // the newest line is in view inside the list, also after the window changed; the page moves only if an answer would be out of sight
   const some = t.lines.length > 0;
-  useEffect(() => onCall({ at: "still", chip: "Not needed", room: [104, room] }), [room]);
+  useEffect(() => onCall({ at: "still", chip: "Orak not needed", room: [104, room] }), [room]);
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -65,7 +65,7 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
     <div className="desk-slip" ref={seen}>
         {o.info && !mine ? (
           <div className="desk-type">
-            <h1>It has no money yet.</h1>
+            <h2 className="h1">It has no money yet.</h2>
             <div className="desk-go"><Link to="/app/allowance" className="btn primary big has-disc">Set an allowance <span className="btn-disc">{Icons.arrow}</span></Link></div>
           </div>
         ) : (

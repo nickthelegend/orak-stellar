@@ -54,8 +54,8 @@ export function useTall(foot = 106): [(el: HTMLElement | null) => void, room: nu
   }, [foot]);
   return [seen, room];
 }
-/** What the words of a call need under the phone, in a tall window. */
-const ROOM = { call: 236, own: 236, sending: 236, done: 376, landed: 448, fee: 376 };
+/** What the words of a call need under the phone, in a tall window; a form and a result are measured. */
+const ROOM = { call: 236, own: 236, sending: 236, fee: 376 };
 
 export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end, through, mid, edge: [top, foot] = [104, 106] }: AskProps) {
   const [slipped, room] = useTall(foot);
@@ -67,8 +67,8 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own;
   useEffect(() => () => (onCall({ at: "still" }), void clearRun()), []);
   useEffect(
-    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft ? "Software" : undefined), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : ROOM[at === "done" && tape ? "landed" : at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
-    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, !!tape, own?.says, top, foot],
+    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft ? "Software" : undefined), room: at === "call" || at === "own" ? [84, ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at] + foot - 106] }, !own && call.at === "ringing" && soft ? pick : undefined),
+    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, own?.says, top, foot],
   );
   return (
     <>
@@ -86,7 +86,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
             <h2>{own!.todo}</h2>
           </m.div>
         ) : at === "done" ? (
-          <m.div key="done" className={`desk-type done ${r!.phase}${end.win ? " win" : ""}`} {...RISE} role="status">
+          <m.div key="done" ref={slipped} className={`desk-type done ${r!.phase}${end.win ? " win" : ""}`} {...RISE} role="status">
             <h1 title={r!.error && why(r!.error)}>{r!.phase === "landed" ? end.landed : r!.phase === "refused" ? end.refused ?? "Refused on chain." : end.stopped ?? "Nothing signed."}</h1>
             {r!.phase !== "stopped" && (end.line || r!.tx?.fee !== undefined) && <p>{end.line}{r!.phase === "landed" && r!.tx?.fee !== undefined && <span>{end.line && " · "}fee {feeXlm(r!.tx.fee)}</span>}</p>}
             <div className="desk-go">{end.go}{r!.tx && !tape && <OnChain tx={r!.tx} />}</div>

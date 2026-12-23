@@ -5,6 +5,7 @@
 //   emptied, so the page has to get more test XLM by itself, and storage is priced out of reach once.
 //   pnpm start                      (in one terminal)
 //   pnpm test:browser:testnet       (in another; about four minutes, a minute of it the timelock)
+//   pnpm test:browser:testnet pay   only the payments and the attacks; `lose` is the other half. Each opens its own account.
 // --record writes demos/results/9-browser-orak.json and the Orak's screens for `pnpm verify` and the site.
 // --phone does the same on a 390 x 844 page, and looks at every step of Send, Attack it and Lose it there, at 360 x 740 and
 // at 390 x 664 (the browser's own bar showing) for words or buttons that lie on the Orak, on its label or on each other.
@@ -20,7 +21,9 @@ import { BASE, FLAT, budget, chrome, finger, onTop, picked, picture, reachable, 
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const record = process.argv.includes("--record"), phone = process.argv.includes("--phone"), SIZE = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
-if (record && phone) throw new Error("the kept run is the wide one: --record without --phone");
+const half = process.argv.slice(2).find((x) => !x.startsWith("-")), does = (x) => !half || half === x;
+if (record && (phone || half)) throw new Error("the kept run is the wide one, and whole: --record alone");
+if (half && half !== "pay" && half !== "lose") throw new Error(`there is no half called ${half}: pay, lose`);
 const EXPLORER = "https://stellar.expert/explorer/testnet/tx/", HORIZON = "https://horizon-testnet.stellar.org/transactions/";
 await reachable();
 const b = await chrome(record ? FLAT : []);
@@ -147,166 +150,170 @@ try {
   await expect("open", "landed");
   const first = Date.now();
 
-  await fits("send");
-  await p.getByLabel("Amount in XLM").fill("25");
-  await button(/Ask the Orak/).click();
-  await asks("Send 25 XLM");
-  await fits("review");
-  await shoot("pay", "browser-review");
-  await letGoEarly(); // letting go early must sign nothing
-  await settle(300);
-  if ((await saved()).log[0].kind !== "open") throw new Error("letting go early must not sign");
-  await hold();
-  await heading(/^Landed\.$/);
-  await fits("landed");
-  await shoot("pay", "browser-signed");
-  await expect("pay", "landed");
-  await feePaid();
-  await snap("landed");
-  say(`first payment ${((Date.now() - T0) / 1000).toFixed(0)} s after the page opened (${((Date.now() - first) / 1000).toFixed(0)} s after the account did)`);
+  if (does("pay")) {
+    await fits("send");
+    await p.getByLabel("Amount in XLM").fill("25");
+    await button(/Ask the Orak/).click();
+    await asks("Send 25 XLM");
+    await fits("review");
+    await shoot("pay", "browser-review");
+    await letGoEarly(); // letting go early must sign nothing
+    await settle(300);
+    if ((await saved()).log[0].kind !== "open") throw new Error("letting go early must not sign");
+    await hold();
+    await heading(/^Landed\.$/);
+    await fits("landed");
+    await shoot("pay", "browser-signed");
+    await expect("pay", "landed");
+    await feePaid();
+    await snap("landed");
+    say(`first payment ${((Date.now() - T0) / 1000).toFixed(0)} s after the page opened (${((Date.now() - first) / 1000).toFixed(0)} s after the account did)`);
 
-  await p.goto(BASE + "/try/attack");
-  await heading(/Swap the address/);
-  await fits("attack");
-  await attack(/Swap the address/);
-  await asks("Send 25 XLM");
-  await text(/The phone read something else/);
-  await fits("wont-sign");
-  await shoot("swap", "browser-wont-sign");
-  await hold(); // there is no Sign button: holding there does nothing but press the wide Reject
-  await heading(/Nothing was signed/);
-  await expect("swap", "stopped", /would not sign/);
-  await fits("swap-stopped");
-  for (const [label, kind, why] of [
-    [/Steal today’s key/, "steal", /PqSignatureMissing/],
-    [/Forge the quantum-safe key/, "fake", /signature check failed/],
-    [/Reuse your last/, "replay", /signature check failed/],
-  ]) {
-    await attack(label);
+    await p.goto(BASE + "/try/attack");
+    await heading(/Swap the address/);
+    await fits("attack");
+    await attack(/Swap the address/);
+    await asks("Send 25 XLM");
+    await text(/The phone read something else/);
+    await fits("wont-sign");
+    await shoot("swap", "browser-wont-sign");
+    await hold(); // there is no Sign button: holding there does nothing but press the wide Reject
+    await heading(/Nothing was signed/);
+    await expect("swap", "stopped", /would not sign/);
+    await fits("swap-stopped");
+    for (const [label, kind, why] of [
+      [/Steal today’s key/, "steal", /PqSignatureMissing/],
+      [/Forge the quantum-safe key/, "fake", /signature check failed/],
+      [/Reuse your last/, "replay", /signature check failed/],
+    ]) {
+      await attack(label);
+      await heading(/Refused on chain/);
+      await expect(kind, "refused", why);
+      await fits(`${kind}-refused`);
+    }
+    await attack(/Lie to the Orak/);
+    await asks("Send 25 XLM");
+    await heading(/Is that Alice/);
+    await fits("lie");
+    await reject();
+    await heading(/Nothing was signed/);
+    await expect("lie", "stopped");
+    await fits("lie-stopped");
+
+    // storage priced far past what the wallet can get, however cheap it is today (testnet's own replies, scaled): the recorded swap, with the price
+    const dear = await ctx.newPage(), k = 200_000 / (await saved()).log.find((x) => x.kind === "open").tx.fee;
+    await dear.route(/soroban-testnet/, async (route) => {
+      if (!/"simulateTransaction"/.test(route.request().postData() ?? "")) return route.continue();
+      const res = await route.fetch(), j = await res.json();
+      if (j.result?.minResourceFee) j.result.minResourceFee = String(Math.round(Number(j.result.minResourceFee) * k));
+      return route.fulfill({ response: res, json: j });
+    });
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await dear.setViewportSize({ width, height });
+      await dear.goto(BASE + "/try/rotate");
+      await dear.getByRole("heading", { name: "A recorded swap." }).waitFor({ timeout: 45_000 });
+      const line = await dear.getByText(/Testnet is too dear now/).innerText(), wide = await dear.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (wide > 0) throw new Error(`the recorded swap scrolls sideways by ${wide}px at ${width}`);
+      if (process.env.SHOTS) await dear.waitForTimeout(1500), await dear.screenshot({ path: path.join(process.env.SHOTS, `swap-out-of-reach-${width}.png`) });
+      say(`shown    a recorded swap at ${width}: ${line}`);
+    }
+    await dear.unrouteAll({ behavior: "ignoreErrors" });
+    await dear.close();
+  }
+  if (does("lose")) {
+    await p.goto(BASE + "/try/rotate");
+    await heading(/Add a way back/);
+    await fits("way-back");
+    await button(/Add a passkey/).click();
+    await asks("passkey");
+    await fits("passkey");
+    await shoot("passkey", "browser-passkey");
+    await hold();
+    await heading(/Unbox a new Orak/);
+    await expect("passkey", "landed");
+    await fits("unbox");
+    await button(/Start the new Orak/).click();
+    await asks("The new Orak shows its 24 new words", "words");
+    await fits("new-keys");
+    await hold();
+    await heading(/Ask to switch/);
+    await settle(1500);
+    await snap("ask-to-switch");
+    await fits("ask-to-switch");
+    await button(/Use my passkey/).click();
+    await heading(/clock is running/);
+    await expect("propose", "landed");
+    await fits("clock", ".desk-go .btn", ".count");
+    await button(/Cancel with the old Orak/).click();
+    await asks("Cancel");
+    await fits("cancel");
+    await shoot("cancel", "browser-cancel");
+    await hold();
+    await heading(/Ask to switch/);
+    await expect("cancel", "landed");
+    const payer = await emptyPurse(), had = (await topUps(payer)).length;
+    await button(/Use my passkey/).click();
+    const topping = p.getByText("Getting more test XLM").first().waitFor({ timeout: 90_000 }).then(async () => (await snap("topping-up"), say("shown    Getting more test XLM")));
+    await heading(/clock is running/);
+    await topping;
+    await expect("propose", "landed");
+    for (const h of (await topUps(payer)).slice(0, -had || undefined)) extra.push(h), say(`topped up by a merge  ${h}`);
+    if (!extra.length) throw new Error("the page said it was getting more test XLM, but Horizon has no merge");
+    await button(/Finish the swap/).waitFor({ timeout: 120_000 });
+    await fits("wait-over", ".desk-go .btn", ".count");
+    await button(/Finish the swap/).click();
+    await heading(/The new Orak is in/);
+    await expect("finish", "landed");
+    await fits("new-in");
+    await button(/Let the old one try/).click();
+    await asks("Send 5 XLM");
+    await text("Old Orak, software");
+    await fits("old-asks");
+    await hold();
     await heading(/Refused on chain/);
-    await expect(kind, "refused", why);
-    await fits(`${kind}-refused`);
+    await expect("old", "refused", /signature check failed/);
+    await fits("old-refused");
+    await button(/Pay with the new one/).click();
+    await asks("Send 5 XLM");
+    await fits("new-asks");
+    await hold();
+    await heading(/^Landed\.$/);
+    await expect("pay", "landed");
+    await fits("new-pays");
   }
-  await attack(/Lie to the Orak/);
-  await asks("Send 25 XLM");
-  await heading(/Is that Alice/);
-  await fits("lie");
-  await reject();
-  await heading(/Nothing was signed/);
-  await expect("lie", "stopped");
-  await fits("lie-stopped");
+  if (does("pay")) {
+    await p.goto(BASE + "/app/send");
+    await button(/Ask the Orak/).click(); // the slip starts with 10 XLM to Alice
+    await p.locator('.table[data-at="ringing"]').waitFor({ timeout: 30_000 }); // it rings, and opens by itself
+    await picked(p, "Send 10 XLM");
+    await settle(1000);
+    const names = (await p.locator(".beside .kp figcaption").allInnerTexts()).join(" ");
+    if (!/ed25519/.test(names) || !/ML-DSA-65/.test(names)) throw new Error(`the two keys beside the phone: "${names}"`);
+    await snap("app-send-open");
+    await hold();
+    await heading(/^Landed\.$/);
+    const drawn = (await p.locator(".desk-type .tape b").allInnerTexts()).map((x) => x.split(/\s/)[0]).join(" + ");
+    if (drawn !== "64 + 3,309") throw new Error(`the signatures the page draws: "${drawn}"`);
+    say(`drawn    ${drawn} bytes, the payment's own two signatures`);
+    await expect("pay", "landed");
+    await feePaid();
+    await settle();
+    await snap("app-send-landed");
 
-  // storage priced far past what the wallet can get, however cheap it is today (testnet's own replies, scaled): the recorded swap, with the price
-  const dear = await ctx.newPage(), k = 200_000 / (await saved()).log.find((x) => x.kind === "open").tx.fee;
-  await dear.route(/soroban-testnet/, async (route) => {
-    if (!/"simulateTransaction"/.test(route.request().postData() ?? "")) return route.continue();
-    const res = await route.fetch(), j = await res.json();
-    if (j.result?.minResourceFee) j.result.minResourceFee = String(Math.round(Number(j.result.minResourceFee) * k));
-    return route.fulfill({ response: res, json: j });
-  });
-  for (const [width, height] of [[1440, 900], [390, 844]]) {
-    await dear.setViewportSize({ width, height });
-    await dear.goto(BASE + "/try/rotate");
-    await dear.getByRole("heading", { name: "A recorded swap." }).waitFor({ timeout: 45_000 });
-    const line = await dear.getByText(/Testnet is too dear now/).innerText(), wide = await dear.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    if (wide > 0) throw new Error(`the recorded swap scrolls sideways by ${wide}px at ${width}`);
-    if (process.env.SHOTS) await dear.waitForTimeout(1500), await dear.screenshot({ path: path.join(process.env.SHOTS, `swap-out-of-reach-${width}.png`) });
-    say(`shown    a recorded swap at ${width}: ${line}`);
+    // the whole way at phone width
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
+    const small = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `${name}.png`), Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64")); // p.screenshot() would go back to the wide page
+    await p.goto(BASE + "/try");
+    await button(/Ask the Orak/).click();
+    await asks("Send 10 XLM");
+    await small("asked-390");
+    await hold();
+    await heading(/^Landed\.$/);
+    await expect("pay", "landed");
+    await feePaid();
+    await settle(2500);
+    await small("fee-paid-390");
   }
-  await dear.unrouteAll({ behavior: "ignoreErrors" });
-  await dear.close();
-
-  await p.goto(BASE + "/try/rotate");
-  await heading(/Add a way back/);
-  await fits("way-back");
-  await button(/Add a passkey/).click();
-  await asks("passkey");
-  await fits("passkey");
-  await shoot("passkey", "browser-passkey");
-  await hold();
-  await heading(/Unbox a new Orak/);
-  await expect("passkey", "landed");
-  await fits("unbox");
-  await button(/Start the new Orak/).click();
-  await asks("The new Orak shows its 24 new words", "words");
-  await fits("new-keys");
-  await hold();
-  await heading(/Ask to switch/);
-  await settle(1500);
-  await snap("ask-to-switch");
-  await fits("ask-to-switch");
-  await button(/Use my passkey/).click();
-  await heading(/clock is running/);
-  await expect("propose", "landed");
-  await fits("clock", ".desk-go .btn", ".count");
-  await button(/Cancel with the old Orak/).click();
-  await asks("Cancel");
-  await fits("cancel");
-  await shoot("cancel", "browser-cancel");
-  await hold();
-  await heading(/Ask to switch/);
-  await expect("cancel", "landed");
-  const payer = await emptyPurse(), had = (await topUps(payer)).length;
-  await button(/Use my passkey/).click();
-  const topping = p.getByText("Getting more test XLM").first().waitFor({ timeout: 90_000 }).then(async () => (await snap("topping-up"), say("shown    Getting more test XLM")));
-  await heading(/clock is running/);
-  await topping;
-  await expect("propose", "landed");
-  for (const h of (await topUps(payer)).slice(0, -had || undefined)) extra.push(h), say(`topped up by a merge  ${h}`);
-  if (!extra.length) throw new Error("the page said it was getting more test XLM, but Horizon has no merge");
-  await button(/Finish the swap/).waitFor({ timeout: 120_000 });
-  await fits("wait-over", ".desk-go .btn", ".count");
-  await button(/Finish the swap/).click();
-  await heading(/The new Orak is in/);
-  await expect("finish", "landed");
-  await fits("new-in");
-  await button(/Let the old one try/).click();
-  await asks("Send 5 XLM");
-  await text("Old Orak, software");
-  await fits("old-asks");
-  await hold();
-  await heading(/Refused on chain/);
-  await expect("old", "refused", /signature check failed/);
-  await fits("old-refused");
-  await button(/Pay with the new one/).click();
-  await asks("Send 5 XLM");
-  await fits("new-asks");
-  await hold();
-  await heading(/^Landed\.$/);
-  await expect("pay", "landed");
-  await fits("new-pays");
-
-  await p.goto(BASE + "/app/send");
-  await button(/Ask the Orak/).click(); // the slip starts with 10 XLM to Alice
-  await p.locator('.table[data-at="ringing"]').waitFor({ timeout: 30_000 }); // it rings, and opens by itself
-  await picked(p, "Send 10 XLM");
-  await settle(1000);
-  const names = (await p.locator(".beside .kp figcaption").allInnerTexts()).join(" ");
-  if (!/ed25519/.test(names) || !/ML-DSA-65/.test(names)) throw new Error(`the two keys beside the phone: "${names}"`);
-  await snap("app-send-open");
-  await hold();
-  await heading(/^Landed\.$/);
-  const drawn = (await p.locator(".desk-type .tape b").allInnerTexts()).map((x) => x.split(/\s/)[0]).join(" + ");
-  if (drawn !== "64 + 3,309") throw new Error(`the signatures the page draws: "${drawn}"`);
-  say(`drawn    ${drawn} bytes, the payment's own two signatures`);
-  await expect("pay", "landed");
-  await feePaid();
-  await settle();
-  await snap("app-send-landed");
-
-  // the whole way at phone width
-  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: false });
-  const small = async (name) => process.env.SHOTS && fs.writeFileSync(path.join(process.env.SHOTS, `${name}.png`), Buffer.from((await cdp.send("Page.captureScreenshot", { format: "png" })).data, "base64")); // p.screenshot() would go back to the wide page
-  await p.goto(BASE + "/try");
-  await button(/Ask the Orak/).click();
-  await asks("Send 10 XLM");
-  await small("asked-390");
-  await hold();
-  await heading(/^Landed\.$/);
-  await expect("pay", "landed");
-  await feePaid();
-  await settle(2500);
-  await small("fee-paid-390");
 } catch (e) {
   failed = e.message.split("\n")[0];
   await picture(p, { path: path.join(process.env.TMPDIR ?? "/tmp", "orak-e2e-failed.png") }).catch(() => {});
