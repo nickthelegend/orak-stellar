@@ -1,0 +1,355 @@
+// An Orak in somebody's hand, asked from another screen: the laptop shows a code, a phone scans it, and from then on the line
+// protocol of protocol.ts runs between the two browsers, sealed. The relay in the middle (packages/relay) sees a room number
+// that means nothing, and bytes.
+//
+// The code holds 32 random bytes and travels by camera. Both sides derive the room's number and the keys for their first word
+// from it. Each also makes a P-256 pair of its own; the keys that carry requests and signatures come from the shared secret of
+// those two, the code, and fresh random bytes from both sides. So the relay can't read or change anything, whoever finds the
+// code later can't read what was said, and a quantum computer that breaks P-256 still lacks the code.
+// Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { fromB64, toB64, toB64Url } from "./bytes.js";
+import { Emitter, signLine, type Transport } from "./protocol.js";
+
+const text = new TextEncoder(), subtle = () => globalThis.crypto.subtle;
+const random = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
+const join = (...parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) out.set(p, at), (at += p.length);
+  return out;
+};
+const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
+const fromCode = (s: string) => fromB64(s.replace(/-/g, "+").replace(/_/g, "/") + "=");
+type Bytes = Uint8Array<ArrayBuffer>;
+
+const V = "orak-ring/v1 ";
+/** HKDF-SHA256, the browser's own. */
+async function derive(secret: Uint8Array, salt: Uint8Array, info: Uint8Array, n: number): Promise<Bytes> {
+  const k = await subtle().importKey("raw", secret as Bytes, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await subtle().deriveBits({ name: "HKDF", hash: "SHA-256", salt: salt as Bytes, info: info as Bytes }, k, n * 8));
+}
+const aes = (k: Bytes) => subtle().importKey("raw", k, "AES-GCM", false, ["encrypt", "decrypt"]);
+
+export type Side = "laptop" | "phone";
+/** What the code on the laptop says after its #. Nothing else can open the room. */
+export const newCode = () => toB64Url(random(32));
+export const isCode = (s: string) => /^[A-Za-z0-9_-]{43}$/.test(s);
+
+/** What one side has to keep to come back after a reload: for as long as the tab lives, no longer. */
+export interface RingPass {
+  code: string;
+  /** this side's place in the room */
+  seat: string;
+  /** its P-256 key */
+  key: JsonWebKey;
+  /** the other side's, once it is known: nobody else is let in with the same code */
+  other?: string;
+}
+export async function newPass(code: string): Promise<RingPass> {
+  if (!isCode(code)) throw new Error("That isn’t an Orak code.");
+  const pair = await subtle().generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  return { code, seat: toB64Url(random(16)), key: await subtle().exportKey("jwk", pair.privateKey) };
+}
+
+// ------------------------------------------------------------------ the sealed channel
+const HELLO = 1, SAID = 2, ASK = 3;
+/** Sizes a message is filled up to, so that its length doesn't say what it is. */
+const SIZES = [256, 1024, 4096, 8448];
+const pad = (b: Uint8Array) => {
+  const size = SIZES.find((n) => n >= b.length + 2);
+  if (!size) throw new Error("too long for one message");
+  const out = new Uint8Array(size);
+  new DataView(out.buffer).setUint16(0, b.length);
+  out.set(b, 2);
+  return out;
+};
+const unpad = (b: Uint8Array) => {
+  const n = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint16(0);
+  if (n + 2 > b.length) throw new Error("damaged");
+  return b.slice(2, 2 + n);
+};
+const nonceOf = (n: number) => {
+  const out = new Uint8Array(12);
+  new DataView(out.buffer).setUint32(4, Math.floor(n / 2 ** 32));
+  new DataView(out.buffer).setUint32(8, n >>> 0);
+  return out;
+};
+
+/**
+ * One side of the sealed channel. It holds the keys and the counters and knows nothing of networks: `open` takes what came in and
+ * returns what to answer and what was said.
+ *
+ * The phone speaks first: hello(its public key, 16 fresh bytes). The laptop answers: hello(its public key, 16 fresh bytes, the
+ * phone's 16). Both under keys from the code, so only somebody who has it can take part. Then both have the session's two keys,
+ * one for each direction, and count their messages. After a reload the same two words are said again, with fresh bytes.
+ */
+export class Sealed {
+  private hello!: Record<Side, CryptoKey>;
+  private mine!: CryptoKey;
+  private pub!: Uint8Array;
+  private salt?: Uint8Array;
+  private out?: CryptoKey;
+  private in?: CryptoKey;
+  private sent = 0;
+  private got = 0;
+  room = "";
+
+  private constructor(readonly side: Side, readonly pass: RingPass) {}
+
+  static async start(side: Side, pass: RingPass): Promise<Sealed> {
+    const c = new Sealed(side, pass), code = fromCode(pass.code), none = new Uint8Array(0);
+    const part = (what: string, n: number) => derive(code, none, text.encode(V + what), n);
+    c.room = toB64Url(await part("room", 16));
+    c.hello = { laptop: await aes(await part("hello laptop", 32)), phone: await aes(await part("hello phone", 32)) };
+    c.mine = await subtle().importKey("jwk", pass.key, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+    const { d: _, key_ops: __, ...open } = pass.key;
+    c.pub = new Uint8Array(await subtle().exportKey("raw", await subtle().importKey("jwk", open, { name: "ECDH", namedCurve: "P-256" }, true, [])));
+    return c;
+  }
+  get other(): Side {
+    return this.side === "laptop" ? "phone" : "laptop";
+  }
+  /** Both sides have the session's keys. */
+  get ready() {
+    return !!this.out;
+  }
+
+  private async first(kind: number, plain: Uint8Array) {
+    const nonce = random(12), head = Uint8Array.of(kind);
+    return join(head, nonce, new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv: nonce, additionalData: head }, this.hello[this.side], plain as Bytes)));
+  }
+  /** The first word: the phone introduces itself, a laptop that was reloaded asks it to do so again. */
+  async greet(): Promise<Uint8Array> {
+    this.out = this.in = undefined;
+    if (this.side === "laptop") return this.first(ASK, random(16));
+    this.salt = random(16);
+    return this.first(HELLO, join(this.pub, this.salt));
+  }
+
+  private async agree(pub: Uint8Array, theirs: Uint8Array) {
+    const key = await subtle().importKey("raw", pub as Bytes, { name: "ECDH", namedCurve: "P-256" }, false, []);
+    const shared = new Uint8Array(await subtle().deriveBits({ name: "ECDH", public: key }, this.mine, 256));
+    const code = fromCode(this.pass.code), phone = this.side === "phone";
+    const k = await derive(join(code, shared), phone ? join(this.salt!, theirs) : join(theirs, this.salt!), join(text.encode(V + "session " + this.room), phone ? this.pub : pub, phone ? pub : this.pub), 64);
+    const [toLaptop, toPhone] = [await aes(k.slice(0, 32)), await aes(k.slice(32))];
+    [this.out, this.in] = phone ? [toLaptop, toPhone] : [toPhone, toLaptop];
+    this.sent = this.got = 0;
+    this.pass.other = toB64(pub);
+  }
+
+  /** Seals one message. */
+  async seal(what: string): Promise<Uint8Array> {
+    if (!this.out) throw new Error("nobody is there yet");
+    const n = this.sent++, nonce = nonceOf(n), head = join(Uint8Array.of(SAID), nonce.slice(4));
+    return join(head, new Uint8Array(await subtle().encrypt({ name: "AES-GCM", iv: nonce, additionalData: head }, this.out, pad(text.encode(what)) as Bytes)));
+  }
+
+  /** Opens what came in. `answer`: to be sent back. `fresh`: a new session has begun. `said`: a message. Nothing at all: it wasn't
+   *  from the other side of this code, or it came twice. One that is missing can't be asked for: the session begins again. */
+  async open(b: Uint8Array): Promise<{ answer?: Uint8Array; fresh?: boolean; said?: string }> {
+    if (b[0] === HELLO || b[0] === ASK) {
+      let p: Uint8Array;
+      try {
+        p = new Uint8Array(await subtle().decrypt({ name: "AES-GCM", iv: b.slice(1, 13) as Bytes, additionalData: b.slice(0, 1) as Bytes }, this.hello[this.other], b.slice(13) as Bytes));
+      } catch {
+        return {};
+      }
+      if (b[0] === ASK) return this.side === "phone" ? { answer: await this.greet() } : {};
+      const pub = p.slice(0, 65), theirs = p.slice(65, 81), re = p.slice(81, 97);
+      if (this.pass.other && this.pass.other !== toB64(pub)) return {}; // somebody else with the same code: the first one stays
+      if (this.side === "laptop") {
+        this.salt = random(16);
+        const answer = await this.first(HELLO, join(this.pub, this.salt, theirs));
+        await this.agree(pub, theirs);
+        return { answer, fresh: true };
+      }
+      if (!this.salt || !same(re, this.salt)) return {}; // an answer to an older hello
+      await this.agree(pub, theirs);
+      this.salt = undefined; // each hello is answered once
+      return { fresh: true };
+    }
+    if (b[0] !== SAID || !this.in) return {};
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), n = v.getUint32(1) * 2 ** 32 + v.getUint32(5);
+    if (n < this.got) return {};
+    try {
+      const plain = new Uint8Array(await subtle().decrypt({ name: "AES-GCM", iv: nonceOf(n), additionalData: b.slice(0, 9) as Bytes }, this.in, b.slice(9) as Bytes));
+      if (n > this.got) return { answer: await this.greet() };
+      this.got++;
+      return { said: new TextDecoder().decode(unpad(plain)) };
+    } catch {
+      return {};
+    }
+  }
+}
+
+// ------------------------------------------------------------------ over the relay
+/** none: nobody has scanned yet. here / away: the other side, by the relay. offline: this side can't reach the relay. */
+export type RingState = "none" | "here" | "away" | "offline" | "over" | "taken";
+export interface RingOptions {
+  /** where the relay is asked; the page's own address, which passes it on */
+  url?: string;
+  fetch?: typeof fetch;
+  waitMs?: number;
+}
+
+/** Two browsers, one code. Emits "line" (what the other side's Orak protocol says), "fresh" (a session began, or began again),
+ *  "state" (RingState) and "close" (it is over). */
+export class Ring extends Emitter implements Transport {
+  readonly label = "your phone";
+  state: RingState = "none";
+  /** when the relay ends the room, by this side's clock */
+  until = 0;
+  private a = 0;
+  private queue: string[] = [];
+  private pushing = false;
+  private work: Promise<unknown> = Promise.resolve();
+  private stopped = false;
+  /** this side is dark: it doesn't listen, and says so */
+  private dark?: Promise<void>;
+  private wakeUp?: () => void;
+  private hearing?: AbortController;
+
+  private constructor(readonly sealed: Sealed, private o: Required<RingOptions>) {
+    super();
+  }
+
+  static async start(side: Side, pass: RingPass, o: RingOptions = {}): Promise<Ring> {
+    const r = new Ring(await Sealed.start(side, pass), { url: "/relay", fetch: (...a) => globalThis.fetch(...a), waitMs: 4_000, ...o });
+    if (side === "phone" || pass.other) r.push(await r.sealed.greet());
+    void r.hear();
+    return r;
+  }
+
+  private turn(state: RingState) {
+    if (this.state === state || this.state === "over" || this.state === "taken") return;
+    this.state = state;
+    this.emit("state", state);
+    if (state === "over" || state === "taken") this.end();
+  }
+  private end() {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.hearing?.abort();
+    this.emit("close");
+  }
+
+  private async post(q: object, signal?: AbortSignal, keepalive = false) {
+    const res = await this.o.fetch(this.o.url, {
+      method: "POST", headers: { "content-type": "application/json" }, signal, keepalive,
+      body: JSON.stringify({ r: this.sealed.room, s: this.sealed.pass.seat, a: this.a, open: this.sealed.side === "laptop" && !this.sealed.pass.other, ...q }),
+    });
+    if (res.status === 404) return void this.turn("over");
+    if (res.status === 409) {
+      const { error } = (await res.json()) as { error?: string };
+      if (error === "taken") return void this.turn("taken");
+    }
+    if (!res.ok) throw new Error(`the relay said ${res.status}`);
+    const x = (await res.json()) as { m: [number, string][]; p: "none" | "here" | "gone"; t: number };
+    this.until = Date.now() + x.t * 1000;
+    this.work = this.work.then(() => this.take(x.m)).catch(() => {});
+    await this.work;
+    this.turn(x.p === "gone" ? "away" : x.p);
+    return x;
+  }
+
+  private async take(m: [number, string][]) {
+    for (const [n, b] of m) {
+      if (n <= this.a) continue; // the relay repeats what wasn't confirmed yet
+      this.a = n;
+      const x = await this.sealed.open(fromB64(b));
+      if (x.answer) this.push(x.answer);
+      if (x.fresh) this.emit("fresh");
+      if (x.said !== undefined) this.emit("line", x.said);
+    }
+  }
+
+  /** Listens for as long as the room lives. */
+  private async hear() {
+    for (let slow = 0; !this.stopped; ) {
+      await this.dark;
+      this.hearing = new AbortController();
+      const timer = setTimeout(() => this.hearing?.abort(), this.o.waitMs + 6_000);
+      try {
+        await this.post({ w: this.o.waitMs }, this.hearing.signal);
+        slow = 0;
+      } catch {
+        if (this.stopped) return;
+        if (this.dark) continue;
+        if (++slow > 1) this.turn("offline");
+        await new Promise((r) => setTimeout(r, Math.min(3_000, 300 * 2 ** Math.min(slow, 4))));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  private push(b: Uint8Array) {
+    this.queue.push(toB64(b));
+    void this.flush();
+  }
+  private async flush() {
+    if (this.pushing) return;
+    this.pushing = true;
+    for (let tries = 0; this.queue.length && !this.stopped; ) {
+      const m = this.queue.slice(0, 4);
+      try {
+        if (!(await this.post({ m }))) break;
+        this.queue.splice(0, m.length);
+        tries = 0;
+      } catch {
+        await new Promise((r) => setTimeout(r, Math.min(3_000, 250 * 2 ** Math.min(tries++, 4)))); // said twice does no harm: it is counted
+      }
+    }
+    this.pushing = false;
+  }
+
+  write(line: string) {
+    if (this.stopped) throw new Error("Your phone is no longer connected.");
+    if (!this.sealed.ready) return; // nobody to hear it: the link asks again
+    this.sending = this.sending.then(async () => this.push(await this.sealed.seal(line))).catch(() => {});
+  }
+  private sending: Promise<unknown> = Promise.resolve();
+
+  /** This side goes dark, or comes back: the other one hears it at once. */
+  leave() {
+    if (this.stopped) return;
+    this.dark ??= new Promise((done) => (this.wakeUp = done));
+    this.hearing?.abort();
+    void this.post({ bye: true }, undefined, true).catch(() => {});
+  }
+  back() {
+    const up = this.wakeUp;
+    this.dark = this.wakeUp = undefined;
+    up?.();
+    this.hearing?.abort(); // whatever it was waiting for before the dark: ask anew
+  }
+  async close() {
+    if (this.stopped) return;
+    this.leave();
+    this.end();
+    this.back();
+  }
+}
+
+// ------------------------------------------------------------------ on the phone
+const FIELDS: Record<string, string[]> = { hello: [], keys: [], screen: [], again: [], new_keys: [], sign: ["id", "preimage", "claim_to", "claim_amount", "claim_label", "claim_asset", "claim_day"] };
+/**
+ * What a laptop may ask of an Orak on a phone, written out anew: six requests and their known fields, nothing else. No finger, no
+ * words, no PIN, no lock. The firmware takes none of these over the wire either; this door is before it. null: not let in.
+ */
+export function letIn(line: string): string | null {
+  let m: Record<string, unknown>;
+  try {
+    m = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  const t = m && typeof m === "object" ? m.t : undefined;
+  if (typeof t !== "string" || !Object.hasOwn(FIELDS, t)) return null;
+  const out: Record<string, string> = { t };
+  for (const f of FIELDS[t]) if (m[f] !== undefined) {
+    if (typeof m[f] !== "string") return null;
+    out[f] = m[f] as string;
+  }
+  return signLine(JSON.stringify(out));
+}
