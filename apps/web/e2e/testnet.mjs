@@ -269,7 +269,7 @@ try {
     await fits("new-in");
     await button(/Let the old one try/).click();
     await asks("Send 5 XLM");
-    await text("Old Orak, software demo");
+    await text(phone ? "The old Orak tries" : "Old Orak, software demo"); // on a phone the open Orak takes the label's place
     await fits("old-asks");
     await hold();
     await heading(/Refused on chain/);
