@@ -4,7 +4,7 @@
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { SoftDevice } from "../orak/engine";
-import { LAST, TableScene, css, fit, inverse, restAt, screenAt, square, type Fit, type Light, type Room } from "./scene";
+import { LAST, TableScene, css, fit, inverse, restAt, screenAt, square, stillAt, type Fit, type Light, type Room } from "./scene";
 import { play, setSound, useSound } from "./sound";
 import "./table.css";
 
@@ -216,7 +216,7 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     <div ref={box} className={"table" + (className ? ` ${className}` : "")} data-at={call.at} data-lamp={call.lamp ?? "off"} style={{ "--lid-l": `${left}px`, "--lid-r": `${Math.max(q[1][0], q[2][0])}px`, "--lid-t": `${topY}px`, "--lid-b": `${Math.max(q[2][1], q[3][1])}px` } as CSSProperties} data-rest={[rest.left, rest.top, rest.left + rest.width, rest.top + rest.height].map(Math.round).join()}>
       {flat ? (
         <>
-          <img className="table-flat" src={`/table/${place.view}-${call.at === "open" ? "open" : "shut"}.webp`} alt="" />
+          <img className="table-flat" src={`/table/${place.view}-${call.at === "open" ? (call.lamp === "bad" ? "bad" : "open") : call.at === "ringing" && call.lamp === "ask" ? "ring" : "shut"}.webp`} alt="" style={stillAt(place, call.at === "open", [box.current?.clientWidth ?? innerWidth, box.current?.clientHeight ?? innerHeight])} />
           {call.at === "open" && <canvas ref={plain} className="table-plain" style={{ transform: css(square(q)) }} />}
         </>
       ) : <canvas ref={canvas} className="table-gl" aria-hidden="true" />}

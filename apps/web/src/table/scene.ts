@@ -56,6 +56,11 @@ export const restAt = ({ view, rest }: Fit) => {
   const [x, y, w, h] = REST[view];
   return { left: rest.x + x * rest.scale, top: rest.y + y * rest.scale, width: w * rest.scale, height: h * rest.scale };
 };
+/** Without WebGL: the whole picture where the scene would draw it. An edge that ends inside the box fades into the table. */
+export function stillAt(f: Fit, open: boolean, [w, h]: readonly [number, number]) {
+  const s = open ? f : f.rest, W = frames[f.view].w * s.scale, H = frames[f.view].h * s.scale, soft = (from: number, to: number, end: number) => `${from > 0 ? "transparent" : "#000"}, #000 ${Math.round(0.12 * end)}px, #000 ${Math.round(0.88 * end)}px, ${to > 0 ? "transparent" : "#000"}`;
+  return { left: s.x, top: s.y, width: W, height: H, maskImage: `linear-gradient(90deg, ${soft(s.x, w - s.x - W, W)}), linear-gradient(${soft(s.y, h - s.y - H, H)})` };
+}
 /** The screen's corners in the box's own CSS pixels, from the top left, clockwise. */
 export function screenAt(f: Fit, frame: number): Quad {
   const all = frames[f.view].screen, i = Math.min(LAST - 1, Math.floor(frame)), k = frame - i, p = spot(f, frame);

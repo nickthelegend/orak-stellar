@@ -42,7 +42,7 @@ with ThreadPoolExecutor(3) as pool:
     list(pool.map(frame, [(v, i) for v in out for i in range(len(out[v]["screen"]))]))
 json.dump(out, open(os.path.join(dst, "../../src/table/frames.json"), "w"))
 
-# whole pictures: the lid alone for smaller places, both framings for a browser without WebGL, and the table when it is gone
+# whole pictures: the lid alone for smaller places, and the table when it is gone
 def whole(name, view, i, lamps, day=1.0, box=None, scale=1.0, q=92):
     a = exr(f"{src}/{view}-{i:02d}-day.exr") * day
     for k, v in lamps.items():
@@ -64,9 +64,7 @@ LID = (690, 0, 620, 900)
 last = len(out["wide"]["screen"]) - 1
 for name, lamps in dict(off={}, ask=dict(amber=0.34), bad=dict(red=0.6)).items():
     whole(f"lid-{name}", "wide", last, lamps, 0.9, LID)
-for view in ("wide", "tall"):
-    whole(f"{view}-shut", view, 0, dict(amber=0.5))
-    whole(f"{view}-open", view, last, dict(amber=0.34))
+import still  # and the still ones for a browser without WebGL
 webp(srgb(curve(exr(f"{src}/wide-00-empty.exr") * 0.8)), f"{dst}/empty.webp", 92)
 json.dump(dict(w=LID[2], h=LID[3], screen=[[round(x - LID[0], 2), y] for x, y in out["wide"]["screen"][last]]), open(os.path.join(dst, "../../src/table/lid.json"), "w"))
 print(f"{sum(e.stat().st_size for e in os.scandir(dst)) / 1e6:.2f} MB")
