@@ -13,7 +13,8 @@
     "test:pages": "node e2e/pages.mjs",
     "test:shared": "node e2e/shared.mjs",
     "test:agent": "node e2e/agent.mjs",
-    "test:phone": "node e2e/ring.mjs"
+    "test:phone": "node e2e/ring.mjs",
+    "test:move": "node e2e/move.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fustat": "^5.3.1",
