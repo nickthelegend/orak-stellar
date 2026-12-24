@@ -69,12 +69,13 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
     if (rings && scrollY) scrollTo(0, 0);
   }, [rings]);
   // the phone grows only once the words at rest have left their place
-  const rest = at === "slip" || at === "done", [left, setLeft] = useState(!rest), want: Room = at === "call" || at === "own" ? [84, short ? 228 : ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at as "fee"] + foot - 106], place = useRef(want);
-  if (rest || left) place.current = want;
+  const rest = at === "slip" || at === "done", [left, setLeft] = useState(!rest), want: Room = at === "call" || at === "own" ? [top, short ? 228 : ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at as "fee"] + foot - 106], place = useRef(want);
+  const label = chip ?? (soft || !o.real ? DEMO : RENDER), says = useRef(label); // a longer one waits for its room
+  if (rest || left) (place.current = want), (says.current = label);
   useEffect(() => void (rest && setLeft(false)), [rest]);
   useEffect(
-    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: chip ?? (soft || !o.real ? DEMO : RENDER), room: place.current }, !own && call.at === "ringing" && soft ? pick : undefined),
-    [call.at, call.lamp, call.dev, call.says, call.end, chip, at, room, left, short, own?.says, top, foot],
+    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: says.current, room: place.current }, !own && call.at === "ringing" && soft ? pick : undefined),
+    [call.at, call.lamp, call.dev, call.says, call.end, label, at, room, left, short, own?.says, top, foot],
   );
   return (
     <>
