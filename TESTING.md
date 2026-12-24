@@ -18,7 +18,7 @@
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
-| The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
+| The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-and-24-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
 | The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
 | An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS: 10 landed, 2 refused on chain, 1 stopped on the Orak. An earlier run, [each transaction linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS in two halves: payments and attacks, 8 transactions, 3 of them refused on chain, 2 more attacks stopped on the Orak, first payment 27 s after the page opened; the lost Orak, 9 transactions, 1 of them refused on chain. Recorded run: 14 transactions (Dec 22). On `da4ad36` (Dec 22): 15 transactions, [each linked below](#the-browser-story-transaction-by-transaction-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
@@ -30,9 +30,10 @@
 
 **Which code the numbers are from.** A result without a date is from the night of December 23 to 24 2026, each on a clean clone from GitHub. The contract, the firmware's
 logic, the SDK, the agent, `pnpm verify` and the build of the ESP32 images ran on `03e8f51`, and the suites in the emulator a few hours earlier on the same firmware (`875998c`); after it only the web app, its tests, its pictures and these documents changed
-(`git diff --stat 03e8f51 f7a3b1b -- . ':!apps/web' ':!model' ':!*.md' ':!docs/media'` prints nothing). The page checks, the allowance and
-the treasury ran on `f7a3b1b`, the last commit that changed the app; the payments one commit earlier (`0495b0f`); both stories at phone width and the agent's page on `ff74409`; the lost Orak at
-1440 px on `116d7ce`. In between, a label waits for its room, a memo stands beside the phone the way the phone shows it, and balances have four decimals at most. A result
+(`git diff --stat 03e8f51 92a8caa -- . ':!apps/web' ':!model' ':!*.md' ':!docs/media'` prints nothing). The first pages, the first call,
+a copy hosted elsewhere, no WebGL, the PIN, the approvals and the payment links ran on `92a8caa`, the last commit that changed the app; the other page checks, the allowance and the treasury on
+`f7a3b1b`; the payments on `0495b0f`; both stories at phone width and the agent's page on `ff74409`; the lost Orak at 1440 px on `116d7ce`. In between, a label waits for its room, a memo stands
+beside the phone the way the phone shows it, balances have four decimals at most, and the light on the table fades more slowly. A result
 with a date is from that day's code; where it matters, the text names the commit.
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
