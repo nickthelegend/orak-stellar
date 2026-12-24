@@ -38,7 +38,7 @@ test("a message waits until it is confirmed, in order, and then it is gone", asy
   assert.deepEqual((await ask(a)).m, []); // it never comes back to who said it
 });
 
-test("a phone that says goodbye is gone at once, one that falls silent after 7.5 seconds", async () => {
+test("a phone that says goodbye is gone at once, one that falls silent after five seconds", async () => {
   const { a, b, ask, later } = setup();
   await ask(a, { open: true });
   await ask(b);
@@ -46,12 +46,36 @@ test("a phone that says goodbye is gone at once, one that falls silent after 7.5
   assert.equal((await ask(a)).p, "gone");
   await ask(b);
   assert.equal((await ask(a)).p, "here");
-  later(7_000);
+  later(4_000);
   assert.equal((await ask(a)).p, "here");
-  later(600);
+  later(1_100);
   assert.equal((await ask(a)).p, "gone");
   await ask(a, { m: ["QUFB"] }); // it waits for it
   assert.equal((await ask(b)).m.length, 1);
+});
+
+test("a side whose request waits is there, however long that takes", async () => {
+  const r = relay({ ...LIMITS, silentMs: 100 }), room = id(), a = id(), b = id(), ask = (s: string, q: object = {}, gone = here) => r.pass({ r: room, s, a: 0, ...q }, "1", gone);
+  await ask(a, { open: true });
+  const cut = new AbortController(), waits = ask(b, { w: 5_000 }, new Promise((done) => cut.signal.addEventListener("abort", () => done())));
+  await new Promise((done) => setTimeout(done, 400));
+  assert.equal((await ask(a)).p, "here");
+  cut.abort(); // its line is cut
+  await waits;
+  await new Promise((done) => setTimeout(done, 150));
+  assert.equal((await ask(a)).p, "gone");
+});
+
+test("a flood of codes can't throw out two that found each other, nor lock out a laptop whose code is up", async () => {
+  const { r, a, b, ask } = setup({ rooms: 20 }), code = { r: id(), s: id(), a: 0 };
+  await ask(a, { open: true });
+  await ask(b);
+  await r.pass({ ...code, open: true }, "2", here);
+  for (let i = 0; i < 500; i++) await r.pass({ r: id(), s: id(), a: 0, open: true }, `other ${i}`, here); // a new address each time
+  assert.equal(r.size().rooms, 20);
+  assert.equal((await ask(a)).p, "here");
+  await r.pass({ ...code, open: true }, "2", here); // its next request opens the same room again
+  assert.equal((await r.pass({ ...code, s: id() }, "3", here)).p, "here");
 });
 
 test("a room lives an hour, one that nobody joins ten minutes, and one that both sides left ten minutes too", async () => {

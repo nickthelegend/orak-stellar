@@ -1,7 +1,7 @@
 // The relay between a laptop and the phone in your hand: it passes sealed messages from one browser to the other and can't open
 // them. It knows a room by a number that means nothing, two seats in it, and bytes. Everything is in memory: nothing is written
-// down, nothing is logged, and a restart forgets it all. One POST does both jobs: it brings what one side says, and waits a few
-// seconds for what the other side said. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// down, nothing is logged, and a restart forgets it all. One POST does both jobs: it brings what one side says, or waits up to
+// twenty seconds for what the other side says. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
@@ -10,10 +10,11 @@ export const LIMITS = {
   rooms: 300, roomMs: 60 * 60_000, lonelyMs: 10 * 60_000,
   /** one sealed message, and all that may wait for one side, in base64 characters */
   message: 12 * 1024, waiting: 48 * 1024,
-  /** how long a request waits for news, and how long a side may be silent before the other hears that it is gone */
-  waitMs: 4_000, silentMs: 7_500,
-  /** from one address: rooms it may open in ten minutes, and requests in ten seconds. An office shares one address */
-  roomsPerIp: 40, perIp: 300, perIpMs: 10_000,
+  /** how long a request waits for news. A side whose request waits is there; without one, after how long the other hears that it is gone */
+  waitMs: 20_000, silentMs: 5_000,
+  /** from one address: rooms it may open in ten minutes, and requests in ten seconds. Only a brake: an office shares one address, and who
+   *  calls this server directly can write any address into the header. What holds without it: `rooms`, and who goes first (see `pass`) */
+  roomsPerIp: 120, perIp: 1_200, perIpMs: 10_000,
   /** one side: messages in ten seconds */
   perSeat: 80,
   /** addresses it counts at once */
@@ -26,6 +27,8 @@ interface Seat {
   /** the hash of the secret that this side made for itself: whoever comes back with it gets the same seat */
   key: string;
   seen: number;
+  /** its requests that wait right now */
+  open: number;
   /** it said goodbye: the screen went dark, or the page is closing */
   left: boolean;
   /** what the other side said and this one hasn't confirmed */
@@ -78,7 +81,7 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
     if (++c.asked > limits.perIp) throw new No(429, "too many requests");
     return c;
   };
-  const alive = (s: Seat) => !s.left && now() - s.seen < limits.silentMs;
+  const alive = (s: Seat) => !s.left && (s.open > 0 || now() - s.seen < limits.silentMs);
   const peer = (r: Room, me: Seat): Peer => {
     const other = r.seats.find((s) => s !== me);
     return !other ? "none" : alive(other) ? "here" : "gone";
@@ -103,7 +106,7 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
       if (c.opened >= limits.roomsPerIp) throw new No(429, "too many codes");
       if (rooms.size >= limits.rooms) sweep();
       if (rooms.size >= limits.rooms) {
-        const lonely = [...rooms].find(([, r]) => r.seats.length < 2); // the oldest code that nobody has scanned makes room
+        const lonely = [...rooms].find(([, r]) => r.seats.length < 2); // the oldest code that nobody has scanned makes room. Two that found each other are never thrown out for a newcomer
         if (!lonely) throw new No(503, "busy");
         drop(lonely[0]);
       }
@@ -114,7 +117,7 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
     let me = room.seats.find((s) => s.key === key);
     if (!me) {
       if (room.seats.length === 2) throw new No(409, "taken");
-      room.seats.push((me = { key, seen: t, left: false, waiting: [], size: 0, last: 0, said: 0, saidAt: t }));
+      room.seats.push((me = { key, seen: t, open: 0, left: false, waiting: [], size: 0, last: 0, said: 0, saidAt: t }));
       room.seats.find((s) => s !== me)?.wake?.();
     }
     const was = alive(me), other = room.seats.find((s) => s !== me);
@@ -134,17 +137,20 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
     if (wait && !me.waiting.length) {
       const until = t + wait;
       me.wake?.(); // one request at a time: an older one ends
+      me.open++;
       while (now() < until && rooms.get(q.r) === room && !me.waiting.length && peer(room, me) === before) {
         let timer: NodeJS.Timeout | undefined, called = false;
         const mine = me, woke = new Promise<void>((done) => {
           mine.wake = () => ((called = true), done());
-          timer = setTimeout(done, Math.min(until - now(), 500)); // now and then: is the other side still there?
+          timer = setTimeout(done, Math.min(until - now(), 1_000)); // now and then: is the other side still there?
         });
         const left = await Promise.race([woke, gone.then(() => "gone" as const)]);
         clearTimeout(timer);
         if (left === "gone") break;
         if (called) break;
       }
+      me.open--;
+      me.seen = now();
     }
     return { m: me.waiting.map(({ n, m }) => [n, m]), p: rooms.get(q.r) === room ? peer(room, me) : "none", t: Math.max(0, Math.round((room.born + limits.roomMs - now()) / 1000)) };
   }
@@ -192,7 +198,7 @@ export function serve(limits: Limits = LIMITS): Server {
       .then((x) => answer(res, 200, x), (e) => answer(res, e instanceof No ? e.status : 500, { error: e instanceof No ? e.message : "the relay broke" }));
   });
   server.headersTimeout = 8_000;
-  server.requestTimeout = 12_000;
+  server.requestTimeout = 12_000; // to arrive; an answer may take waitMs
   server.keepAliveTimeout = 15_000;
   server.maxConnections = 2_000;
   return server.on("close", () => clearInterval(timer));
