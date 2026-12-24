@@ -31,7 +31,7 @@ const CableAllow = lazy(() => import("../app/Cable").then((x) => ({ default: x.C
 // ------------------------------------------------------------------ the app
 const REST: Call = { at: "still" };
 const HOME: Call = { at: "still", chip: DEMO, room: [240, 286] };
-const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", agent: "Your agent needs", treasury: "A treasury takes" };
+const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", treasury: "A treasury takes" };
 const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury" } as const;
 export default function AppPage() {
   const loc = useLocation();
@@ -64,7 +64,7 @@ export default function AppPage() {
   const onCall = useCallback((call: Call, pickUp?: () => void) => setCall({ call, pickUp }), []);
   // an Orak behind the bridge is asked there, and answers under Approvals
   const bridged = !!cable && ((view === "send" && !shared) || view === "allowance");
-  const asks = view === "approvals" || bridged || (view !== "overview" && !!mine);
+  const asks = view === "approvals" || bridged || view === "agent" || (view !== "overview" && !!mine);
   // money calls: everything but the call steps back
   const calling = asks && call.at !== "still" && !call.past;
   useEffect(() => {
