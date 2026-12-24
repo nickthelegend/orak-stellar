@@ -3,9 +3,10 @@
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { ed25519 } from "@noble/curves/ed25519.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { serve } from "../../relay/src/relay.js";
+import { LIMITS, serve } from "../../relay/src/relay.js";
 import { OrakLink, PANEL, RingLink, answer, fromB64, isCode, letIn, memoryFlash, newCode, newPass, readLine, Ring, Sealed, signLine, toB64, type RingPass, type RingState } from "../src/browser.js";
 import { ACCOUNT, preimage, transferInvocation, wasmOrak } from "./hands.js";
 
@@ -13,6 +14,8 @@ const pair = async (code = newCode()) => {
   const passes = [await newPass(code), await newPass(code)] as const;
   return { code, passes, laptop: await Sealed.start("laptop", passes[0]), phone: await Sealed.start("phone", passes[1]) };
 };
+/** What a browser gives back from IndexedDB: a structured clone. */
+const kept = (p: RingPass): RingPass => structuredClone(p);
 const shake = async (laptop: Sealed, phone: Sealed) => {
   const a = await laptop.open(await phone.greet());
   return { a, b: await phone.open(a.answer!) };
@@ -45,8 +48,8 @@ describe("the sealed channel", () => {
     const { code, laptop, phone } = await pair(), hello = await phone.greet();
     const { answer } = await laptop.open(hello);
     await phone.open(answer!);
-    const seen = [laptop.room, ...[hello, answer!, await laptop.seal("send 10 XLM to Alice")].map((b) => Buffer.from(b).toString("latin1"))].join(" ");
-    for (const no of [code, "XLM", "Alice", laptop.pass.key.x!, Buffer.from(laptop.pass.key.x!, "base64url").toString("latin1")]) expect(seen).not.toContain(no);
+    const latin = (b: Uint8Array) => Buffer.from(b).toString("latin1"), seen = [laptop.room, ...[hello, answer!, await laptop.seal("send 10 XLM to Alice")].map(latin)].join(" ");
+    for (const no of [code, latin(Buffer.from(code, "base64url")), "XLM", "Alice", latin(laptop.pass.pub), latin(laptop.pass.pub.slice(1, 33))]) expect(seen).not.toContain(no);
   });
 
   it("messages come in four sizes only", async () => {
@@ -127,17 +130,66 @@ describe("the sealed channel", () => {
     expect((await laptop.open(await phone.seal("still one"))).said).toBe("still one");
   });
 
-  it("after a reload of either side the same two find each other again", async () => {
+  it("what a side keeps are keys that no script can read, and nothing of a session", async () => {
     const { passes, laptop, phone } = await pair();
     await shake(laptop, phone);
-    const again = await Sealed.start("phone", JSON.parse(JSON.stringify(passes[1])) as RingPass);
-    await shake(laptop, again);
-    expect((await again.open(await laptop.seal("a"))).said).toBe("a");
-    const back = await Sealed.start("laptop", JSON.parse(JSON.stringify(passes[0])) as RingPass);
-    const { answer } = await again.open(await back.greet()); // the laptop asks, the phone introduces itself again
-    const x = await back.open(answer!);
-    expect((await again.open(x.answer!)).fresh).toBe(true);
-    expect((await back.open(await again.seal("b"))).said).toBe("b");
+    await laptop.seal("counted");
+    for (const p of passes) {
+      expect(Object.keys(p).sort()).toEqual(["code", "key", "other", "pub", "room", "seat"]);
+      expect([p.code.extractable, p.key.extractable]).toEqual([false, false]);
+      for (const how of ["raw", "jwk", "pkcs8"] as const) for (const k of [p.code, p.key]) await expect(crypto.subtle.exportKey(how as "raw", k)).rejects.toThrow();
+    }
+  });
+
+  it("a reload of either side, in the middle, gives new keys: no number is ever used twice with one key", async () => {
+    const { passes, laptop, phone } = await pair(), seen: string[] = [];
+    /** the first three of a session in both directions, the same words each time. One key counting from zero twice would seal them the same */
+    const talk = async (l: Sealed, p: Sealed) => {
+      const both: Uint8Array[][] = [[], []];
+      for (let i = 0; i < 3; i++) for (const [n, from, to] of [[0, l, p], [1, p, l]] as const) {
+        const m = await from.seal("the same words");
+        expect((await to.open(m)).said).toBe("the same words");
+        seen.push(Buffer.from(m).toString("hex"));
+        both[n].push(m);
+      }
+      return both;
+    };
+    await shake(laptop, phone);
+    const one = await talk(laptop, phone);
+
+    const phone2 = await Sealed.start("phone", kept(passes[1])); // an iPhone throws a page away, and starts it anew
+    expect(phone2.ready).toBe(false);
+    await expect(phone2.seal("x")).rejects.toThrow("nobody is there");
+    await shake(laptop, phone2);
+    const two = await talk(laptop, phone2);
+
+    const laptop2 = await Sealed.start("laptop", kept(passes[0]));
+    const { answer } = await phone2.open(await laptop2.greet()); // the laptop asks, the phone introduces itself again
+    const x = await laptop2.open(answer!);
+    expect((await phone2.open(x.answer!)).fresh).toBe(true);
+    const three = await talk(laptop2, phone2);
+
+    expect(new Set(seen).size).toBe(18);
+    for (const n of [0, 1]) for (const i of [0, 1, 2]) {
+      const [a, b, c] = [one, two, three].map((s) => s[n][i]);
+      expect(a.slice(0, 9)).toEqual(b.slice(0, 9)); // the same number each time
+      expect(new Set([a, b, c].map((m) => Buffer.from(m.slice(9, 25)).toString("hex"))).size).toBe(3); // under other keys
+    }
+    // and what was said before a reload is worth nothing after it: played back to either side, in order or as the next one
+    for (const m of [...one[0], ...two[0]]) expect(await phone2.open(m)).toEqual({});
+    for (const m of [...one[1], ...two[1]]) expect(await laptop2.open(m)).toEqual({});
+    expect((await laptop2.open(await phone2.seal("still here"))).said).toBe("still here");
+  });
+
+  it("a hello from before a reload, played back, leads to nothing: its keys are new, and the phone doesn't take them", async () => {
+    const { passes, laptop, phone } = await pair(), hello = await phone.greet(), { answer } = await laptop.open(hello);
+    await phone.open(answer!);
+    const old = await phone.seal("signed"), laptop2 = await Sealed.start("laptop", kept(passes[0]));
+    const x = await laptop2.open(hello); // the relay plays the first hello back to the laptop that has just started
+    expect((await laptop2.open(old)).said).toBeUndefined(); // the old session doesn't come back with it
+    expect(await phone.open(x.answer!)).toEqual({});
+    await shake(laptop2, phone); // and the real phone still gets in
+    expect((await phone.open(await laptop2.seal("fine"))).said).toBe("fine");
   });
 });
 
@@ -167,8 +219,8 @@ describe("over the relay", () => {
   };
 
   /** A phone as the page makes it: the real firmware behind the door. */
-  async function phoneOn(pass: RingPass, flash = memoryFlash(crypto.getRandomValues(new Uint8Array(32)))) {
-    const { o, run, press } = await wasmOrak(flash), ring = await Ring.start("phone", pass, { url, waitMs: 500 }), heard: string[] = [];
+  async function phoneOn(pass: RingPass, flash = memoryFlash(crypto.getRandomValues(new Uint8Array(32))), net: typeof fetch = fetch, waitMs = 500) {
+    const { o, run, press } = await wasmOrak(flash), ring = await Ring.start("phone", pass, { url, waitMs, fetch: net }), heard: string[] = [];
     ring.on("line", (l: string) => heard.push((JSON.parse(l) as { t: string }).t));
     answer(ring, o, () => (flash.load()?.length ?? 0) > 4);
     const ticks = setInterval(() => run(64), 8);
@@ -238,7 +290,7 @@ describe("over the relay", () => {
     expect(first.o.screen()).toBe("review");
     await first.stop();
     await until(() => laptop.state === "away");
-    const again = await phoneOn(JSON.parse(JSON.stringify(pass)) as RingPass, flash);
+    const again = await phoneOn(kept(pass), flash);
     await until(() => again.o.screen() === "review");
     again.press(PANEL.hold, PANEL.holdMs);
     const s = await signed;
@@ -247,6 +299,83 @@ describe("over the relay", () => {
     await until(() => again.heard.at(-1) === "hello");
     expect(again.o.screen()).not.toBe("review");
     await again.stop(), await laptop.close();
+  });
+
+  it("a laptop that starts its page anew in the middle of a payment asks for a new one, and an old signature is nobody's", async () => {
+    const code = newCode(), pass = await newPass(code), first = await Ring.start("laptop", pass, { url, waitMs: 500 }), phone = await phoneOn(await newPass(code)), old = new RingLink(first);
+    await until(() => first.sealed.ready);
+    const keys = await old.keys(), pre = (n: bigint) => preimage(transferInvocation(ACCOUNT, TO, n)), one = await old.request(pre(100_000_000n));
+    first.stop(); // the page is gone, and said nothing
+    const laptop = await Ring.start("laptop", kept(pass), { url, waitMs: 500 }), link = new RingLink(laptop);
+    await until(() => laptop.sealed.ready);
+    expect((await link.meet()).address).toBe(keys.address);
+    phone.press(PANEL.hold, PANEL.holdMs); // the person signs what was still on the phone
+    await until(() => phone.o.screen() === "signed", 30_000);
+    const two = await link.request(pre(50_000_000n)), signed = link.outcome(two.id);
+    expect(two.id).not.toBe(one.id);
+    expect(two.review.amount).toBe("5");
+    phone.press(PANEL.hold, PANEL.holdMs);
+    const s = await signed;
+    expect(ml_dsa65.verify(s.pq, s.payload, keys.pq, { context: new TextEncoder().encode("orak-stellar/v1") })).toBe(true);
+    expect(Buffer.from(s.payload).equals(Buffer.from(sha256(pre(50_000_000n))))).toBe(true);
+    await phone.stop(), await laptop.close();
+  });
+
+  // RING_MINUTES=10: what one visitor costs, in real time and with the page's own settings. Every request here is one that Vercel passes on.
+  it.runIf(process.env.RING_MINUTES)("what a visitor asks of the relay", async () => {
+    const ms = Number(process.env.RING_MINUTES) * 60_000, t0 = Date.now(), cost = { laptop: 0, phone: 0, up: 0, down: 0 }, code = newCode();
+    const counted = (who: "laptop" | "phone") => (async (u: string, o: RequestInit) => {
+      cost[who]++, (cost.up += String(o.body ?? "").length);
+      const r = await fetch(u, o), text = await r.text();
+      cost.down += text.length;
+      return new Response(text, { status: r.status });
+    }) as typeof fetch;
+    const laptop = await Ring.start("laptop", await newPass(code), { url, fetch: counted("laptop") }), link = new RingLink(laptop);
+    await new Promise((r) => setTimeout(r, 15_000)); // the phone is taken out of a pocket
+    const phone = await phoneOn(await newPass(code), undefined, counted("phone"), 20_000);
+    laptop.on("fresh", () => void link.meet().catch(() => {}));
+    await until(() => laptop.sealed.ready);
+    await link.getHello();
+    let paid = 0;
+    const pay = async () => {
+      const { id } = await link.request(preimage(transferInvocation(ACCOUNT, TO, 10n))), signed = link.outcome(id);
+      await new Promise((r) => setTimeout(r, 4_000)); // it is read
+      phone.press(PANEL.hold, PANEL.holdMs);
+      await signed, paid++;
+    };
+    for (let i = 1; Date.now() - t0 < ms - 60_000; i++) { // a payment a minute, and the phone in a pocket for a while now and then
+      await pay();
+      if (i % 3 === 0) phone.ring.leave(), await new Promise((r) => setTimeout(r, 10_000)), phone.ring.back(), await until(() => laptop.state === "here");
+      await new Promise((r) => setTimeout(r, Math.max(0, t0 + i * 60_000 - Date.now())));
+    }
+    await new Promise((r) => setTimeout(r, Math.max(0, t0 + ms - Date.now())));
+    console.log(JSON.stringify({ minutes: ms / 60_000, paid, ...cost, requests: cost.laptop + cost.phone }));
+    await phone.stop(), await laptop.close();
+  }, 3_600_000);
+
+  it("another tab goes on with it, and the one before is quiet", async () => {
+    const code = newCode(), pass = await newPass(code), laptop = await Ring.start("laptop", await newPass(code), { url, waitMs: 500 }), one = await phoneOn(pass), link = new RingLink(laptop);
+    laptop.on("fresh", () => void link.meet().catch(() => {}));
+    await until(() => laptop.sealed.ready);
+    one.ring.stop();
+    const asked = one.ring.requests, two = await phoneOn(kept(pass));
+    await until(() => two.ring.sealed.ready);
+    await link.keys();
+    await until(() => two.heard.includes("keys"));
+    expect([one.ring.requests, one.heard.includes("keys"), laptop.state]).toEqual([asked, false, "here"]);
+    await two.stop(), await one.stop(), await laptop.close();
+  });
+
+  it("a relay that is full or not there is said within seconds", async () => {
+    const full = serve({ ...LIMITS, rooms: 0 });
+    await new Promise<void>((r) => full.listen(0, "127.0.0.1", r));
+    const at = `http://127.0.0.1:${(full.address() as { port: number }).port}/relay`;
+    for (const _ of ["full", "gone"]) {
+      const t0 = Date.now();
+      await expect(Ring.start("laptop", await newPass(newCode()), { url: at })).rejects.toThrow("Can’t reach the relay");
+      expect(Date.now() - t0).toBeLessThan(3_000);
+      full.close(), full.closeAllConnections();
+    }
   });
 
   it("an answer that got lost with its session isn't asked for a second hold", async () => {
@@ -284,6 +413,21 @@ describe("over the relay", () => {
     await made;
     expect((await ask.keys()).address).toMatch(/^G/);
     await empty.stop(), await other.close();
+  });
+
+  it("a phone that vanishes without a goodbye is missed within seconds once it is asked something", async () => {
+    const code = newCode(), laptop = await Ring.start("laptop", await newPass(code), { url }), link = new RingLink(laptop);
+    let dead = false;
+    const cut = ((...a: Parameters<typeof fetch>) => (dead ? new Promise(() => {}) : fetch(...a))) as typeof fetch; // no network, and no word about it
+    const phone = await phoneOn(await newPass(code), undefined, cut, 20_000);
+    await until(() => laptop.sealed.ready);
+    await link.getHello();
+    dead = true;
+    const t0 = Date.now(), asked = link.request(preimage(transferInvocation(ACCOUNT, TO, 5n)));
+    asked.catch(() => {});
+    await until(() => laptop.state === "away"); // the request was handed to it, and it never came back for the next one
+    expect(Date.now() - t0).toBeLessThan(7_000);
+    await phone.stop(), await laptop.close();
   });
 
   it("a second phone with the same code is told that it is taken, a phone with an old code that it is over", async () => {
