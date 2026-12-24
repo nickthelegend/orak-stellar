@@ -104,7 +104,8 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
   });
   const nothing = (p, how) => ends(p, how, "Nothing was signed.", "hangs up, and nothing is signed");
   const refused = (p, how) => ends(p, how, "One key is not enough.", "turns the quantum computer away, and nothing is signed");
-  const signed = (p, how) => ends(p, how, "Signed twice.", "signs with ed25519 and ML-DSA-65, both verified in the page");
+  // the first stands there for 2.4 s, then the phone folds and the second comes: a busy computer may only see that one
+  const signed = (p, how) => ends(p, how, /^(Signed twice|Two signatures)\./, "signs with ed25519 and ML-DSA-65, both verified in the page");
   let pressed;
   const press = async (p, name, ms) => {
     const r = await p.getByRole("button", { name }).last().boundingBox();
@@ -348,7 +349,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     const f = await (await h.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await f.addInitScript(() => {
       new MutationObserver((_, me) => {
-        const q = document.querySelector(".table.first");
+        const q = document.querySelector(".table.first[data-at]"); // not the empty table that stands there until the phone's code has come
         if (q) me.disconnect(), (window.early = true), Object.assign(q.style, { width: "1100px", height: "700px" });
       }).observe(document, { childList: true, subtree: true });
     });
@@ -378,7 +379,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
   await look(flat, ["/", "/try", "/try/attack"], "  (no WebGL)");
   const q = await (await flat.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await q.goto(BASE + "/");
-  (await q.locator(".table .table-flat").count()) ? console.log("ok    without WebGL a still of the phone stands in") : fail("without WebGL there is no still");
+  (await q.locator(".table .table-flat").waitFor({ timeout: 15_000 }).then(() => true, () => false)) ? console.log("ok    without WebGL a still of the phone stands in") : fail("without WebGL there is no still");
   await honest(q, finger(q).reject, finger(q).reject, ["without WebGL, Reject on its screen", "without WebGL, Reject on a lie"]);
   await finger(q).hold();
   await signed(q, "without WebGL, a full hold");
