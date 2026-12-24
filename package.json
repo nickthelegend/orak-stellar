@@ -28,6 +28,7 @@
     "test:browser": "pnpm --filter orak-stellar-web test:pages",
     "test:browser:testnet": "pnpm --filter orak-stellar-web test:testnet",
     "test:browser:shared": "pnpm --filter orak-stellar-web test:shared",
+    "test:browser:phone": "pnpm --filter orak-stellar-web test:phone",
     "test:browser:agent": "pnpm --filter orak-stellar-web test:agent",
     "bridge": "pnpm --filter orak-stellar-bridge start",
     "extend:storage": "pnpm --filter orak-stellar-demos exec tsx src/extend-storage.ts",
