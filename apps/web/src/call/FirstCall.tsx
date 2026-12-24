@@ -129,7 +129,7 @@ export default function FirstCall() {
         {at === "open" && (
           <m.div className={"beside " + who} initial={{ opacity: 0 }} animate={{ opacity: read ? 1 : 0 }} transition={{ delay: read && !still ? 0.15 : 0, duration: 0.3 }}>
             {who === "honest" && <Pair looks={looks} />}
-            <div className="answer" data-said={said ? "" : undefined}><CallKeys dev={dev} lie={who === "lie"} wary={who === "thief"} kept={no.current} /></div>
+            <div className="answer" data-said={said ? "" : undefined}><CallKeys dev={dev} lie={who === "lie"} wary={who === "thief"} kept={no} /></div>
           </m.div>
         )}
       </div>

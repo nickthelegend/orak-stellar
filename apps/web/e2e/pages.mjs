@@ -9,7 +9,7 @@
 // Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
-//   pnpm test:browser call hosted   only those parts. All of them: pages call race hosted flat approvals offline vault words pin link; `states` is the last five
+//   pnpm test:browser call hosted   only those parts. All of them: pages call race holds hosted flat approvals offline vault words pin link; `states` is the last five
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import os from "node:os";
@@ -17,7 +17,7 @@ import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, picked, reachable } from "./lib.mjs";
 
-const PARTS = ["pages", "call", "race", "hosted", "flat", "approvals", "offline", "vault", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(-5) : [x]));
+const PARTS = ["pages", "call", "race", "holds", "hosted", "flat", "approvals", "offline", "vault", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(-5) : [x]));
 const odd = asked.find((x) => !PARTS.includes(x)), does = (x) => !asked.length || asked.includes(x);
 if (odd) {
   console.error(`There is no part called ${odd}. There are: ${PARTS.join(", ")}, and states for the last five`);
@@ -95,7 +95,7 @@ if (does("pages")) {
   await look(b, ROUTES, "", undefined, undefined, SIX);
   await b.close();
 }
-if (["call", "race", "hosted", "flat"].some(does)) {
+if (["call", "race", "holds", "hosted", "flat"].some(does)) {
   // the landing page's three calls: a quantum computer that has the old key, a laptop that lies, and an honest one
   const up = (p) => p.getByRole("button", { name: "Pick up", exact: true }), says = (p, h1, ms = 10_000) => p.getByRole("heading", { name: h1 }).waitFor({ timeout: ms });
   const ends = (p, how, h1, what) => says(p, h1).then(() => console.log(`ok    ${how} ${what}`), async () => {
@@ -156,6 +156,21 @@ if (["call", "race", "hosted", "flat"].some(does)) {
     const presses = (slow) => [...["beside the phone", "on the keyboard"].flatMap((how) => [0, 200, 600, 1500].map((ms) => [slow, how, ms])), [slow, "on its glass", 0]];
     const left = [...Array.from({ length: Number(process.env.TIMES ?? 1) }, () => presses(1)).flat(), ...presses(6)]; // TIMES=10: ten of each at full speed
     await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
+    // the narrowest moment, every time: the phone's program comes late, and * is pressed once the call is drawn, before its keys listen
+    const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), how = "Reject the instant the call is drawn";
+    await p.route(/\.wasm/, async (r) => (await new Promise((ok) => setTimeout(ok, 1500)), r.continue()));
+    await p.addInitScript(() => addEventListener("DOMContentLoaded", () => new MutationObserver((_, o) => {
+      if (!document.querySelector(".ck")) return;
+      o.disconnect();
+      for (const t of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(t, { key: "*", code: "Digit8" }));
+    }).observe(document.body, { childList: true, subtree: true })));
+    await p.goto(BASE + "/");
+    await up(p).click();
+    await says(p, "One key is not enough.", 20_000).then(() => console.log(`ok    ${how}`), () => fail(`${how}: lost`));
+    await b.close();
+  }
+  if (does("holds")) {
+    const b = await chrome();
     // what is let go early signs nothing, however late the page hears of it; and a tap counts on a page that draws two frames in three seconds
     const glass = async (p, x, ms) => {
       const r = await p.locator(".table-glass").boundingBox();
@@ -181,7 +196,7 @@ if (["call", "race", "hosted", "flat"].some(does)) {
       }]),
       ["# held for half a second, 1.5 s a frame", 1500, async (p) => { await p.keyboard.down("#"); await p.waitForTimeout(500); await p.keyboard.up("#"); }],
     ];
-    await Promise.all(lets.map(async ([how, frame, act]) => {
+    const one = async ([how, frame, act]) => {
       const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
       await p.goto(BASE + "/");
       await take(p, "thief");
@@ -195,7 +210,8 @@ if (["call", "race", "hosted", "flat"].some(does)) {
         await says(p, "One key is not enough.", 12_000).then(() => console.log(`ok    ${how}: nothing is signed, and Reject on the glass counts`), () => fail(`${how}: a tap on Reject was lost`));
       }
       await p.context().close();
-    }));
+    };
+    await Promise.all([0, 1, 2].map(async () => { while (lets.length) await one(lets.shift()); })); // three at a time: nine would starve each other of frames
     await b.close();
   }
   if (does("call")) {

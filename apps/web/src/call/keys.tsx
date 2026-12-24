@@ -1,7 +1,7 @@
 // The two keys that answer a call, as on the phone: # held signs, * rejects. A press goes straight to the firmware, and the fill
 // is the firmware's own 1.2 seconds. The computer's own # and * do the same. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { m, motionValue, useTransform } from "motion/react";
-import { useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
 import { drawn, type Device } from "../orak/device";
 import { useScreen } from "../orak/phone/Phone";
 import "./call.css";
@@ -40,21 +40,22 @@ export function CallTyping({ dev, children }: { dev: Device | null; children: Re
   return <p className="desk-pin ck" data-screen={screen}>{children}</p>;
 }
 
-export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, wary, kept }: { dev: Device | null; hold?: string; hang?: string; /** the phone won't sign this one */ lie?: boolean; /** better not: rejecting comes first */ wary?: boolean; /** a * was pressed before these keys were here */ kept?: boolean }) {
+export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, wary, kept }: { dev: Device | null; hold?: string; hang?: string; /** the phone won't sign this one */ lie?: boolean; /** better not: rejecting comes first */ wary?: boolean; /** set by a * pressed before these keys were here. Read when they listen, not when they are drawn: a slow computer has time for a press in between */ kept?: MutableRefObject<boolean> }) {
   const soft = drawn(dev), screen = useScreen(dev);
   const fill = useTransform(dev?.hold ?? ZERO, (v) => `inset(${(100 * (1 - v)).toFixed(1)}% 0 0 0)`);
-  const held = useRef(0), early = useRef(!!kept);
+  const held = useRef(0), early = useRef(false);
   /** A * pressed before the phone shows what it was asked is not lost: it counts as soon as that is there. A # is never kept, because
    *  nobody holds for something they haven't seen. */
   const key = useCallback((k: string, down: boolean) => {
     if (!soft?.key(k, down) && k === "*" && down && soft?.screen === "home") early.current = true;
   }, [soft]);
   useEffect(() => {
-    if (!early.current || !soft || (screen !== "review" && screen !== "words" && screen !== "restore")) return;
+    if ((!early.current && !kept?.current) || !soft || (screen !== "review" && screen !== "words" && screen !== "restore")) return;
     early.current = false;
+    if (kept) kept.current = false;
     soft.key("*", true);
     soft.key("*", false);
-  }, [screen, soft]);
+  }, [screen, soft, kept]);
   // whoever still holds a key when these go away has let go of it: nobody else would tell the phone
   useEffect(() => () => void (soft?.key("#", false), soft?.key("*", false)), [soft]);
   // Enter is # while nothing else would take it
