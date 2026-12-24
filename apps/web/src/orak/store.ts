@@ -8,6 +8,7 @@ import { Keypair, Operation, hash, type xdr } from "@stellar/stellar-sdk";
 import {
   FeeTooHighError,
   MLDSA65_PK,
+  NotApprovedError,
   OrakError,
   Ring,
   SentError,
@@ -29,6 +30,7 @@ import {
   fromB64,
   i128,
   invokeAuthorized,
+  keySigner,
   knownPorts,
   newCode,
   newPass,
@@ -38,7 +40,10 @@ import {
   orak as orakVal,
   orakSigner,
   payloadOf,
+  planMove,
   proofOrak,
+  sampleAccount,
+  sendMove,
   server,
   stepsFor,
   submitRefused,
@@ -59,9 +64,11 @@ import {
   type Claim,
   type FeeWatch,
   type InvokeOutcome,
+  type Move,
   type Review,
   type RingPass,
   type TxRecord,
+  type TxSigner,
   type WebSerialPort,
 } from "orak-stellar-sdk/browser";
 import { RUNS } from "../data";
@@ -110,6 +117,8 @@ export interface Run {
   /** network fee in XLM, simulated once it is signed. The page's own fee payer pays it, not the account */
   cost?: number;
   tx?: TxRef;
+  /** an old account that moved in: the XLM it kept */
+  stays?: number;
   instructions?: number;
   error?: string;
 }
@@ -588,6 +597,47 @@ export async function pay(to: string, amount: string, label?: string, asset: "XL
 export async function price(to: string, amount: string, asset: "XLM" | "USDC", from = saved!.account!): Promise<number | undefined> {
   const [first] = await stepsFor(s, from, to, amount, asset);
   return first.kind === "swap" ? Number(first.amount) : undefined;
+}
+
+// ------------------------------------------------------------------ an old account moves in
+/** An old account with one ordinary key, and what of it moves. `sample`: a new faucet account whose key only this page has, until it is closed. */
+export interface Old { sample: boolean; move: Move; sign: TxSigner }
+/** Asks Freighter for its account, or makes a sample one, and reads what can move into this account. Nothing is signed. */
+export async function findOld(sample: boolean): Promise<Old> {
+  let from: string, sign: TxSigner;
+  try {
+    if (sample) {
+      const key = await sampleAccount(s);
+      [from, sign] = [key.publicKey(), keySigner(key)];
+    } else {
+      const { askFreighter, freighterSigner } = await import("./freighter");
+      sign = freighterSigner((from = await askFreighter()));
+    }
+    return { sample, sign, move: await planMove(s, from, saved!.account!) };
+  } catch (e) {
+    throw new Error(readable(e));
+  }
+}
+export const lookAgain = async (old: Old): Promise<Old> => ({ ...old, move: await planMove(s, old.move.from, saved!.account!) });
+
+/** The old key approves it once and pays its fee. The Orak has no part in it: receiving takes no approval. Never another amount than `old` shows. */
+export async function moveIn(old: Old): Promise<boolean> {
+  if (busy()) return false;
+  const amount = (Number(old.move.amount) / 1e7).toLocaleString("en-US", { maximumFractionDigits: 7 });
+  set({ run: { kind: "move", title: `${amount} XLM moved in from ${old.sample ? "a sample" : "your"} old account`, phase: "asking", amount, asset: "XLM" } });
+  try {
+    const m = await planMove(s, old.move.from, saved!.account!, old.move.amount); // the page may have been open for long
+    const rec = await sendMove(s, m, old.sign, (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } })), tx = ref(rec);
+    if (rec.status !== "SUCCESS") return setRun({ phase: "error", tx, error: `${rec.ranShort ? "The network fee rose." : "Testnet refused it."} Nothing moved.` }), false;
+    setRun({ phase: "landed", tx, stays: Number(m.stays + m.fee) / 1e7 - (tx.fee ?? 0) });
+    log({ kind: "move", what: state.run!.title, by: "the old key", result: "landed", tx });
+    void refresh();
+    dispatchEvent(new Event(MOVED));
+    return true;
+  } catch (e) {
+    failed(e, e instanceof NotApprovedError ? "stopped" : "error");
+    return false;
+  }
 }
 
 export const clearRun = () => !busy() && set({ run: null });

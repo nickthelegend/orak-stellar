@@ -12,7 +12,7 @@ export interface AllowDraft { to: string; each: string; day: string; asset: "XLM
 /** An address with a name, and what choosing it fills in. */
 export interface Known { name: string; address: string; fills?: Partial<AllowDraft> }
 const number = (v: string) => v.replace(/[^\d.]/g, "");
-const fit = (n: string, unit: string) => ({ "--fit": Math.min(1, 4.4 / Math.max(1, n.length + (unit.length > 3 ? 0.6 : 0))) }) as React.CSSProperties;
+export const fit = (n: string, unit: string) => ({ "--fit": Math.min(1, 4.4 / Math.max(1, n.length + (unit.length > 3 ? 0.6 : 0))) }) as React.CSSProperties;
 
 /** Until the chain has said what is there: the slip's own lines, empty. Guessing would show somebody the wrong form. */
 export const SlipWait = ({ error }: { error?: ReactNode }) => (

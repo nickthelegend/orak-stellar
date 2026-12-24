@@ -12,6 +12,9 @@ import { OnChain } from "./parts";
 export interface Vault { key: "mine" | "treasury" | "bridge" | "demo"; label: string; id: string }
 export const nameFor = (a: string) => (a === ALICE_ADDRESS ? "Alice" : shortAddr(a));
 
+/** A quiet second way to receive: everything an old account can give. On a wide table beside Receive, else under the keys. */
+const Bring = () => <Link to="/app/move" className="quiet bring">Bring your old account</Link>;
+
 /** On the table: which account, what it holds, and the two things to do with it. */
 export function Purse({ vaults, vault, onPick, acc, again, signs, treasury }: { vaults: Vault[]; vault: Vault; onPick: (v: Vault) => void; acc: Live<AccountInfo>; again: () => void; /** an Orak here can sign for it */ signs: boolean; /** offers to open one */ treasury: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -36,6 +39,7 @@ export function Purse({ vaults, vault, onPick, acc, again, signs, treasury }: { 
         {signs ? <Link to="/app/send" className="btn primary big">Send</Link> : <Link to="/try" className="btn primary big">Open your own</Link>}
         <button type="button" className="btn on-deck big" onClick={copy} title={vault.id}>{copied ? "Address copied" : "Receive"}</button>
         <a className="on-chain" href={`https://stellar.expert/explorer/testnet/contract/${vault.id}`} target="_blank" rel="noreferrer" title={vault.id}>On chain {Icons.ext}</a>
+        {vault.key === "mine" && <Bring />}
       </div>
     </div>
   );
@@ -130,6 +134,7 @@ export function Sheet({ vault, acc, signs }: { vault: Vault; acc: Live<AccountIn
     <div className="sheet">
       <div className="wrap">
         {a ? <Keys a={a} signs={signs} /> : acc.state === "loading" && <ul className="keys" aria-busy="true">{[0, 1, 2, 3].map((i) => <li key={i}><div className="skeleton" /></li>)}</ul>}
+        {vault.key === "mine" && <Bring />}
         <Waiting a={a} signs={signs} />
         <Moved key={vault.id} vault={vault} />
       </div>

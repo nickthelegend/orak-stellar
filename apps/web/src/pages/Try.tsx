@@ -30,7 +30,7 @@ const TABS = [["/try", "Send"], ["/try/attack", "Attack it"], ["/try/rotate", "L
 const REST: Call = { at: "still", chip: DEMO, room: [EDGE[0], 404] };
 
 // ------------------------------------------------------------------ what you did
-const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak" };
+const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak", move: "Moved in" };
 function Mine({ o }: { o: State }) {
   const [sure, setSure] = useState(false), screen = useScreen(o.device);
   const top = () => window.scrollTo(0, 0);

@@ -2,7 +2,7 @@
 //   /app            what it holds, what each key may still spend today, and what moved, from the public testnet RPC
 //   /app/send       a payment the Orak must approve: a USB or QEMU Orak through the bridge, or this browser's software Orak
 //   /app/allowance  what an agent may pay, whom, and how much; /app/agent gives this browser's own agent something to do
-//   /app/treasury   an account three Oraks share
+//   /app/treasury   an account three Oraks share; /app/move brings an old account's XLM in
 //   /app/approvals  the approval in progress, what this browser's Orak did, and every story from the recorded testnet runs
 // Accounts are read straight from the RPC, so nothing here waits for the bridge. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ const Send = lazy(() => import("../app/Send"));
 const Seat = lazy(() => import("../app/Seat"));
 const SoftAllow = lazy(() => import("../orak/SoftAllow"));
 const SoftAgent = lazy(() => import("../orak/SoftAgent"));
+const MoveIn = lazy(() => import("../app/MoveIn"));
 const Treasury = lazy(() => import("../orak/Treasury"));
 const Approvals = lazy(() => import("../app/Approvals"));
 const CableSend = lazy(() => import("../app/Cable").then((x) => ({ default: x.CableSend })));
@@ -31,8 +32,8 @@ const CableAllow = lazy(() => import("../app/Cable").then((x) => ({ default: x.C
 // ------------------------------------------------------------------ the app
 const REST: Call = { at: "still" };
 const HOME: Call = { at: "still", chip: DEMO, room: [240, 286] };
-const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", treasury: "A treasury takes" };
-const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury" } as const;
+const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", treasury: "A treasury takes", move: "Moving in takes" };
+const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury", move: "Move in" } as const;
 export default function AppPage() {
   const loc = useLocation();
   const st = usePoll<Status>("/api/status", 5000);
@@ -80,7 +81,7 @@ export default function AppPage() {
       <main className={"app at-" + view}>
         {vault && (
           <>
-            <Table call={asks ? call : { ...HOME, ...(real || cable ? { chip: RENDER } : {}), room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && !call.past} onPick={asks ? pickUp : undefined}>
+            <Table call={asks ? call : { ...HOME, ...(real || cable ? { chip: RENDER } : {}), room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && view !== "move" && !call.past} onPick={asks ? pickUp : undefined}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
                 <AnimatePresence mode="wait" initial={false}>
@@ -94,6 +95,7 @@ export default function AppPage() {
                       : bridged ? (view === "send" ? <CableSend signer={cable!} onCall={onCall} /> : <CableAllow signer={cable!} acc={acc} onCall={onCall} />)
                       : view === "allowance" ? <SoftAllow onCall={onCall} />
                       : view === "agent" ? <SoftAgent onCall={onCall} />
+                      : view === "move" ? <MoveIn onCall={onCall} />
                       : view === "treasury" || shared ? <Treasury onCall={onCall} onOpened={() => (setHere((h) => ({ ...h, team: browserTreasury() })), pick("treasury"))} />
                       : <Send onCall={onCall} />}
                     </Suspense>

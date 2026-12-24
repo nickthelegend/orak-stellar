@@ -2,7 +2,7 @@
 // hold. With a real Orak the phone that rings is the one in your hand. `team`: from the treasury, where any two of three hold, one
 // after the other. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
 import { fmtLeft, shortAddr } from "../data";
@@ -84,7 +84,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
             label={lost ? "Scan with your phone" : dark ? "Wake your phone" : locked ? "Type your PIN" : o.usb.state === "gone" ? "Plug in your Orak" : !front?.keys ? (o.usb.phone ? "Looking for your phone" : "Starting the Orak") : link.reading ? "Reading the link" : swap ? "Swap, then pay" : team ? `Ask Oraks ${two.map((i) => i + 1).join(" and ")}` : "Ask the Orak"}
             error={link.error ?? err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           />
-          {dark ? <button type="button" className="quiet" onClick={scan}>Scan again</button> : o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtLeft(info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
+          {dark ? <button type="button" className="quiet" onClick={scan}>Scan again</button> : o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtLeft(info.balanceXlm)} XLM to spend` : "\u00a0"}{next && info && !o.log.some((l) => l.kind === "move") && <Link to="/app/move" className="quiet bring">Bring your old account</Link>}</p>}
         </>
       )}
     />
