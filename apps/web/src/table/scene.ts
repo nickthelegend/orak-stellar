@@ -58,8 +58,8 @@ export const restAt = ({ view, rest }: Fit) => {
 };
 /** Without WebGL: the whole picture where the scene would draw it. An edge that ends inside the box fades into the table. */
 export function stillAt(f: Fit, open: boolean, [w, h]: readonly [number, number]) {
-  const s = open ? f : f.rest, W = frames[f.view].w * s.scale, H = frames[f.view].h * s.scale, soft = (from: number, to: number, end: number) => `${from > 0 ? "transparent" : "#000"}, #000 ${Math.round(0.12 * end)}px, #000 ${Math.round(0.88 * end)}px, ${to > 0 ? "transparent" : "#000"}`;
-  return { left: s.x, top: s.y, width: W, height: H, maskImage: `linear-gradient(90deg, ${soft(s.x, w - s.x - W, W)}), linear-gradient(${soft(s.y, h - s.y - H, H)})` };
+  const s = open ? f : f.rest, W = frames[f.view].w * s.scale, H = frames[f.view].h * s.scale, soft = (from: number, to: number, end: number, last = 0.88) => `${from > 0 ? "transparent" : "#000"}, #000 ${Math.round(0.12 * end)}px, #000 ${Math.round(last * end)}px, ${to > 0 ? "transparent" : "#000"}`;
+  return { left: s.x, top: s.y, width: W, height: H, maskImage: `linear-gradient(90deg, ${soft(s.x, w - s.x - W, W, open ? undefined : 0.76)}), linear-gradient(${soft(s.y, h - s.y - H, H)})` };
 }
 /** The screen's corners in the box's own CSS pixels, from the top left, clockwise. */
 export function screenAt(f: Fit, frame: number): Quad {
@@ -105,7 +105,8 @@ void main(){
     vec2 v=u+(past.x>past.y?vec2(0,1):vec2(1,0))*wide*(n>1?(float(i)+grain(gl_FragCoord.xy))/3.-1.:0.);
     day+=mix(lin(texture(dayA,v).rgb),lin(texture(dayB,v).rgb),part)/3.;l+=mix(lit(litA,v),lit(litB,v),part);
   }
-  day=mix(day/float(n),vec3(.0056,.0125,.01),smoothstep(0.,.4,far));l/=float(n);
+  // sideways it takes longer: the lamp stands at the picture's right edge, and a phone that lies small leaves room beside it
+  day=mix(day/float(n),vec3(.0056,.0125,.01),max(smoothstep(0.,.4,past.y),smoothstep(0.,1.1,past.x)));l/=float(n);
   vec3 q=toGlass*vec3(css,1);vec2 g=q.xy/q.z;
   vec2 off=max(max(-g,g-1.),0.);float in_=1.-smoothstep(.004,.03,max(off.x,off.y));
   float cover=min(l.z,1.);

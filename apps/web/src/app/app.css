@@ -155,7 +155,7 @@
 .claim .slip-two .signed { background: var(--copper); box-shadow: none; color: #fff; }
 .claim > strong .word, .claim > strong.word { font-size: 0.62em; letter-spacing: -0.035em; white-space: normal; }
 .claim > strong.word { font-size: clamp(44px, 4.4vw, 68px); }
-.desk-pin { font: 480 28px/1.15 var(--display); }
+.desk-pin { font: 480 28px/1.15 var(--display); text-wrap: balance; }
 
 .sheet .moved:first-child { padding-top: 40px; } /* no keys above it: testnet didn't answer */
 @media (min-width: 1024px) and (max-width: 1240px) { .app-top .nav a { padding-left: 11px; padding-right: 11px; } .app-top .wide-only { display: none; } .keys { gap: 24px; } .keys strong { font-size: 27px; } }
