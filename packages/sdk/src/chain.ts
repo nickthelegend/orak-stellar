@@ -18,9 +18,10 @@ import {
 import { toB64, toHex } from "./bytes.js";
 import { FEE_LIMIT, SentError, feeMargin, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
+import { PatientServer } from "./patient.js";
 import { EACH, MOST, topUp, topUpsUsed } from "./top-up.js";
 
-export const server = () => new rpc.Server(TESTNET.rpc);
+export const server = (): rpc.Server => new PatientServer(TESTNET.rpc);
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 // ------------------------------------------------------------------ fees

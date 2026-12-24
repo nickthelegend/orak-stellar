@@ -54,6 +54,7 @@ import {
   u64,
   uploadWasm,
   vec,
+  isBusy,
   readKeys,
   viewAs,
   txUrl,
@@ -235,7 +236,7 @@ const failed = (e: unknown, phase: Phase = "error") => {
 const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
   if (e instanceof OrakError && usb?.kind === "phone" && e.kind === "timeout") return "Your phone didn’t answer.";
-  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : m;
+  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : isBusy(m) ? "Testnet is busy. Try again in a moment." : m;
 };
 
 // ------------------------------------------------------------------ starting up

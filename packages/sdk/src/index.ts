@@ -8,6 +8,7 @@ export * from "./words.js";
 export * from "./fee-bump.js";
 export * from "./top-up.js";
 export * from "./chain.js";
+export { isBusy } from "./patient.js";
 export * from "./signers.js";
 export * from "./asked.js";
 export * from "./flash.js";
