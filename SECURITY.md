@@ -92,7 +92,7 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 - **The relay keeps nothing.** No disk, no log of addresses or rooms, no key. An hour a room at most, ten minutes without a phone, 300 rooms, 12 KB a message, 48 KB
   waiting for one side. It counts requests per address, but only as a brake: whoever calls it directly can write any address into the header. So when it is full, codes that nobody has
   scanned go first, the oldest first, and two that found each other are never thrown out for a newcomer. Somebody who fills all 300 with pairs of their own can keep
-  others out for as long as they go on. Then `/try` works as before, with the Orak in the page.
+  others out for as long as they go on. Then `/try` works as before, with the Orak in the page. A visitor costs about 16 requests a minute (`TESTING.md`).
 
 ## When another app asks
 

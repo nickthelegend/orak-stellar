@@ -185,6 +185,7 @@ pnpm test:browser            # 15 pages at 6 widths in Chrome, then their specia
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
+pnpm test:wallet:testnet     # the Orak itself pays it, asked through the module for Stellar Wallets Kit
 pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_API_KEY, at most 8 calls. --script: no AI, no key
 ```
 

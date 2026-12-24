@@ -17,6 +17,7 @@
     "test:topup:testnet": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/top-up.testnet.ts",
     "test:link:testnet": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/pay-link.testnet.ts",
     "test:x402:testnet": "pnpm --filter orak-stellar-agent exec tsx test/x402.testnet.ts",
+    "test:wallet:testnet": "pnpm --filter orak-stellar-agent exec tsx test/wallet.testnet.ts",
     "test:agent:testnet": "pnpm --filter orak-stellar-agent exec tsx test/agent.testnet.ts",
     "test:words:qemu": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/typed-words.qemu.ts",
     "test:serial:qemu": "pnpm --filter orak-stellar-demos exec tsx ../packages/sdk/test/web-serial.qemu.ts",

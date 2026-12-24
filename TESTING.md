@@ -17,6 +17,10 @@
 | Every page in Chrome | `pnpm test:browser` | 236 passed: 90 page checks, 25 for the first call, 27 for presses that come early, late or in between, 36 as a copy hosted elsewhere, 10 without WebGL, 32 with testnet cut off or a page that can't be loaded, 8 for dear testnets and the shared vault, 2 for the recorded approvals, 2 for the 24 words, 2 for the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
+| An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test` | 9 passed | a window that plays the browser: whom the module listens to, whom it tells, what it refuses; and Stellar's SDK taking a contract account's answer |
+| The same module paying Stellar's x402 demo | `pnpm test:wallet:testnet` | PASS (Dec 24): one page paid for with both signatures, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the browser Orak. The window is played by the script |
+| The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 30 passed (Dec 24) | the real relay in between, and the browser Orak behind it: reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
+| The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 24) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
 | The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
 | The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-and-24-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
 | The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
@@ -252,6 +256,28 @@ real; its web site, which would hold its key, is a stand-in in the test. Account
 |---|---|
 | 2.6184067 XLM swapped for 1.5 USDC on Soroswap, held on the Orak | [`14132f66…`](https://stellar.expert/explorer/testnet/tx/14132f660161b9e3cc7c5018af745924c0187b9724907afcd23a69f1ce3da63a) |
 | 1.5 USDC to the shop, order 1042, held on the Orak | [`809abf51…`](https://stellar.expert/explorer/testnet/tx/809abf51f88fa7fceed04f14e1167c594de88a8598d0f8600cf39f8f2eac8b56) |
+
+## What a visitor with a phone asks of the relay (Dec 24 2026)
+
+Ten minutes in real time, with the page's own settings: a scan, nine payments, then nothing but two open pages. Measured on one computer, without Vercel in between;
+every request counted here is one that Vercel would pass on. `RING_MINUTES=10`, then the test "what a visitor asks of the relay" in `ring.test.ts`.
+
+| | Laptop | Phone | Together |
+|---|---|---|---|
+| Requests | 79 | 83 | 162 |
+| Bytes sent | | | 162,045 up, 152,637 down |
+
+A side that has nothing to say keeps one request open for up to 20 seconds, so an hour of waiting costs about 180 requests a side.
+
+## An Orak behind Stellar Wallets Kit (Dec 24 2026)
+
+The official x402 client asks the module, the module asks the Orak, and the Orak account pays by itself: no agent, no allowance. Account
+`CDGWLX6QJE33RMRXQ5WSBMEUNSLKUYXPKSCB73AXFXBAPJEMTQG2IKIC`, on the browser Orak. The script plays the window, so this says nothing about browsers.
+
+| | XLM charged | Transaction |
+|---|---|---|
+| XLM swapped for 0.02 USDC, both signatures | 0.0122 | [`79ac35bf…`](https://stellar.expert/explorer/testnet/tx/79ac35bf322f000737cd13ccdcbacb88cbab17dc6f8187430f9c1c5eeb40f730) |
+| 0.01 USDC for the page, both signatures, fee paid by the service's side | 0.0019 | [`2c45eb1b…`](https://stellar.expert/explorer/testnet/tx/2c45eb1b521cf6c2938905f1e44d4461e61f0aca6d06d948071a0116e2b8369f) |
 
 ## An agent that pays over x402 (Dec 22 2026)
 
