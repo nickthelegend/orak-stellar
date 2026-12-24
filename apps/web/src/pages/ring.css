@@ -7,3 +7,5 @@
   .hand .desk .desk-in { padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
   .hand .desk[data-at="open"] .desk-in { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 }
+/* who asks, over what it wants: as long as it is, on lines of its own */
+.hand .who { display: block; margin-bottom: 10px; font: 500 18px/1.3 var(--sans); letter-spacing: 0; color: var(--on-deck-2, var(--on-deck)); overflow-wrap: anywhere; }

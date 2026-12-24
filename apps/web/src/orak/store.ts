@@ -37,6 +37,7 @@ import {
   onPortBack,
   orak as orakVal,
   orakSigner,
+  payloadOf,
   proofOrak,
   server,
   stepsFor,
@@ -53,6 +54,7 @@ import {
   txUrl,
   type AccountInfo,
   type AllowanceAsk,
+  type AuthRequest,
   type AuthSigner,
   type Claim,
   type FeeWatch,
@@ -538,6 +540,28 @@ function finish(a: { kind: string; title: string; by?: string; shot?: string }, 
   setRun({ phase: "refused", tx, error: out.simulation.error });
   log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "refused", tx, why: why(out.simulation.error), shot: a.shot });
   return null;
+}
+
+/** Another site asks for this account's approval of one call (/sign). The Orak reads it and a person holds; the site gets the two signatures
+ *  and sends the payment itself, so nothing here claims to know what became of it. */
+export async function approveFor(site: string, preimage: Uint8Array): Promise<string> {
+  const device = state.device;
+  if (busy()) throw new Error("the Orak is busy with another request");
+  if (!saved?.account || !device?.keys) throw new Error("There is no account here yet.");
+  set({ run: { kind: "site", title: site, phase: "asking" } });
+  await device.dismiss();
+  const sign = orakSigner([{
+    slot: 0, link: device.link, keys: device.keys, waitMs: 9 * 60_000,
+    onReview: (review) => setRun({ phase: "review", review, amount: review.amount, asset: review.asset, to: review.to }),
+    onSigned: (x) => setRun({ phase: "signed", halves: { ed: true, pq: true }, signMs: x.signMs }),
+  }]);
+  try {
+    return (await sign({ preimage, payload: payloadOf(preimage) } as AuthRequest)).toXdr("base64");
+  } catch (e) {
+    device.drop();
+    failed(e, e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused") ? "stopped" : "error");
+    throw e;
+  }
 }
 
 const transfer = (to: string, amount: string) => ({

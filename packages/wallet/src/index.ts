@@ -1,0 +1,130 @@
+// Any Stellar app can ask an Orak: a module for Stellar Wallets Kit (https://github.com/Creit-Tech/Stellar-Wallets-Kit).
+//
+//   import { OrakModule } from "orak-stellar-wallet";
+//   StellarWalletsKit.init({ network, modules: [new FreighterModule(), new OrakModule()] });
+//
+// The app never sees a key. The module opens Orak's own page in a small window; the Orak that is used there (in that browser, on a phone
+// or on USB) reads the call by itself, and a person holds. What comes back is the approval and nothing else: the app sends the
+// transaction, and the Orak's page doesn't. An Orak account is a contract, so it signs authorization entries and no whole transactions;
+// what it can't do is refused with a reason. No packages. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+
+export const ORAK_ID = "orak";
+const TESTNET = "Test SDF Network ; September 2015";
+const CONTRACT = /^C[A-Z2-7]{55}$/, KEPT = "orak:wallet-kit:address";
+/** The last message comes and the window closes right after it: so long a closed window may still have said something. */
+const GRACE_MS = 1_000;
+
+/** SEP-43's codes: -1 something broke, -3 not a request it can take, -4 the person said no. */
+export class OrakWalletError extends Error {
+  constructor(readonly code: -1 | -3 | -4, message: string) {
+    super(`Orak: ${message}`);
+    this.name = "OrakWalletError";
+  }
+}
+
+/** What the module asks Orak's page, and what that answers. */
+export type Asked = { t: "address" } | { t: "entry"; entry: string; address: string };
+export type Said = { t: "ready" } | { t: "address"; address: string } | { t: "entry"; signed: string; address: string } | { t: "no"; code: -1 | -3 | -4; message: string };
+/** Both carry it, so that nobody takes another script's message for one of these. */
+export const TAG = "orak-wallet/v1";
+
+export interface OrakModuleOptions {
+  /** where Orak's page is */
+  base?: string;
+  /** how long a person may take. An approval itself is good for some ten minutes */
+  waitMs?: number;
+}
+type Opts = { networkPassphrase?: string; address?: string; path?: string };
+
+/** Implements the kit's ModuleInterface (its types aren't needed for that). */
+export class OrakModule {
+  moduleType = "HOT_WALLET" as never;
+  productId = ORAK_ID;
+  productName = "Orak";
+  productUrl: string;
+  productIcon: string;
+  private readonly waitMs: number;
+  private open?: { stop(e: OrakWalletError): void };
+
+  constructor(o: OrakModuleOptions = {}) {
+    this.productUrl = new URL(o.base ?? "https://orak-stellar.vercel.app").origin;
+    this.productIcon = `${this.productUrl}/favicon.svg`;
+    this.waitMs = o.waitMs ?? 10 * 60_000;
+  }
+
+  async isAvailable() {
+    return typeof window !== "undefined";
+  }
+  async getNetwork() {
+    return { network: "TESTNET", networkPassphrase: TESTNET };
+  }
+
+  /** The contract account (C…) of the Orak that is used on its page. Asks each time, so another one can be chosen. */
+  async getAddress(o?: { path?: string; skipRequestAccess?: boolean }) {
+    const kept = localStorage.getItem(KEPT);
+    if (o?.skipRequestAccess && kept && CONTRACT.test(kept)) return { address: kept };
+    if (o?.skipRequestAccess) throw new OrakWalletError(-3, "no account is connected yet.");
+    const x = await this.ask({ t: "address" });
+    if (x.t !== "address" || !CONTRACT.test(x.address)) throw new OrakWalletError(-1, "its page gave no address.");
+    localStorage.setItem(KEPT, x.address);
+    return { address: x.address };
+  }
+
+  /**
+   * `authEntry`: a HashIdPreimage for one authorization entry, base64 XDR, as SEP-43 has it. Back comes the ScVal that belongs into that
+   * entry's `credentials.signature`, base64 XDR: both signatures, ed25519 and ML-DSA-65, in the account contract's own form. The SDK's
+   * `authorizeEntry` puts only plain ed25519 signatures in place; `authorizeContract` (./authorize.ts) does it for this one.
+   */
+  async signAuthEntry(authEntry: string, o: Opts = {}) {
+    if (o.networkPassphrase && o.networkPassphrase !== TESTNET) throw new OrakWalletError(-3, "it works on Stellar’s testnet only.");
+    const address = o.address ?? localStorage.getItem(KEPT) ?? "";
+    if (!CONTRACT.test(address)) throw new OrakWalletError(-3, address ? `${address} isn’t an Orak account.` : "no account is connected yet.");
+    const x = await this.ask({ t: "entry", entry: authEntry, address });
+    if (x.t !== "entry" || !x.signed) throw new OrakWalletError(-1, "its page gave no signature.");
+    return { signedAuthEntry: x.signed, signerAddress: x.address };
+  }
+
+  /** A contract can't be the source of a transaction, so there is nothing here that it could sign. */
+  async signTransaction(_xdr: string, _o?: Opts): Promise<{ signedTxXdr: string; signerAddress?: string }> {
+    throw new OrakWalletError(-3, "this account is a contract and can’t sign a whole transaction. Ask it with signAuthEntry, and let another account send it.");
+  }
+  async signMessage(_message: string, _o?: Opts): Promise<{ signedMessage: string; signerAddress?: string }> {
+    throw new OrakWalletError(-3, "it signs payments it can read, and no messages.");
+  }
+  async disconnect() {
+    localStorage.removeItem(KEPT);
+    this.open?.stop(new OrakWalletError(-4, "the app closed the request."));
+  }
+
+  /** One window, one question. Only that window, on that address, is listened to; and the question goes to that address and nowhere else. */
+  private ask(q: Asked): Promise<Said> {
+    this.open?.stop(new OrakWalletError(-4, "another request took its place."));
+    const base = this.productUrl, w = window.open(`${base}/sign`, "orak", "popup,width=480,height=780");
+    if (!w) return Promise.reject(new OrakWalletError(-1, "the browser blocked its window. Allow it and try again."));
+    return new Promise((done, no) => {
+      let shut = 0;
+      const end = (f: () => void) => {
+        removeEventListener("message", hear);
+        clearInterval(look);
+        clearTimeout(late);
+        if (this.open === me) this.open = undefined;
+        w.close();
+        f();
+      };
+      const hear = (e: MessageEvent) => {
+        const x = e.data as (Said & { tag?: string }) | null;
+        if (e.source !== w || e.origin !== base || x?.tag !== TAG) return;
+        if (x.t === "ready") return w.postMessage({ tag: TAG, ...q }, base);
+        end(() => (x.t === "no" ? no(new OrakWalletError(x.code, x.message)) : done(x)));
+      };
+      const me = { stop: (e: OrakWalletError) => end(() => no(e)) }, late = setTimeout(() => me.stop(new OrakWalletError(-1, "nobody answered in time.")), this.waitMs);
+      const look = setInterval(() => {
+        if (!w.closed) return void (shut = 0);
+        shut ||= Date.now();
+        if (Date.now() - shut >= GRACE_MS) me.stop(new OrakWalletError(-4, "its window was closed."));
+      }, 250);
+      this.open = me;
+      addEventListener("message", hear);
+    });
+  }
+}
