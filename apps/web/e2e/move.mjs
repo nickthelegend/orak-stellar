@@ -4,10 +4,10 @@
 //   pnpm web:build && pnpm test:browser:move     the built site as vercel.json has it; about two minutes
 //   ORAK_WEB=https://… pnpm test:browser:move    a copy that is hosted elsewhere
 // The extension is not real: this script plays its side of the window, with a key it made. What it signs is real, and so is every transfer.
-// Freighter itself is tried by hand. SHOTS=dir saves each step. Every transfer is checked on Horizon. New accounts, faucet money only.
+// Not yet tried with the extension itself. SHOTS=dir saves each step. Every transfer is checked on Horizon. New accounts, faucet money only.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import path from "node:path";
-import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
 import { chrome, cutOff, finger, hostedCopy, onTop, picked, picture } from "./lib.mjs";
 
 const copy = process.env.ORAK_WEB ? undefined : await hostedCopy(), BASE = copy?.url ?? process.env.ORAK_WEB, HORIZON = "https://horizon-testnet.stellar.org";
@@ -40,6 +40,19 @@ const landed = async (from) => {
   must(log[0].kind === "move" && on.successful === true && on.source_account === from && on.fee_account === from, `it landed, and the old account paid the fee: ${tx}`);
   const { _embedded: { records } } = await (await fetch(`${HORIZON}/transactions/${tx}/operations`)).json(), moved = records[0].asset_balance_changes?.[0], shown = log[0].what.match(/^[\d,.]+/)[0].replaceAll(",", "");
   must(records.length === 1 && moved?.from === from && moved?.to === account && Number(moved.amount) === Number(shown), `one transfer, of the ${shown} XLM the page had shown`);
+};
+
+/** The second old account had a life before: it holds 5 OLD, which have to stay. */
+const withAsset = async (key) => {
+  const s = new rpc.Server("https://soroban-testnet.stellar.org"), issuer = Keypair.random(), asset = new Asset("OLD", issuer.publicKey());
+  for (const k of [key, issuer]) if (!(await fetch(`https://friendbot.stellar.org?addr=${k.publicKey()}`)).ok) throw new Error("friendbot gave nothing");
+  const tx = new TransactionBuilder(await s.getAccount(key.publicKey()), { fee: "10000", networkPassphrase: Networks.TESTNET })
+    .addOperation(Operation.changeTrust({ asset }))
+    .addOperation(Operation.payment({ source: issuer.publicKey(), destination: key.publicKey(), asset, amount: "5" }))
+    .setTimeout(120).build();
+  tx.sign(key, issuer);
+  const got = await s.pollTransaction((await s.sendTransaction(tx)).hash, { attempts: 40 });
+  if (got.status !== "SUCCESS") throw new Error(`the second old account got no asset: ${got.status}`);
 };
 
 // ---- Freighter's side of the window: the real extension answers the same messages (@stellar/freighter-api 6)
@@ -101,7 +114,8 @@ try {
   await p.waitForFunction(() => Number(document.querySelector(".holds-xlm")?.innerText.replace(/[^\d]/g, "")) >= 19_990, null, { timeout: 60_000 });
   say("ok       the overview holds both");
 
-  if (!(await fetch(`https://friendbot.stellar.org?addr=${old.publicKey()}`)).ok) throw new Error("friendbot gave the second old account nothing");
+  await withAsset(old);
+  const had = Number(await holds(old.publicKey()));
   await p.getByRole("link", { name: "Bring your old account" }).first().click();
   await plug(Networks.PUBLIC);
   await button("Connect Freighter").click();
@@ -110,14 +124,17 @@ try {
   await button("Connect Freighter").click();
   await button("Move it in").waitFor({ timeout: 60_000 });
   must((await p.locator(".slip-msg").innerText()) === "Your old account" && (await p.locator(".slip-facts dd").first().getAttribute("title")) === old.publicKey(), "the account from the wallet is on the slip");
+  must(/1\.\d XLM, 5 OLD$/.test(await p.locator(".slip-facts dd").nth(1).innerText()), "the slip says that the 5 OLD stay");
+  await look("asset");
   mood = "no";
   await button("Move it in").click();
   await head("Nothing signed.");
+  await look("refused");
   await button("Back").click();
   mood = "other";
   await button("Move it in").click();
   await alert("Nothing was sent.");
-  must(Number(await holds(old.publicKey())) === 10_000, "after a no and a wrong signature the old account still has all of it");
+  must(Number(await holds(old.publicKey())) === had, "after a no and a wrong signature the old account still has all of it");
   await look("wrong");
   mood = "yes";
   await button("Move it in").click();
