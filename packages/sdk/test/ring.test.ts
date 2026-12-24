@@ -6,7 +6,7 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { serve } from "../../relay/src/relay.js";
-import { OrakLink, PANEL, fromB64, isCode, letIn, memoryFlash, newCode, newPass, readLine, Ring, Sealed, signLine, toB64, type RingPass, type RingState } from "../src/browser.js";
+import { OrakLink, PANEL, RingLink, answer, fromB64, isCode, letIn, memoryFlash, newCode, newPass, readLine, Ring, Sealed, signLine, toB64, type RingPass, type RingState } from "../src/browser.js";
 import { ACCOUNT, preimage, transferInvocation, wasmOrak } from "./hands.js";
 
 const pair = async (code = newCode()) => {
@@ -120,6 +120,13 @@ describe("the sealed channel", () => {
     expect(await phone.open(answer!)).toEqual({}); // nor after a reload
   });
 
+  it("a hello that comes twice gets the same answer, and the session stays as it is", async () => {
+    const { laptop, phone } = await pair(), hello = await phone.greet(), one = await laptop.open(hello), two = await laptop.open(hello);
+    expect([one.fresh, two.fresh, two.answer]).toEqual([true, undefined, one.answer]);
+    await phone.open(one.answer!), await phone.open(two.answer!);
+    expect((await laptop.open(await phone.seal("still one"))).said).toBe("still one");
+  });
+
   it("after a reload of either side the same two find each other again", async () => {
     const { passes, laptop, phone } = await pair();
     await shake(laptop, phone);
@@ -162,12 +169,8 @@ describe("over the relay", () => {
   /** A phone as the page makes it: the real firmware behind the door. */
   async function phoneOn(pass: RingPass, flash = memoryFlash(crypto.getRandomValues(new Uint8Array(32)))) {
     const { o, run, press } = await wasmOrak(flash), ring = await Ring.start("phone", pass, { url, waitMs: 500 }), heard: string[] = [];
-    ring.on("line", (l: string) => {
-      const ok = letIn(l);
-      heard.push((JSON.parse(l) as { t: string }).t);
-      if (ok) o.write(ok);
-    });
-    o.on("line", (l: string) => ring.write(l));
+    ring.on("line", (l: string) => heard.push((JSON.parse(l) as { t: string }).t));
+    answer(ring, o, () => (flash.load()?.length ?? 0) > 4);
     const ticks = setInterval(() => run(64), 8);
     return { o, run, press, ring, heard, stop: () => (clearInterval(ticks), ring.close()) };
   }
@@ -224,6 +227,63 @@ describe("over the relay", () => {
     expect((await asked).review.to).toBe(TO);
     expect(states.at(-1)).toBe("here");
     await phone.stop(), await laptop.close();
+  });
+
+  it("a phone that starts its page anew in the middle of a payment is asked again, and signs it", async () => {
+    const code = newCode(), pass = await newPass(code), flash = memoryFlash(crypto.getRandomValues(new Uint8Array(32)));
+    const laptop = await Ring.start("laptop", await newPass(code), { url, waitMs: 500 }), link = new RingLink(laptop), first = await phoneOn(pass, flash);
+    laptop.on("fresh", () => void link.meet().catch(() => {}));
+    await until(() => laptop.sealed.ready);
+    const keys = await link.keys(), { id } = await link.request(preimage(transferInvocation(ACCOUNT, TO, 100_000_000n)), { to: TO, amount: "10" }), signed = link.outcome(id);
+    expect(first.o.screen()).toBe("review");
+    await first.stop();
+    await until(() => laptop.state === "away");
+    const again = await phoneOn(JSON.parse(JSON.stringify(pass)) as RingPass, flash);
+    await until(() => again.o.screen() === "review");
+    again.press(PANEL.hold, PANEL.holdMs);
+    const s = await signed;
+    expect(ml_dsa65.verify(s.pq, s.payload, keys.pq, { context: new TextEncoder().encode("orak-stellar/v1") })).toBe(true);
+    laptop.emit("fresh"); // once more, when nothing is open: nothing is asked
+    await until(() => again.heard.at(-1) === "hello");
+    expect(again.o.screen()).not.toBe("review");
+    await again.stop(), await laptop.close();
+  });
+
+  it("an answer that got lost with its session isn't asked for a second hold", async () => {
+    const code = newCode(), laptop = await Ring.start("laptop", await newPass(code), { url, waitMs: 500 }), link = new RingLink(laptop), phone = await phoneOn(await newPass(code));
+    await until(() => laptop.sealed.ready);
+    const { id } = await link.request(preimage(transferInvocation(ACCOUNT, TO, 5n))), signed = link.outcome(id);
+    const real = laptop.emit.bind(laptop);
+    laptop.emit = (e, ...a) => (e === "line" && String(a[0]).includes('"signed"') ? false : real(e, ...a)); // swallowed
+    phone.press(PANEL.hold, PANEL.holdMs);
+    await until(() => ["signed", "home"].includes(phone.o.screen()));
+    await new Promise((r) => setTimeout(r, 300));
+    laptop.emit = real;
+    await link.meet();
+    expect((await signed).id).toBe(id);
+    expect(phone.heard.filter((t) => t === "sign").length).toBe(1);
+    await phone.stop(), await laptop.close();
+  });
+
+  it("an Orak with keys makes no new ones for a laptop, one without them does", async () => {
+    const code = newCode(), laptop = await Ring.start("laptop", await newPass(code), { url, waitMs: 500 }), link = new RingLink(laptop), phone = await phoneOn(await newPass(code));
+    await until(() => laptop.sealed.ready);
+    await link.getHello();
+    const no = link.wait((m) => m.t === "error", 5000, "a no");
+    link.send({ t: "new_keys" });
+    expect((await no).error).toBe("this Orak has keys already");
+    expect(phone.o.screen()).toBe("home");
+    await phone.stop(), await laptop.close();
+    const next = newCode(), other = await Ring.start("laptop", await newPass(next), { url, waitMs: 500 }), ask = new RingLink(other), empty = await phoneOn(await newPass(next), memoryFlash());
+    await until(() => other.sealed.ready);
+    expect((await ask.getHello()).has_keys).toBe(false);
+    const made = ask.wait((m) => m.t === "new_keys", 9000, "keys");
+    ask.send({ t: "new_keys" });
+    await until(() => empty.o.screen() === "words");
+    await until(() => (empty.press(PANEL.hold, PANEL.holdMs), empty.o.screen() !== "words"));
+    await made;
+    expect((await ask.keys()).address).toMatch(/^G/);
+    await empty.stop(), await other.close();
   });
 
   it("a second phone with the same code is told that it is taken, a phone with an old code that it is over", async () => {

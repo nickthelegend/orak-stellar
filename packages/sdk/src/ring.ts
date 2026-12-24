@@ -8,7 +8,7 @@
 // code later can't read what was said, and a quantum computer that breaks P-256 still lacks the code.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { fromB64, toB64, toB64Url } from "./bytes.js";
-import { Emitter, signLine, type Transport } from "./protocol.js";
+import { Emitter, OrakLink, signLine, type Hello, type Transport } from "./protocol.js";
 
 const text = new TextEncoder(), subtle = () => globalThis.crypto.subtle;
 const random = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -92,6 +92,8 @@ export class Sealed {
   private in?: CryptoKey;
   private sent = 0;
   private got = 0;
+  /** the laptop's answer to the last hello, in case that comes twice */
+  private last?: { to: Uint8Array; answer: Uint8Array };
   room = "";
 
   private constructor(readonly side: Side, readonly pass: RingPass) {}
@@ -158,9 +160,11 @@ export class Sealed {
       const pub = p.slice(0, 65), theirs = p.slice(65, 81), re = p.slice(81, 97);
       if (this.pass.other && this.pass.other !== toB64(pub)) return {}; // somebody else with the same code: the first one stays
       if (this.side === "laptop") {
+        if (this.last && same(this.last.to, theirs)) return { answer: this.last.answer };
         this.salt = random(16);
         const answer = await this.first(HELLO, join(this.pub, this.salt, theirs));
         await this.agree(pub, theirs);
+        this.last = { to: theirs, answer };
         return { answer, fresh: true };
       }
       if (!this.salt || !same(re, this.salt)) return {}; // an answer to an older hello
@@ -215,11 +219,22 @@ export class Ring extends Emitter implements Transport {
 
   static async start(side: Side, pass: RingPass, o: RingOptions = {}): Promise<Ring> {
     const r = new Ring(await Sealed.start(side, pass), { url: "/relay", fetch: (...a) => globalThis.fetch(...a), waitMs: 4_000, ...o });
+    if (side === "laptop" && !pass.other) await r.opens(); // before anybody can scan the code
     if (side === "phone" || pass.other) r.push(await r.sealed.greet());
     void r.hear();
     return r;
   }
 
+  private async opens() {
+    for (let i = 0; ; i++) {
+      try {
+        return void (await this.post({}, AbortSignal.timeout(6_000)));
+      } catch {
+        if (i === 3) throw new Error("Can’t reach the relay. Try again.");
+        await new Promise((r) => setTimeout(r, 300 * 2 ** i));
+      }
+    }
+  }
   private turn(state: RingState) {
     if (this.state === state || this.state === "over" || this.state === "taken") return;
     this.state = state;
@@ -331,7 +346,59 @@ export class Ring extends Emitter implements Transport {
   }
 }
 
+// ------------------------------------------------------------------ on the laptop
+/** The Orak on the phone, as the laptop asks it. A phone may be put away, or start its page anew, while something is asked of it:
+ *  whatever has no answer yet is asked once more when it is back, and nothing is ever answered twice. */
+export class RingLink extends OrakLink {
+  private open?: Record<string, unknown>;
+
+  constructor(readonly ring: Ring) {
+    super(ring);
+    this.on("message", (m: { t: string; id?: string }) => {
+      const o = this.open;
+      if (!o) return;
+      if (o.t === "sign" ? m.id === o.id && m.t !== "review" : ["new_keys", "restored", "error"].includes(m.t)) this.open = undefined;
+    });
+  }
+  override send(o: Record<string, unknown>) {
+    if (o.t === "sign" || o.t === "new_keys") this.open = o;
+    super.send(o);
+  }
+  /** What was asked last is no longer wanted. */
+  drop() {
+    this.open = undefined;
+  }
+  /** A session began: is it the same Orak, and does it still know what it was asked? */
+  async meet(ms?: number): Promise<Hello> {
+    const id = this.open?.id;
+    if (id) { // its answer may have been the message that got lost: it keeps its last one
+      const said = this.wait((m) => m.id === id && m.t !== "review", 1500, "its last answer").catch(() => {});
+      this.send({ t: "again" });
+      await said;
+    }
+    const hello = await this.getHello(ms), o = this.open;
+    if (!o || hello.locked) return hello;
+    const now = await this.screen();
+    if (o === this.open && (o.t === "sign" ? !["review", "signing"].includes(now) : !hello.has_keys && now !== "words")) super.send(o);
+    return hello;
+  }
+}
+
 // ------------------------------------------------------------------ on the phone
+/** Lets a laptop talk to the Orak on this phone, through the door below. An Orak that has keys makes no new ones for a laptop.
+ *  Returns how to end it. */
+export function answer(ring: Ring, orak: Transport & { off(event: "line", cb: (l: string) => void): unknown }, hasKeys: () => boolean): () => void {
+  const asked = (l: string) => {
+    const ok = letIn(l);
+    if (!ok) return;
+    if (ok.startsWith('{"t":"new_keys"') && hasKeys()) return ring.write(signLine('{"t":"error","error":"this Orak has keys already"}'));
+    orak.write(ok);
+  };
+  const says = (l: string) => ring.write(l);
+  ring.on("line", asked);
+  orak.on("line", says);
+  return () => (ring.off("line", asked), void orak.off("line", says));
+}
 const FIELDS: Record<string, string[]> = { hello: [], keys: [], screen: [], again: [], new_keys: [], sign: ["id", "preimage", "claim_to", "claim_amount", "claim_label", "claim_asset", "claim_day"] };
 /**
  * What a laptop may ask of an Orak on a phone, written out anew: six requests and their known fields, nothing else. No finger, no
