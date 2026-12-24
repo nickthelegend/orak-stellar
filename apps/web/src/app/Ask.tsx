@@ -1,6 +1,7 @@
 // Whatever an Orak is asked for happens the same way: you write it down on the table, the phone rings, opens and reads it back,
 // you hold, and both keys fill beside it. Sending, an agent's allowance and the treasury each bring their own words.
 // With a real Orak the phone that rings is the one in your hand. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { MuxedAccount } from "@stellar/stellar-sdk";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Address } from "../call/Address";
 import { CallKeys, CallTyping } from "../call/keys";
@@ -16,6 +17,13 @@ import { clearRun, useOrak, why } from "../orak/store";
 import { DEMO, RENDER, type Call } from "../table/Table";
 import type { Room } from "../table/scene";
 import { SHORT, useMedia, useTall } from "../table/useTall";
+
+/** As the Orak shows it: an address that carries a number (M…) is the account itself, and that number beside it. */
+export const asShown = (to: string) => {
+  if (!to.startsWith("M")) return { to };
+  const m = MuxedAccount.fromAddress(to, "0");
+  return { to: m.baseAccount().accountId(), memo: m.id() };
+};
 
 export type OnCall = (call: Call, pick?: () => void) => void;
 export interface AskProps {
@@ -60,6 +68,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   const busy = !!r && ["asking", "review", "signed", "sent"].includes(r.phase), rose = o.feeAsk;
   const over = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase) && !(through && r.phase === "landed");
   const at = rose ? "fee" : own ? "own" : over ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
+  const reads = address ? asShown(address) : null;
   const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own;
   useEffect(() => () => (onCall({ at: "still" }), void clearRun()), []);
   // it rings: whoever had scrolled away from it sees it
@@ -105,7 +114,8 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
             <strong>{big}</strong>
             {line && <b title={address}>{line}</b>}
             {at === "call" && crew}
-            {at === "call" && address && <Address of={address} />}
+            {at === "call" && reads?.memo && <span className="memo">Memo {reads.memo}</span>}
+            {at === "call" && reads && <Address of={reads.to} />}
             {at === "call" && <h2>{lie ? "The phone read something else." : soft ? (busy && r?.phase !== "review" ? "Signed twice." : same) : "Same on your Orak?"}</h2>}
             {at === "sending" && mid}
             {at === "sending" && <i className="run" aria-hidden="true" />}

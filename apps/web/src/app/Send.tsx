@@ -8,7 +8,7 @@ import { fmtXlm, shortAddr } from "../data";
 import { drawn } from "../orak/device";
 import { Cost, OnChain } from "../orak/Stage";
 import { ALICE, boot, clearRun, oraks, pay, price, useOrak } from "../orak/store";
-import { Ask, type AskProps, type OnCall } from "./Ask";
+import { Ask, asShown, type AskProps, type OnCall } from "./Ask";
 
 export default function Send({ team, onCall, edge, next }: { team?: boolean; onCall: OnCall; edge?: AskProps["edge"]; /** what to do after it landed, before sending another */ next?: ReactNode }) {
   const o = useOrak();
@@ -47,7 +47,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
       .catch((x) => setErr((x as Error).message));
   };
   const again = () => (void clearRun(), asked && forget());
-  const who = asked?.shop?.domain ?? (r?.to === ALICE ? "Alice" : r?.to ? shortAddr(r.to) : ""), unit = r?.asset ?? "XLM";
+  const payee = r?.to && asShown(r.to).to, who = asked?.shop?.domain ?? (payee === ALICE ? "Alice" : payee ? shortAddr(payee) : ""), unit = r?.asset ?? "XLM";
   return (
     <Ask
       onCall={onCall}

@@ -681,6 +681,12 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await shot("signed");
     await p.getByRole("button", { name: "Ask the Orak" }).click();
     await picked(p, "Send 2\\.5 XLM");
+    await p.waitForTimeout(1300);
+    // the memo travels inside the address (M…); beside the phone stands what the phone shows: the account, and the memo
+    const beside = await p.evaluate(() => [...document.querySelectorAll(".claim .lines14 .sr, .claim .memo")].map((e) => e.textContent).sort().join(" | "));
+    if (beside !== `${PAYEE} | Memo 1042`) throw new Error(`beside the phone stands "${beside}"`);
+    const over = await p.evaluate(onTop);
+    if (over.length) throw new Error(over.join(", "));
     await shot("asked");
     await finger(p).reject();
     await sees("Nothing signed.");

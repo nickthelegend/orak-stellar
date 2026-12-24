@@ -3,6 +3,7 @@
 /* what the laptop asked for, in the room left of the open phone (--lid-l is the screen's own edge, from Table) */
 .claim { width: calc(var(--lid-l) - max(64px, calc(50vw - 656px)) - 72px); display: grid; justify-items: start; }
 .claim > span { font-size: 19px; color: var(--on-deck-2); margin-bottom: 14px; }
+.claim > .memo { margin: 14px 0 0; color: var(--on-deck); }
 .claim > strong { font: 440 clamp(60px, 6.6vw, 104px)/0.9 var(--display); letter-spacing: -0.05em; color: #f1f6f2; white-space: nowrap; }
 .claim > strong small { font-size: 0.36em; letter-spacing: 0; color: var(--on-deck-2); }
 .claim > b { font: 480 30px/1.2 var(--display); margin-top: 14px; overflow-wrap: anywhere; }
@@ -83,6 +84,8 @@
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .claim { width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 8px; }
   .claim > span { font-size: 16px; margin: 0; }
+  .claim > .memo { margin: 0; }
+  .claim:has(> .memo) > span:first-child { display: none; } /* its line has room for one of the two */
   .claim > strong, .claim > b { font: 600 16px/1.4 var(--sans); letter-spacing: 0; margin: 0; color: #f1f6f2; }
   .claim > strong small { font-size: 1em; color: inherit; }
   .lines14 { width: 100%; margin: 0 0 4px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }
