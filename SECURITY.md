@@ -114,6 +114,18 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 - What a contract account can't do, like signing a whole transaction or a message, is refused before a window opens. For everything else the Orak won't sign, the
   app gets the Orak's own reason.
 
+## Moving an old account in
+
+- **It moves XLM, and it doesn't retire the old key.** That key still signs for what stays: the reserve the network asks for, XLM on offer, and every other asset.
+  The page shows both before the approval. Whoever gets the old key later gets what is left there, and whatever is sent there afterwards.
+- **The transfer is signed by the old key, so it is only as safe as that key is today.** After it, the money needs both of the Orak's signatures.
+- **A wallet's answer is checked.** It has to be the very transaction it was given, with the old key's signature, or nothing is sent (tested on testnet).
+- **The amount never changes silently.** If the account has less by the time you press, or the fee rose, it stops and shows the new numbers.
+- An account that takes more than its own key is refused before anybody is asked.
+- **The Orak isn't asked,** because receiving needs no approval. A changed page could name another
+  receiver. So compare the receiver in the wallet with your account's address, which "Receive" copies. The sample account's key lives in the page and is gone when
+  it is closed.
+
 ## The agent
 
 - **Its limit is in the account's contract and nowhere else.** `packages/agent` never compares a price with the allowance. A page, a prompt or a bug that

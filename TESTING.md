@@ -21,6 +21,8 @@
 | The same module paying | `pnpm test:wallet:testnet` | PASS (Dec 24): Stellar's x402 demo paid in USDC, a tip in XLM through the public facilitator, and a payment out of somebody else's account refused, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the facilitator at x402.org, the browser Orak. The window is played by the script |
 | The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 31 passed (Dec 24) | the real relay in between, and the browser Orak behind it: a second laptop, reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
 | The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 24) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
+| What an old account can give away | `packages/sdk/test/move.test.ts` | 12 passed (Dec 24) | made-up ledger entries and transactions, no network: reserves, sponsored entries, XLM on offer, two keys, and a wallet that hands back something else |
+| Old accounts moving in | `pnpm test:move:testnet` | PASS (Dec 24): two moved in, five cases stopped, [linked below](#old-accounts-moving-in-dec-24-2026) | live testnet; the old keys are the script's own, the Orak is the browser build. No browser and no Freighter |
 | The relay on its server | `pnpm test:relay:public` | PASS (Dec 24) | from outside, with the page's own channel: two find each other, a third is turned away, then 50 rooms at once with a message each (129 ms on average). 33 MB of memory in use, of 128 |
 | The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
 | The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-and-24-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
@@ -282,6 +284,22 @@ The official x402 client asks the module, the module asks the Orak, and the Orak
 | 0.01 USDC for the page of Stellar's demo, fee paid by the service's side | [`c5209bf7…`](https://stellar.expert/explorer/testnet/tx/c5209bf706514b544f9e98564533aad57acbfe439ac7baae310c7a4142e066ce) |
 | A tip of 1 XLM, sent by the facilitator at x402.org | [`7dda7089…`](https://stellar.expert/explorer/testnet/tx/7dda7089c05cb1f0f2e0c214996afc82e51f9cdcf6f21d688ad5451d20b2c275) |
 | A payment out of another account | not signed: "Orak won't sign: it pays from another account" |
+
+## Old accounts moving in (Dec 24 2026)
+
+Into `CAI2NC6X7DY7S64XBQB6A3YCXWQTDOBNOC4YUTVETODPPOWQCTXLLJAE`. Both sides were read before and after: what arrived is exactly what the plan had said, and the old
+account paid the fee, 0.0006311 XLM each time.
+
+| | Transaction |
+|---|---|
+| A sample account: 9,998.89 XLM move, 1.1 stay | [`ef6af312…`](https://stellar.expert/explorer/testnet/tx/ef6af312b62ea924c237f3023e6478fb044f18fc79c04e77326b593cf88cf449) |
+| One that also holds 5 OLD and has 100 XLM on offer: 9,897.89 XLM move, 102.1 XLM and the 5 OLD stay | [`0099469f…`](https://stellar.expert/explorer/testnet/tx/0099469f68134e90014f14e2aa8cf191697c679fb998c6130d9f9b9688635590) |
+| The Orak pays 15,000 XLM of it, more than its account began with | [`716bcebe…`](https://stellar.expert/explorer/testnet/tx/716bcebe8dac0863cdd2befc5af34edfb8089ddd99ed400525208726b201ad39) |
+| A wallet that signs for another receiver | not sent: "The wallet gave back another transaction. Nothing was sent." |
+| An account with two keys, one that isn't there, one with nothing left, an amount that is gone | refused before anybody signs |
+
+Not tested yet: the page in a browser (`pnpm test:browser:move` is written and hasn't run), and Freighter itself. Its library and our code were run once from Node
+against a stand-in that answers Freighter's messages with a real key: a yes, a no, the wrong network and a wrong signature.
 
 ## An agent that pays over x402 (Dec 22 2026)
 
