@@ -268,7 +268,8 @@ every request counted here is one that Vercel would pass on. `RING_MINUTES=10`, 
 | Requests | 79 | 83 | 162 |
 | Bytes sent | | | 162,045 up, 152,637 down |
 
-A side that has nothing to say keeps one request open for up to 20 seconds, so an hour of waiting costs about 180 requests a side.
+A side that has nothing to say keeps one request open for up to 20 seconds, so an hour of waiting costs about 180 requests a side. The page that turns the phone into an Orak
+is 174 kB of compressed script, without the Stellar SDK and without the 3D scene (counted in the built files, not timed on a phone).
 
 ## An Orak behind Stellar Wallets Kit (Dec 24 2026)
 
