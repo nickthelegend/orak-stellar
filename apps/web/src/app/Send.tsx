@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
-import { fmtXlm, shortAddr } from "../data";
+import { fmtLeft, shortAddr } from "../data";
 import { drawn } from "../orak/device";
 import { Cost, OnChain } from "../orak/Stage";
 import { ALICE, boot, clearRun, oraks, pay, price, useOrak } from "../orak/store";
@@ -82,7 +82,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
             label={locked ? "Type your PIN" : o.usb.state === "gone" ? "Plug in your Orak" : !front?.keys ? "Starting the Orak" : link.reading ? "Reading the link" : swap ? "Swap, then pay" : team ? `Ask Oraks ${two.map((i) => i + 1).join(" and ")}` : "Ask the Orak"}
             error={link.error ?? err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           />
-          {o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtXlm(info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
+          {o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtLeft(info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
         </>
       )}
     />

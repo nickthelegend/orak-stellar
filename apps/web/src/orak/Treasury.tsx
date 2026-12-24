@@ -6,7 +6,7 @@ import Send from "../app/Send";
 import { feeXlm, Icons } from "../components/kit";
 import { Slip } from "../components/Slip";
 import { SlipWait } from "../components/AllowSlip";
-import { fmtXlm } from "../data";
+import { fmtLeft } from "../data";
 import { Cost } from "./Stage";
 import { boot, clearRun, makeCrew, openTreasury, oraks, pay, priceTreasury, useOrak } from "./store";
 
@@ -95,7 +95,7 @@ function MoveIn({ onCall }: { onCall: OnCall }) {
           <Slip to={o.treasury!} amount={amount} onTo={() => {}} onAmount={setAmount} friend={{ name: "Treasury", address: o.treasury! }} pinned onLink={() => {}} onForget={() => {}} ready={locked || (!!o.device?.keys && !!o.info)}
             label={locked ? "Type your PIN" : "Ask the Orak"} error={err ?? o.infoError ?? (r?.phase === "error" ? r.error : null)}
             onSubmit={() => (setErr(null), locked ? pick() : void pay(o.treasury!, amount, "Treasury").catch((x) => setErr((x as Error).message)))} />
-          {o.toppingUp ? <Cost topping /> : <p className="fee">{o.info ? `${fmtXlm(o.info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
+          {o.toppingUp ? <Cost topping /> : <p className="fee">{o.info ? `${fmtLeft(o.info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
         </>
       )}
     />
