@@ -33,5 +33,10 @@ it("gives up after five, with the server's own words", async () => {
 });
 it("doesn't repeat what failed for another reason", async () => {
   expect(await played([{ error: { code: -32602, message: "could not unmarshal transaction" } }], async (s) => void (await expect(s.simulateTransaction(tx)).rejects.toMatchObject({ code: -32602 })))).toBe(1);
-  expect(["Error(Contract, #7)", "Failed to fetch", "HostError: Error(Budget, ExceededLimit)"].some(isBusy)).toBe(false);
+  expect(["Error(Contract, #7)", "Error(Contract, #503)", "Failed to fetch", "HostError: Error(Budget, ExceededLimit)"].filter(isBusy)).toEqual([]);
+  expect([FULL, new Error("Request failed with status code 503")].every(isBusy)).toBe(true);
+});
+it("takes a refusal as the answer, whatever numbers are in it", async () => {
+  const no = { result: { latestLedger: 7, error: "HostError: Error(Contract, #503)\nEvent log: [Diagnostic Event] data: [504, 429]", events: [] } };
+  expect(await played([no], async (s) => expect(await s.simulateTransaction(tx)).toMatchObject({ error: no.result.error }))).toBe(1);
 });

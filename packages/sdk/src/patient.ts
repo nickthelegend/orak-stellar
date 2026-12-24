@@ -3,8 +3,10 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { rpc } from "@stellar/stellar-sdk";
 
-const FULL = /queue full|retry later|too many requests|\b(429|502|503|504)\b/i;
-export const isBusy = (e: unknown) => FULL.test(String((e as Error)?.message ?? e));
+const FULL = /queue full|retry later/i, HTTP = /status code (429|502|503|504)\b/i;
+/** An error that was thrown: the server's own words, or the HTTP status that stands for them. A bare number never counts: a contract's
+ *  refusal, "Error(Contract, #503)", is an answer. */
+export const isBusy = (e: unknown) => [FULL, HTTP].some((x) => x.test(String((e as Error)?.message ?? e)));
 
 /** The library's server, with patience for simulations: up to five tries, about eight seconds. */
 export class PatientServer extends rpc.Server {
@@ -14,7 +16,7 @@ export class PatientServer extends rpc.Server {
     for (const ms of this.waits) {
       try {
         const r = await super.simulateTransaction(...a);
-        if (!rpc.Api.isSimulationError(r) || !isBusy(r.error)) return r;
+        if (!rpc.Api.isSimulationError(r) || !FULL.test(r.error)) return r; // what a simulation answers is a refusal, unless it says these words
       } catch (e) {
         if (!isBusy(e)) throw e;
       }
