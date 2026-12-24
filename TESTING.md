@@ -9,34 +9,36 @@
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
-| The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 22) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
+| The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 24) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
 | A phone that runs Orak for X Layer, there and back | `pnpm test:phone:qemu` | 10 checks passed (Dec 24) | `pnpm phone save`, `flash` and `back` as typed, with the real esptool, on a made-up phone in the ESP32's boot loader in Espressif QEMU, through a cable that loses bytes; not the phone |
 | Reading and writing through a bad cable | `pnpm test:cable:qemu` | 4 checks passed (Dec 24) | the same boot loader, and a cable that loses a byte in every 170,000 |
 | The web page's own USB connection | `pnpm test:serial:qemu` | 12 checks passed (Dec 24) | the page's Web Serial code against the ESP32 firmware in Espressif QEMU, not the phone: a whole approval with both signatures verified, a lying laptop, a byte lost each way, the cable pulled in the middle of a question, and plugged in again |
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 44 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
-| Every page in Chrome | `pnpm test:browser` | 186 passed: 90 page checks, 34 as a copy hosted elsewhere, 2 for a window that changes size, 30 with testnet cut off, 6 without WebGL, 2 for a page that can't be loaded, 8 for dear testnets and the shared vault, 8 on the phone, 4 for the words (with the warning beside the phone) and the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
+| Every page in Chrome | `pnpm test:browser` | 236 passed: 90 page checks, 25 for the first call, 27 for presses that come early, late or in between, 36 as a copy hosted elsewhere, 10 without WebGL, 32 with testnet cut off or a page that can't be loaded, 8 for dear testnets and the shared vault, 2 for the recorded approvals, 2 for the 24 words, 2 for the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
 | The same, with Claude choosing | `pnpm test:agent:testnet` | PASS (Dec 23): two pages paid for, the third refused by the contract, [all linked below](#claude-choosing-the-calls-dec-23-2026) | live testnet, Stellar's own x402 demo service, and Claude Haiku 5.5. Needs `ANTHROPIC_API_KEY`; without it: "Setup required" |
 | The loop around Claude | `pnpm --filter orak-stellar-agent test` | 11 passed | answers written by hand in the API's format, which are not Claude; opening pages goes over real HTTP to a local server. Nothing is paid |
-| An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS (Dec 23): 10 landed, 2 refused on chain, 1 stopped on the Orak, [each linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
-| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | Recorded run: PASS, 14 transactions + 2 attacks stopped on the Orak, 198 s (Dec 22). On `da4ad36` (Dec 22): PASS, 15 transactions, [each linked below](#the-browser-story-transaction-by-transaction-dec-22-2026). On `e2a8fef` (Dec 23): PASS, 15 transactions, 250 s | live testnet from an empty browser; each hash checked on Horizon |
-| The same on a phone page | `pnpm test:browser:testnet --phone` | PASS (Dec 23): 26 steps that wait for a person, each at three sizes, and every step in between | the whole story at 390 x 844: every step of Send, Attack it and Lose it. Each step that waits for a person is also looked at in 360 x 740 and in 390 x 664, a phone with the browser's own bar. No words or buttons may lie on the Orak, on its label or on each other, and the clock's Cancel button and the old/new switch must be in view without scrolling |
+| An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS: 10 landed, 2 refused on chain, 1 stopped on the Orak. An earlier run, [each transaction linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
+| Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS in two halves: payments and attacks, 8 transactions, 3 of them refused on chain, 2 more attacks stopped on the Orak, first payment 27 s after the page opened; the lost Orak, 9 transactions, 1 of them refused on chain. Recorded run: 14 transactions (Dec 22). On `da4ad36` (Dec 22): 15 transactions, [each linked below](#the-browser-story-transaction-by-transaction-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
+| The same on a phone page | `pnpm test:browser:testnet --phone` | PASS: 50 steps and sizes, and nothing on top of anything; first payment 52 s after the page opened | the whole story at 390 x 844: every step of Send, Attack it and Lose it. Each step that waits for a person is also looked at in 360 x 740 and in 390 x 664, a phone with the browser's own bar. No words or buttons may lie on the Orak, on its label or on each other, and the clock's Cancel button and the old/new switch must be in view without scrolling |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS (Dec 17), 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
 | Every server starts, answers and stops | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, 13 of its 14 routes asked once, and the web app's dev server; no key, no Orak, nothing sent |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
 
-**Which code the numbers are from.** A result without a date is from one of two runs on December 23 2026, each on a clean clone of one commit. The contract, the firmware and
-everything in the emulator ran in full on `b3699e6`. After that only the web app, its tests, these documents and one picture changed (`git diff --stat b3699e6 -- . ':!apps/web' ':!*.md' ':!docs/media'` prints
-nothing), so the second run, on `e2a8fef`, repeated the install, the web build, every page check and the browser story at both widths. A result with a date is from that
-day's code; where it matters, the text names the commit.
+**Which code the numbers are from.** A result without a date is from the night of December 23 to 24 2026, each on a clean clone from GitHub. The contract, the firmware's
+logic, the SDK, the agent, `pnpm verify` and the build of the ESP32 images ran on `03e8f51`, and the suites in the emulator a few hours earlier on the same firmware (`875998c`); after it only the web app, its tests, its pictures and these documents changed
+(`git diff --stat 03e8f51 f7a3b1b -- . ':!apps/web' ':!model' ':!*.md' ':!docs/media'` prints nothing). The page checks, the allowance and
+the treasury ran on `f7a3b1b`, the last commit that changed the app; the payments one commit earlier (`0495b0f`); both stories at phone width and the agent's page on `ff74409`; the lost Orak at
+1440 px on `116d7ce`. In between, a label waits for its room, a memo stands beside the phone the way the phone shows it, and balances have four decimals at most. A result
+with a date is from that day's code; where it matters, the text names the commit.
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
 phone itself is only tested on a computer that can draw it.
 
-CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
+CI last ran on December 22 2026 and passed; every number above is from this project's own computer. CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
 checks, one start of every server, the web build and the page checks. A last job builds the Docker image with the README's
 command, checks that it runs as a normal user on this computer only, and runs the page checks against it. `.github/workflows/firmware.yml` builds the
 ESP32 images and runs the words, the PIN and the phone script's checks on them in Espressif QEMU. The testnet suites are run by hand: they
@@ -204,6 +206,22 @@ The page checks break the network in the browser, on purpose, in three ways:
 
 In each, the three tabs of `/try` must show the recorded steps with their explorer links, and never an account that wasn't opened.
 
+## A press that didn't count (Dec 24 2026)
+
+Now and then Reject beside the phone did nothing. Four moments in which a press could get lost, all closed:
+
+- **Too early.** Between "Pick up" and the first picture of the request, the firmware still shows its home screen and ignores `*`. A Reject from then is
+  kept now, and counts as soon as the request is there. A `#` is never kept: nobody signs for something that isn't on the screen yet.
+- **Too short.** The firmware reads its glass once a turn. A tap that began and ended between two turns was never seen; it stays down now until it has been read.
+- **Still held from before.** Whoever held on until the phone folded shut never let go of it, as far as the firmware knew, and the next press did nothing.
+  The glass and the keys let go when they go away.
+- **Between two frames.** Whoever picks up while the phone still wakes, and presses `*` in the moment between the call being drawn and its keys listening,
+  was noted and then forgotten. One of the forty early presses on the keyboard found it, on a busy computer. A test now presses in exactly that moment, every time.
+
+The other way round is as bad, so it is tested too: a finger lifted in time never signs, on a page that draws a frame every 1.5 seconds, with `#` let go by Shift first,
+or when the window loses the focus halfway. `TIMES=10 node apps/web/e2e/pages.mjs race` presses Reject 0, 200, 600 and 1,500 ms after "Pick up", beside the phone, on this
+computer's keyboard and on the glass, ten times each, and once each on a computer six times slower: all 99 counted, and so did the press between two frames. `holds` tests the other way round.
+
 ## The 24 words, typed on the Orak (Dec 22 2026)
 
 The phone's 12 keys work as on an old phone: one press per letter, `0` for the next match, `#` to take it. Four matches are shown, so a word
@@ -361,7 +379,7 @@ keys over the old ones. Now "can't tell" is an answer of its own, and with it no
   three, so the next try waits. Pulling the plug at any step of that start gives no try, and thirty wrong tries later nothing is erased, because the count was a guess.
   Other words are refused while the old wallet is there: the wipe comes first, so damage can never bring an old wallet back in a new one's place.
 
-**The ESP32 image, `packages/sdk/test/pin.qemu.ts`**, in CI on every change to the firmware. After each step it searches all 4 MB of flash for the
+**The ESP32 image, `packages/sdk/test/pin.qemu.ts`**. After each step it searches all 4 MB of flash for the
 32 bytes behind the words, both private keys, and the words:
 
 - **Updating an Orak that has keys**, from the older firmware with its older partition table. The same keys afterwards, moved, with no copy left where they
