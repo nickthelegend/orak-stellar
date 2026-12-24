@@ -11,6 +11,48 @@ index 11187e5..0926bd2 100644
        contentSecurityPolicy: {
          directives: {
            defaultSrc: ["'self'"],
+diff --git a/examples/simple-paywall/server/src/config/env.ts b/examples/simple-paywall/server/src/config/env.ts
+index 6b7b5a0..adadb5b 100644
+--- a/examples/simple-paywall/server/src/config/env.ts
++++ b/examples/simple-paywall/server/src/config/env.ts
+@@ -146,6 +146,15 @@ export class Env {
+     return raw;
+   }
+ 
++  /** What the server asks for: PAYMENT_XLM in XLM when it is set, PAYMENT_PRICE in USDC otherwise. */
++  static get price(): string | { asset: string; amount: string } {
++    const xlm = Number(process.env.PAYMENT_XLM ?? 0);
++    if (!xlm) return this.paymentPrice;
++    // XLM's own token contract on testnet
++    const asset = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
++    return { asset, amount: String(Math.round(xlm * 10_000_000)) };
++  }
++
+   static get paymentDescription(): string {
+     return process.env.PAYMENT_DESCRIPTION ?? "Access to protected content";
+   }
+diff --git a/examples/simple-paywall/server/src/middleware/payment.ts b/examples/simple-paywall/server/src/middleware/payment.ts
+index a6f28fb..cdb859e 100644
+--- a/examples/simple-paywall/server/src/middleware/payment.ts
++++ b/examples/simple-paywall/server/src/middleware/payment.ts
+@@ -83,7 +83,7 @@ function buildMiddleware(netConfig: NetworkConfig): NetworkMiddleware {
+         accepts: [
+           {
+             scheme: "exact",
+-            price: Env.paymentPrice,
++            price: Env.price,
+             network: netConfig.network,
+             payTo: netConfig.serverStellarAddress,
+           },
+@@ -112,7 +112,7 @@ function buildApiMiddleware(netConfig: NetworkConfig): NetworkMiddleware {
+         accepts: [
+           {
+             scheme: "exact",
+-            price: Env.paymentPrice,
++            price: Env.price,
+             network: netConfig.network,
+             payTo: netConfig.serverStellarAddress,
+           },
 diff --git a/packages/paywall/package.json b/packages/paywall/package.json
 index 32942ca..76dde93 100644
 --- a/packages/paywall/package.json
@@ -27,6 +69,59 @@ index 32942ca..76dde93 100644
      "react": "^19.2.7",
      "react-dom": "^19.2.7",
      "tsup": "^8.5.1",
+diff --git a/packages/paywall/src/browser/StellarPaywall.tsx b/packages/paywall/src/browser/StellarPaywall.tsx
+index 1362988..66dd70b 100644
+--- a/packages/paywall/src/browser/StellarPaywall.tsx
++++ b/packages/paywall/src/browser/StellarPaywall.tsx
+@@ -20,6 +20,8 @@ type StellarPaywallMainProps = {
+ };
+ 
+ const STELLAR_PAYMENT_SCALE = 10_000_000;
++/** XLM's own token contract on testnet. */
++const XLM_TESTNET = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+ 
+ /**
+  * Paywall experience for Stellar networks. Validates that a Stellar payment
+@@ -80,7 +82,9 @@ function StellarPaywallMain({
+   const { network, asset } = stellarRequirement;
+   const networkKey = network.split(":")[1] ?? "";
+   const chainConfig = x402.config?.chainConfig;
+-  const assetCode = chainConfig?.[networkKey]?.usdcName || "USDC";
++  const isXlm = asset === XLM_TESTNET;
++  const assetCode = isXlm ? "XLM" : chainConfig?.[networkKey]?.usdcName || "USDC";
++  const sign = isXlm ? "" : "$";
+   const isTestnetUsdc =
+     network === "stellar:testnet" && asset === chainConfig?.testnet?.usdcAddress;
+ 
+@@ -183,7 +187,8 @@ function StellarPaywallMain({
+         <h1 className="title">Payment Required</h1>
+         <p>
+           {paymentRequired.resource?.description && `${paymentRequired.resource.description}.`} To
+-          access this content, please pay ${amount} {chainName} {assetCode}.
++          access this content, please pay {sign}
++          {amount} {chainName} {assetCode}.
+           {isTestnetUsdc && (
+             <span>
+               {" "}
+@@ -209,7 +214,7 @@ function StellarPaywallMain({
+               {address ? (
+                 <button className="balance-button" onClick={() => setHideBalance((prev) => !prev)}>
+                   {!hideBalance && tokenBalanceFormatted
+-                    ? `$${tokenBalanceFormatted} ${assetCode}`
++                    ? `${sign}${tokenBalanceFormatted} ${assetCode}`
+                     : isFetchingBalance
+                       ? "Loading..."
+                       : `••••• ${assetCode}`}
+@@ -222,7 +227,8 @@ function StellarPaywallMain({
+           <div className="payment-row">
+             <span className="payment-label">Amount:</span>
+             <span className="payment-value">
+-              ${amount} {assetCode}
++              {sign}
++              {amount} {assetCode}
+             </span>
+           </div>
+           <div className="payment-row">
 diff --git a/packages/paywall/src/browser/build.ts b/packages/paywall/src/browser/build.ts
 index 65356ab..1ce2dd5 100644
 --- a/packages/paywall/src/browser/build.ts

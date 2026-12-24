@@ -41,6 +41,6 @@ if (!existsSync(env)) {
   const tx = new TransactionBuilder(await horizon.loadAccount(shop.publicKey()), { fee: String(100 * Number(BASE_FEE)), networkPassphrase: Networks.TESTNET }).addOperation(Operation.changeTrust({ asset: USDC })).setTimeout(60).build();
   tx.sign(shop);
   await horizon.submitTransaction(tx);
-  writeFileSync(env, `PORT=${port}\nNODE_ENV=production\nCORS_ORIGINS=http://localhost:${port}\nCLIENT_HOME_URL=http://localhost:${port}/protected/testnet\nPAYMENT_PRICE=0.01\nTESTNET_SERVER_STELLAR_ADDRESS=${shop.publicKey()}\nTESTNET_FACILITATOR_URL=https://www.x402.org/facilitator\n`);
+  writeFileSync(env, `PORT=${port}\nNODE_ENV=production\nCORS_ORIGINS=http://localhost:${port}\nCLIENT_HOME_URL=http://localhost:${port}/protected/testnet\nPAYMENT_XLM=1\nPAYMENT_DESCRIPTION=A tip\nTESTNET_SERVER_STELLAR_ADDRESS=${shop.publicKey()}\nTESTNET_FACILITATOR_URL=https://www.x402.org/facilitator\n`);
 }
 console.log(`\ncd "${path.join(app, "examples/simple-paywall/server")}" && node dist/index.js\nhttp://localhost:${port}/protected/testnet`);

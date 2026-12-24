@@ -18,7 +18,7 @@
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test`, and `packages/sdk/test/asked.test.ts` | 10 and 21 passed | a window that plays the browser: whom the module listens to, whom it tells, the Orak's reasons word for word; Stellar's SDK taking a contract account's answer; and that no app can ask for a change to the account, or for money from another one |
-| The same module paying Stellar's x402 demo | `pnpm test:wallet:testnet` | PASS (Dec 24): one page paid for with both signatures, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the browser Orak. The window is played by the script |
+| The same module paying | `pnpm test:wallet:testnet` | PASS (Dec 24): Stellar's x402 demo paid in USDC, a tip in XLM through the public facilitator, and a payment out of somebody else's account refused, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the facilitator at x402.org, the browser Orak. The window is played by the script |
 | The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 31 passed (Dec 24) | the real relay in between, and the browser Orak behind it: a second laptop, reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
 | The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 24) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
 | The relay on its server | `pnpm test:relay:public` | PASS (Dec 24) | from outside, with the page's own channel: two find each other, a third is turned away, then 50 rooms at once with a message each (129 ms on average). 33 MB of memory in use, of 128 |
@@ -273,12 +273,14 @@ A side that has nothing to say keeps one request open for up to 20 seconds, so a
 ## An Orak behind Stellar Wallets Kit (Dec 24 2026)
 
 The official x402 client asks the module, the module asks the Orak, and the Orak account pays by itself: no agent, no allowance. Account
-`CDGWLX6QJE33RMRXQ5WSBMEUNSLKUYXPKSCB73AXFXBAPJEMTQG2IKIC`, on the browser Orak. The script plays the window, so this says nothing about browsers.
+`CAVZPR655AX4ITYFXCVW37ZTVGXDCOWV6TNJJXJJXHVBBG5EGXWZIKXE`, on the browser Orak. The script plays the window, so this says nothing about browsers.
 
-| | XLM charged | Transaction |
-|---|---|---|
-| XLM swapped for 0.02 USDC, both signatures | 0.0122 | [`79ac35bf…`](https://stellar.expert/explorer/testnet/tx/79ac35bf322f000737cd13ccdcbacb88cbab17dc6f8187430f9c1c5eeb40f730) |
-| 0.01 USDC for the page, both signatures, fee paid by the service's side | 0.0019 | [`2c45eb1b…`](https://stellar.expert/explorer/testnet/tx/2c45eb1b521cf6c2938905f1e44d4461e61f0aca6d06d948071a0116e2b8369f) |
+| | Transaction |
+|---|---|
+| XLM swapped for 0.02 USDC | [`c7fc9ab3…`](https://stellar.expert/explorer/testnet/tx/c7fc9ab343abdba0e5926b1e1c14b4db3f2a448b53ed8506fcbe7c4156dd7567) |
+| 0.01 USDC for the page of Stellar's demo, fee paid by the service's side | [`c5209bf7…`](https://stellar.expert/explorer/testnet/tx/c5209bf706514b544f9e98564533aad57acbfe439ac7baae310c7a4142e066ce) |
+| A tip of 1 XLM, sent by the facilitator at x402.org | [`7dda7089…`](https://stellar.expert/explorer/testnet/tx/7dda7089c05cb1f0f2e0c214996afc82e51f9cdcf6f21d688ad5451d20b2c275) |
+| A payment out of another account | not signed: "Orak won't sign: it pays from another account" |
 
 ## An agent that pays over x402 (Dec 22 2026)
 

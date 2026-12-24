@@ -9,6 +9,7 @@ export * from "./fee-bump.js";
 export * from "./top-up.js";
 export * from "./chain.js";
 export * from "./signers.js";
+export * from "./asked.js";
 export * from "./flash.js";
 export * from "./qemu.js";
 export * from "./device.js";
