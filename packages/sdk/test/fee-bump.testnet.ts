@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { Asset, Keypair, Operation, TransactionBuilder, hash } from "@stellar/stellar-sdk";
 import {
   FEE_LIMIT, FeeTooHighError, OrakLink, REPO, SoftwareOrak, TESTNET, addr, deployContract, deployCost, friendbot, hashesOf, horizonCheck, i128,
-  invokeAuthorized, memoryFlash, none, orak as orakVal, orakSigner, server, spendable, u32, u64, vec, type Payable,
+  invokeAuthorized, memoryFlash, none, orak as orakVal, orakSigner, server, spendable, topUp, u32, u64, vec, type Payable,
 } from "../src/index.js";
 
 const s = server(), web = `${REPO}/apps/web/public/orak/`, xlm = (n: bigint | number | string) => Number(n) / 1e7;
@@ -58,14 +58,18 @@ const payer = Keypair.random(), a = await newOrak(), wasmHash = hash(fs.readFile
 const rules = [vec([orakVal(a.keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(500_000_000n), u64(60)];
 await friendbot(payer.publicKey());
 const cost = await deployCost(s, wasmHash, rules);
+// this wallet has plenty at any price: it pays for an account and for a key swap, which costs about as much
+const lacks = BigInt(Math.ceil(cost * 2.5 * 1e7)) - (await spendable(s, payer.publicKey()));
+if (lacks > 0n) await topUp(s, payer.publicKey(), lacks);
 console.log(`Opening costs ${cost.toFixed(2)} XLM; a normal transaction can offer ${xlm(FEE_LIMIT)}.`);
 
-let account = "";
+let account = "", asked = 0;
 await once("Open an account", payer, async () => {
-  const d = await deployContract(s, payer, wasmHash, rules, crypto.getRandomValues(new Uint8Array(32)), { shown: cost, show: (x) => console.log(`      shown first: ${x.toFixed(2)} XLM`), ask: async () => true });
+  const d = await deployContract(s, payer, wasmHash, rules, crypto.getRandomValues(new Uint8Array(32)), { shown: cost, show: (x) => console.log(`      shown first: ${x.toFixed(2)} XLM`), ask: async () => true, topUp: (now) => void (now && asked++) });
   account = d.contractId;
   return d.tx;
 });
+check(asked === 0, "it had enough, so nothing was asked of the faucet");
 console.log(`      account ${account}`);
 
 const b = await newOrak();
@@ -74,22 +78,25 @@ await once("Ask for a key swap, held to sign on the Orak", payer, async () =>
   (await invokeAuthorized(s, { payer, account, contract: account, fn: "propose_rotation", args: [u32(0), orakVal(b.keys)], sign, fee: { show: () => {}, ask: async (x) => (console.log(`      asked first: ${x.toFixed(2)} XLM`), true) } })).tx);
 
 // ---- a page key that can't pay for it: it gets more test XLM by itself, then opens the account
+// Whatever storage costs today, it is left with three quarters of the price, or with all the faucet gave when that is less.
 const poor = Keypair.random(), who = poor.publicKey(), stop = { show: () => {}, ask: async () => true };
 await friendbot(who);
-const give = new TransactionBuilder(await s.getAccount(who), { fee: "10000", networkPassphrase: TESTNET.passphrase }).addOperation(Operation.payment({ destination: payer.publicKey(), asset: Asset.native(), amount: "9900" })).setTimeout(60).build();
+const price = await deployCost(s, wasmHash, rules), all = await spendable(s, who), keeps = BigInt(Math.floor(price * 0.75 * 1e7)), extra = all - keeps - 10_000n;
+const give = new TransactionBuilder(await s.getAccount(who), { fee: "10000", networkPassphrase: TESTNET.passphrase }).addOperation(Operation.payment({ destination: payer.publicKey(), asset: Asset.native(), amount: xlm(extra > 0n ? extra : 1n).toFixed(7) })).setTimeout(60).build();
 give.sign(poor);
 await horizonCheck((await send(give)).hash);
 sent.length = 0;
 let said = 0;
-console.log(`\nOpen an account with ${xlm(await spendable(s, who))} XLM in hand`);
+const hand = xlm(await spendable(s, who)), needs = Math.max(1, Math.ceil((price * 1.05 - hand) / 9_999)); // one brings 9,999 XLM
+console.log(`\nOpen an account for ${price.toFixed(2)} XLM with ${hand} XLM in hand`);
 const saved = await deployContract(s, poor, wasmHash, rules, crypto.getRandomValues(new Uint8Array(32)), { ...stop, topUp: (now) => void (now && said++) });
 const merges = sent.filter((t) => hashesOf(t)[0] !== saved.tx.hash).map((t) => hashesOf(t)[0]);
 for (const m of merges) console.log(`      ${m}  topped up by a merge`);
 console.log(`      ${saved.tx.hash}  ${saved.tx.status}, ${xlm(saved.tx.feeCharged!)} XLM charged`);
-check(saved.tx.status === "SUCCESS" && merges.length === 1 && said === 1 && (await horizonCheck(merges[0])).successful, "one top-up, then the account opened");
+check(saved.tx.status === "SUCCESS" && merges.length === needs && said === 1 && (await Promise.all(merges.map((m) => horizonCheck(m)))).every((x) => x.successful), `${needs === 1 ? "one top-up" : `${needs} top-ups`}, then the account opened`);
 
 // ---- the same at 4,000 XLM per KB: testnet's own reply, with its price scaled up
-const sim = s.simulateTransaction.bind(s), k = 42_908 / cost, before = await seq(poor);
+const sim = s.simulateTransaction.bind(s), k = 42_908 / (await deployCost(s, wasmHash, rules)), before = await seq(poor);
 s.simulateTransaction = (async (t: Parameters<typeof sim>[0]) => {
   const q = await sim(t);
   return "minResourceFee" in q ? { ...q, minResourceFee: String(Math.round(Number(q.minResourceFee) * k)) } : q;

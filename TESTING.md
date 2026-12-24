@@ -168,6 +168,9 @@ labelled as recorded and link to their transactions.
   ([`42781560…`](https://stellar.expert/explorer/testnet/tx/427815601d5fd48f40dfcd262345c8390aec26a086f4a72998c3799e8d98aac7)), then the account
   ([`4b55a330…`](https://stellar.expert/explorer/testnet/tx/4b55a330d001453b8d4162bb608224baa216df38d4b555a43993092e114853ee)). With testnet's price
   scaled to 4,000 per KB, opening a second one from that wallet stops before anything is sent: "Testnet is too dear now: 42,908 XLM. We can get 38,934."
+- The same test on December 24, with storage cheap again: it now asks testnet for the price and leaves the wallet three quarters of it, so it needs
+  a top-up when storage is cheap too. Opening cost 0.46 XLM and the wallet held 0.3465462: one top-up ([`14e75427…`](https://stellar.expert/explorer/testnet/tx/14e75427b765ca22b0d491112e7f779c58ede66e21fe6480b91174699c528b1b)), then the
+  account ([`0bad233b…`](https://stellar.expert/explorer/testnet/tx/0bad233bd93cd4ec99a356bd90f48c3725fddde1b253d3e188fde5e5278eb846)). The wallet that had enough asked the faucet for nothing. 9 of 9 checks, twice in a row.
 
 ## The browser story, transaction by transaction (Dec 22 2026)
 
