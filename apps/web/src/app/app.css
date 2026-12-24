@@ -157,6 +157,7 @@
 .claim > strong.word { font-size: clamp(44px, 4.4vw, 68px); }
 .desk-pin { font: 480 28px/1.15 var(--display); }
 
+.sheet .moved:first-child { padding-top: 40px; } /* no keys above it: testnet didn't answer */
 @media (min-width: 1024px) and (max-width: 1240px) { .app-top .nav a { padding-left: 11px; padding-right: 11px; } .app-top .wide-only { display: none; } .keys { gap: 24px; } .keys strong { font-size: 27px; } }
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .desk-in { padding: 84px 20px calc(100px + env(safe-area-inset-bottom)); }
@@ -167,6 +168,8 @@
   .accts { gap: 16px; margin: 0 -20px; padding: 0 20px; max-width: 100vw; overflow-x: auto; scrollbar-width: none; }
   .accts :is(button, a) { font-size: 16px; gap: 6px; }
   .holds-xlm { font-size: min(180px, 27vw, calc((100vw - 40px) / (var(--n, 6) * 0.56 + 0.55))); margin: 14px 0 0 -0.04em; }
+  .purse-err { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; margin: 12px 0 0; } /* above the phone, like the balance it stands for */
+  .purse-err b { grid-column: 1 / -1; font-size: min(52px, 8.2vw); } .purse-err p { margin: 0; line-height: 1.3; }
   .purse-do { align-self: end; width: 100%; }
   .purse-do .btn { flex: 1; min-width: 0; padding: 0 12px; }
   .purse-do .on-chain { display: none; }
