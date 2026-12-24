@@ -8,14 +8,14 @@ import { drawn } from "../orak/device";
 import { PIN_SCREENS } from "../orak/engine";
 import { useScreen } from "../orak/phone/Phone";
 import { OnChain } from "../orak/Stage";
-import { boot, makeKeys, open, startOver, useOrak, type OpenStep } from "../orak/store";
-import { EDGE, useAct } from "./parts";
+import { askPhone, boot, makeKeys, open, startOver, useOrak, type OpenStep } from "../orak/store";
+import { EDGE, LAPTOP, useAct } from "./parts";
 
 const STEPS: [OpenStep, string][] = [["payer", "Test money for the fees"], ["deploy", "The account, on chain"], ["fund", "10,000 test XLM in it"]];
 
 export default function Open({ onCall }: { onCall: OnCall }) {
   const o = useOrak(), op = o.opening, screen = useScreen(o.device), soft = drawn(o.device);
-  const [err, act] = useAct();
+  const [err, act] = useAct(), phone = o.usb.phone && o.real || o.device?.kind === "phone";
   // its own way in for somebody who has 24 words: # on an Orak without keys, here or on this computer
   const empty = screen === "no_keys";
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function Open({ onCall }: { onCall: OnCall }) {
     return () => (removeEventListener("keydown", go), removeEventListener("keyup", up));
   }, [soft, empty]);
   const own =
-    screen === "words" ? { says: "24 new backup words", name: "Your keys", what: "are made, on the Orak", todo: "Test keys: no need to write them." }
+    screen === "words" ? { says: "24 new backup words", name: "Your keys", what: phone ? "are made, on your phone" : "are made, on the Orak", todo: "Test keys: no need to write them.", hold: phone ? "Hold" : undefined }
     : screen === "entry" && o.device?.keys ? { says: "Three of your 24 words, before a PIN", name: "Your PIN", what: "can erase these keys", todo: "Type three of your words.", typed: "Test words only. Never type a real wallet’s words into a website." }
     : screen === "entry" ? { says: "Type your 24 words on its keys", name: "Your keys", what: "from words you have", todo: LOCAL ? "Type your 24 words." : "Your test words.", typed: "Test words only. Never type a real wallet’s words into a website." }
     : screen === "restore" ? { says: "Use these keys", name: "Your keys", what: "from words you have", todo: "Use these keys?", hold: "Hold to use them" }
@@ -50,6 +50,8 @@ export default function Open({ onCall }: { onCall: OnCall }) {
             <div className="desk-go">{words}<button type="button" className={"btn big " + (LOCAL ? "on-deck" : "primary")} onClick={() => act(startOver)}>Start over</button></div>
             {err && <p className="note-err" role="alert">{err}</p>}
           </div>
+        ) : phone && !o.device?.keys && !op && !o.usb.error ? (
+          <div className="desk-type"><h1>First, <br />your keys.</h1><p role="status">{o.device?.away ? "Wake your phone." : "Look at your phone."}</p></div>
         ) : o.device?.keys || op ? (
           <div className="desk-type">
             <h1>{stuck ? <>Not open yet.</> : <>Opening your <br />account.</>}</h1>
@@ -71,8 +73,9 @@ export default function Open({ onCall }: { onCall: OnCall }) {
               {o.bootError ? <button type="button" className="btn primary big" onClick={() => act(boot)}>Try again</button>
               : <button type="button" className="btn primary big" disabled={!o.device || !!o.tooDear || o.openCost === undefined} onClick={() => act(makeKeys)}>Make my keys</button>}
               {words}
+              {LAPTOP && !phone && <button type="button" className="btn on-deck big" disabled={!!o.tooDear} onClick={() => act(askPhone)}>Use your phone</button>}
             </div>
-            {(err ?? o.bootError ?? o.tooDear) && <p className="note-err" role="alert">{err ?? o.bootError ?? o.tooDear}</p>}
+            {(err ?? o.bootError ?? o.tooDear ?? o.usb.error) && <p className="note-err" role="alert">{err ?? o.bootError ?? o.tooDear ?? o.usb.error}</p>}
           </div>
         )
       }

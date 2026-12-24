@@ -63,7 +63,7 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, war
   if (!soft)
     return (
       <div className="ck real">
-        <p className="ck-row"><span className="ck-cap"><m.i style={{ clipPath: fill }} />#</span><b>{hold} on your Orak</b></p>
+        <p className="ck-row"><span className="ck-cap"><m.i style={{ clipPath: fill }} />#</span><b>{hold} on your {dev?.kind === "phone" ? "phone" : "Orak"}</b></p>
       </div>
     );
   const press = (k: string) => ({

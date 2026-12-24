@@ -1,5 +1,5 @@
-// Your Orak account in this browser: a real account contract on Stellar testnet whose only signer is an Orak, the software one
-// in this page or a real one on this computer's USB port.
+// Your Orak account in this browser: a real account contract on Stellar testnet whose only signer is an Orak: the software one
+// in this page, one on the phone in your hand, or a real one on this computer's USB port.
 // The page plays the laptop. It pays the fees from its own friendbot-funded key, builds every transaction and asks the
 // Orak; it can never spend the account's money by itself. Everything here talks to the public testnet RPC, Horizon and
 // friendbot, and a failure is shown, never papered over. Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -9,6 +9,7 @@ import {
   FeeTooHighError,
   MLDSA65_PK,
   OrakError,
+  Ring,
   SentError,
   TESTNET,
   accountInfo,
@@ -29,6 +30,8 @@ import {
   i128,
   invokeAuthorized,
   knownPorts,
+  newCode,
+  newPass,
   noAllowanceStep,
   none,
   onPortBack,
@@ -55,6 +58,7 @@ import {
   type FeeWatch,
   type InvokeOutcome,
   type Review,
+  type RingPass,
   type TxRecord,
   type WebSerialPort,
 } from "orak-stellar-sdk/browser";
@@ -62,6 +66,7 @@ import { RUNS } from "../data";
 import { MOVED, SOFT, recordInUse, recordOf, switchRecord } from "../live";
 import type { Device } from "./device";
 import { SoftDevice, browserFlash, forgetDevice, hasDevice } from "./engine";
+import { PhoneDevice } from "./phone-device";
 import { UsbDevice } from "./usb";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
 
@@ -109,9 +114,11 @@ interface Saved {
   v: 1;
   payer: string;
   account?: string;
-  /** the address of the real Orak that signs, or once signed, for this account */
+  /** the address of the Orak outside this page that signs, or once signed, for this account */
   usb?: string;
-  /** which Orak holds slot 0 ("usb": the real one, else the name of a software one), and which one it replaced */
+  /** that one is on a phone */
+  phone?: boolean;
+  /** which Orak holds slot 0 ("usb": the one outside this page, else the name of a software one), and which one it replaced */
   current: string;
   previous?: string;
   otherIs?: "new" | "old";
@@ -125,15 +132,17 @@ interface Saved {
   last?: { ed: string; pq: string; amount: string };
   log: LogRow[];
 }
-/** The real Orak on this computer's USB port. "pin": it waits for its PIN; "empty": it has no keys yet; "gone": this account is
- *  its own, and it isn't plugged in. */
-export interface Usb { state: "off" | "opening" | "pin" | "empty" | "on" | "gone"; error?: string; /** a chip in an emulator */ emulated?: boolean }
+/** The Orak outside this page: on this computer's USB port, or on a phone. "pin": it waits for its PIN; "empty": it has no keys yet;
+ *  "gone": this account is its own, and it isn't here. */
+export interface Usb { state: "off" | "opening" | "pin" | "empty" | "on" | "gone"; error?: string; /** a chip in an emulator */ emulated?: boolean; /** it is on a phone */ phone?: boolean; /** that phone went dark */ away?: boolean }
 export interface State {
   ready: boolean;
   bootError?: string;
-  /** the account in use belongs to a real Orak */
+  /** the account in use belongs to an Orak outside this page */
   real: boolean;
   usb: Usb;
+  /** a phone is being asked in: with the address its camera reads, until it is there */
+  pairing?: { code?: string };
   device: Device | null;
   /** the replacement, while a key swap is under way, or the replaced one afterwards */
   other: Device | null;
@@ -167,7 +176,7 @@ const s = server();
 /** the record in use; "" while a real Orak has no keys, and so no address, yet */
 let key = SOFT;
 let saved: Saved | null = null;
-let usb: UsbDevice | null = null;
+let usb: UsbDevice | PhoneDevice | null = null;
 /** Software Oraks that belong to a real Orak's account keep their keys under a name of their own. */
 const flashName = (name: string) => (key === SOFT ? name : `${name}.${key.slice(9, 25)}`);
 const flash = (name: string) => browserFlash(flashName(name));
@@ -213,6 +222,7 @@ const failed = (e: unknown, phase: Phase = "error") => {
 };
 const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
+  if (e instanceof OrakError && usb?.kind === "phone" && e.kind === "timeout") return "Your phone didn’t answer.";
   return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : m;
 };
 
@@ -224,7 +234,7 @@ export function boot() {
       key = recordInUse();
       await load();
       // a port this browser still remembers needs no click: a reload keeps the Orak
-      if (state.real || saved?.usb) await back();
+      if (state.real || saved?.usb || ringPass()) await back();
       onPortBack(() => state.usb.state === "gone" && void back());
     } catch (e) {
       booting = undefined;
@@ -243,7 +253,7 @@ async function load() {
   const crew = (await Promise.all(CREW.map((n) => (key && hasDevice(flashName(n)) ? SoftDevice.start(flash(n)) : null)))) as State["crew"];
   if (mine !== key) return void [device, other, ...crew].forEach((d) => d !== usb && d?.stop()); // another record took over meanwhile
   if (device) device.onRestored = restored;
-  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: { ...state.usb, state: usb ? state.usb.state : key !== SOFT || saved?.current === "usb" ? "gone" : "off" } });
+  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: usb ? state.usb : { ...state.usb, state: off(), phone: saved?.phone } });
   if (saved?.account) void refresh();
   else void priceOpening();
 }
@@ -256,14 +266,16 @@ async function enter(k: string) {
   dispatchEvent(new Event(MOVED));
 }
 
-// ------------------------------------------------------------------ a real Orak
+// ------------------------------------------------------------------ an Orak outside this page
+/** Nobody is there: is that worth a word? */
+const off = () => (key !== SOFT || saved?.current === "usb" ? "gone" : "off");
 /** Opens the browser's own list of ports and talks to the Orak on the one the person picks. Only from a click. */
 export async function connect(known?: WebSerialPort) {
-  if (state.usb.state === "opening" || busy()) return;
-  const off = () => (key !== SOFT || saved?.current === "usb" ? "gone" : "off");
+  if ((state.usb.state === "opening" && !state.usb.phone) || busy()) return;
   try {
     const port = known ?? (await askForPort());
     if (!port) return;
+    hangUp();
     usb?.stop();
     set({ usb: { state: "opening" } });
     usb = await UsbDevice.start(port);
@@ -275,38 +287,97 @@ export async function connect(known?: WebSerialPort) {
   d.subscribe(() => void plugged(d));
   await plugged(d);
 }
-/** The ports this browser remembers and that are there now. */
+
+/** What this tab keeps to find its phone again after a reload. It goes with the tab. */
+const RING = "orak.ring.v1";
+const ringPass = (): RingPass | null => {
+  try { return JSON.parse(sessionStorage.getItem(RING) ?? "null"); } catch { return null; }
+};
+const keepPass = (p: RingPass | null) => {
+  try { p ? sessionStorage.setItem(RING, JSON.stringify(p)) : sessionStorage.removeItem(RING); } catch { /* private window: a reload asks for a new code */ }
+};
+let ring: Ring | null = null;
+if (typeof window !== "undefined") { // the phone hears at once that this page is gone
+  addEventListener("pagehide", () => ring?.leave());
+  addEventListener("pageshow", (e) => e.persisted && ring?.back());
+}
+/** Shows a code for a phone to scan. With `pass`: finds the phone that scanned one before this page was reloaded. */
+export async function askPhone(pass?: RingPass) {
+  if (busy()) return;
+  hangUp();
+  if (pass) keepPass(pass);
+  set({ usb: { state: "opening", phone: true }, pairing: pass ? undefined : {} });
+  let r: Ring | undefined;
+  try {
+    r = ring = await Ring.start("laptop", pass ?? (await newPass(newCode())));
+    const at = r, tell = () => ring === at && !usb && set({ usb: { state: "opening", phone: true, away: at.state === "away" || at.state === "offline" }, ...(state.pairing && { pairing: at.sealed.pass.other ? {} : { code: `${location.origin}/ring#${at.sealed.pass.code}` } }) });
+    at.on("state", tell);
+    at.on("fresh", () => (keepPass(at.sealed.pass), tell()));
+    tell();
+    const d = await PhoneDevice.start(at);
+    if (ring !== at) return;
+    usb?.stop(); // a cable, until now
+    usb = d;
+    d.subscribe(() => void plugged(d));
+    await plugged(d);
+  } catch (e) {
+    if (ring !== (r ?? null)) return; // another code took its place, or nobody wants one any more
+    hangUp(r && !pass ? "That code is over." : readable(e));
+  }
+}
+/** No phone, and no code for one. */
+export function hangUp(error?: string) {
+  const r = ring;
+  ring = null;
+  keepPass(null);
+  if (usb?.kind === "phone") usb.stop();
+  else void r?.close();
+  if (state.usb.phone) set({ pairing: undefined, usb: { state: off(), phone: true, error } });
+}
+
+/** The phone that this tab knows, or the ports this browser remembers and that are there now. */
 async function back() {
+  const pass = ringPass();
+  if (pass?.other) return void askPhone(pass); // it may be asleep: nothing here waits for it
+  if (saved?.phone) return;
   for (const port of await knownPorts()) {
     await connect(port);
     if (usb) return;
   }
 }
-async function plugged(d: UsbDevice) {
+async function plugged(d: UsbDevice | PhoneDevice) {
   if (d !== usb) return;
-  const was = state.usb.state, emulated = d.emulated;
+  const phone = d.kind === "phone", was = state.usb.state, is = { emulated: d.emulated, phone, away: d.away };
   if (d.gone) {
     usb = null;
-    return set({ usb: { state: key !== SOFT || saved?.current === "usb" ? "gone" : "off" }, ...(state.device === d && { device: null }), ...(state.other === d && { other: null }) });
+    if (phone) keepPass(null);
+    return set({ pairing: undefined, usb: { state: off(), phone }, ...(state.device === d && { device: null }), ...(state.other === d && { other: null }) });
   }
-  if (d.locked) return void (was !== "pin" && set({ usb: { state: "pin", emulated } }));
+  if (d.locked) return void ((was !== "pin" || phone) && set({ pairing: undefined, usb: { state: "pin", ...is } }));
   if (!d.keys) {
-    set({ usb: { state: "empty", emulated } });
-    if (state.device !== d) await enter("");
+    set({ pairing: undefined, usb: { state: "empty", ...is, error: was === "empty" ? state.usb.error : undefined } });
+    if (state.device === d) return;
+    await enter("");
+    if (phone) await makeKeys().catch((e) => set({ usb: { ...state.usb, error: readable(e) } })); // that is why somebody scanned it
     return;
   }
-  if (was === "on") return set({});
+  const same = !saved?.usb || saved.usb === d.keys.address;
+  if (was === "on" && same) return set({ usb: { state: "on", ...is } });
   const k = recordOf(d.keys.address);
-  set({ usb: { state: "on", emulated } });
+  set({ pairing: undefined, usb: { state: "on", ...is } });
   // keys made or typed on it just now belong to the account that is being opened; otherwise it brings its own
-  if (key || localStorage.getItem(k)) return enter(k);
+  if (key || localStorage.getItem(k)) {
+    await enter(k);
+    if (phone && !saved?.account) void open(); // its keys are older than this laptop's record of them
+    return;
+  }
   key = k;
   switchRecord(k);
   if (saved) save({ usb: d.keys.address });
   set({ real: true });
 }
-/** Back to the Orak in this browser; the real one stays connected. */
-export const toBrowserOrak = () => enter(SOFT);
+/** Back to the Orak in this browser; one on a cable stays connected. */
+export const toBrowserOrak = () => (hangUp(), enter(SOFT));
 export const toRealOrak = () => (usb?.keys ? enter(recordOf(usb.keys.address)) : connect());
 
 export async function refresh() {
@@ -333,7 +404,7 @@ let funding: Promise<string | undefined> | undefined;
 const payer = () => Keypair.fromSecret(saved!.payer);
 
 const begin = () => {
-  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: key === SOFT ? "a" : "usb", usb: key === SOFT ? undefined : usb?.keys?.address, log: [] });
+  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: key === SOFT ? "a" : "usb", usb: key === SOFT ? undefined : usb?.keys?.address, phone: usb?.kind === "phone" || undefined, log: [] });
 };
 /** Keys typed on the Orak as 24 words, instead of made there. An account of theirs that this browser knows stays as it is. */
 const restored = () => (saved?.account ? undefined : open());
@@ -416,6 +487,7 @@ const busy = () => !!state.run && ["asking", "review", "signed", "sent"].include
 async function ask(a: Ask): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
   const holders = a.team ?? [{ slot: 0, device: a.device }], account = a.account ?? saved!.account!;
+  if (holders.some((h) => h.device.away)) throw new Error("Wake your phone first.");
   if (holders.some((h) => h.device.locked)) throw new Error("Type your PIN on the Orak first.");
   set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, on: a.team && holders[0].slot } });
   for (const h of holders) await h.device.dismiss();
@@ -444,6 +516,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
     const out = await go(s, { payer: payer(), account, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
     return finish({ ...a, shot: read.by?.shot() }, out);
   } catch (e) {
+    for (const h of holders) h.device.drop();
     const stopped = e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused");
     failed(e, stopped ? "stopped" : "error");
     if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak", shot: read.by?.shot() });

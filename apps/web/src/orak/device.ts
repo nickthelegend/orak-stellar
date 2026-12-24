@@ -1,15 +1,19 @@
-// An Orak this page can ask: the software one that runs in it (engine.ts), or a real one on this computer's USB port
-// (usb.ts). The page's work is the same with both: it asks, shows what the Orak answers, and never holds its keys.
+// An Orak this page can ask: the software one that runs in it (engine.ts), one on the phone in your hand (phone.ts), or a real one
+// on this computer's USB port (usb.ts). The page's work is the same with all three: it asks, shows what the Orak answers, and never holds its keys.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { motionValue, type MotionValue } from "motion/react";
+import { animate, motionValue, type MotionValue } from "motion/react";
 import type { Keys, OrakLink, ScreenName } from "orak-stellar-sdk/browser";
 import type { SoftDevice } from "./engine";
 
-/** The Orak whose screen and keys this page has, or null: a real one keeps them to itself. */
+const HOLD_S = 1.2; // the firmware's own
+
+/** The Orak whose screen and keys this page has, or null: one that is somewhere else keeps them to itself. */
 export const drawn = (d: Device | null | undefined) => (d?.kind === "software" ? (d as SoftDevice) : null);
 
 export abstract class Device {
-  abstract readonly kind: "software" | "usb";
+  abstract readonly kind: "software" | "usb" | "phone";
+  /** its page went dark: it will hear of a request once it is back */
+  away = false;
   /** 0..1 of the 1.2 s hold on the Orak's own button */
   readonly hold: MotionValue<number> = motionValue(0);
   keys: Keys | null = null;
@@ -44,10 +48,28 @@ export abstract class Device {
     this.changed();
   }
   /** Who is there: called once, before anything else. */
-  protected async meet(ms?: number) {
-    const hello = await this.link.getHello(ms);
+  protected async meet(ms?: number, greeting = this.link.getHello(ms)) {
+    const hello = await greeting;
     this.locked = !!hello.locked;
     if (hello.has_keys && !this.locked) this.keys = await this.link.keys();
+  }
+
+  /** An Orak that isn't in this page says which screen is up, and when somebody holds. No more than that. */
+  protected follow(over: () => void) {
+    let filling: { stop(): void } | undefined;
+    const still = () => (filling?.stop(), this.hold.set(0));
+    this.link.on("message", (m: { t: string; screen?: ScreenName; on?: boolean }) => {
+      if (m.t === "at" && m.screen) {
+        this.screen = m.screen;
+        still();
+        this.changed();
+      }
+      if (m.t === "hold") {
+        still();
+        if (m.on) filling = animate(this.hold, 1, { duration: HOLD_S, ease: "linear" });
+      }
+    });
+    this.link.on("close", () => (over(), still(), this.changed()));
   }
 
   subscribe = (f: () => void) => {
@@ -64,6 +86,8 @@ export abstract class Device {
     await this.read();
     return this.keys!;
   }
+  /** What it was asked is no longer wanted here. */
+  drop() {}
   /** Leaves a Signed / Rejected / Won't-sign screen. */
   abstract dismiss(): void;
   abstract stop(): void;

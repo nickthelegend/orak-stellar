@@ -21,13 +21,13 @@ export interface Call {
   says?: string;
   /** how it ended: it says yes or no before it folds */
   end?: "yes" | "no" | null;
-  /** what the phone is: `DEMO` or `RENDER` */
+  /** what the phone is: `DEMO`, `RENDER` or `YOURS` */
   chip?: string;
   /** what the words need above and below the phone, in a tall window */
   room?: Room;
 }
-/** Is this the real phone? No: the Orak in this browser, or only a picture beside the real one in your hand. */
-export const DEMO = "Software demo", RENDER = "Render";
+/** Is this the real phone? No: the Orak in this browser, only a picture beside the real one in your hand, or the software on your own phone. */
+export const DEMO = "Software demo", RENDER = "Render", YOURS = "Software, on your phone";
 /** Two short bursts and a pause, as phones ring. 0..1 */
 const RING = 2.1, NIGHT = [0, 0, 0, 255];
 const burst = (t: number, from: number) => (t > from && t < from + 0.36 ? Math.sin((Math.PI * (t - from)) / 0.36) ** 0.7 : 0);

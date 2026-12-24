@@ -2,16 +2,18 @@
 // hold. With a real Orak the phone that rings is the one in your hand. `team`: from the treasury, where any two of three hold, one
 // after the other. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
 import { fmtLeft, shortAddr } from "../data";
 import { drawn } from "../orak/device";
 import { Cost, OnChain } from "../orak/Stage";
-import { ALICE, boot, clearRun, oraks, pay, price, useOrak } from "../orak/store";
+import { ALICE, askPhone, boot, clearRun, oraks, pay, price, useOrak } from "../orak/store";
 import { Ask, asShown, type AskProps, type OnCall } from "./Ask";
 
 export default function Send({ team, onCall, edge, next }: { team?: boolean; onCall: OnCall; edge?: AskProps["edge"]; /** what to do after it landed, before sending another */ next?: ReactNode }) {
-  const o = useOrak();
+  const o = useOrak(), go = useNavigate(), scan = () => (void askPhone(), go("/try")); // its code is shown there
+  const lost = o.usb.phone && o.usb.state === "gone", dark = o.usb.phone && !!o.usb.away;
   const held = oraks(), have = [0, 1, 2].filter((i) => held[i]?.keys);
   const [picked, setPicked] = useState<number[]>([]);
   const two = [...(picked.length === 2 ? picked : have.slice(0, 2))].sort();
@@ -77,12 +79,12 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
             asked={asked && { ...asked, swap }}
             onLink={link.open}
             onForget={forget}
-            onSubmit={locked ? pick : submit}
-            ready={!!locked || ((team ? two.length === 2 : !!o.device?.keys) && !link.reading && !(asked && err))}
-            label={locked ? "Type your PIN" : o.usb.state === "gone" ? "Plug in your Orak" : !front?.keys ? "Starting the Orak" : link.reading ? "Reading the link" : swap ? "Swap, then pay" : team ? `Ask Oraks ${two.map((i) => i + 1).join(" and ")}` : "Ask the Orak"}
+            onSubmit={lost ? scan : locked ? pick : submit}
+            ready={lost || (dark ? false : !!locked) || (!dark && (team ? two.length === 2 : !!o.device?.keys) && !link.reading && !(asked && err))}
+            label={lost ? "Scan with your phone" : dark ? "Wake your phone" : locked ? "Type your PIN" : o.usb.state === "gone" ? "Plug in your Orak" : !front?.keys ? (o.usb.phone ? "Looking for your phone" : "Starting the Orak") : link.reading ? "Reading the link" : swap ? "Swap, then pay" : team ? `Ask Oraks ${two.map((i) => i + 1).join(" and ")}` : "Ask the Orak"}
             error={link.error ?? err ?? o.bootError ?? (r?.phase === "error" ? <>{r.error}{r.tx && <> <OnChain tx={r.tx} /></>}</> : null)}
           />
-          {o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtLeft(info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
+          {dark ? <button type="button" className="quiet" onClick={scan}>Scan again</button> : o.toppingUp ? <Cost topping /> : <p className="fee">{info ? `${fmtLeft(info.balanceXlm)} XLM to spend` : "\u00a0"}</p>}
         </>
       )}
     />

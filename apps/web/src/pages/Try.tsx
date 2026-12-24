@@ -14,12 +14,13 @@ import { PIN_SCREENS } from "../orak/engine";
 import { useScreen } from "../orak/phone/Phone";
 import { SharedHead, SharedList, blocked, noSwap, useShared } from "../orak/Shared";
 import { OnChain } from "../orak/Stage";
-import { boot, clearRun, startOver, useOrak, type State } from "../orak/store";
+import { askPhone, boot, clearRun, startOver, toBrowserOrak, useOrak, type State } from "../orak/store";
 import { DEMO, Table, type Call } from "../table/Table";
 import Attack from "../try/Attack";
+import Code from "../try/Code";
 import Lose from "../try/Lose";
 import Open, { Pin } from "../try/Open";
-import { EDGE } from "../try/parts";
+import { EDGE, LAPTOP } from "../try/parts";
 import "../orak/orak.css";
 import "../app/app.css";
 import "../try/try.css";
@@ -32,6 +33,7 @@ const REST: Call = { at: "still", chip: DEMO, room: [EDGE[0], 404] };
 const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak" };
 function Mine({ o }: { o: State }) {
   const [sure, setSure] = useState(false), screen = useScreen(o.device);
+  const top = () => window.scrollTo(0, 0);
   if (!o.log.length) return null;
   return (
     <section className="did">
@@ -54,9 +56,9 @@ function Mine({ o }: { o: State }) {
           })}
         </ul>
         {sure ? (
-          <p className="forget">Forget these keys? This account locks forever. <button type="button" className="btn" onClick={() => { setSure(false); void startOver(); window.scrollTo(0, 0); }}>Forget them</button> <button type="button" className="quiet" onClick={() => setSure(false)}>Keep them</button></p>
+          <p className="forget">{o.real ? "Forget this account?" : "Forget these keys? This account locks forever."} <button type="button" className="btn" onClick={() => { setSure(false); void startOver(); top(); }}>{o.real ? "Forget it" : "Forget them"}</button> <button type="button" className="quiet" onClick={() => setSure(false)}>{o.real ? "Keep it" : "Keep them"}</button></p>
         ) : (
-          <><button type="button" className="quiet" onClick={() => setSure(true)}>Start over</button> {screen === "home" && drawn(o.device) && <button type="button" className="quiet" onClick={() => { drawn(o.device)?.pin(); window.scrollTo(0, 0); }}>PIN</button>}</>
+          <><button type="button" className="quiet" onClick={() => setSure(true)}>Start over</button> {screen === "home" && drawn(o.device) && <button type="button" className="quiet" onClick={() => { drawn(o.device)?.pin(); top(); }}>PIN</button>} {o.usb.phone && o.real ? <button type="button" className="quiet" onClick={() => { void toBrowserOrak(); top(); }}>Use the Orak in this browser</button> : LAPTOP && <button type="button" className="quiet" onClick={() => { void askPhone(); top(); }}>Use your phone</button>}</>
         )}
       </div>
     </section>
@@ -78,7 +80,7 @@ export default function Try() {
     document.documentElement.toggleAttribute("data-call", calling);
     return () => document.documentElement.removeAttribute("data-call");
   }, [calling]);
-  const on = none ? "none" : waking ? (view === "rotate" ? "wait" : view) : pin ? "pin" : !open ? "open" : view;
+  const on = none ? "none" : o.pairing || (o.usb.phone && o.usb.state === "pin") ? "code" : waking ? (view === "rotate" ? "wait" : view) : pin ? "pin" : !open ? "open" : view;
   return (
     <Page tone="deck" cta={false}>
       <Table call={none ? REST : call} className="desk try" bell={!none} onPick={none ? undefined : pickUp}>
@@ -88,6 +90,7 @@ export default function Try() {
           </nav>
           {on === "none" ? <SharedHead key="none" o={o} x={shared} />
           : on === "wait" ? <Ask key="wait" onCall={onCall} front={o.device} edge={EDGE} sum={["", null]} end={{ landed: "", go: null }} slip={() => <SlipWait />} />
+          : on === "code" ? <Code key="code" onCall={onCall} />
           : on === "pin" ? <Pin key="pin" onCall={onCall} />
           : on === "open" ? <Open key="open" onCall={onCall} />
           : on === "send" ? <Send key="send" onCall={onCall} edge={EDGE} next={<Link to="/try/attack" className="btn primary big has-disc" onClick={() => void clearRun()}>Now steal it <span className="btn-disc">{Icons.arrow}</span></Link>} />

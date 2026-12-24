@@ -40,6 +40,9 @@ importers:
       orak-stellar-sdk:
         specifier: workspace:*
         version: link:../../packages/sdk
+      qrcode-generator:
+        specifier: ^2.0.4
+        version: 2.0.4
       react:
         specifier: ^19.2.0
         version: 19.3.1
@@ -68,9 +71,6 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
-      qrcode-generator:
-        specifier: ^2.0.4
-        version: 2.0.4
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

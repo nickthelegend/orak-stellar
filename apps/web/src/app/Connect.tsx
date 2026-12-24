@@ -17,7 +17,7 @@ const Go = ({ to, children }: { to: string; children: string }) => <Link to={to}
 const STEPS: [OpenStep, string][] = [["payer", "Test money for the fees"], ["deploy", "The account, on chain"], ["fund", "10,000 test XLM in it"]];
 
 export default function Connect() {
-  const o = useOrak(), { usb } = o;
+  const o = useOrak(), usb = o.usb.phone && o.usb.state !== "on" ? { state: "off" as const, error: undefined } : o.usb; // a phone is asked in on /try
   const st = usePoll<Status>(LOCAL ? "/api/status" : null, 4000), bridge = st.state === "ok" ? st.data.signer : null, waits = st.state === "ok" ? st.data.waits : undefined;
   const [words, setWords] = useState(false), [err, setErr] = useState<string | null>(null);
   const big = useMedia("(min-width: 480px)");

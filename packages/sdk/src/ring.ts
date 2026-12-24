@@ -378,6 +378,7 @@ export class RingLink extends OrakLink {
     }
     const hello = await this.getHello(ms), o = this.open;
     if (!o || hello.locked) return hello;
+    if (o.t === "new_keys" && hello.has_keys) return this.ring.emit("line", signLine(JSON.stringify({ t: "new_keys", address: hello.address }))), hello; // it made them: only the word for it got lost
     const now = await this.screen();
     if (o === this.open && (o.t === "sign" ? !["review", "signing"].includes(now) : !hello.has_keys && now !== "words")) super.send(o);
     return hello;
