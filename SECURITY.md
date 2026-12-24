@@ -28,6 +28,9 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
 - **What you see is what you sign.** The Orak parses the Soroban authorization preimage (network id, nonce, expiry,
   address, contract, function, arguments) itself and shows destination and amount from the bytes. If the laptop's claim
   differs, the screen turns red and only Reject is offered (demo 2).
+- **What it can't show in full, it won't sign.** It knows a payment in XLM or USDC, a swap on Soroswap, and the account's own settings. For anything
+  else, such as a token's `approve`, a new contract or a second call hidden inside a payment, it says why, shows the contract's whole address and
+  offers no button to sign (tested). Until December 24, 2026 it did offer to sign a call that it could only name.
 - **Domain separation.** Orak ed25519 signs `"orak-stellar/v1" || payload`, ML-DSA-65 signs the payload with the FIPS 204
   context `"orak-stellar/v1"`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
   another (tested). Soroban's nonce and expiry stop replays (tested).

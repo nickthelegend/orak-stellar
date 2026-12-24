@@ -229,7 +229,7 @@ static void draw_review(void) {
   lv_obj_set_pos(v, 16, 82);
   int y = 112;
   if (r->action == SX_ACT_SEND) {
-    amount_row(y, "YOU SEND", r->amount, r->asset, bad ? C_DOWN : C_TEXT, r->asset_known ? C_GOLD : C_DOWN);
+    amount_row(y, "YOU SEND", r->amount, r->asset, bad ? C_DOWN : C_TEXT, C_GOLD);
     y += 76;
     ou_eyebrow(OU_ROOT, "TO", 16, y);
     lv_obj_t *card = ou_card(OU_ROOT, 16, y + 18, 288, 92);
@@ -259,7 +259,7 @@ static void draw_review(void) {
     ou_fact(y, "Swapped by", "Soroswap", C_TEXT);
     y += 28;
   } else {
-    ou_eyebrow(OU_ROOT, r->action == SX_ACT_CALL ? "CONTRACT CALL" : "ACCOUNT CHANGE", 16, y);
+    ou_eyebrow(OU_ROOT, "ACCOUNT CHANGE", 16, y);
     ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, r->title, 16, y + 18), 288);
     if (r->detail[0]) ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, r->detail, 16, y + 74), 288);
     y += 140;
@@ -273,12 +273,6 @@ static void draw_review(void) {
     ou_button(16, 412, 288, "Reject", false, true, reject_click);
     return;
   }
-  if (r->extra_calls) {
-    char x[48];
-    snprintf(x, sizeof x, "+ %d more call%s inside", r->extra_calls, r->extra_calls == 1 ? "" : "s");
-    ou_text_at(OU_ROOT, &gk_sans_14, C_DOWN, x, 16, y);
-    y += 22;
-  }
   if (r->memo[0]) {
     ou_fact(y, "Memo", r->memo, C_TEXT);
     y += 28;
@@ -286,7 +280,7 @@ static void draw_review(void) {
   if (r->from[0]) {
     char from[16];
     snprintf(from, sizeof from, "%.4s...%.4s", r->from, r->from + strlen(r->from) - 4);
-    ou_fact(y, "From", from, C_TEXT);
+    ou_fact(y, r->action == SX_ACT_SETTING || r->action == SX_ACT_ROTATE ? "Account" : "From", from, C_TEXT);
     y += 28;
   }
   /* a caller that gives a name and nothing to compare: a name is only what it says of itself */
@@ -334,6 +328,10 @@ static void draw_refused(void) {
   lv_obj_set_pos(v, 16, 60);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, "Orak can't read this request", 16, 96), 288);
   ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, oa_refusal(), 16, 160), 288);
+  if (oa_refused_contract()[0]) {
+    ou_eyebrow(OU_ROOT, "CONTRACT", 16, 216);
+    address_block(ou_card(OU_ROOT, 16, 234, 288, 92), oa_refused_contract(), 16, 8, C_TEXT);
+  }
   ou_button(16, 412, 288, "Done", false, true, dismiss_click);
 }
 

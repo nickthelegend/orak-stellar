@@ -7,7 +7,7 @@ import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Address, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
+import { Address, Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, agentPolicy, orak as orakScVal } from "../src/index.js";
 import { USDC, swapCall, tokenId } from "../src/swap.js";
@@ -206,12 +206,54 @@ describe("signing a Soroban authorization", () => {
     expect(review.mismatch).toBe(true);
   });
 
-  it("names unknown tokens instead of guessing", async () => {
-    const { link } = await device();
-    const other = StrKey.encodeContract(Buffer.alloc(32, 9));
-    const { review } = await link.request(preimage(transferInvocation(ACCOUNT, A_TO, 10n, other)));
-    expect(review.title).toBe("Send 0.000001 tokens");
-    expect(review.asset).toMatch(/^CAEQ…/);
+  describe("what it can't show in full, it doesn't sign", () => {
+    const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 9)), pay = () => transferInvocation(ACCOUNT, A_TO, 1n);
+    const call = (on: string, functionName: string, args: xdr.ScVal[] = [], subInvocations: xdr.SorobanAuthorizedInvocation[] = []) =>
+      new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: new Address(on).toScAddress(), functionName, args })),
+        subInvocations,
+      });
+    const who = (a: string) => new Address(a).toScVal(), i128 = (n: bigint) => nativeToScVal(n, { type: "i128" }), none = xdr.ScVal.scvVoid();
+    const hiding = new xdr.SorobanAuthorizedInvocation({ function: pay().function, subInvocations: [pay()] });
+    const wasm = new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeCreateContractHostFn(new xdr.CreateContractArgs({
+        contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(new xdr.ContractIdPreimageFromAddress({ address: new Address(ACCOUNT).toScAddress(), salt: Buffer.alloc(32, 1) })),
+        executable: xdr.ContractExecutable.contractExecutableWasm(Buffer.alloc(32, 2)),
+      })),
+      subInvocations: [],
+    });
+    it.each<[string, xdr.SorobanAuthorizedInvocation, string, string]>([
+      ["a token's approve, which lets somebody take the money later", call(XLM, "approve", [who(ACCOUNT), who(A_TO), i128(10n ** 15n), xdr.ScVal.scvU32(9e6)]), "it calls approve", XLM],
+      ["a call it doesn't know, without arguments", call(TOKEN, "claim"), "it calls claim", TOKEN],
+      ["a name with other letters in it", call(TOKEN, 'a"\nb'), "it calls a??b", TOKEN],
+      ["a payment in a token it doesn't know", transferInvocation(ACCOUNT, A_TO, 10n, TOKEN), "a payment in a token it doesn't know", TOKEN],
+      ["a second payment inside a payment", hiding, "a payment with something else in it", XLM],
+      ["a transfer with an argument too many", call(XLM, "transfer", [who(ACCOUNT), who(A_TO), i128(1n), i128(2n)]), "it calls transfer", XLM],
+      ["a new contract", wasm, "it makes a new contract", ""],
+      ["a payment inside an account change", call(ACCOUNT, "cancel_rotation", [], [pay()]), "an account change with something else in it", ACCOUNT],
+      ["a payment inside turning the agent off", call(ACCOUNT, "set_agent", [none], [pay()]), "an account change with something else in it", ACCOUNT],
+      ["a change on another account", call(TOKEN, "set_daily_limit", [i128(1n)]), "a change on another account", TOKEN],
+      ["a new key it can't read", call(ACCOUNT, "propose_rotation", [xdr.ScVal.scvU32(0), xdr.ScVal.scvMap([])]), "a new key it can't read", ACCOUNT],
+      ["a passkey of the wrong length", call(ACCOUNT, "set_passkey", [xdr.ScVal.scvBytes(Buffer.alloc(64))]), "it calls set_passkey", ACCOUNT],
+    ])("%s", async (_, inv, why, contract) => {
+      for (const claim of [undefined, { to: A_TO, amount: "0.0000001" }]) {
+        const { link } = await device(), said = link.wait((m) => m.t === "refused", 5000, "the refusal");
+        await expect(link.request(preimage(inv), claim)).rejects.toThrow(`Orak won't sign: ${why}`);
+        expect(await said).toMatchObject({ reason: why, contract });
+        expect(await link.screen()).toBe("refused");
+      }
+    });
+    it("a passkey it can: with its fingerprint", async () => {
+      const { link } = await device(), key = Buffer.alloc(65, 4);
+      expect((await link.request(preimage(call(ACCOUNT, "set_passkey", [xdr.ScVal.scvBytes(key)])))).review.title).toBe("Set a new passkey");
+    });
+    it.each<[string, xdr.ScVal[], string]>([
+      ["cancel_rotation", [], "Cancel the key rotation"], ["set_agent", [none], "Turn the agent off"],
+      ["set_passkey", [none], "Remove the passkey"], ["set_daily_limit", [i128(5n)], "Change the daily limit"],
+    ])("the account's own %s still can be signed", async (fn, args, title) => {
+      const { link } = await device();
+      expect((await link.request(preimage(call(ACCOUNT, fn, args)))).review.title).toBe(title);
+    });
   });
 
   it("shows a shop's memo apart from its address, and holds the laptop to the token it named", async () => {
@@ -250,9 +292,9 @@ describe("signing a Soroban authorization", () => {
       ["a second payment inside", { more: true }],
       ["the money going to another account", { account: PAIR }],
       ["a token it doesn't know", { path: [xlm, PAIR] }],
-    ])("with %s it isn't", async (_, o) => {
+    ])("with %s it isn't one, and isn't signed", async (_, o) => {
       const { link } = await device();
-      expect((await link.request(swap(o))).review.title).toMatch(/^Call swap_/);
+      await expect(link.request(swap(o))).rejects.toThrow(/won't sign: it calls swap_/);
     });
     it("a laptop that calls it a payment gets WON'T SIGN", async () => {
       const { link } = await device();

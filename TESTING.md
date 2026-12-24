@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 208 passed | 87 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| Firmware logic + SDK | `pnpm test:firmware` | 240 passed (Dec 24) | 119 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain) |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 309,940 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
@@ -75,8 +75,10 @@ BIP39 / SLIP-0010 / FIPS 204 code (@scure, @noble); restoring twice from the sam
 with a bad checksum are refused; new words never leave the device (no reply carries them).
 Signing: decodes a transfer and signs with both keys for Protocol 30 auth preimages type 9 and type 10; ML-DSA-65
 byte for byte equal to noble's deterministic FIPS 204. Review: a swapped destination shows WON'T SIGN (a hold does
-nothing, Reject answers); an understated amount is a mismatch too; unknown tokens are named, not guessed; a key
-rotation on the account shows the new key's fingerprint; bytes it can't read in full are refused. Letting go early, or sliding
+nothing, Reject answers); an understated amount is a mismatch too; a key
+rotation on the account shows the new key's fingerprint; bytes it can't read in full are refused. Never offered for signing, with the reason and
+the contract's whole address on the screen: a token's `approve` or any other call it doesn't know, a new contract, a token it doesn't know, a second
+call hidden in a payment or in an account change, and a change on another account (12 cases, each with and without a laptop that calls it a payment). Letting go early, or sliding
 off the button, signs nothing, and a finger that slid off must lift before it can hold again. The keypad: `#` held for 1.2 s signs and a
 short press doesn't; a `#` already down when the request arrives signs nothing; `*` rejects; `#` can't get past WON'T SIGN; digits mean
 nothing to a request. Most tests run twice, on the native build and on the browser's WebAssembly.

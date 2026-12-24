@@ -330,7 +330,9 @@ static void invocation(rd *r, sx_auth *a, int depth) {
     uint32_t len;
     const uint8_t *fn = opaque(r, &len, 32);
     if (fn) {
-      memcpy(iv->fn, fn, len);
+      /* the letters a function's name may have: anything else must neither look like another name nor reach the screen */
+      for (uint32_t i = 0; i < len; i++)
+        iv->fn[i] = (fn[i] >= 'a' && fn[i] <= 'z') || (fn[i] >= 'A' && fn[i] <= 'Z') || (fn[i] >= '0' && fn[i] <= '9') || fn[i] == '_' ? (char)fn[i] : '?';
       iv->fn[len] = 0;
     }
     uint32_t nargs = u32(r);
@@ -449,8 +451,6 @@ static bool read_swap(const sx_auth *a, sx_review *r) {
       A[0].hi >> 63 || A[1].hi >> 63)
     return false;
   r->action = SX_ACT_SWAP;
-  r->extra_calls = 0; /* that payment is the one on the screen */
-  r->asset_known = true;
   snprintf(r->asset, sizeof r->asset, "%s", from);
   sx_amount_str(A[0].hi, A[0].lo, r->amount, sizeof r->amount);
   snprintf(r->get_asset, sizeof r->get_asset, "%s", to);
@@ -491,7 +491,6 @@ static void read_allowance(const sx_auth *a, sx_review *r) {
     return;
   }
   r->action = SX_ACT_ALLOW;
-  r->asset_known = true;
   snprintf(r->asset, sizeof r->asset, "%s", code);
   sx_amount_str(pay.hi, pay.lo, r->amount, sizeof r->amount);
   sx_amount_str(day.hi, day.lo, r->day, sizeof r->day);
@@ -500,36 +499,39 @@ static void read_allowance(const sx_auth *a, sx_review *r) {
   fingerprint(key.data, key.len, r->agent);
 }
 
+/* What it can show in full is signed after a hold. Everything else gets a reason in `wont`, and is never offered: a call it doesn't know,
+ * such as a token's approve, a new contract, or a second call inside one that it does know. */
 void sx_review_build(const sx_auth *a, sx_review *r) {
   memset(r, 0, sizeof *r);
   snprintf(r->network, sizeof r->network, "%s", sx_network_name(a->network_id));
   r->testnet = !memcmp(a->network_id, SX_TESTNET_ID, 32);
   r->exp_ledger = a->exp_ledger;
-  r->extra_calls = a->ninv > 1 ? a->ninv - 1 : 0;
   if (a->has_address) sx_strkey(&a->address, r->account);
   if (a->ninv == 0) {
-    r->action = SX_ACT_CALL;
-    strcpy(r->title, "Nothing to sign");
+    strcpy(r->wont, "there is nothing in it");
     return;
   }
   const sx_inv *iv = &a->inv[0];
   if (a->kind != 0) {
-    r->action = SX_ACT_CREATE;
-    strcpy(r->title, "Create a contract");
-    strcpy(r->fn, "create");
+    strcpy(r->wont, "it makes a new contract");
     return;
   }
   sx_strkey(&iv->contract, r->contract);
-  snprintf(r->fn, sizeof r->fn, "%s", iv->fn);
   const sx_val *A = iv->args;
 
   if (sym_eq(iv->fn, "transfer") && iv->nargs == 3 && A[0].type == SX_ADDRESS && A[1].type == SX_ADDRESS &&
       A[2].type == SX_I128) {
     r->action = SX_ACT_SEND;
-    const char *code = sx_known_asset(a->network_id, iv->contract.key);
-    r->asset_known = code != NULL;
-    if (code) snprintf(r->asset, sizeof r->asset, "%s", code);
-    else sx_short(&iv->contract, r->asset);
+    const char *code = iv->contract.kind == SX_ADDR_CONTRACT ? sx_known_asset(a->network_id, iv->contract.key) : NULL;
+    if (!code) { /* its name and its decimals would be a guess */
+      strcpy(r->wont, "a payment in a token it doesn't know");
+      return;
+    }
+    if (a->ninv != 1) {
+      strcpy(r->wont, "a payment with something else in it");
+      return;
+    }
+    snprintf(r->asset, sizeof r->asset, "%s", code);
     sx_amount_str(A[2].hi, A[2].lo, r->amount, sizeof r->amount);
     sx_strkey(&A[1].addr, r->to);
     sx_addr plain = A[1].addr;
@@ -538,29 +540,30 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
     if (plain.kind == SX_ADDR_MUXED) plain.kind = SX_ADDR_ACCOUNT;
     sx_strkey(&plain, r->to_plain);
     sx_strkey(&A[0].addr, r->from);
-    snprintf(r->title, sizeof r->title, "Send %s %s", r->amount, code ? code : "tokens");
-    if (!code) snprintf(r->detail, sizeof r->detail, "Unknown token: check the contract id");
+    snprintf(r->title, sizeof r->title, "Send %s %s", r->amount, code);
     return;
   }
 
   if (read_swap(a, r)) return;
 
-  /* the Orak account's own settings */
+  /* the Orak account's own settings: set_agent has its own reasons, the others share two */
   r->action = SX_ACT_SETTING;
+  sx_strkey(&iv->contract, r->from);
   if (sym_eq(iv->fn, "propose_rotation") && iv->nargs == 2 && A[0].type == SX_U32 && A[1].type == SX_MAP) {
+    sx_val ed, pq;
+    if (!map_find(&A[1], "pq", &pq) || pq.type != SX_BYTES || !map_find(&A[1], "ed", &ed) || ed.type != SX_BYTES || ed.len != 32 || A[1].len != 2) {
+      strcpy(r->wont, "a new key it can't read");
+      return;
+    }
     r->action = SX_ACT_ROTATE;
     snprintf(r->title, sizeof r->title, "Replace Orak key %u", (unsigned)A[0].u);
-    sx_val ed, pq;
-    char fp[12] = "?";
-    char edk[16] = "?";
-    if (map_find(&A[1], "pq", &pq) && pq.type == SX_BYTES) fingerprint(pq.data, pq.len, fp);
-    if (map_find(&A[1], "ed", &ed) && ed.type == SX_BYTES && ed.len == 32) {
-      sx_addr g = {SX_ADDR_ACCOUNT, {0}, 0};
-      memcpy(g.key, ed.data, 32);
-      sx_short(&g, edk);
-    }
+    char fp[12], edk[16];
+    fingerprint(pq.data, pq.len, fp);
+    sx_addr g = {SX_ADDR_ACCOUNT, {0}, 0};
+    memcpy(g.key, ed.data, 32);
+    sx_short(&g, edk);
     snprintf(r->detail, sizeof r->detail, "New key %s, ML-DSA %s. Lands after the timelock.", edk, fp);
-  } else if (sym_eq(iv->fn, "cancel_rotation")) {
+  } else if (sym_eq(iv->fn, "cancel_rotation") && iv->nargs == 0) {
     strcpy(r->title, "Cancel the key rotation");
     strcpy(r->detail, "Keeps the current Orak keys.");
   } else if (sym_eq(iv->fn, "set_daily_limit") && iv->nargs == 1 && A[0].type == SX_I128) {
@@ -572,13 +575,21 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
     if (A[0].type == SX_VOID) {
       strcpy(r->title, "Turn the agent off");
       strcpy(r->detail, "It can pay nothing after this.");
-    } else read_allowance(a, r);
-  } else if (sym_eq(iv->fn, "set_passkey")) {
-    strcpy(r->title, A[0].type == SX_VOID ? "Remove the passkey" : "Set a new passkey");
+    } else {
+      read_allowance(a, r);
+      return;
+    }
+  } else if (sym_eq(iv->fn, "set_passkey") && iv->nargs == 1 && A[0].type == SX_VOID) {
+    strcpy(r->title, "Remove the passkey");
+  } else if (sym_eq(iv->fn, "set_passkey") && iv->nargs == 1 && A[0].type == SX_BYTES && A[0].len == 65) {
+    char fp[12];
+    fingerprint(A[0].data, A[0].len, fp);
+    strcpy(r->title, "Set a new passkey");
+    snprintf(r->detail, sizeof r->detail, "New passkey %s. It may spend up to the daily limit.", fp);
   } else {
-    r->action = SX_ACT_CALL;
-    snprintf(r->title, sizeof r->title, "Call %s", iv->fn);
-    snprintf(r->detail, sizeof r->detail, "%d argument%s. Not a payment Orak can read.", iv->nargs,
-             iv->nargs == 1 ? "" : "s");
+    snprintf(r->wont, sizeof r->wont, "it calls %s", iv->fn);
+    return;
   }
+  if (a->ninv != 1) strcpy(r->wont, "an account change with something else in it");
+  else if (a->has_address && !same_addr(&a->address, &iv->contract)) strcpy(r->wont, "a change on another account");
 }

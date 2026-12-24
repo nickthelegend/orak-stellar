@@ -96,6 +96,7 @@ const oa_claim *oa_claim_now(void);
 bool oa_mismatch(void);               /* the laptop's claim disagrees with the bytes */
 const char *oa_mismatch_why(void);
 const char *oa_refusal(void);
+const char *oa_refused_contract(void); /* what it would have called, or nothing */
 uint32_t oa_last_sign_ms(void);
 int oa_last_attempts(void);
 const char *oa_words(int i);          /* only while the words screen is up */

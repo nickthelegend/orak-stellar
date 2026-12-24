@@ -79,13 +79,12 @@ const char *sx_network_name(const uint8_t id[32]); /* "Testnet", "Mainnet" or "U
 const char *sx_known_asset(const uint8_t network_id[32], const uint8_t contract[32]);
 
 /* ---- the review: what the screen shows */
-enum { SX_ACT_SEND = 0, SX_ACT_SETTING = 1, SX_ACT_ROTATE = 2, SX_ACT_CALL = 3, SX_ACT_CREATE = 4, SX_ACT_SWAP = 5, SX_ACT_ALLOW = 6 };
+enum { SX_ACT_SEND = 0, SX_ACT_SETTING = 1, SX_ACT_ROTATE = 2, SX_ACT_SWAP = 5, SX_ACT_ALLOW = 6 };
 typedef struct {
   int action;
-  char title[40];        /* "Send 12.5 XLM", "Replace Orak key 0", "Call transfer" */
+  char title[40];        /* "Send 12.5 XLM", "Replace Orak key 0" */
   char amount[40];       /* "12.5000000" style trimmed: "12.5" (empty when not a send) */
-  char asset[16];        /* "XLM", "USDC", or "C…" short of an unknown token */
-  bool asset_known;
+  char asset[16];        /* "XLM" or "USDC": a payment in any other token isn't offered */
   char to[70];           /* the full destination StrKey */
   char to_plain[70];     /* the same without the number that an M address carries */
   char memo[24];         /* that number: the shop's memo. Empty when there is none */
@@ -94,15 +93,13 @@ typedef struct {
   char day[40];          /* an allowance: `amount` is the most for one payment, this is the most for a day, `to` is the only one it may pay */
   char agent[12];        /* and the fingerprint of the key that may */
   char wont[72];         /* something this screen can't show in full, so it isn't offered for signing: why */
-  char from[70];         /* the account the call moves money from */
+  char from[70];         /* the account the call moves money from, or whose settings it changes */
   char account[70];      /* the authorizing account, when the preimage binds it (type 10), else empty */
-  char contract[70];     /* the called contract */
-  char fn[33];
-  char detail[96];       /* one more line: the setting's value, the new key's fingerprint, the arg count */
+  char contract[70];     /* the called contract: on the screen when it isn't signed */
+  char detail[96];       /* one more line: the setting's value, the new key's fingerprint */
   char network[20];
   bool testnet;
   uint32_t exp_ledger;
-  int extra_calls;       /* sub-invocations beyond the root, shown as a warning */
 } sx_review;
 void sx_review_build(const sx_auth *a, sx_review *r);
 

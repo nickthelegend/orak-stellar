@@ -58,6 +58,7 @@ static oa_claim CLAIM;
 static bool MISMATCH;
 static char MISMATCH_WHY[96];
 static char REFUSAL[96];
+static char REFUSED_CALLS[70]; /* the contract it would have called, when it could read that much */
 
 /* ---- the big job */
 enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN, JOB_TRY, JOB_SET_PIN, JOB_REHEARSE };
@@ -370,12 +371,14 @@ static bool amounts_equal(const char *a, const char *b) {
   return strcmp(x, y) == 0;
 }
 
-static void refuse(const char *why) {
+static void refuse_call(const char *why, const char *contract) {
   snprintf(REFUSAL, sizeof REFUSAL, "%s", why);
-  snprintf(OUT, sizeof OUT, "{\"t\":\"refused\",\"id\":\"%s\",\"reason\":\"%s\"}", REQ_ID, why);
+  snprintf(REFUSED_CALLS, sizeof REFUSED_CALLS, "%s", contract);
+  snprintf(OUT, sizeof OUT, "{\"t\":\"refused\",\"id\":\"%s\",\"reason\":\"%s\",\"contract\":\"%s\"}", REQ_ID, why, contract);
   H->send(OUT);
   set_screen(OA_SCR_REFUSED);
 }
+static void refuse(const char *why) { refuse_call(why, ""); }
 
 /* a person is in the middle of something here: nothing the laptop sends may change the screen under their finger */
 static bool busy(void) {
@@ -430,7 +433,7 @@ static void handle_sign(const char *line) {
   }
   sx_review_build(&AUTH, &REVIEW);
   if (REVIEW.wont[0]) {
-    refuse(REVIEW.wont);
+    refuse_call(REVIEW.wont, REVIEW.contract);
     return;
   }
   orak_sha256_once(PRE, PRE_N, PAYLOAD);
@@ -905,6 +908,7 @@ const oa_claim *oa_claim_now(void) { return &CLAIM; }
 bool oa_mismatch(void) { return MISMATCH; }
 const char *oa_mismatch_why(void) { return MISMATCH_WHY; }
 const char *oa_refusal(void) { return REFUSAL; }
+const char *oa_refused_contract(void) { return REFUSED_CALLS; }
 uint32_t oa_last_sign_ms(void) { return SIGN_MS; }
 int oa_last_attempts(void) { return ATTEMPTS; }
 const char *oa_words(int i) { return SHOW_WORDS && i >= 0 && i < 24 ? bip39_word(WORDS[i]) : ""; }
