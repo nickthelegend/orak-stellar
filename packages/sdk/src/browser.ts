@@ -10,6 +10,7 @@ export * from "./fee-bump.js";
 export * from "./top-up.js";
 export * from "./chain.js";
 export * from "./signers.js";
+export * from "./asked.js";
 export * from "./software.js";
 export * from "./words.js";
 export * from "./read.js";

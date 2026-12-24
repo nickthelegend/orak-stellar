@@ -1,8 +1,7 @@
 // The window another Stellar app opens when it asks for your Orak (packages/wallet). The app says what it wants by a message, and the
 // browser says who that app is; nobody can write a name into this page. Your Orak reads the call by itself, you hold, and the app gets
-// the approval. It gets no key, and this page sends nothing to the network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { hash, xdr } from "@stellar/stellar-sdk";
-import { TESTNET, fromB64, toHex } from "orak-stellar-sdk/browser";
+// the approval, or the Orak's reason why not. It gets no key, and this page sends nothing to the network. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { OrakError, fromB64, notForApps } from "orak-stellar-sdk/browser";
 import { TAG, type Asked, type Said } from "orak-stellar-wallet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ask, RISE, asShown, type OnCall } from "../app/Ask";
@@ -18,21 +17,13 @@ import "../try/try.css";
 import "./ring.css";
 
 const app = typeof window === "undefined" ? null : (window.opener as Window | null);
-/** Is it one approval for one call on testnet? The Orak looks again, at the same bytes. */
-const readable = (entry: string) => {
-  try {
-    const p = xdr.HashIdPreimage.fromXdr(entry, "base64") as unknown as Record<string, { networkId?: Uint8Array }> & { type: string }, a = p.sorobanAuthorization ?? p.sorobanAuthorizationWithAddress;
-    return !!a?.networkId && toHex(a.networkId) === toHex(hash(new TextEncoder().encode(TESTNET.passphrase)));
-  } catch {
-    return false;
-  }
-};
+const WONT = "Orak won't sign: ";
 
 export default function Sign() {
-  const o = useOrak(), [q, setQ] = useState<{ asked: Asked; from: string } | null>(null), [over, setOver] = useState<"given" | "no" | null>(null), once = useRef(false);
+  const o = useOrak(), [q, setQ] = useState<{ asked: Asked; from: string } | null>(null), [over, setOver] = useState<{ given: true } | { /** what the app is told */ no: string } | null>(null), once = useRef(false);
   const [{ call, pickUp }, setCall] = useState<{ call: Call; pickUp?: () => void }>({ call: { at: "still", chip: DEMO } });
   const onCall = useCallback<OnCall>((call, pickUp) => setCall({ call, pickUp }), []);
-  const say = (x: Said) => app?.postMessage({ tag: TAG, ...x }, q!.from), no = (code: -1 | -3 | -4, message: string) => (say({ t: "no", code, message }), setOver("no"));
+  const say = (x: Said) => app?.postMessage({ tag: TAG, ...x }, q!.from), no = (code: -1 | -3 | -4, message: string) => (say({ t: "no", code, message }), setOver({ no: message }));
 
   useEffect(() => void boot(), []);
   useEffect(() => {
@@ -57,19 +48,21 @@ export default function Sign() {
   const d = o.device, entry = q?.asked.t === "entry" ? q.asked : null, can = !!o.account && !!d?.keys && !d.locked && !d.away;
   useEffect(() => {
     if (!entry || !o.ready || once.current) return;
-    const stop = (why: string) => ((once.current = true), no(-3, why));
-    if (typeof entry.entry !== "string" || !readable(entry.entry)) return stop("that isn’t an approval for a call on Stellar’s testnet.");
-    if (o.account && entry.address !== o.account) return stop("another account is open on Orak’s page. Connect again.");
+    const stop = (why: string) => ((once.current = true), no(-3, WONT + why));
+    if (o.account && entry.address !== o.account) return stop("another account is open on its page now. Connect again.");
+    const never = o.account && notForApps(entry.entry, o.account);
+    if (never) return stop(never);
     if (!can) return;
     once.current = true;
     approveFor(host, fromB64(entry.entry)).then(
-      (signed) => (say({ t: "entry", signed, address: o.account! }), setOver("given")),
-      (e) => no(-4, (e as Error).message),
+      (signed) => (say({ t: "entry", signed, address: o.account! }), setOver({ given: true })),
+      (e) => no(!(e instanceof OrakError) ? -1 : e.kind === "refused" ? -3 : e.kind === "rejected" ? -4 : -1, (e as Error).message),
     );
   }, [entry, o.ready, o.account, can]);
 
   const host = q ? new URL(q.from).host : "", r = o.run, far = !!o.usb.phone && o.usb.state !== "on", back = <button type="button" className="btn primary big" onClick={() => close()}>Close</button>;
-  const type = (key: string, h: React.ReactNode, more?: React.ReactNode) => <m.div key={key} className="desk-type" {...RISE} role="status"><h1>{h}</h1>{more && <div className="desk-go">{more}</div>}</m.div>;
+  const type = (key: string, h: React.ReactNode, more?: React.ReactNode, line?: string) => <m.div key={key} className="desk-type" {...RISE} role="status"><h1>{h}</h1>{line && <p>{line}</p>}{more && <div className="desk-go">{more}</div>}</m.div>;
+  const wont = over && "no" in over && over.no.startsWith(WONT) ? over.no.slice(WONT.length).replace(/\.$/, "") : null;
   const coded = !!o.pairing || (far && o.usb.state === "pin");
   return (
     <main className="hand deck">
@@ -79,11 +72,11 @@ export default function Sign() {
           <AnimatePresence mode="wait" initial={false}>
             {!app ? type("none", <>Nobody <br />asks here.</>)
             : !q || !o.ready ? type("wait", <>One <br />moment.</>)
-            : over === "given" && r?.phase !== "signed" ? type("given", <>Done.</>, back)
-            : over === "no" && !r ? type("no", <>Nothing <br />signed.</>, back)
+            : over && "given" in over && r?.phase !== "signed" ? type("given", <>Done.</>, back)
+            : wont ? type("wont", <>Orak won’t sign.</>, back, `${wont[0].toUpperCase()}${wont.slice(1)}.`)
             : coded ? <Code key="code" onCall={onCall} />
             : !o.account ? type("open", <>No account <br />here yet.</>, <a href="/try" target="_blank" rel="noreferrer" className="btn primary big">Open one</a>)
-            : !entry ? type("address", <><small className="who">{host}</small> wants your address.</>, <><button type="button" className="btn primary big" onClick={() => (say({ t: "address", address: o.account! }), setOver("given"))}>Show it</button><button type="button" className="btn on-deck big" onClick={() => (no(-4, "the person didn’t want to."), close())}>Not now</button></>)
+            : !entry ? type("address", <><small className="who">{host}</small> wants your address.</>, <><button type="button" className="btn primary big" onClick={() => (say({ t: "address", address: o.account! }), setOver({ given: true }))}>Show it</button><button type="button" className="btn on-deck big" onClick={() => (no(-4, "Nobody connected an Orak."), close())}>Not now</button></>)
             : (
               <m.div key="ask" {...RISE}>
                 <Ask

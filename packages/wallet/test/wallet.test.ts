@@ -47,8 +47,8 @@ describe("the module", () => {
 
   it("hands on what the person said, and says why there is nothing", async () => {
     const m = kit(), no = m.signAuthEntry("AAAA", { address: ACCOUNT });
-    say({ tag: TAG, t: "no", code: -4, message: "rejected on the Orak" });
-    await expect(no).rejects.toMatchObject({ code: -4, message: "Orak: rejected on the Orak" });
+    say({ tag: TAG, t: "no", code: -4, message: "Rejected on the Orak: Hang up" });
+    await expect(no).rejects.toMatchObject({ code: -4, message: "Rejected on the Orak: Hang up" });
     popup!.closed = false;
     const shut = m.getAddress();
     say({ tag: TAG, t: "ready" });
@@ -78,6 +78,14 @@ describe("the module", () => {
     const no = kit().getAddress();
     put[2].oncancel!();
     await expect(no).rejects.toMatchObject({ code: -1, message: expect.stringContaining("blocked") });
+  });
+
+  it("gives the app the Orak's own reason, word for word", async () => {
+    const no = kit().signAuthEntry("AAAA", { address: ACCOUNT });
+    say({ tag: TAG, t: "no", code: -3, message: "Orak won't sign: it calls deposit" });
+    const e = await no.catch((x: Error) => x);
+    expect(e).toBeInstanceOf(Error); // an app that only shows e.message shows this
+    expect(e).toMatchObject({ code: -3, message: "Orak won't sign: it calls deposit" });
   });
 
   it("refuses what a contract account can't do, without opening anything", async () => {

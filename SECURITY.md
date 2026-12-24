@@ -105,7 +105,10 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 - **The Orak reads the same bytes it signs.** The app's own words about a payment are shown nowhere. What the window beside the Orak says comes from the Orak.
 - **An approval is for one call, once, for a few minutes.** The app sends it; it could also hold it back or send it later, until it runs out. It can't change it.
 - The window can't be put into another page's frame (`frame-ancestors 'none'`).
-- What a contract account can't do, like signing a whole transaction or a message, is refused with a reason before a window opens.
+- **An app can't change the account.** A new Orak key, a passkey, a limit or an agent's allowance is asked for on Orak's own page only. The window refuses such a
+  request before the Orak sees it, also when it is hidden inside a payment (tested).
+- What a contract account can't do, like signing a whole transaction or a message, is refused before a window opens. For everything else the Orak won't sign, the
+  app gets the Orak's own reason.
 
 ## The agent
 
