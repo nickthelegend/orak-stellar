@@ -28,11 +28,13 @@ export interface SlipProps {
   busy?: boolean;
   ready?: boolean;
   label: string;
+  /** another way to pay the same; `checks`: the slip has to be filled in for it */
+  second?: { label: string; checks?: boolean; run: () => void };
   error?: ReactNode;
   /** what became of it, in place of the button */
   outcome?: ReactNode;
 }
-export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, asked, onLink, onForget, onSubmit, busy, ready = true, label, error, outcome }: SlipProps) {
+export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, asked, onLink, onForget, onSubmit, busy, ready = true, label, second, error, outcome }: SlipProps) {
   const [scan, setScan] = useState(false);
   const known = !!friend && to === friend.address, locked = busy || !!outcome, unit = asked?.asset ?? "XLM", fixed = locked || !!asked?.req.amount;
   const send = (e: FormEvent) => (e.preventDefault(), onSubmit());
@@ -74,8 +76,9 @@ export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, asked,
         </dl>
       )}
       {error && <p className="note-err" role="alert">{error}</p>}
-      <div className="slip-end" aria-live="polite">
+      <div className={"slip-end" + (second && !outcome ? " two" : "")} aria-live="polite">
         {outcome ?? <button className="btn primary big" disabled={busy || !ready}>{label}</button>}
+        {second && !outcome && <button type="button" className="btn on-deck big" disabled={busy || !ready} onClick={(e) => (!second.checks || e.currentTarget.form!.reportValidity()) && second.run()}>{second.label}</button>}
       </div>
       {scan && <Suspense fallback={null}><Scan onLink={(text) => (setScan(false), typed(text))} onClose={() => setScan(false)} /></Suspense>}
     </form>

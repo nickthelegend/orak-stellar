@@ -32,6 +32,7 @@
     "test:browser:testnet": "pnpm --filter orak-stellar-web test:testnet",
     "test:browser:shared": "pnpm --filter orak-stellar-web test:shared",
     "test:browser:phone": "pnpm --filter orak-stellar-web test:phone",
+    "test:browser:pass": "pnpm --filter orak-stellar-web test:pass",
     "test:browser:move": "pnpm --filter orak-stellar-web test:move",
     "test:browser:agent": "pnpm --filter orak-stellar-web test:agent",
     "bridge": "pnpm --filter orak-stellar-bridge start",
