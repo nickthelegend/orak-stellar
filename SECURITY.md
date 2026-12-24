@@ -119,7 +119,8 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 - **It moves XLM, and it doesn't retire the old key.** That key still signs for what stays: the reserve the network asks for, XLM on offer, and every other asset.
   The page shows both before the approval. Whoever gets the old key later gets what is left there, and whatever is sent there afterwards.
 - **The transfer is signed by the old key, so it is only as safe as that key is today.** After it, the money needs both of the Orak's signatures.
-- **A wallet's answer is checked.** It has to be the very transaction it was given, with the old key's signature, or nothing is sent (tested on testnet).
+- **A wallet's answer is checked.** It has to be the very transaction it was given, with the old key's signature, or nothing is sent (tested on testnet). This was
+  tried against a stand-in that answers Freighter's messages, not yet with the extension itself.
 - **The amount never changes silently.** If the account has less by the time you press, or the fee rose, it stops and shows the new numbers.
 - An account that takes more than its own key is refused before anybody is asked.
 - **The Orak isn't asked,** because receiving needs no approval. A changed page could name another

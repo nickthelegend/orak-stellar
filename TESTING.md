@@ -298,8 +298,9 @@ account paid the fee, 0.0006311 XLM each time.
 | A wallet that signs for another receiver | not sent: "The wallet gave back another transaction. Nothing was sent." |
 | An account with two keys, one that isn't there, one with nothing left, an amount that is gone | refused before anybody signs |
 
-Not tested yet: the page in a browser (`pnpm test:browser:move` is written and hasn't run), and Freighter itself. Its library and our code were run once from Node
-against a stand-in that answers Freighter's messages with a real key: a yes, a no, the wrong network and a wrong signature.
+The way through Freighter was tried against a stand-in that answers Freighter's messages, not yet with the extension itself: its library
+and our code, run once from Node, with a yes, a no, the wrong network and a wrong signature. The page in a browser isn't tested yet either:
+`pnpm test:browser:move` is written and hasn't run.
 
 ## An agent that pays over x402 (Dec 22 2026)
 
