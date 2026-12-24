@@ -2,18 +2,13 @@
 // ask it things over the sealed channel, and nothing it can ask goes past a finger held on this screen.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useSyncExternalStore } from "react";
-import { Ring, answer, isCode, newPass, type Review, type RingPass, type RingState } from "orak-stellar-sdk/browser";
+import { Ring, answer, isCode, newPass, type Review, type RingState } from "orak-stellar-sdk/browser";
 import { soundOnce } from "../table/sound";
 import { SoftDevice, browserFlash } from "./engine";
+import { keepPass, keptPass, oneTab } from "./pass";
 
-/** What this tab keeps to be the same phone after a reload. It goes with the tab. */
-const KEEP = "orak.hand.v1";
-const kept = (): RingPass | null => {
-  try { return JSON.parse(sessionStorage.getItem(KEEP) ?? "null"); } catch { return null; }
-};
-const keep = (p: RingPass) => {
-  try { sessionStorage.setItem(KEEP, JSON.stringify(p)); } catch { /* private window: a reload needs the code again */ }
-};
+/** One phone is one Orak, whichever tab it is in. */
+const ME = "phone";
 // the code leaves the address bar before anything is drawn: no history, no shared link and no screenshot keeps it
 const code = typeof location !== "undefined" && location.pathname.startsWith("/ring") ? location.hash.slice(1) : "";
 if (code) history.replaceState(history.state, "", location.pathname);
@@ -32,22 +27,20 @@ let ring: Ring | undefined, taking: Promise<void> | undefined;
 /** Goes to the laptop whose code this is. */
 export const take = () =>
   (taking ??= (async () => {
-    let pass = kept();
-    if (isCode(code) && pass?.code !== code) keep((pass = await newPass(code)));
+    let pass = await keptPass(ME);
+    if (isCode(code)) {
+      const scanned = await newPass(code);
+      if (scanned.room !== pass?.room) pass = scanned; // the same code once more: the laptop knows this phone by the pair it has
+    }
     if (!pass) return set({ state: "no code" });
+    oneTab("orak.hand", () => (ring?.stop(), state.device?.stop(), set({ state: "moved", device: null }))); // the older tab is quiet before this one speaks
     const r = (ring = await Ring.start("phone", pass));
     r.on("state", (s: RingState) => set({ state: s }));
-    r.on("fresh", () => keep(r.sealed.pass));
+    await keepPass(ME, r);
     document.addEventListener("visibilitychange", () => (document.hidden ? r.leave() : (r.back(), void stayAwake())));
     addEventListener("pagehide", () => r.leave());
     addEventListener("pageshow", (e) => e.persisted && r.back());
     addEventListener("hashchange", () => location.reload()); // another code was scanned into this tab
-    // one tab at a time: two of them would have the same keys and one laptop each
-    if ("BroadcastChannel" in window) {
-      const tabs = new BroadcastChannel("orak.hand");
-      tabs.postMessage(0);
-      tabs.onmessage = () => (void r.close(), state.device?.stop(), set({ state: "moved", device: null }));
-    }
   })().catch((e) => set({ error: (e as Error).message })));
 
 let lock: WakeLockSentinel | undefined;

@@ -66,6 +66,7 @@ import { RUNS } from "../data";
 import { MOVED, SOFT, recordInUse, recordOf, switchRecord } from "../live";
 import type { Device } from "./device";
 import { SoftDevice, browserFlash, forgetDevice, hasDevice } from "./engine";
+import { forgetPass, keepPass, keptPass, oneTab } from "./pass";
 import { PhoneDevice } from "./phone-device";
 import { UsbDevice } from "./usb";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
@@ -234,7 +235,7 @@ export function boot() {
       key = recordInUse();
       await load();
       // a port this browser still remembers needs no click: a reload keeps the Orak
-      if (state.real || saved?.usb || ringPass()) await back();
+      if (state.real || saved?.usb || tabsRing()) await back();
       onPortBack(() => state.usb.state === "gone" && void back());
     } catch (e) {
       booting = undefined;
@@ -288,15 +289,12 @@ export async function connect(known?: WebSerialPort) {
   await plugged(d);
 }
 
-/** What this tab keeps to find its phone again after a reload. It goes with the tab. */
-const RING = "orak.ring.v1";
-const ringPass = (): RingPass | null => {
-  try { return JSON.parse(sessionStorage.getItem(RING) ?? "null"); } catch { return null; }
+/** Which phone this tab has: the name it is kept under (pass.ts), nothing that opens anything. It goes with the tab. */
+const RING = "orak.ring.v2";
+const tabsRing = (room?: string | null): string | null => {
+  try { room ? sessionStorage.setItem(RING, room) : room === null && sessionStorage.removeItem(RING); return sessionStorage.getItem(RING); } catch { return null; }
 };
-const keepPass = (p: RingPass | null) => {
-  try { p ? sessionStorage.setItem(RING, JSON.stringify(p)) : sessionStorage.removeItem(RING); } catch { /* private window: a reload asks for a new code */ }
-};
-let ring: Ring | null = null;
+let ring: Ring | null = null, alone: (() => void) | undefined;
 if (typeof window !== "undefined") { // the phone hears at once that this page is gone
   addEventListener("pagehide", () => ring?.leave());
   addEventListener("pageshow", (e) => e.persisted && ring?.back());
@@ -304,15 +302,17 @@ if (typeof window !== "undefined") { // the phone hears at once that this page i
 /** Shows a code for a phone to scan. With `pass`: finds the phone that scanned one before this page was reloaded. */
 export async function askPhone(pass?: RingPass) {
   if (busy()) return;
-  hangUp();
-  if (pass) keepPass(pass);
+  if (!pass) hangUp();
   set({ usb: { state: "opening", phone: true }, pairing: pass ? undefined : {} });
   let r: Ring | undefined;
   try {
-    r = ring = await Ring.start("laptop", pass ?? (await newPass(newCode())));
-    const at = r, tell = () => ring === at && !usb && set({ usb: { state: "opening", phone: true, away: at.state === "away" || at.state === "offline" }, ...(state.pairing && { pairing: at.sealed.pass.other ? {} : { code: `${location.origin}/ring#${at.sealed.pass.code}` } }) });
+    const code = pass ? "" : newCode(); // on the screen, and nowhere else
+    r = ring = await Ring.start("laptop", pass ?? (await newPass(code)));
+    const at = r, tell = () => ring === at && !usb && set({ usb: { state: "opening", phone: true, away: at.state === "away" || at.state === "offline" }, ...(state.pairing && { pairing: at.sealed.pass.other ? {} : { code: `${location.origin}/ring#${code}` } }) });
     at.on("state", tell);
-    at.on("fresh", () => (keepPass(at.sealed.pass), tell()));
+    at.on("fresh", () => ring === at && (tabsRing(at.sealed.room), tell()));
+    await keepPass(at.sealed.room, at);
+    alone = oneTab(`orak.ring.${at.sealed.room}`, () => ring === at && (at.stop(), hangUp("Your phone is in another tab.", true)));
     tell();
     const d = await PhoneDevice.start(at);
     if (ring !== at) return;
@@ -322,14 +322,16 @@ export async function askPhone(pass?: RingPass) {
     await plugged(d);
   } catch (e) {
     if (ring !== (r ?? null)) return; // another code took its place, or nobody wants one any more
-    hangUp(r && !pass ? "That code is over." : readable(e));
+    hangUp(r && !pass ? "That code is over." : r ? readable(e) : "No line to phones now. Use this Orak.");
   }
 }
-/** No phone, and no code for one. */
-export function hangUp(error?: string) {
-  const r = ring;
+/** No phone, and no code for one. `moved`: another tab has it now, and keeps what it needs for that. */
+export function hangUp(error?: string, moved = false) {
+  const r = ring, room = tabsRing();
   ring = null;
-  keepPass(null);
+  alone = alone?.() as undefined;
+  tabsRing(null);
+  if (room && !moved) void forgetPass(room);
   if (usb?.kind === "phone") usb.stop();
   else void r?.close();
   if (state.usb.phone) set({ pairing: undefined, usb: { state: off(), phone: true, error } });
@@ -337,7 +339,7 @@ export function hangUp(error?: string) {
 
 /** The phone that this tab knows, or the ports this browser remembers and that are there now. */
 async function back() {
-  const pass = ringPass();
+  const pass = await keptPass(tabsRing());
   if (pass?.other) return void askPhone(pass); // it may be asleep: nothing here waits for it
   if (saved?.phone) return;
   for (const port of await knownPorts()) {
@@ -350,7 +352,7 @@ async function plugged(d: UsbDevice | PhoneDevice) {
   const phone = d.kind === "phone", was = state.usb.state, is = { emulated: d.emulated, phone, away: d.away };
   if (d.gone) {
     usb = null;
-    if (phone) keepPass(null);
+    if (phone) tabsRing(null);
     return set({ pairing: undefined, usb: { state: off(), phone }, ...(state.device === d && { device: null }), ...(state.other === d && { other: null }) });
   }
   if (d.locked) return void ((was !== "pin" || phone) && set({ pairing: undefined, usb: { state: "pin", ...is } }));
