@@ -6,7 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
 export const LIMITS = {
-  /** rooms at once, and how long one lives: an hour, or ten minutes if nobody joins */
+  /** rooms at once, and how long one lives: an hour, or ten minutes if nobody joins, or if both sides have been silent for so long */
   rooms: 300, roomMs: 60 * 60_000, lonelyMs: 10 * 60_000,
   /** one sealed message, and all that may wait for one side, in base64 characters */
   message: 12 * 1024, waiting: 48 * 1024,
@@ -60,9 +60,10 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
     rooms.delete(id);
     for (const s of room?.seats ?? []) s.wake?.();
   };
+  const over = (r: Room, t = now()) => t - r.born > (r.seats.length < 2 ? limits.lonelyMs : limits.roomMs) || r.seats.every((s) => t - s.seen > limits.lonelyMs);
   const sweep = () => {
     const t = now();
-    for (const [id, r] of rooms) if (t - r.born > (r.seats.length < 2 ? limits.lonelyMs : limits.roomMs)) drop(id);
+    for (const [id, r] of rooms) if (over(r, t)) drop(id);
     for (const [k, c] of ips) if (t - c.openedAt > 10 * 60_000 && t - c.at > limits.perIpMs) ips.delete(k);
   };
   const count = (ip: string) => {
@@ -96,12 +97,16 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
   async function pass(body: unknown, ip: string, gone: Promise<void>) {
     const c = count(ip), q = read(body), t = now();
     let room = rooms.get(q.r);
-    if (room && t - room.born > (room.seats.length < 2 ? limits.lonelyMs : limits.roomMs)) drop(q.r), (room = undefined);
+    if (room && over(room, t)) drop(q.r), (room = undefined);
     if (!room) {
       if (!q.open) throw new No(404, "this code is over");
       if (c.opened >= limits.roomsPerIp) throw new No(429, "too many codes");
       if (rooms.size >= limits.rooms) sweep();
-      if (rooms.size >= limits.rooms) throw new No(503, "busy");
+      if (rooms.size >= limits.rooms) {
+        const lonely = [...rooms].find(([, r]) => r.seats.length < 2); // the oldest code that nobody has scanned makes room
+        if (!lonely) throw new No(503, "busy");
+        drop(lonely[0]);
+      }
       c.opened++;
       rooms.set(q.r, (room = { born: t, seats: [] }));
     }
@@ -130,15 +135,15 @@ export function relay(limits: Limits = LIMITS, now: () => number = Date.now) {
       const until = t + wait;
       me.wake?.(); // one request at a time: an older one ends
       while (now() < until && rooms.get(q.r) === room && !me.waiting.length && peer(room, me) === before) {
-        let timer: NodeJS.Timeout | undefined, over = false;
+        let timer: NodeJS.Timeout | undefined, called = false;
         const mine = me, woke = new Promise<void>((done) => {
-          mine.wake = () => ((over = true), done());
+          mine.wake = () => ((called = true), done());
           timer = setTimeout(done, Math.min(until - now(), 500)); // now and then: is the other side still there?
         });
         const left = await Promise.race([woke, gone.then(() => "gone" as const)]);
         clearTimeout(timer);
         if (left === "gone") break;
-        if (over) break;
+        if (called) break;
       }
     }
     return { m: me.waiting.map(({ n, m }) => [n, m]), p: rooms.get(q.r) === room ? peer(room, me) : "none", t: Math.max(0, Math.round((room.born + limits.roomMs - now()) / 1000)) };

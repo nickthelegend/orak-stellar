@@ -54,7 +54,7 @@ test("a phone that says goodbye is gone at once, one that falls silent after 7.5
   assert.equal((await ask(b)).m.length, 1);
 });
 
-test("a room lives an hour, one that nobody joins ten minutes", async () => {
+test("a room lives an hour, one that nobody joins ten minutes, and one that both sides left ten minutes too", async () => {
   const one = setup();
   await one.ask(one.a, { open: true });
   one.later(LIMITS.lonelyMs + 1);
@@ -63,12 +63,18 @@ test("a room lives an hour, one that nobody joins ten minutes", async () => {
   await two.ask(two.a, { open: true });
   await two.ask(two.b);
   await two.ask(two.a, { m: ["QUFB"] });
-  two.later(LIMITS.roomMs - 1000);
+  for (let m = 0; m < 59; m++) two.later(60_000), await two.ask(two.a);
+  two.later(59_000);
   assert.equal((await two.ask(two.b)).t, 1);
   two.later(1001);
   two.r.sweep();
   assert.deepEqual(two.r.size(), { rooms: 0, ips: 1, waiting: 0 });
   await assert.rejects(two.ask(two.b), no(404));
+  const left = setup();
+  await left.ask(left.a, { open: true });
+  await left.ask(left.b);
+  left.later(LIMITS.lonelyMs + 1);
+  await assert.rejects(left.ask(left.b), no(404));
 });
 
 test("its limits hold: sizes, how much waits, how fast, how many rooms", async () => {
@@ -87,7 +93,12 @@ test("its limits hold: sizes, how much waits, how fast, how many rooms", async (
   const open = (ip: string) => r.pass({ r: id(), s: id(), a: 0, open: true }, ip, here);
   await open("2"), await open("2");
   await assert.rejects(open("2"), no(429)); // its third
-  await assert.rejects(open("3"), no(503)); // the fourth room of three
+  await open("3"); // the fourth room of three: the oldest code that nobody scanned makes room for it
+  assert.equal(r.size().rooms, 3);
+  await ask(b, { a: 4 }); // two that found each other stay
+  const full = setup({ rooms: 1 });
+  await full.ask(full.a, { open: true }), await full.ask(full.b);
+  await assert.rejects(full.r.pass({ r: id(), s: id(), a: 0, open: true }, "4", here), no(503));
 });
 
 test("one address may ask 300 times in ten seconds, and a full list of addresses forgets the oldest", async () => {
