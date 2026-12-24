@@ -1,0 +1,89 @@
+diff --git a/examples/simple-paywall/server/src/app.ts b/examples/simple-paywall/server/src/app.ts
+index 11187e5..0926bd2 100644
+--- a/examples/simple-paywall/server/src/app.ts
++++ b/examples/simple-paywall/server/src/app.ts
+@@ -94,6 +94,8 @@ export function createApp(): Express {
+   app.use(
+     "/protected",
+     helmet({
++      // the paywall has to hear from the wallet window it opens
++      crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+       contentSecurityPolicy: {
+         directives: {
+           defaultSrc: ["'self'"],
+diff --git a/packages/paywall/package.json b/packages/paywall/package.json
+index 32942ca..76dde93 100644
+--- a/packages/paywall/package.json
++++ b/packages/paywall/package.json
+@@ -33,9 +33,10 @@
+     "@types/node": "^25.9.1",
+     "@types/react": "^19.2.16",
+     "@types/react-dom": "^19.2.3",
+-    "@x402/stellar": "^2.29.0",
++    "@x402/stellar": "^2.34.0",
+     "buffer": "^6.0.3",
+     "esbuild": "^0.28.0",
++    "orak-stellar-wallet": "workspace:*",
+     "react": "^19.2.7",
+     "react-dom": "^19.2.7",
+     "tsup": "^8.5.1",
+diff --git a/packages/paywall/src/browser/build.ts b/packages/paywall/src/browser/build.ts
+index 65356ab..1ce2dd5 100644
+--- a/packages/paywall/src/browser/build.ts
++++ b/packages/paywall/src/browser/build.ts
+@@ -22,6 +22,7 @@ const options: esbuild.BuildOptions = {
+   jsx: "automatic",
+   define: {
+     "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV ?? "production"),
++    "process.env.ORAK_URL": process.env.ORAK_URL ? JSON.stringify(process.env.ORAK_URL) : "undefined",
+     global: "globalThis",
+     Buffer: "globalThis.Buffer",
+   },
+diff --git a/packages/paywall/src/browser/useSWKConnection.ts b/packages/paywall/src/browser/useSWKConnection.ts
+index a1b68f9..3d916fe 100644
+--- a/packages/paywall/src/browser/useSWKConnection.ts
++++ b/packages/paywall/src/browser/useSWKConnection.ts
+@@ -5,6 +5,7 @@ import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
+ import { KleverModule } from "@creit.tech/stellar-wallets-kit/modules/klever";
+ import { OneKeyModule } from "@creit.tech/stellar-wallets-kit/modules/onekey";
+ import { Networks } from "@creit.tech/stellar-wallets-kit/types";
++import { OrakModule } from "orak-stellar-wallet";
+ import type { Network } from "@x402/core/types";
+ import { getNetworkPassphrase } from "@x402/stellar";
+ import { parseError } from "@x402-stellar/shared";
+@@ -47,7 +48,13 @@ export function useSWKConnection({
+       const networkPassphrase = getNetworkPassphrase(network);
+       StellarWalletsKit.init({
+         network: networkPassphrase as Networks,
+-        modules: [new FreighterModule(), new HanaModule(), new KleverModule(), new OneKeyModule()],
++        modules: [
++          new FreighterModule(),
++          new HanaModule(),
++          new KleverModule(),
++          new OneKeyModule(),
++          new OrakModule({ base: process.env.ORAK_URL }),
++        ],
+       });
+ 
+       setKitReady(true);
+diff --git a/packages/paywall/src/browser/useSWKSigner.ts b/packages/paywall/src/browser/useSWKSigner.ts
+index 57d2e5d..3015615 100644
+--- a/packages/paywall/src/browser/useSWKSigner.ts
++++ b/packages/paywall/src/browser/useSWKSigner.ts
+@@ -4,6 +4,7 @@ import type { SignAuthEntry } from "@stellar/stellar-sdk/contract";
+ import type { Network } from "@x402/core/types";
+ import { parseError } from "@x402-stellar/shared";
+ import { getNetworkPassphrase, type ClientStellarSigner } from "@x402/stellar";
++import { authorizeContract } from "orak-stellar-wallet/authorize";
+ 
+ export type UseSWKSignerParams = {
+   address: string | null;
+@@ -73,6 +74,8 @@ export function useSWKSigner({
+     return {
+       address,
+       signAuthEntry: signAuthEntryFunc,
++      // a contract account (C...) answers with its own kind of signature
++      ...(address.startsWith("C") && { authorizeEntry: authorizeContract }),
+     };
+   }, [address, network, kitReady]);
+ }

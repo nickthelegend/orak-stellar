@@ -36,6 +36,22 @@ export interface OrakModuleOptions {
 }
 type Opts = { networkPassphrase?: string; address?: string; path?: string };
 
+/** An app that works something out before it asks has used up its click, and the browser opens no window. One more tap opens it. */
+function tapped(open: () => Window | null): Promise<Window | null> {
+  const d = document.createElement("dialog"), b = document.createElement("button");
+  b.textContent = "Open your Orak";
+  Object.assign(d.style, { margin: "auto", padding: "28px", border: "0", borderRadius: "20px", background: "#f4f1ea" });
+  Object.assign(b.style, { padding: "0 28px", height: "56px", border: "0", borderRadius: "28px", background: "#14231c", color: "#f4f1ea", font: "600 18px system-ui, sans-serif", cursor: "pointer" });
+  d.append(b);
+  document.body.append(d);
+  return new Promise((done) => {
+    const end = (w: Window | null) => (d.remove(), done(w));
+    b.onclick = () => end(open());
+    d.oncancel = () => end(null);
+    d.showModal();
+  });
+}
+
 /** Implements the kit's ModuleInterface (its types aren't needed for that). */
 export class OrakModule {
   moduleType = "HOT_WALLET" as never;
@@ -97,12 +113,13 @@ export class OrakModule {
   }
 
   /** One window, one question. Only that window, on that address, is listened to; and the question goes to that address and nowhere else. */
-  private ask(q: Asked): Promise<Said> {
+  private async ask(q: Asked): Promise<Said> {
     this.open?.stop(new OrakWalletError(-4, "another request took its place."));
-    const base = this.productUrl, w = window.open(`${base}/sign`, "orak", "popup,width=480,height=780");
-    if (!w) return Promise.reject(new OrakWalletError(-1, "the browser blocked its window. Allow it and try again."));
+    const base = this.productUrl, open = () => window.open(`${base}/sign`, "orak", "popup,width=480,height=780");
+    const w = open() ?? (await tapped(open));
+    if (!w) throw new OrakWalletError(-1, "the browser blocked its window. Allow it and try again.");
     return new Promise((done, no) => {
-      let shut = 0;
+      let shut = 0, came = false;
       const end = (f: () => void) => {
         removeEventListener("message", hear);
         clearInterval(look);
@@ -114,14 +131,15 @@ export class OrakModule {
       const hear = (e: MessageEvent) => {
         const x = e.data as (Said & { tag?: string }) | null;
         if (e.source !== w || e.origin !== base || x?.tag !== TAG) return;
-        if (x.t === "ready") return w.postMessage({ tag: TAG, ...q }, base);
+        if (x.t === "ready") return (came = true), w.postMessage({ tag: TAG, ...q }, base);
         end(() => (x.t === "no" ? no(new OrakWalletError(x.code, x.message)) : done(x)));
       };
       const me = { stop: (e: OrakWalletError) => end(() => no(e)) }, late = setTimeout(() => me.stop(new OrakWalletError(-1, "nobody answered in time.")), this.waitMs);
       const look = setInterval(() => {
         if (!w.closed) return void (shut = 0);
         shut ||= Date.now();
-        if (Date.now() - shut >= GRACE_MS) me.stop(new OrakWalletError(-4, "its window was closed."));
+        // a site can cut itself off from the windows it opens; to it they look closed from the first moment
+        if (Date.now() - shut >= GRACE_MS) me.stop(came ? new OrakWalletError(-4, "its window was closed.") : new OrakWalletError(-1, "its window was closed before it answered. Is this site’s Cross-Origin-Opener-Policy “same-origin”? It has to be “same-origin-allow-popups”."));
       }, 250);
       this.open = me;
       addEventListener("message", hear);

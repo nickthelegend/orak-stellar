@@ -51,10 +51,33 @@ describe("the module", () => {
     await expect(no).rejects.toMatchObject({ code: -4, message: "Orak: rejected on the Orak" });
     popup!.closed = false;
     const shut = m.getAddress();
+    say({ tag: TAG, t: "ready" });
     popup!.closed = true;
     await expect(shut).rejects.toMatchObject({ code: -4 });
+  });
+
+  it("tells a site that cut itself off from its windows what to change", async () => {
+    popup!.closed = true; // what the browser makes of any window such a site opens
+    await expect(kit().getAddress()).rejects.toMatchObject({ code: -1, message: expect.stringContaining("same-origin-allow-popups") });
+  });
+
+  it("asks for one more tap when the browser won't open a window", async () => {
+    const real = popup, put: { onclick?: () => void; oncancel?: () => void; textContent?: string; gone?: boolean; [k: string]: unknown }[] = [];
+    const made = () => (put.push({ style: {}, append() {}, showModal() {}, remove() { this.gone = true; } }), put.at(-1));
+    vi.stubGlobal("document", { createElement: made, body: { append() {} } });
     popup = null;
-    await expect(m.getAddress()).rejects.toMatchObject({ code: -1, message: expect.stringContaining("blocked") });
+    const got = kit().getAddress();
+    expect(put[1].textContent).toBe("Open your Orak");
+    popup = real;
+    put[1].onclick!();
+    await Promise.resolve(), await Promise.resolve(), await Promise.resolve();
+    say({ tag: TAG, t: "address", address: ACCOUNT });
+    expect(await got).toEqual({ address: ACCOUNT });
+    expect(put[0].gone).toBe(true);
+    popup = null;
+    const no = kit().getAddress();
+    put[2].oncancel!();
+    await expect(no).rejects.toMatchObject({ code: -1, message: expect.stringContaining("blocked") });
   });
 
   it("refuses what a contract account can't do, without opening anything", async () => {

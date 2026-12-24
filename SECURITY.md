@@ -94,6 +94,19 @@ too, with one difference. The laptop that asks isn't the computer that holds the
   scanned go first, the oldest first, and two that found each other are never thrown out for a newcomer. Somebody who fills all 300 with pairs of their own can keep
   others out for as long as they go on. Then `/try` works as before, with the Orak in the page.
 
+## When another app asks
+
+`packages/wallet` is a module for Stellar Wallets Kit. It opens this site's `/sign` in a window of its own, and the two talk by `postMessage`.
+
+- **The app gets an address, and one approval at a time.** It never gets a key, and it can't press anything: the address goes out after a click, an
+  approval after a held finger on the Orak.
+- **Who asks is what the browser says**, not what the app calls itself. The window listens only to the one that opened it, and answers only to the address
+  that asked.
+- **The Orak reads the same bytes it signs.** The app's own words about a payment are shown nowhere. What the window beside the Orak says comes from the Orak.
+- **An approval is for one call, once, for a few minutes.** The app sends it; it could also hold it back or send it later, until it runs out. It can't change it.
+- The window can't be put into another page's frame (`frame-ancestors 'none'`).
+- What a contract account can't do, like signing a whole transaction or a message, is refused with a reason before a window opens.
+
 ## The agent
 
 - **Its limit is in the account's contract and nowhere else.** `packages/agent` never compares a price with the allowance. A page, a prompt or a bug that
