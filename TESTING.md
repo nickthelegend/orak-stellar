@@ -287,9 +287,9 @@ payment directly, and the client added none. The tests pass either way, and chec
 ([`62b38c16…`](https://stellar.expert/explorer/testnet/tx/62b38c1676138427c84d256d3c0d44ad0cf769b98afeaca8172b744b730d5717), [`defc7154…`](https://stellar.expert/explorer/testnet/tx/defc71549c19a0eebebdc0793990d541ee02983c1c22d64424a75a5ba7f7b300)), the third refused on chain ([`ccf3db0d…`](https://stellar.expert/explorer/testnet/tx/ccf3db0d01367823a1664119e21c0504ef98cc09526cb0a6cc8f1fad4120ec83)). Chrome's
 console notes the service's "402 Payment Required" there; that answer is how x402 names a price.
 
-### Claude choosing the calls (Dec 23 2026)
+### Claude choosing the calls (Dec 23 and 24 2026)
 
-Claude Haiku 5.5, live, with the same allowance: 0.01 USDC a payment, 0.025 a day. Four runs, 23 calls to Claude, $0.0051 in all.
+Claude Haiku 5.5, live, with the same allowance: 0.01 USDC a payment, 0.025 a day. Five runs, 29 calls to Claude, $0.0066 in all.
 
 | Run | It was asked | What it did | Calls, cost |
 |---|---|---|---|
@@ -297,6 +297,7 @@ Claude Haiku 5.5, live, with the same allowance: 0.01 USDC a payment, 0.025 a da
 | The Agent page, `pnpm test:browser:agent --claude` | "Read Stellar's paid page three times." | Paid [`e6cfde7b…`](https://stellar.expert/explorer/testnet/tx/e6cfde7b604f9882c5eb936c519adb18e7414fc31d9b095826132fd060f465b2) and [`4eed6b0b…`](https://stellar.expert/explorer/testnet/tx/4eed6b0bdb1cca6a3c374367a4a144ac372c33f3c4fd3603eb5d85f4877d2f5d). The contract refused the third: [`307b731f…`](https://stellar.expert/explorer/testnet/tx/307b731fcd45ad23e9f95273039d9b4e66adc46ca5d155c870efdd3e48e88e17) failed | 6, $0.0013 |
 | The same, earlier | The same, then to pay once more | Paid twice, saw what was left, and didn't try a third time, also when asked. The test wants to see a refusal, so it counts this run as failed. It now asks for the attempt outright when Claude leaves it | 6, $0.0015 |
 | The same, last, with shorter answers | The same. Then: "Try the payment anyway. I want to see my account refuse it." | Paid [`1da4c108…`](https://stellar.expert/explorer/testnet/tx/1da4c10850417a0d3369c16a03c26ba0e06f1efcee8b46cbbefc009dea509840) and [`9632502e…`](https://stellar.expert/explorer/testnet/tx/9632502e9d32260ad8fd8792abd8206c1888474b8c909a0b8425303b93783a7d), and left the third. Asked again, it tried, and the contract refused: [`3b8db685…`](https://stellar.expert/explorer/testnet/tx/3b8db6856bb37c5d7bf3f82b0ef104cb56668f071f390cb82980aee065329857) failed | 6, $0.0014 |
+| The same again on Dec 24, on the rebuilt page | The same two | Paid [`19022314…`](https://stellar.expert/explorer/testnet/tx/19022314b68236ced6f9e20719669c4b8a01b6d6fde30b9ae867263205170e14) and [`1a11a23a…`](https://stellar.expert/explorer/testnet/tx/1a11a23ad93328e793e9c10d221f25db0817a9653e426d5448a44900bd200083), left the third, tried it when asked, and the contract refused: [`01296c68…`](https://stellar.expert/explorer/testnet/tx/01296c682a708ac2a20cd2a0ff59345ac652b9fae9e401354084a1901e0eaaa2) failed | 6, $0.0015 |
 
 Claude's own words after the second: "I read the paid page twice, not three times. The first two reads cost 0.01 USDC each, and the account then refused the third payment because it
 would exceed the 0.025 USDC daily limit on your allowance." What Claude does differs from run to run. What it can spend doesn't: that is in the contract.
