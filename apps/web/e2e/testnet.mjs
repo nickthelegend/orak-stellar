@@ -184,7 +184,7 @@ try {
     await fits("swap-stopped");
     for (const [label, kind, why] of [
       [/Steal today’s key/, "steal", /PqSignatureMissing/],
-      [/Forge the quantum-safe key/, "fake", /signature check failed/],
+      [/Forge the second key/, "fake", /signature check failed/],
       [/Reuse your last/, "replay", /signature check failed/],
     ]) {
       await attack(label);
