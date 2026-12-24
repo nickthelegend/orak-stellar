@@ -17,3 +17,4 @@ export * from "./read.js";
 export * from "./sep7.js";
 export * from "./swap.js";
 export * from "./allowance.js";
+export * from "./move.js";

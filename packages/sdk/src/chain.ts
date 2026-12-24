@@ -155,7 +155,8 @@ export async function horizonCheck(h: string, timeoutMs = 60000): Promise<NonNul
   }
 }
 
-async function sendAndWait(s: rpc.Server, tx: Payable, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
+/** Sends a signed transaction, follows it, and checks it on Horizon. */
+export async function sendAndWait(s: rpc.Server, tx: Payable, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
   const { hash: id, got } = await sendOnce(s, tx, onSent);
   const rec: TxRecord = {
     hash: id,
