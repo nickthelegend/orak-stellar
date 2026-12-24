@@ -89,6 +89,8 @@ too, with one difference. The laptop that asks isn't the computer that holds the
   the hour is over; if no page is open then, the next time one is opened.
 - **The first phone wins.** The laptop remembers its public key, so somebody who photographs the code later doesn't get in. If a stranger is faster, your own
   phone says that another one has it, and nothing is lost: that Orak has no money yet.
+- **Scan only a code on your own screen.** Whoever showed it can make your phone ring, and only your hold signs. The phone says "A laptop asks", because it can't
+  know whose. What it signed for one laptop it doesn't repeat to another (tested).
 - **The relay keeps nothing.** No disk, no log of addresses or rooms, no key. An hour a room at most, ten minutes without a phone, 300 rooms, 12 KB a message, 48 KB
   waiting for one side. It counts requests per address, but only as a brake: whoever calls it directly can write any address into the header. So when it is full, codes that nobody has
   scanned go first, the oldest first, and two that found each other are never thrown out for a newcomer. Somebody who fills all 300 with pairs of their own can keep
@@ -107,6 +109,8 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 - The window can't be put into another page's frame (`frame-ancestors 'none'`).
 - **An app can't change the account.** A new Orak key, a passkey, a limit or an agent's allowance is asked for on Orak's own page only. The window refuses such a
   request before the Orak sees it, also when it is hidden inside a payment (tested).
+- **An app gets nothing out of another account.** An Orak can sign for a shared account too, and its screen says how much and to whom. So the window compares: the
+  sender of every payment, the account of a swap, and the address in the approval if there is one must all be the account the app was given (tested).
 - What a contract account can't do, like signing a whole transaction or a message, is refused before a window opens. For everything else the Orak won't sign, the
   app gets the Orak's own reason.
 

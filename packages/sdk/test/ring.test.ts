@@ -394,6 +394,46 @@ describe("over the relay", () => {
     await phone.stop(), await laptop.close();
   });
 
+  it("what it signed for one laptop, another one doesn't get: not by asking again, not from what is left on its screen", async () => {
+    const one = newCode(), first = await Ring.start("laptop", await newPass(one), { url, waitMs: 500 }), asker = new RingLink(first), flash = memoryFlash(crypto.getRandomValues(new Uint8Array(32)));
+    const { o, run, press } = await wasmOrak(flash), ticks = setInterval(() => run(64), 8), has = () => (flash.load()?.length ?? 0) > 4;
+    const ring1 = await Ring.start("phone", await newPass(one), { url, waitMs: 500 }), end1 = answer(ring1, o, has);
+    await until(() => first.sealed.ready);
+    const pay = async (link: RingLink, n: bigint) => link.request(preimage(transferInvocation(ACCOUNT, TO, n)));
+    const { id } = await pay(asker, 10n), signed = asker.outcome(id);
+    press(PANEL.hold, PANEL.holdMs);
+    await signed;
+    await until(() => (press(PANEL.hold, 60), o.screen() === "home"));
+    const left = await pay(asker, 20n); // and one more, that nobody has answered when the phone goes to another laptop
+    end1(), await ring1.close(), await first.close();
+
+    const two = newCode(), second = await Ring.start("laptop", await newPass(two), { url, waitMs: 500 }), link = new RingLink(second), heard: { t: string; id?: string }[] = [], got: string[] = [], write = o.write.bind(o);
+    o.write = (l: string) => (got.push(readLine(l).t), write(l));
+    link.on("message", (m: { t: string; id?: string }) => heard.push(m));
+    const ring2 = await Ring.start("phone", await newPass(two), { url, waitMs: 500 }), end2 = answer(ring2, o, has);
+    await until(() => second.sealed.ready);
+    link.send({ t: "again" });
+    await link.getHello(); // it hears, and it answers
+    press(PANEL.hold, PANEL.holdMs); // the person holds for what is still on the screen
+    await until(() => o.screen() === "signed");
+    link.send({ t: "again" });
+    expect(await link.screen()).toBe("signed");
+    expect(got).toEqual(["hello", "screen"]); // the Orak never heard that it was asked again
+    await new Promise((r) => setTimeout(r, 300));
+    expect(heard.filter((m) => !["hello", "screen", "at", "hold"].includes(m.t))).toEqual([]);
+    expect(JSON.stringify(heard)).not.toContain(left.id);
+
+    // its own it does get, and once more when it asks
+    await until(() => (press(PANEL.hold, 60), o.screen() === "home"));
+    const mine = await pay(link, 30n), done = link.outcome(mine.id);
+    press(PANEL.hold, PANEL.holdMs);
+    await done;
+    const more = link.wait((m) => m.t === "signed" && m.id === mine.id, 5000, "it once more");
+    link.send({ t: "again" });
+    await more;
+    clearInterval(ticks), end2(), await ring2.close(), await second.close();
+  });
+
   it("an Orak with keys makes no new ones for a laptop, one without them does", async () => {
     const code = newCode(), laptop = await Ring.start("laptop", await newPass(code), { url, waitMs: 500 }), link = new RingLink(laptop), phone = await phoneOn(await newPass(code));
     await until(() => laptop.sealed.ready);

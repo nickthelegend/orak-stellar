@@ -12,7 +12,7 @@
 // known again (RingPass) is its P-256 pair and the code, as keys that no script can read out, for the hour that the room lives.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { fromB64, toB64, toB64Url } from "./bytes.js";
-import { Emitter, OrakLink, signLine, type Hello, type Transport } from "./protocol.js";
+import { Emitter, OrakLink, readLine, signLine, type Hello, type Transport } from "./protocol.js";
 
 const text = new TextEncoder(), subtle = () => globalThis.crypto.subtle;
 const random = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -406,16 +406,24 @@ export class RingLink extends OrakLink {
 }
 
 // ------------------------------------------------------------------ on the phone
-/** Lets a laptop talk to the Orak on this phone, through the door below. An Orak that has keys makes no new ones for a laptop.
- *  Returns how to end it. */
+/** Lets a laptop talk to the Orak on this phone, through the door below. An Orak that has keys makes no new ones for a laptop. What it signed or
+ *  refused goes to the laptop that asked and to no other: the Orak itself says its last answer again to anybody, and signs what an earlier laptop
+ *  left on its screen. Returns how to end it. */
 export function answer(ring: Ring, orak: Transport & { off(event: "line", cb: (l: string) => void): unknown }, hasKeys: () => boolean): () => void {
+  const its = new Set<string>(); // what this laptop asked for: the ids of its requests, or that it wanted keys
   const asked = (l: string) => {
     const ok = letIn(l);
     if (!ok) return;
-    if (ok.startsWith('{"t":"new_keys"') && hasKeys()) return ring.write(signLine('{"t":"error","error":"this Orak has keys already"}'));
+    const { t, id } = readLine(ok);
+    if (t === "again" && !its.size) return;
+    if (t === "new_keys" && hasKeys()) return ring.write(signLine('{"t":"error","error":"this Orak has keys already"}'));
+    if (t === "sign" || t === "new_keys") its.add(id ?? t);
     orak.write(ok);
   };
-  const says = (l: string) => ring.write(l);
+  const says = (l: string) => {
+    const id = readLine(l)?.id;
+    if (!id || its.has(id)) ring.write(l);
+  };
   ring.on("line", asked);
   orak.on("line", says);
   return () => (ring.off("line", asked), void orak.off("line", says));

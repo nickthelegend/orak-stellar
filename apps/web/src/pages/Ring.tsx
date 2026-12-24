@@ -1,5 +1,5 @@
 // Your phone, once it has scanned the laptop's code: the Orak itself, on the same table, as large as the screen lets it be. It rings
-// when the laptop asks, opens so you can read what it read, and only a finger held on it signs. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// when that laptop asks, opens so you can read what it read, and only a finger held on it signs. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -59,9 +59,9 @@ export default function RingPage() {
     : h.state === "taken" ? ["taken", <>Another phone <br />has it.</>, <p>Scan a new code.</p>]
     : h.state === "moved" ? ["moved", <>It’s open in <br />another tab.</>]
     : !dev ? ["off", <>This phone <br />is your Orak.</>, <button type="button" className="btn primary big" disabled={h.waking || h.state === "starting"} onClick={() => void switchOn()}>Switch it on</button>]
-    : rings ? ["rings", <>Your laptop <br />asks.</>, <button type="button" className="btn primary big" onClick={() => setPicked(true)}>Pick up</button>]
+    : rings ? ["rings", <>A laptop <br />asks.</>, <button type="button" className="btn primary big" onClick={() => setPicked(true)}>Pick up</button>]
     : h.state === "offline" ? ["offline", <>No <br />connection.</>]
-    : h.state === "away" ? ["away", <>Your laptop <br />is gone.</>, <p>Open Orak on it again.</p>]
+    : h.state === "away" ? ["away", <>The laptop <br />is gone.</>, <p>Open Orak on it again.</p>]
     : said ? ["said", said]
     : ["on", <>It’s on.</>, <p>Keep this page open.</p>];
   return (
