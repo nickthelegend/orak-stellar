@@ -186,7 +186,7 @@ pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a cra
 pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 236 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
-pnpm test:browser:amounts    # amounts with seven decimals beside the open phone, at 6 window sizes. After `pnpm web:build`
+pnpm test:browser:amounts    # amounts with seven decimals beside the open phone, at 8 window sizes. After `pnpm web:build`
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
 pnpm test:relay:public       # the relay on its server: two seats, a third refused, 50 rooms at once

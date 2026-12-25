@@ -86,6 +86,7 @@
   .claim > span { font-size: 16px; margin: 0; }
   .claim > .memo { margin: 0; }
   .claim:has(> .memo) > span:first-child { display: none; } /* its line has room for one of the two */
+  .claim.paired[data-long] > span:first-child { display: none; } /* Big: a second line would lie on the phone's screen */
   .claim > strong, .claim > b { font: 600 16px/1.4 var(--sans); letter-spacing: 0; margin: 0; color: #f1f6f2; }
   .claim > strong small { font-size: 1em; color: inherit; }
   .lines14 { width: 100%; margin: 0 0 4px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }

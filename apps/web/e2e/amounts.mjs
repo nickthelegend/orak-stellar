@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Amounts go to seven decimals. The longest ones, on Stellar testnet in a real Chrome, beside the open phone: a payment, nearly the whole
-// account, and the swap a shop's USDC link needs. At six window sizes no word lies on the phone, on another word or outside the window, and
-// nothing scrolls sideways; a short amount keeps the size it has.
-//   pnpm web:build && pnpm test:browser:amounts     the built site as vercel.json has it; about a minute and a half
+// Amounts go to seven decimals. The longest ones, on Stellar testnet in a real Chrome, beside the phone: a payment, nearly the whole account,
+// the swap a shop's USDC link needs, a treasury's money going in and out, and an old account that moves in. At eight window sizes no word lies
+// on the phone, on another word or outside the window, and nothing scrolls sideways; a short amount keeps the size it has.
+//   pnpm web:build && pnpm test:browser:amounts     the built site as vercel.json has it; about four minutes
 //   ORAK_WEB=https://… pnpm test:browser:amounts    a copy that is hosted elsewhere
-// SHOTS=dir saves each step. One payment lands, 3.3894194 XLM to Alice; the others are turned down on the Orak. A new account, faucet money only.
+// SHOTS=dir saves each step. Four things land: 3.3894194 XLM to Alice and into the treasury, the treasury itself, and a sample account's XLM.
+// The rest is turned down on the Orak. New accounts, faucet money only.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import path from "node:path";
 import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
 import { chrome, cutOff, finger, hostedCopy, onTop, picked, picture } from "./lib.mjs";
 
-const copy = process.env.ORAK_WEB ? undefined : await hostedCopy(), BASE = copy?.url ?? process.env.ORAK_WEB, SIZES = [[1440, 810], [1440, 900], [1180, 820], [430, 932], [390, 844], [375, 667]];
+const copy = process.env.ORAK_WEB ? undefined : await hostedCopy(), BASE = copy?.url ?? process.env.ORAK_WEB, SIZES = [[1440, 810], [1440, 900], [1280, 720], [1180, 820], [430, 932], [390, 844], [375, 812], [375, 667]];
 const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"), shop = Keypair.random(); // a shop of our own, for this run
 /** The shop has to be able to take USDC: a trustline. */
 const opensShop = async () => {
@@ -45,7 +46,7 @@ const look = async (name, short) => {
 const asks = async (amount) => {
   await p.locator(".slip-amount input").fill(amount);
   await button("Ask the Orak").click();
-  await picked(p, `${amount.replace(/^9999/, "9,?999")} XLM`);
+  await picked(p, `${amount.replace(/^(\d+)(\d{3})\./, "$1,?$2.")} XLM`);
 };
 const no = async () => (await reject(), await head("Nothing signed."), await button("Send another").click());
 
@@ -77,6 +78,49 @@ try {
   await look("swap");
   await reject();
   await head("Nothing signed.");
+
+  await p.goto(`${BASE}/app/treasury`);
+  for (const [make, then] of [["Make Orak 2", "Make Orak 3"], ["Make Orak 3", "Open the treasury"]]) {
+    await button(make).click({ timeout: 60_000 });
+    await picked(p, "24 new words", "words", 60_000);
+    await hold();
+    await button(then).waitFor({ timeout: 30_000 });
+  }
+  await button("Open the treasury").click();
+  await head("It’s open.", 120_000);
+  await button("Move money in").click();
+  await asks("3.3894194");
+  await look("treasury-in");
+  await hold();
+  await head("It’s in.");
+  await button("Pay from it").click();
+  await p.locator(".slip-amount input").fill("1.2345678");
+  await button("Ask Oraks 1 and 2").click({ timeout: 60_000 });
+  await picked(p, "1.2345678 XLM");
+  await look("treasury-out");
+  await reject();
+  await head("Nothing sent.");
+
+  // nothing rings when an old account moves in, and it is over in seconds: its transaction waits here until every size was looked at
+  await p.goto(`${BASE}/app/move`);
+  await button("Use a sample old account").click({ timeout: 60_000 });
+  await button("Move it in").waitFor({ timeout: 60_000 });
+  let go, came;
+  const looked = new Promise((f) => (go = f)), waits = new Promise((f) => (came = f)), RPC = "https://soroban-testnet.stellar.org/**";
+  await p.route(RPC, async (x) => (x.request().postData()?.includes('"sendTransaction"') && (came(), await looked), x.continue()));
+  await button("Move it in").click();
+  await waits;
+  await look("move");
+  go();
+  await head("Moved in.", 120_000);
+  await p.unroute(RPC);
+
+  // now the account holds about 20,000: five digits before the point and seven after it
+  await p.goto(`${BASE}/app/send`);
+  await asks("12345.6789012");
+  await look("longest");
+  await reject();
+  await head("Nothing signed.");
   if (bad.length) throw new Error(`looks wrong: ${bad.join("; ")}`);
   if (errors.length) throw new Error(`console errors: ${errors.join(" | ")}`);
 } catch (e) {
@@ -89,4 +133,4 @@ if (failed) {
   console.error(`FAILED: ${failed.message}${errors.length ? `\n${errors.join("\n")}` : ""}${bad.length ? `\n${bad.join("\n")}` : ""}`);
   process.exit(1);
 }
-say(`PASS     the longest amounts fit beside the phone at ${SIZES.length} sizes, and a short one keeps its size`);
+say(`PASS     the longest amounts fit beside the phone at ${SIZES.length} sizes, in a payment, a swap, a treasury and a move, and a short one keeps its size`);
