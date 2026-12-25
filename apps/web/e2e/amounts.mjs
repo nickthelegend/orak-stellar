@@ -68,6 +68,34 @@ try {
   await hold();
   await head("Landed.");
   await look("landed");
+  const peeks = async () => p.evaluate(() => Math.round(innerHeight - document.querySelector(".did").getBoundingClientRect().top));
+  for (const [width, height] of SIZES) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(300);
+    if ((await peeks()) > 0) bad.push(`landed at ${width} x ${height}: the next section shows ${await peeks()}px`);
+  }
+  // so an arrow leads there: in sight at every size, on nothing else, and one press of a key is enough
+  const down = p.getByRole("link", { name: "What you did" });
+  for (const [width, height] of SIZES) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(500);
+    const on = await down.evaluate((a) => {
+      const r = a.getBoundingClientRect(), hit = [...document.querySelectorAll(".desk-in :is(h1, p, a, button, figcaption, canvas, label), .table-foot *")].filter((e) => { const x = e.getBoundingClientRect(); return x.width && x.left < r.right && x.right > r.left && x.top < r.bottom && x.bottom > r.top; });
+      return { hit: hit.map((e) => e.textContent.trim().slice(0, 24) || e.tagName), out: r.bottom > innerHeight || r.top < 0, small: Math.min(r.width, r.height) < 44 };
+    });
+    if (on.hit.length || on.out || on.small) bad.push(`the arrow at ${width} x ${height}: ${on.hit.length ? `on ${on.hit.join(", ")}` : on.out ? "out of sight" : "too small"}`);
+    if (process.env.SHOTS && [900, 720, 844].includes(height)) await picture(p, { path: path.join(process.env.SHOTS, `amount-arrow-${width}x${height}.png`) });
+    await down.focus();
+    await p.keyboard.press("Enter");
+    await p.waitForFunction(() => { const r = document.querySelector(".did li b")?.getBoundingClientRect(); return r && r.top > 0 && r.bottom < innerHeight; }, null, { timeout: 4000 }).catch(() => bad.push(`the arrow at ${width} x ${height} doesn't lead to the list`));
+    if (process.env.SHOTS && [1280, 390].includes(width)) (await p.waitForTimeout(900), await picture(p, { path: path.join(process.env.SHOTS, `amount-did-${width}x${height}.png`) }));
+    await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await p.evaluate(() => scrollTo({ top: 200, behavior: "instant" }));
+  await p.waitForTimeout(500);
+  if ((await peeks()) !== 232) bad.push(`landed: scrolled by 200, ${await peeks()}px of the next section show, not 232`);
+  await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
 
   await opensShop();
   await p.goto(`${BASE}/app/send`);

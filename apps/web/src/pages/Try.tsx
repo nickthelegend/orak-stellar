@@ -36,7 +36,7 @@ function Mine({ o }: { o: State }) {
   const top = () => window.scrollTo(0, 0);
   if (!o.log.length) return null;
   return (
-    <section className="did">
+    <section className="did" id="did">
       <div className="wrap">
         <header>
           <h2>What you did</h2>
@@ -97,6 +97,7 @@ export default function Try() {
           : on === "attack" ? <Attack key="attack" onCall={onCall} />
           : <Lose key="rotate" onCall={onCall} />}
         </div>
+        {(none || o.log.length > 0) && <a href="#did" className="to-did" aria-label={none ? "What was done" : "What you did"}>{Icons.arrow}</a>}
       </Table>
       {none ? <SharedList x={shared} /> : <Mine o={o} />}
     </Page>

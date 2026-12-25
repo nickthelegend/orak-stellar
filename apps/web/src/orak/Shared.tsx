@@ -67,7 +67,7 @@ export function SharedHead({ o, x }: { o: State; x: Shared }) {
 /** What it did, each with the Orak's own recorded screen. */
 export function SharedList({ x }: { x: Shared }) {
   return (
-    <section className="recorded-list">
+    <section className="recorded-list" id="did">
       <div className="wrap">
         <ul>
           {x.items.map((it, i) => (
