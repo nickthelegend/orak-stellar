@@ -18,6 +18,7 @@ import {
 import { toB64, toHex } from "./bytes.js";
 import { FEE_LIMIT, SentError, feeMargin, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
+import { AcceptedError } from "./limit.js";
 import { PatientServer } from "./patient.js";
 import { EACH, MOST, topUp, topUpsUsed } from "./top-up.js";
 
@@ -378,7 +379,7 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   const simulation = rpc.Api.isSimulationError(sim2)
     ? { ok: false, error: contractErrorIn(sim2) ?? sim2.error }
     : { ok: true, instructions: Number(sim2.transactionData.build().resources.instructions) };
-  if (simulation.ok) throw new Error("submitRefused: the account accepts this proof; use invokeAuthorized");
+  if (simulation.ok) throw new AcceptedError();
 
   const nonce = credentialNonce(signed.find((e) => credentialAddress(e) === o.account)!);
   const fp = await accountFootprint(s, o.account, nonce);

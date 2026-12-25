@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { Keypair, Operation, hash, type xdr } from "@stellar/stellar-sdk";
 import {
+  AcceptedError,
   FeeTooHighError,
   MLDSA65_PK,
   NotApprovedError,
@@ -39,6 +40,7 @@ import {
   onPortBack,
   orak as orakVal,
   orakSigner,
+  payWithin,
   payloadOf,
   planMove,
   proofOrak,
@@ -236,6 +238,7 @@ const failed = (e: unknown, phase: Phase = "error") => {
 const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
   if (e instanceof OrakError && usb?.kind === "phone" && e.kind === "timeout") return "Your phone didn’t answer.";
+  if (e instanceof AcceptedError) return "Your account would accept this now. Nothing was sent. Try again.";
   return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : isBusy(m) ? "Testnet is busy. Try again in a moment." : m;
 };
 
@@ -683,15 +686,16 @@ export async function agentPay(to: string, amount: string, asset: string, label?
 /** A small payment with the passkey alone: the Orak isn't asked. More than is left of the day's limit is sent all the same, and the account refuses it. */
 export async function passPay(to: string, amount: string, label?: string) {
   if (busy()) throw new Error("the Orak is busy with another request");
-  const title = `Send ${amount} XLM${label ? ` to ${label}` : ""}, with the passkey`, by = "your passkey", i = state.info;
+  const title = `Send ${amount} XLM${label ? ` to ${label}` : ""}, with the passkey`, by = "your passkey";
   set({ run: { kind: "pass", title, phase: "asking", amount, asset: "XLM", to } });
   const o = {
     payer: payer(), account: saved!.account!, contract: TESTNET.xlmSac, fn: "transfer", args: [addr(saved!.account!), addr(to), i128(stroops(amount))],
     sign: passkeySigner(saved!.passkey!), fee, onSent: (h: string) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }),
   };
   try {
-    const over = !!i && Number(amount) > i.dailyLimitXlm - i.spentToday.passkeyXlm, out = over ? null : await invokeAuthorized(s, o);
-    finish({ kind: "pass", title, by }, out?.simulation.ok ? out : await submitRefused(s, o)); // known to be over: one prompt, not two
+    // the page may have been open since yesterday, or another tab has paid: the account says what is left, now
+    const left = () => accountInfo(s, o.account).then((info) => (set({ info }), info.dailyLimitXlm - info.spentToday.passkeyXlm));
+    finish({ kind: "pass", title, by }, await payWithin(Number(amount), left, () => invokeAuthorized(s, o), () => submitRefused(s, o)));
   } catch (e) {
     failed(e);
   }
