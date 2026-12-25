@@ -139,7 +139,7 @@ let failed;
 const extra = [];
 try {
   await p.goto(BASE + "/try");
-  await text(/The faucet pays the \d+/); // the price is there before anyone agrees to it
+  await text(/Free: test money pays the \d+/); // the price is there before anyone agrees to it
   await snap("open-cost");
   await fits("first");
   await button(/Make my keys/).click();
