@@ -8,6 +8,7 @@ import { CallKeys, CallTyping } from "../call/keys";
 import { Pair } from "../call/Pair";
 import { Tape } from "../call/Tape";
 import { useCall } from "../call/useCall";
+import { Big } from "../components/Big";
 import { feeXlm } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { drawn, type Device } from "../orak/device";
@@ -112,7 +113,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         ) : at === "call" || at === "sending" ? (
           <m.div key="call" className={"claim" + (at === "call" && pair ? " paired" : "")} {...RISE} aria-live="polite">
             <span>{at === "sending" ? (o.toppingUp ? "Getting more test XLM" : r!.phase !== "asking" ? "Sending" : by === "You asked for" ? "Asking your Orak" : by) : r?.of ? `${by}, ${r.of[0]} of 2` : by}</span>
-            <strong>{big}</strong>
+            <Big>{big}</Big>
             {line && <b title={address}>{line}</b>}
             {at === "call" && crew}
             {at === "call" && reads?.memo && <span className="memo">Memo {reads.memo}</span>}

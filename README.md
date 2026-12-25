@@ -180,12 +180,13 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 87 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices
+pnpm test:firmware           # 87 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices, 4 of a busy server, 5 of the daily limit
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 236 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
+pnpm test:browser:amounts    # amounts with seven decimals beside the open phone, at 6 window sizes. After `pnpm web:build`
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
 pnpm test:relay:public       # the relay on its server: two seats, a third refused, 50 rooms at once

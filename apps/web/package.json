@@ -15,6 +15,7 @@
     "test:agent": "node e2e/agent.mjs",
     "test:phone": "node e2e/ring.mjs",
     "test:pass": "tsx e2e/pass.mjs",
+    "test:amounts": "node e2e/amounts.mjs",
     "test:move": "node e2e/move.mjs"
   },
   "dependencies": {
