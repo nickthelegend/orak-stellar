@@ -2,7 +2,7 @@
 // thumb instead. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Icons, Mark } from "../components/kit";
+import { Icons } from "../components/kit";
 import { Pill } from "../components/motion";
 
 const SCREENS: [string, string, ReactNode?][] = [
@@ -30,7 +30,7 @@ export function AppBar({ deck, signer, seat }: { deck?: boolean; signer: Signer;
     <>
       <header className={"top app-top" + (deck ? " deck" : "") + (off ? " off" : "")}>
         <div className="wrap">
-          <Link to="/" className="logo" aria-label="Orak Stellar home"><Mark tone={deck ? "deck" : undefined} /> Orak <small>Stellar</small></Link>
+          <Link to="/" className="logo" aria-label="Orak Stellar home">Orak <small>Stellar</small></Link>
           <nav className="nav has-pill" aria-label="Account">{SCREENS.map(link)}</nav>
           <div className="top-right">
             {seat ?? (<>{signer.tone === "off" ? null : <span className={"signer " + signer.tone} title={signer.title}><i />{signer.says}</span>}
