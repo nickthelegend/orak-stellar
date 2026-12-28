@@ -2,10 +2,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Mark } from "./kit";
 import { Pill } from "./motion";
-
-export { Mark };
 
 const LINKS: [string, string][] = [
   ["/#how", "How it works"],
@@ -35,7 +32,7 @@ export function TopBar({ tone, cta = true }: { tone?: "deck"; cta?: boolean }) {
     <header className={"top" + (tone ? ` ${tone}` : "") + (off ? " off" : "") + (away && !open ? " away" : "")}>
       <div className="wrap">
         <Link to="/" className="logo" aria-label="Orak Stellar home">
-          <Mark tone={tone} /> Orak <small>Stellar</small>
+          Orak <small>Stellar</small>
         </Link>
         <nav className={"nav has-pill" + (open ? " open" : "")} aria-label="Main">
           {LINKS.map(([to, label]) =>
@@ -69,7 +66,7 @@ function FootTrack() {
   );
 }
 
-const Brand = () => <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>;
+const Brand = () => <span className="logo">Orak <small>Stellar</small></span>;
 export function Footer({ big }: { big?: boolean }) {
   if (!big)
     return (
