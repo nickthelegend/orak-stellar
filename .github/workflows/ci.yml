@@ -62,7 +62,7 @@ jobs:
   web:
     name: Types, web build, pages in Chrome
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -92,7 +92,7 @@ jobs:
   docker:
     name: The Docker image, and every page from it in Chrome
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -111,6 +111,7 @@ jobs:
           test "$(docker compose exec -T orak id -un)" = node
           test "$(docker compose port orak 7457)" = 127.0.0.1:7457
       - run: pnpm install --frozen-lockfile
+      - run: pnpm web:build # the last checks serve the built site the way Vercel does
       - name: Every page in Chrome, served by the container
         run: pnpm test:browser
       - name: It stops when asked

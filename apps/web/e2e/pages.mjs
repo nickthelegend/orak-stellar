@@ -149,7 +149,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
         if (r) await p.mouse.click(r.x + 0.2 * r.width, r.y + 0.91 * r.height, { delay: 90 });
         await p.waitForTimeout(250);
       }
-      const ok = await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: 12_000 }).then(() => true, () => false);
+      const ok = await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: slow > 1 ? 90_000 : 12_000 }).then(() => true, () => false); // late is not lost: CI has no graphics card and is slowed down six times more
       ok ? console.log(`ok    ${says}`) : fail(`${says}: lost. ${JSON.stringify(await p.evaluate(() => ({ at: document.querySelector(".table")?.dataset.at, screen: document.querySelector(".ck")?.dataset.screen, said: document.querySelector(".answer")?.dataset.said, h1: document.querySelector("h1")?.innerText })))}`);
       if (!ok && process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `race-${how.replace(/ /g, "-")}-${ms}-${slow}.png`) });
       await ctx.close();
