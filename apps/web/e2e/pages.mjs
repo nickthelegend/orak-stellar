@@ -135,6 +135,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
   if (does("race")) {
     const b = await chrome();
     const soon = async (slow, how, ms) => {
+      const late = slow > 1 || !!process.env.CI; // late is not lost: CI has no graphics card, and some of these are slowed down six times more
       const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), says = `Reject ${how}, ${ms} ms after Pick up${slow > 1 ? `, on a computer ${slow} times slower` : ""}`;
       if (slow > 1) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: slow });
       await p.goto(BASE + "/");
@@ -144,12 +145,12 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
       await p.waitForTimeout(ms);
       if (how === "beside the phone") await press(p, /Reject/, 120);
       else if (how === "on the keyboard") await p.keyboard.press("*");
-      else for (let i = 0; i < 12 && !(await p.getByRole("heading", { name: "One key is not enough." }).count()); i++) { // impatient taps on its glass, from the first moment
+      else for (const end = Date.now() + (late ? 60_000 : 4_000); Date.now() < end && !(await p.getByRole("heading", { name: "One key is not enough." }).count()); ) { // impatient taps on its glass, from the first moment
         const r = await p.locator(".table-glass").boundingBox({ timeout: 300 }).catch(() => null);
         if (r) await p.mouse.click(r.x + 0.2 * r.width, r.y + 0.91 * r.height, { delay: 90 });
         await p.waitForTimeout(250);
       }
-      const ok = await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: slow > 1 ? 90_000 : 12_000 }).then(() => true, () => false); // late is not lost: CI has no graphics card and is slowed down six times more
+      const ok = await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: late ? 90_000 : 12_000 }).then(() => true, () => false);
       ok ? console.log(`ok    ${says}`) : fail(`${says}: lost. ${JSON.stringify(await p.evaluate(() => ({ at: document.querySelector(".table")?.dataset.at, screen: document.querySelector(".ck")?.dataset.screen, said: document.querySelector(".answer")?.dataset.said, h1: document.querySelector("h1")?.innerText })))}`);
       if (!ok && process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, `race-${how.replace(/ /g, "-")}-${ms}-${slow}.png`) });
       await ctx.close();

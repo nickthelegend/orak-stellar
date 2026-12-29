@@ -63,7 +63,7 @@ jobs:
             curl -sf "localhost:7457$p" | grep -q "<title>" || { echo "FAIL $p"; exit 1; }
             echo "ok $p"
           done
-          curl -sf localhost:7457/orak/orak.wasm | head -c 4 | grep -qa asm && echo "ok orak.wasm"
+          curl -sf -o orak.wasm localhost:7457/orak/orak.wasm && head -c 4 orak.wasm | grep -qa asm && echo "ok orak.wasm"
       - name: pnpm verify
         working-directory: orak-stellar
         run: timed "pnpm verify" pnpm verify
