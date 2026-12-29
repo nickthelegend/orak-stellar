@@ -28,6 +28,11 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
 - **What you see is what you sign.** The Orak parses the Soroban authorization preimage (network id, nonce, expiry,
   address, contract, function, arguments) itself and shows destination and amount from the bytes. If the laptop's claim
   differs, the screen turns red and only Reject is offered (demo 2).
+- **Not yet for calls it doesn't know.** It reads payments in XLM and USDC, swaps on Soroswap and allowances. Of any other call, such as a token's
+  `approve`, it shows only the name and the number of arguments, says "Not a payment Orak can read", and **still offers "Hold to sign"**. The same goes for
+  a new contract, a payment in a token it doesn't know, a second call inside a payment ("+ 1 more call inside"), and a new passkey, whose fingerprint
+  it doesn't show. A hacked laptop could ask for one of these, so reject what you can't read. The fix refuses such calls and shows the fingerprint. It is on the
+  branch `orak-v5` with its tests, and isn't in this version, because its checks in the browser haven't run yet.
 - **Domain separation.** Orak ed25519 signs `"orak-stellar/v1" || payload`, ML-DSA-65 signs the payload with the FIPS 204
   context `"orak-stellar/v1"`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
   another (tested). Soroban's nonce and expiry stop replays (tested).
