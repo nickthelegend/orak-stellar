@@ -39,7 +39,7 @@ with a date is from that day's code; where it matters, the text names the commit
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
 phone itself is only tested on a computer that can draw it.
 
-CI last ran on December 22 2026 and passed; every number above is from this project's own computer. CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
+CI passed on December 29 2026, at [`50b4793`](https://github.com/nickthelegend/orak-stellar/commit/50b4793), and so did a fresh clone that follows only the README (`.github/workflows/fresh-clone.yml`); every number above is from this project's own computer. CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
 checks, one start of every server, the web build and the page checks. A last job builds the Docker image with the README's
 command, checks that it runs as a normal user on this computer only, and runs the page checks against it. `.github/workflows/firmware.yml` builds the
 ESP32 images and runs the words, the PIN and the phone script's checks on them in Espressif QEMU. The testnet suites are run by hand: they

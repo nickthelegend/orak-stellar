@@ -134,7 +134,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | A treasury, in the app | **A real account on testnet that needs two of three Oraks.** All three run in the one browser, so it shows the rule and not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)) |
 | Calls the Orak doesn't know | **It still offers to sign them.** Of a token's `approve`, for example, it shows only the name and says it can't read it. The fix, which refuses them, waits on the branch `orak-v5` for its browser checks ([SECURITY.md](SECURITY.md#what-the-design-protects)) |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
-| Docker files | **Tested on December 22**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container; not built again since. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
+| Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
 
 ## How it works
