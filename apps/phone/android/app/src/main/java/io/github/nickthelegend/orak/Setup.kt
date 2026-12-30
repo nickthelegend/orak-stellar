@@ -156,7 +156,7 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
         if (v.tag == on) return
         v.tag = on
         v.setTextColor(if (on) Look.TITLE else OFF)
-        v.background = if (on) Look.plate(context, Look.KEY, round = 12f) else null
+        v.background = if (on) Look.plate(context, Look.KEY, Look.LINE, 12f) else null
     }
     private fun delete() {
         if (typed.isNotEmpty()) typed = typed.dropLast(1) else if (n > 0) n-- else { leave(); return }
