@@ -159,9 +159,9 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     const left = [...Array.from({ length: Number(process.env.TIMES ?? 1) }, () => presses(1)).flat(), ...presses(6)]; // TIMES=10: ten of each at full speed
     await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
     // no graphics card: each frame keeps the page busy for most of a second, and the call can be over before its words have come. What
-    // follows is shown all the same. And a # that was down before the request was there signs nothing, however long it is held
+    // follows is shown all the same. And a # or a finger that was down before the lid stood open signs nothing, however long it is held
     const heavy = async (key, ms) => {
-      const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), says = `${key === "*" ? "Reject on the keyboard" : "# held down"}, at once after Pick up, ${ms} ms a frame`;
+      const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), says = `${key === "*" ? "Reject on the keyboard" : key === "#" ? "# held down" : "a finger on Hold to sign"}, at once after Pick up, ${ms} ms a frame`;
       await p.addInitScript((ms) => {
         const raf = window.requestAnimationFrame.bind(window);
         let last = 0;
@@ -177,14 +177,20 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
       await p.waitForTimeout(400);
       await p.evaluate(() => (window.heavy_ = true));
       await p.mouse.click(pick.x + pick.width / 2, pick.y + pick.height / 2);
-      await p.keyboard.down(key);
+      let spot;
+      if (key === "finger") {
+        const r = await p.locator(".table-glass").boundingBox();
+        spot = { x: r.x + 0.66 * r.width, y: r.y + 0.91 * r.height };
+        await p.mouse.move(spot.x, spot.y);
+        await p.mouse.down();
+      } else await p.keyboard.down(key);
       try {
-        if (key === "#") {
+        if (key !== "*") {
           await p.locator('.ck[data-screen="review"]').waitFor({ timeout: 60_000 });
-          await p.waitForTimeout(6000); // five times as long as a hold takes
+          for (let i = 0; i < 12; i++) await p.waitForTimeout(500), key === "finger" && (await p.mouse.move(spot.x + (i % 2), spot.y)); // five times as long as a hold takes
           const on = await p.evaluate(() => `${document.querySelector(".table")?.dataset.at} ${document.querySelector(".ck")?.dataset.screen}`);
           if (on !== "open review") throw new Error(`the phone went on to "${on}"`);
-          await p.keyboard.up(key);
+          await (key === "finger" ? p.mouse.up() : p.keyboard.up(key));
           await p.keyboard.down("*");
         }
         await p.keyboard.up("*");
@@ -196,7 +202,8 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
       await p.context().close();
     };
     for (const ms of [650, 700, 750, 800, 850, 900]) await heavy("*", ms);
-    await heavy("#", 300);
+    for (const ms of [0, 300]) await heavy("#", ms);
+    await heavy("finger", 0);
     // the narrowest moment, every time: the phone's program comes late, and * is pressed once the call is drawn, before its keys listen
     const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), how = "Reject the instant the call is drawn";
     await p.route(/\.wasm/, async (r) => (await new Promise((ok) => setTimeout(ok, 1500)), r.continue()));

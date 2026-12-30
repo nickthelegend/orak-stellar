@@ -44,6 +44,7 @@ const loop = () => {
 const SEEN_MS = 40;
 /** Screens with a button that is held. */
 const HOLDS: ScreenName[] = ["review", "words", "restore"];
+const NO_ENDS = 112; // on its screen Reject lies left of this, and the button to hold right of it (firmware, ui.c)
 // a window that loses the focus never hears a key or a finger come up: it lets go of both
 if (typeof window !== "undefined") {
   const drop = () => live.forEach((d) => (d.touch(), d.key("#", false)));
@@ -59,6 +60,10 @@ export class SoftDevice extends Device {
   private finger?: { x: number; y: number };
   /** When the finger came down, until the firmware has read it. */
   private fresh = 0;
+  /** A finger that came down too early to count. It doesn't, until it is up again. */
+  private deaf = false;
+  /** Set while it lies on the table (src/table/Table.tsx): does its lid stand open? */
+  lid?: { readonly current: boolean };
   /** It is up again, but the firmware hasn't read yet that it was down. */
   private lifting?: { x: number; y: number };
   /** The last request it was asked, as it stood on its screen before anybody held. */
@@ -112,9 +117,16 @@ export class SoftDevice extends Device {
     c.getContext("2d")!.putImageData(new ImageData((this.request ?? this.orak.frame()).slice(), 320, 480), 0, 0);
     return c.toDataURL("image/png");
   }
+  /** The lid is still opening over what it asks: nobody has read that yet. A yes that starts now doesn't count, by key or by finger, however
+   *  long it is held; a no does. The firmware itself does the same for whatever was down before the request came. */
+  private unread() {
+    return !!this.lid && !this.lid.current && HOLDS.includes(this.orak.screen());
+  }
   /** A finger on the glass; without a place, it lifts. */
   touch(at?: { x: number; y: number }) {
     const was = this.finger;
+    if (!at) this.deaf = false;
+    else if (!was && (this.deaf ||= at.x > NO_ENDS && this.unread())) return;
     if (!at && !was) return;
     this.finger = at;
     if (at) {
@@ -135,6 +147,7 @@ export class SoftDevice extends Device {
   }
   /** One of the phone's 12 keys, straight to the firmware. False when it means nothing on the screen it shows. */
   key(k: string, down: boolean): boolean {
+    if (down && k === "#" && this.unread()) return false;
     return this.orak.key(k, down);
   }
   /** The firmware's own menu for its PIN, from its home screen: a finger on the button there. */

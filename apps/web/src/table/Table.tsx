@@ -125,12 +125,21 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     setPlace(fit(el.clientWidth, el.clientHeight, room));
   }, [room?.[0], room?.[1], room?.[2], still]);
 
+  // until its lid stands open nobody has read what it asks, and it takes no yes (SoftDevice)
+  const lid = useRef(false), stands = (open: boolean) => ((lid.current = open), box.current?.setAttribute("data-lid", open ? "open" : "shut"));
+  useLayoutEffect(() => {
+    const d = call.dev;
+    if (d) d.lid = lid;
+    return () => void (d?.lid === lid && (d.lid = undefined));
+  }, [call.dev]);
+
   // shut, ringing, picked up
   useEffect(() => {
     const s = scene.current;
     since.current = performance.now() / 1000;
     wake.current();
-    if (!s) return void (call.at === "open" && opened.current?.());
+    stands(false);
+    if (!s) return void (call.at === "open" && (stands(true), opened.current?.()));
     let off = false, a: { stop(): void } | undefined, b: { stop(): void } | undefined;
     const go = async () => {
       const ready = () => call.at === "ringing" && void s.load("move").catch(() => {});
@@ -141,7 +150,7 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
       const done = () => {
         s.rest();
         ready();
-        if (to) opened.current?.();
+        if (to) stands(true), opened.current?.();
       };
       const seen = (v: number) => ((s.awake = v), wake.current());
       if (still || s.frame === to) {
@@ -229,7 +238,7 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
           className="table-glass"
           style={{ left, top: topY, width: Math.max(q[1][0], q[2][0]) - left, height: Math.max(q[2][1], q[3][1]) - topY }}
           onPointerDown={(e) => call.dev!.screen !== "home" && (e.currentTarget.setPointerCapture(e.pointerId), call.dev!.touch(at(e)))} // nothing to press until it shows what it was asked
-          onPointerMove={(e) => e.buttons && call.dev!.touch(at(e))}
+          onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && call.dev!.touch(at(e))} // only one that came down when there was something to press
           onPointerUp={() => call.dev!.touch()}
           onPointerCancel={() => call.dev!.touch()}
         />

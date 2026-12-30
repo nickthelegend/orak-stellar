@@ -64,6 +64,7 @@ export async function reachable() {
 }
 export function finger(page) {
   const press = async (x, y, ms) => {
+    if (x >= 120) await page.waitForFunction(() => document.querySelector(".table")?.dataset.lid !== "shut", null, { timeout: 30_000 }); // nobody signs what they can't see yet, and it wouldn't count
     const glass = page.locator(".orak-glass, .table-glass").first(); // on the table its glass lies a little askew: well inside its large buttons all the same
     let r = await glass.boundingBox(), was;
     do {
@@ -87,7 +88,7 @@ export function finger(page) {
 }
 /** The Orak on the table (src/table), once it is picked up: open, with this on its screen. Its firmware's own word for that screen is on the keys beside it. */
 export const picked = (page, says, screen = "review", ms = 45_000) =>
-  page.waitForFunction(([re, screen]) => document.querySelector(".table")?.dataset.at === "open" && new RegExp(re).test(document.querySelector(".table > p[role=status]")?.textContent ?? "") && document.querySelector(".ck")?.dataset.screen === screen && document.querySelector(".table-glass"), [says, screen], { timeout: ms });
+  page.waitForFunction(([re, screen]) => document.querySelector(".table")?.dataset.at === "open" && document.querySelector(".table").dataset.lid === "open" && new RegExp(re).test(document.querySelector(".table > p[role=status]")?.textContent ?? "") && document.querySelector(".ck")?.dataset.screen === screen && document.querySelector(".table-glass"), [says, screen], { timeout: ms });
 /** Runs in the page: words that are cut off by the window or by a box that hides them, and buttons too small for their label. */
 export function cutOff() {
   const out = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
