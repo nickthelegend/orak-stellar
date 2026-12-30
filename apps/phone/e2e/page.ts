@@ -64,13 +64,15 @@ try {
   await both("ask");
   await holdOn("Hold to sign"), await unlock();
   await head(/^Landed/, 120_000), await both("landed");
-  const tx = (await log())[0].tx!, on = await fetch(`https://horizon-testnet.stellar.org/transactions/${tx.hash}`).then((r) => r.json() as Promise<{ successful?: boolean }>);
+  const tx = (await log())[0].tx!, on = await fetch(`https://horizon-testnet.stellar.org/transactions/${tx.hash}`).then((r) => r.json() as Promise<{ successful?: boolean; source_account: string }>);
   must(on.successful === true, `a payment from the website, approved in the app: ${tx.hash}`);
 
   await button("Send another").click(), await button("Ask the Orak").click({ timeout: 60_000 });
   await tap("Pick up", 60_000), await find("Hold to sign"), await tap("Reject");
   await laptop.getByText(/Nothing signed|reject/i).first().waitFor({ timeout: 30_000 }), await both("rejected");
-  must((await log()).filter((x) => x.tx?.hash).length === 1, "one rejected in the app: the website says so, and nothing was sent");
+  await wait(12_000); // two ledgers
+  const last = await fetch(`https://horizon-testnet.stellar.org/accounts/${on.source_account}/transactions?order=desc&limit=1&include_failed=true`).then((r) => r.json() as Promise<{ _embedded: { records: { hash: string }[] } }>);
+  must(last._embedded.records[0].hash === tx.hash, "one rejected in the app: the website says so, and nothing reached the network after the payment before it");
 } catch (e) {
   failed = e as Error;
   await both("failed").catch(() => {});
