@@ -40,9 +40,14 @@ export class Far {
     tabs.postMessage(0);
     tabs.onmessage = () => this.quit("moved");
     this.alone = () => tabs.close();
-    this.ring.on("state", () => this.look());
+    this.ring.on("state", (s: string) => {
+      if (s === "away") this.unseen();
+      if (s === "here" && this.met && !this.screen) void this.see(); // it was only out of reach. If its page started anew, "fresh" comes next
+      this.look();
+    });
     this.ring.on("fresh", () => {
       this.code = undefined;
+      this.unseen();
       void put("pass", { pass: this.ring.sealed.pass, until: this.ring.until || Date.now() + HOUR });
       this.look();
       void this.meet().catch(() => {});
@@ -51,12 +56,26 @@ export class Far {
       if (m.t === "at" && m.screen) (this.screen = m.screen), (this.holding = false);
       if (m.t === "hold") this.holding = !!m.on;
       if (m.t === "locked") this.locked = true;
-      if (m.t === "unlocked") (this.locked = false), void this.read();
+      if (m.t === "unlocked") void this.meet().catch(() => {}); // what it was asked before it locked, it has forgotten: it is asked again
+      if (m.t === "error" && this.asked && !this.done) this.lost = true;
       this.look();
     });
     this.look();
   }
+  /** Nobody knows what is on its screen: not while it is away, and not until it has said so again. */
+  private unseen() {
+    this.screen = undefined;
+    this.holding = false;
+  }
+  private async see() {
+    while (!this.stopped && !this.meeting && !this.screen && this.ring.state === "here") {
+      const now = await this.link.screen().catch(() => undefined);
+      this.screen ??= now as ScreenName | undefined;
+    }
+    this.look();
+  }
   private locked = false;
+  private lost = false;
   private meeting?: Promise<void>;
   /** Who is there. Again after every new start of its page. */
   private meet() {
@@ -80,7 +99,7 @@ export class Far {
     if (this.stopped) return;
     const s = this.ring.state;
     if (s === "over" || s === "taken") return this.quit("over");
-    this.at = s === "offline" ? "offline" : this.code ? "code" : !this.ring.sealed.pass.other ? "finding" : s === "away" ? "away" : this.locked ? "pin" : this.met ? "on" : s === "none" ? "finding" : "tap";
+    this.at = s === "offline" ? "offline" : this.code ? "code" : !this.ring.sealed.pass.other ? "finding" : s === "away" ? "away" : this.locked ? "pin" : this.met && this.screen ? "on" : s === "none" ? "finding" : "tap";
     this.tell();
   }
   private tell() {
@@ -125,11 +144,12 @@ export class Far {
 
   /** Asks for its approval of these bytes, checks both signatures, and returns them in the account's own form. `site`: who asks, for its screen. */
   async approve(orak: Orak, preimage: Uint8Array, site: string, onReview: (r: Review) => void): Promise<xdr.ScVal> {
-    await this.until(() => !this.waits); // it shows one thing at a time
+    await this.until(() => this.at === "on" && !this.waits); // it shows one thing at a time
     const label = site.length > 38 ? `...${site.slice(-35)}` : site; // the end of a name says whose it is
     const keys: Keys = { address: orak.address, ed: fromB64(orak.ed), pq: fromB64(orak.pq), pqFingerprint: orak.fingerprint };
     const both = orakApprove({ slot: 0, link: this.link, keys, claim: { label }, waitMs: 9 * 60_000, onReview: (r) => ((this.asked = true), this.tell(), onReview(r)) }, { preimage, payload: payloadOf(preimage) } as AuthRequest);
-    const signature = proofOrak([await Promise.race([both, this.until(() => false) as Promise<never>])]);
+    const gone = this.until(() => this.lost).then(() => { throw new Error("Your Orak was busy. Ask again."); });
+    const signature = proofOrak([await Promise.race([both, gone])]);
     this.done = true;
     this.tell();
     return signature;
