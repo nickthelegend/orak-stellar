@@ -98,7 +98,7 @@ export function Keys({ now, ask }: { now: Now; ask: Ask }) {
   }, [id, now.text]);
   const down = () => document.querySelector(".glass-in")?.scrollBy({ top: innerHeight * 0.5, behavior: "smooth" });
   const no = (
-    <button type="button" className="key no" disabled={now.busy} onClick={() => (let_go(), window.Phone.tick(20), window.Phone.reject(id))}><span>*</span><b>Reject</b></button>
+    <button type="button" className="key no" disabled={now.busy} onClick={() => (let_go(), window.Phone.tick(20), window.Phone.reject(id))}><span aria-hidden="true">*</span><b>Reject</b></button>
   );
   if (ask.mismatch) return <div className="keys one">{no}</div>;
   return (
@@ -110,7 +110,7 @@ export function Keys({ now, ask }: { now: Now; ask: Ask }) {
           onPointerDown={(e: PointerEvent) => (e.currentTarget.setPointerCapture(e.pointerId), press())} onPointerUp={let_go} onPointerCancel={let_go} onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => { if (!e.detail) raf.current ? let_go() : press(); }} // a screen reader's press has no length: it holds for you, and a second one lets go
         >
-          <i style={{ clipPath: `inset(${(100 * (1 - full)).toFixed(1)}% 0 0 0)` }} /><span>#</span><b>{now.busy ? "Waiting" : "Hold to sign"}</b>
+          <i style={{ clipPath: `inset(${(100 * (1 - full)).toFixed(1)}% 0 0 0)` }} /><span aria-hidden="true">#</span><b>{now.busy ? "Waiting" : "Hold to sign"}</b>
         </button>
       )}
     </div>
