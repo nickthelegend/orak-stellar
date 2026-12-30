@@ -496,7 +496,7 @@ nothing on top of anything, no sideways scroll, at most 45 words, no letter unde
 [`CA4KWZOD…QNM36I`](https://stellar.expert/explorer/testnet/contract/CA4KWZODKTAAWV2ATP2BXMD4YVX7W5L5IC5Z6U6Y6SVMC6KBM5QNM36I) with 15 transactions, 4 of them refused on chain, and 2 attacks stopped on the Orak;
 `pnpm test:browser:pass` passes too: the passkey paid 5 XLM alone and was refused 46, which [the Orak then paid](https://stellar.expert/explorer/testnet/tx/6de64d1e81cffc5d22c2b69da8891ede25f4d30918ecbd7743210081e8784ddd).
 
-**Not tried:** a friend who signs with the real Freighter extension; a friend's own Orak that says yes to a new Orak on testnet (it locked an account there); a wait of days; and the real phone: no released image knows friends. An image with these screens passes the usual checks in Espressif QEMU, but no friends call was tried on it, and no phone has it.
+**Not tried:** a friend who signs with the real Freighter extension; a friend's own Orak that says yes to a new Orak on testnet (it locked an account there); a wait of days; and the real phone: every release from v0.1.0 on has these screens and passes the usual checks in Espressif QEMU, but no friends call was tried on a phone.
 
 ## The PIN (Dec 22 2026)
 
@@ -653,8 +653,8 @@ transaction on chain rather than only a simulation.
 
 Known limits of the recorded runs:
 
-- **Espressif QEMU or a browser, not the device.** Our firmware is not on the phone yet; on-device sign time, stack and heap, and
-  a physical hold are BLOCKED ([`pnpm phone`](docs/PHONE-DAY.md) does and measures them once it is).
+- **Espressif QEMU or a browser, not the device,** except one payment that the real phone signed on December 30, held by hand: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), 351 ms.
+  Stack, heap and a series of timings on the device are not measured yet ([`pnpm phone`](docs/PHONE-DAY.md)).
 - In those runs QEMU did not keep what the ESP32 had stored across restarts (its flash reads were off by a byte, [above](#the-pin-dec-22-2026)).
   Virtual Oraks were restored from their backup cards (gitignored) on each boot, and the runner stops if a known Orak comes back with different
   keys. The first treasury (`CDQ4K7XH…OOTJY`) was retired for this reason.

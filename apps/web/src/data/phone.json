@@ -1,1 +1,17 @@
-{}
+{
+  "pay": {
+    "account": "CCTN4GW6A76MZNE4JRX3PREOOZN3ALARKHEX4SJ4YYLBOKPX2TULS3BA",
+    "opened": {
+      "hash": "35d9edd9d7e9285843c7ba6213be004ad85ece4a7b1ce0a97b387a58c2e44905",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/35d9edd9d7e9285843c7ba6213be004ad85ece4a7b1ce0a97b387a58c2e44905",
+      "feeCharged": "7776200"
+    },
+    "paid": {
+      "hash": "e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09",
+      "feeCharged": "18214"
+    },
+    "signMs": 351,
+    "at": "2026-12-30T20:11:10.031Z"
+  }
+}

@@ -41,7 +41,7 @@ export default function Extension() {
         <h2>Three steps</h2>
         <ol>{STEPS.map(([a, b], i) => <li key={a}><i>{i + 1}</i><h3>{a}</h3><p>{b}</p></li>)}</ol>
         {f && <p className="ext-sum"><span>SHA-256</span> <code>{f.sha256}</code></p>}
-        <p className="ext-true">It works on Stellar’s testnet. No physical Orak has signed on Stellar yet.</p>
+        <p className="ext-true">It works on Stellar’s testnet. A real Orak signed <a href="https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09" target="_blank" rel="noreferrer">its first payment</a> on December 30.</p>
       </section>
     </Page>
   );

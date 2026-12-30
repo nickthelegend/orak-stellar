@@ -1,7 +1,7 @@
 {
   "id": "8-cost",
   "title": "Cost table: what each kind of approval costs on testnet",
-  "ranAt": "2026-12-22T01:13:10.395Z",
+  "ranAt": "2026-12-30T20:11:56.925Z",
   "network": "testnet",
   "summary": [
     {
@@ -73,7 +73,7 @@
     82,
     82
   ],
-  "device": "BLOCKED: board not plugged in. On-device sign time, stack and heap are measured by firmware-spike/flash.sh",
+  "device": "351 ms for both signatures of one payment ([e6aaf79b…](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09)). A series, stack and heap are not measured yet",
   "rows": [
     {
       "proof": "Plain G-account tx",

@@ -5,7 +5,7 @@ button: with ed25519, and with ML-DSA-65 (FIPS 204), which is built to survive a
 
 Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)** · **[Watch the film](https://orak-stellar-film.vercel.app)** (5 min)
 
-**No physical Orak has signed on Stellar yet.** The one online is the phone's own program running in your browser, and it says so.
+**A real Orak signed its first payment on Stellar testnet on December 30:** [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). The one online is the phone's own program running in your browser, and it says so.
 
 ![A payment of 10 XLM landed on testnet, with its two signatures drawn byte by byte: 64 bytes of ed25519 and 3,309 of ML-DSA-65](docs/media/try-landed.jpg)
 
@@ -17,7 +17,7 @@ Stellar testnet, test money, no audit. Everything here is also on the [releases 
 |---|---|---|
 | Put Orak on your board | Open [the installer](https://orak-stellar.vercel.app/flash) in Chrome or Edge on a computer | HW-951 with 4 MB flash. **Erases everything**, including wallets from other editions. [Parts, wiring and setup](docs/BOARD.md). Tested against Espressif QEMU in Node. Chrome and hardware checks pending |
 | Chrome extension | [Download the ZIP](apps/web/public/orak/orak-extension.zip) · [Load unpacked](https://orak-stellar.vercel.app/extension) | Manual install, outside the Chrome Web Store |
-| Firmware | [Merged HW-951 image](apps/web/public/orak/orak-hw-951.bin) · [SHA-256](apps/web/src/flash/image.json) | Device build for an ESP32-WROOM-32 with 3.5″ resistive touch. No physical test here |
+| Firmware | [Merged HW-951 image](apps/web/public/orak/orak-hw-951.bin) · [SHA-256](apps/web/src/flash/image.json) | Device build for an ESP32-WROOM-32 with 3.5″ resistive touch. Its program is what the real phone ran when it signed its first payment |
 | Browser Orak | [Try it online](https://orak-stellar.vercel.app/try) · [Wasm](apps/web/public/orak/orak.wasm) | Software. Its keys are in your browser |
 
 The [release workflow](.github/workflows/release.yml) builds twice and compares the downloads. Manual runs upload artifacts. A `v*` tag push also publishes the kit with [notes](docs/RELEASE-NOTES.md) and SHA-256 checksums.
@@ -155,7 +155,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | The flip phone on the site | A **render**: "Software demo" stands beside it while this browser is the Orak, "Render" while a real one in your hand signs. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
-| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day it happens](docs/PHONE-DAY.md)) |
+| The physical board (HW-951: ESP32, 3.5" touch) | **Real**, since December 30: the phone made its keys, and a person held its button for one payment of 1 XLM, [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09) ([record](demos/results/phone.json)). Both signatures took 351 ms, measured once. Stack, heap and a series of timings are not measured yet |
 | A PIN on the Orak | **Real**, and optional: six digits that encrypt its keys, ten wrong tries erase them, the 24 words bring them back ([vault.c](firmware/orak_stellar/src/core/vault.c)). It slows down somebody who holds the phone. **It doesn't stop somebody who copies the chip's flash and tries every PIN on a computer**: all million took a laptop 8 to 10 minutes, measured ([SECURITY.md](SECURITY.md)). Tested with the power cut at every flash write, and in Espressif QEMU; not on the phone |
 | How the phone connects | **USB only**, straight from the web page in Chrome or Edge on a computer ([web-serial.ts](packages/sdk/src/web-serial.ts)), or through the bridge in any browser. Tested against the ESP32 firmware in Espressif QEMU, through its serial port, with bytes lost and the cable pulled; not with the real phone yet. No Wi-Fi and no Bluetooth in this edition |
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
@@ -206,7 +206,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Passkey under the daily limit | 4,393,249 | 0.0014 XLM |
 | Agent within its caps | 1,979,731 | 0.0013 XLM |
 | Checking one ML-DSA-65 signature | 2,772,270 | |
-| Signing on the ESP32 | **BLOCKED**, our firmware isn't on the phone yet; in Espressif QEMU 14.7 M guest instructions (p50) | |
+| Signing on the ESP32 | 351 ms for both signatures on the real phone, one payment; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
 Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves: 0.52 XLM
 on the morning of Dec 23 2026, over 1,100 the afternoon before, until testnet raised its storage target. A payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.

@@ -47,4 +47,4 @@ The Orak's own page asks for those. Accounts that the extension opened before De
 - A pairing with a phone lasts an hour at most, because the relay's rooms do. After that the extension shows a new code.
 - When you reject in the browser, the Orak still shows the ask. The next one waits until you have answered it there.
 - Any site can tell that the extension is installed. It learns nothing else until you allow it.
-- No physical Orak has signed on Stellar yet. The phone runs the firmware as software, and the practice Orak runs it in your browser.
+- A real Orak signed its first payment on Stellar testnet on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). That was over USB, not through this extension. A phone in your hand runs the firmware as software, and the practice Orak runs it in your browser.

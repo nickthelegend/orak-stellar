@@ -1,6 +1,6 @@
 # Put Orak on an HW-951
 
-**Stellar testnet · test money · no audit.** No physical Orak has signed on Stellar yet. The installer and the firmware have separate tests in Espressif QEMU. The display and keypad pinout comes from our earlier board bring-up.
+**Stellar testnet · test money · no audit.** A real Orak signed its first payment on Stellar testnet on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). It was put on that phone with esptool. This installer was tested in Espressif QEMU, not on a real board. The display and keypad pinout comes from our earlier board bring-up.
 
 ## What to buy
 

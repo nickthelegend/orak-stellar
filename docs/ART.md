@@ -1,7 +1,7 @@
 # Art
 
-Every image under `apps/web/public/art/` is a **3D render**, not a photo of the Orak. The HW-951 board itself is not
-plugged in yet (BLOCKED, see the README); the web app labels each render as a render. The pictures on the phone's
+Every image under `apps/web/public/art/` is a **3D render**, not a photo of the Orak. The real phone signed its first
+payment on December 30 (see the README), and none of these pictures shows it; the web app labels each render as a render. The pictures on the phone's
 screen are a different thing: they are the firmware's real 320x480 frame buffers, captured in Espressif QEMU or a browser
 during the testnet runs (`demos/shots`), and are labelled "Recorded".
 

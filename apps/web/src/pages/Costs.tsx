@@ -1,5 +1,5 @@
 // What an approval costs on testnet, from the recorded transactions only: the figure, the scale it hangs on, and every
-// transaction behind it. Signing on the phone is BLOCKED and says so, until it has been measured there. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// transaction behind it. Signing on the phone is one payment's time until a series has been measured there, and BLOCKED before that. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useState } from "react";
 import { Page } from "../components/Shell";
 import { Icons } from "../components/kit";
@@ -43,7 +43,7 @@ export default function Costs() {
           </table>
           <dl className="timing">
             <div><dt>The ML-DSA-65 key your account stores</dt><dd>1,952<small> bytes</small></dd></div>
-            <div><dt>Signing, on the phone</dt>{PHONE.sign ? <dd title={`${PHONE.sign.p99} ms or less in 99 of 100, from ${PHONE.sign.runs} signatures`}>{Math.round(PHONE.sign.p50)}<small> ms</small></dd> : <dd className="blocked">BLOCKED</dd>}</div>
+            <div><dt>Signing, on the phone</dt>{PHONE.sign ? <dd title={`${PHONE.sign.p99} ms or less in 99 of 100, from ${PHONE.sign.runs} signatures`}>{Math.round(PHONE.sign.p50)}<small> ms</small></dd> : PHONE.pay ? <dd title="Both signatures of one payment, timed by the phone itself">{PHONE.pay.signMs}<small> ms, once</small></dd> : <dd className="blocked">BLOCKED</dd>}</div>
           </dl>
         </div>
       </section>

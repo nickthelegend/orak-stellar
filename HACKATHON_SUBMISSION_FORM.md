@@ -12,7 +12,7 @@ Deadline: Jan 1 2027 17:00 UTC.
 
 ## Description
 
-**No physical Orak has signed on Stellar yet.** The one online is the same firmware running in the browser, and it is labelled as software.
+**A real Orak signed its first payment on December 30:** [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). The one online is the same firmware running in the browser, and it is labelled as software.
 
 A large enough quantum computer could work out the key behind an ed25519 signature, the kind Stellar accounts use today. An Orak account asks for a
 second one, ML-DSA-65, NIST's FIPS 204, which is built to survive that. We played the quantum computer ourselves on testnet, with a copy of our own
@@ -42,6 +42,6 @@ Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar
 
 ## Honest status
 
-Our firmware is not on the real phone yet, so on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
+The real phone has signed one payment, held by hand, in 351 ms. A series of timings is not measured yet. The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
 came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. The Orak itself talks over USB only; "Use your phone" runs the same firmware as software in a phone's browser.
 The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.

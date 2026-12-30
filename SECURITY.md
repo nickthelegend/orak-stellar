@@ -15,7 +15,7 @@ Exactly as the firmware does it ([`vault.h`](firmware/orak_stellar/src/core/vaul
 - **A PIN slows a thief down, and that is all.** The ESP32-WROOM-32 has no secure element, and flash encryption and secure boot are off. Somebody who copies the
   flash can try all million PINs on a laptop in minutes. So replace a lost Orak the same day, with the passkey or another Orak.
 - **What it does stop** is the laptop. It never gets a key, and the Orak reads what it signs by itself.
-- **Tested in QEMU, not on the phone.** No real phone has run this firmware yet.
+- **The PIN was tested in QEMU, not on a real phone.** The one real phone that has run this firmware had no PIN.
 
 The measured numbers and every limit are under [Limits and honest caveats](#limits-and-honest-caveats).
 
@@ -313,4 +313,4 @@ firmware, so nobody was affected.
   key (testnet) but no key that can authorize the account.
 - **Sliding off the button.** Moving the finger off "Hold to sign" used to finish the hold. It now cancels it (`ui.c`), and a
   test covers it.
-- **The device is BLOCKED.** No signature has yet come from the physical board; everything ran in Espressif QEMU or a browser.
+- **One signature came from the physical board**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). Everything else ran in Espressif QEMU or a browser.

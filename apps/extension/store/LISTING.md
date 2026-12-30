@@ -39,7 +39,7 @@ Use the practice Orak in a window beside your browser. It is marked "Practice", 
 GOOD TO KNOW
 • It works on Stellar's test network, with test money. Mainnet requests are refused.
 • It works with sites that use Orak's module for Stellar Wallets Kit. Try our test shop: https://orak-stellar.vercel.app/shop
-• No physical Orak has signed on Stellar yet. Your phone runs the Orak's firmware as software.
+• A real Orak signed its first payment on Stellar testnet on December 30, over USB. Your own phone runs the Orak's firmware as software.
 • Open source, MIT licence: https://github.com/nickthelegend/orak-stellar
 ```
 

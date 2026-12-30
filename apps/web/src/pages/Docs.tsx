@@ -15,7 +15,7 @@ const TOC: [string, string][] = [
   ["bridge", "The bridge"],
   ["board", "The board"],
   ["security", "Security notes"],
-  ["blocked", "What is BLOCKED"],
+  ["blocked", "The real phone"],
   ["questions", "Questions"],
 ];
 
@@ -156,8 +156,8 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
             <li>Unaudited hackathon code. Testnet only.</li>
           </ul>
 
-          <h2 id="blocked">What is BLOCKED</h2>
-          <p>This firmware is not on the real phone yet. Its sign time, stack and heap there, and a physical hold-to-sign, wait for that (<code>pnpm phone</code> does them all). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
+          <h2 id="blocked">The real phone</h2>
+          <p>A real Orak signed <a href="https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09" target="_blank" rel="noreferrer">one payment</a> on December 30, held by hand. Both signatures took 351 ms. A series of timings, its stack and its heap are not measured yet. Every other Orak signature came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
 
           <h2 id="questions">Questions</h2>
           {QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}

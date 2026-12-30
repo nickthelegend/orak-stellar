@@ -11,7 +11,7 @@ pnpm start        # installs, builds, prints http://localhost:7457
 
 Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an account on testnet, and hold to sign a payment. Then
 **Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
-Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen. No physical Orak has signed on Stellar yet.
+Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen. A real Orak signed its first payment on Stellar testnet on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09).
 
 Opening an account cost 0.52 test XLM on the morning of December 23, 2026. It cost over 1,000 for part of the day before, when testnet's storage was full, and that can come back.
 The page shows the price first and the faucet pays it, more than once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
@@ -49,7 +49,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 
 ## What is not done
 
-- **The real phone is BLOCKED**: our firmware isn't on it yet, so there is no measured sign time and no physical hold. No signing time is quoted anywhere: an emulator’s clock is not the chip’s.
+- **The real phone has signed one payment**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), both signatures in 351 ms. One payment, one phone, one of our own test accounts. Everything else was signed by the same firmware in an emulator or a browser.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.

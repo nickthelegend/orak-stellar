@@ -71,13 +71,13 @@ The script checks the signatures. Only you can see these:
 It's the line `Signing: … ms half the time, … ms or less 99 times in 100`. It is saved in `demos/results/phone.json`, with the
 stack and memory used and the two transactions. To measure it again: `pnpm phone time`, then `pnpm phone flash`.
 
-Then run this. It puts the numbers in the cost table and on the site in place of BLOCKED:
+Then run this. It puts the numbers in the cost table and on the site:
 
 ```sh
 pnpm phone:results
 ```
 
-The README, TESTING, JUDGES, SECURITY and the Docs page still say BLOCKED in words. Ask Claude: "The phone ran. Update the docs from demos/results/phone.json."
+Done so far, on December 30: one payment, signed on the phone and held by hand, both signatures in 351 ms ([record](../demos/results/phone.json)). The series of 500 is not measured yet.
 
 ## 4. Go back to the old firmware
 
