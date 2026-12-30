@@ -1,7 +1,7 @@
 //! Trusted friends and family: they can lock the account and bring it back, and they can never spend, see or move money.
 //!
 //! * **The owner picks them** (`set_friends`, an Orak approval): 2 to 5 addresses and how many of them must agree.
-//! * **Any one of them can lock** (`lock`). While it is locked the passkey and the agent pay nothing. The Orak still does
+//! * **Any one of them can lock** (`friend_lock`). While it is locked the passkey and the agent pay nothing. The Orak still does
 //!   everything, and only the Orak unlocks. A key swap that friends didn't start can't finish for `LOCK_HOLDS`, so a stolen
 //!   passkey can't take a locked account, and a dishonest friend can't freeze one for good.
 //! * **Enough of them bring it back** (`bring_back`): each names the same new Orak. Then the account's own waiting time runs, as
@@ -172,8 +172,9 @@ impl OrakAccount {
 
     // ---- a friend: each needs that friend's own auth
 
-    /// One friend is enough. Nothing here unlocks, and a second lock doesn't make the first one longer.
-    pub fn lock(env: Env, friend: Address) -> Result<(), Error> {
+    /// One friend is enough. Nothing here unlocks, and a second lock doesn't make the first one longer. (Not just `lock`: other
+    /// contracts have one that takes an address too, and an Orak that shows this call to a friend must not mistake theirs for it.)
+    pub fn friend_lock(env: Env, friend: Address) -> Result<(), Error> {
         the_friend(&env, &friend)?;
         if lock(&env).is_some() {
             return Err(Error::Locked);

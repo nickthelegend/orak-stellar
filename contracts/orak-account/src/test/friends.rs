@@ -96,8 +96,8 @@ fn votes(t: &T, p: &Person, new: &Orak) -> Got<Option<u64>> {
     votes_in(t, p, t.client().friends().round, 0, new)
 }
 fn locks(t: &T, p: &Person) -> Got<()> {
-    t.env.set_auths(&[signed_by(t, &p.at, &p.key, call(t, "lock", &[sv(&t.env, p.at.clone())]))]);
-    got(t.client().try_lock(&p.at))
+    t.env.set_auths(&[signed_by(t, &p.at, &p.key, call(t, "friend_lock", &[sv(&t.env, p.at.clone())]))]);
+    got(t.client().try_friend_lock(&p.at))
 }
 /// Every Orak the account asks for approves the call that comes next.
 fn oraks_approve(t: &T, by: &[(u32, &Device)], name: &str, args: &[ScVal]) {
@@ -279,7 +279,7 @@ fn a_stranger_can_neither_lock_nor_vote() {
     assert_eq!(votes(t, &as_mia, &f.new), Err(None));
     // Mia's name, and nobody's approval
     t.env.set_auths(&[]);
-    assert!(t.client().try_lock(&f.mia.at).is_err());
+    assert!(t.client().try_friend_lock(&f.mia.at).is_err());
     assert_eq!((t.client().locked(), t.client().friends().votes.len()), (None, 0));
 }
 
@@ -583,14 +583,14 @@ fn a_friend_can_have_an_orak_account_of_their_own() {
     let ann = t.env.register(OrakAccount, (vec![&t.env, theirs.orak(&t.env)], 1u32, Some(pass.public(&t.env)), t.xlm.clone(), 50 * XLM, WAIT));
     assert_eq!(sets(t, &[&ann, &f.sam.at], 2), Ok(()));
     let by = |sign: &dyn Fn(&[u8; 32]) -> Proof| {
-        let (inv, n) = (call(t, "lock", &[sv(&t.env, ann.clone())]), nonce());
+        let (inv, n) = (call(t, "friend_lock", &[sv(&t.env, ann.clone())]), nonce());
         let p = payload_for(t, n, t.env.ledger().sequence() + 100, &inv);
         let mut e = entry(t, n, inv, sign(&p));
         if let SorobanCredentials::Address(c) = &mut e.credentials {
             c.address = sc_address(&t.env, &ann);
         }
         t.env.set_auths(&[e]);
-        got(t.client().try_lock(&ann))
+        got(t.client().try_friend_lock(&ann))
     };
     assert_eq!(by(&|p| Proof::Passkey(pass.assert(&t.env, p))), Err(None), "their passkey pays small amounts and nothing else");
     assert_eq!(by(&|p| orak(t, std::vec![theirs.approve(&t.env, 0, p)])), Ok(()));

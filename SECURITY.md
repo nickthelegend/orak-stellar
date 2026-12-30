@@ -64,7 +64,7 @@ all know each other. The wait, the public notice and the old Orak's Cancel are t
 | Who | May do | With whose approval |
 |---|---|---|
 | The owner | Set or change the list (`set_friends`), unlock (`unlock`), cancel a bring-back or any other swap (`cancel_rotation`) | The Orak's, both signatures; a treasury's needs as many Oraks as a payment. Never the passkey or the agent |
-| Any one friend | Lock (`lock`) | That friend's own |
+| Any one friend | Lock (`friend_lock`) | That friend's own |
 | Any one friend | Vote for one new Orak (`bring_back`) | That friend's own. The vote that makes it enough starts the wait |
 | Anybody | Finish a swap once its wait is over (`finish_rotation`) | Nobody's, as before |
 
