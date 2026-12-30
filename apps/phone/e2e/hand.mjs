@@ -6,7 +6,7 @@ import { crc32, deflateSync } from "node:zlib";
 import qrcode from "qrcode-generator";
 import { SDK, adb, sh } from "./emulator.mjs";
 
-export const APP = "io.github.nickthelegend.orak.stellar", PIN = "1357";
+export const APP = process.env.ORAK_APP ?? "io.github.nickthelegend.orak.stellar", PIN = "1357";
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const plain = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 

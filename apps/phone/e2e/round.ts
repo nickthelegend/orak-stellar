@@ -33,7 +33,7 @@ const notices = async () => (await sh("dumpsys notification --noredact")).split(
 /** Android's reader finds nothing in the shade while a clock runs in it, so "Open" is pressed where it stands. */
 const fromTheNotice = async () => {
   await sh("cmd statusbar expand-notifications"), await wait(1500), await shot("notices");
-  await sh("input tap 511 834");
+  await tap(/^open$/i, 5000).catch(() => sh("input tap 511 834"));
 };
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
@@ -41,7 +41,8 @@ const s = new PatientServer(TESTNET.rpc), payer = Keypair.random(), shop = Keypa
 const phone = await start();
 let ring: Ring | undefined, failed: Error | undefined;
 try {
-  say(`Android ${(await sh("getprop ro.build.version.release")).trim()}, ${(await sh("wm size")).trim()}`);
+  const api = Number(await sh("getprop ro.build.version.sdk"));
+  say(`Android ${(await sh("getprop ro.build.version.release")).trim()}, ${(await sh("wm size")).trim()}, ${path.basename(apk)}`);
   await adb("uninstall", APP).catch(() => {});
   await sh("logcat -c; cmd statusbar collapse");
   await adb("install", apk);
@@ -81,15 +82,18 @@ try {
   await find(/Answer/);
   await wait(700), await shot("answer");
   must((ring as Ring).state === "none", "a link alone answers nobody");
-  await tap("No"), await find(/Connect/);
-  await tap("Scan the code"), await tap("While using the app"), await find(/^Scan the code/);
-  const png = path.join(os.tmpdir(), `orak-code-${process.pid}.png`);
-  codePicture(`https://orak-stellar.vercel.app/ring#${code}`, png);
-  await lookAt(png), await wait(5000), await shot("scan");
-  await tap("Allow", 40_000); // notices
+  if (process.env.ORAK_NO_CAMERA) await tap("Answer it");
+  else {
+    await tap("No"), await find(/Connect/);
+    await tap("Scan the code"), await tap(/^(While using the app|Allow)$/), await find(/^Scan the code/);
+    const png = path.join(os.tmpdir(), `orak-code-${process.pid}.png`);
+    codePicture(`https://orak-stellar.vercel.app/ring#${code}`, png);
+    await lookAt(png), await wait(5000), await shot("scan");
+    await until("the code is read", () => ring!.sealed.ready).finally(() => fs.rmSync(png));
+    must(true, "the code is read by the phone's camera, off a wall");
+  }
+  if (api >= 33) await tap("Allow", 40_000); // notices
   await until("the two meet", () => ring!.sealed.ready);
-  fs.rmSync(png);
-  must(true, "the code is read by the phone's camera, off a wall");
   const hello = await link.getHello(), keys = await link.keys();
   must(hello.signer === "software" && hello.has_keys, `on the line with ${hello.board}, ${keys.pqFingerprint}`);
   await find("It’s on.");

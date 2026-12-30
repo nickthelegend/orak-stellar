@@ -1,6 +1,7 @@
 name: Android app
 # The app on a clean Linux machine: its C core and a laptop through the real relay as unit tests, then the debug build with every
-# processor's library in it. The signed build needs the owner's key and isn't made here. No emulator, and nothing is sent to testnet.
+# processor's library in it. The signed build needs the owner's key and isn't made here. On the branch phone-app, and by hand, the whole
+# round on other versions of Android follows, with the debug build and faucet money on Stellar testnet.
 on:
   push:
     branches: [main, phone-app, "side/**"]
@@ -40,3 +41,54 @@ jobs:
       - run: pnpm --filter orak-stellar-phone test:app
       - run: pnpm --filter orak-stellar-phone debug
       - run: ls -l apps/phone/android/app/build/outputs/apk/debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          retention-days: 3
+          path: apps/phone/android/app/build/outputs/apk/debug/app-debug.apk
+
+  phones:
+    name: The round on Android ${{ matrix.is }}
+    needs: app
+    if: github.ref == 'refs/heads/phone-app' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { is: 16, api: 36 }
+          - { is: 12, api: 31 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+      - name: A virtual phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64" tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          mkdir -p "$RUNNER_TEMP/avd" && export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          echo no | "$tools/avdmanager" create avd -n orak-phone -k "$image" -d pixel_6
+          printf 'hw.camera.back=virtualscene\nhw.camera.front=none\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/orak-phone.avd/config.ini"
+      - name: The round
+        env:
+          ORAK_AVD_HOME: ${{ runner.temp }}/avd
+          ORAK_GPU: swiftshader_indirect
+          ORAK_APP: io.github.nickthelegend.orak.stellar.test
+          ORAK_NO_CAMERA: "1"
+        run: pnpm --filter orak-stellar-phone round "$PWD/app-debug.apk" "$PWD/pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-android-${{ matrix.is }}
+          retention-days: 7
+          path: pictures
