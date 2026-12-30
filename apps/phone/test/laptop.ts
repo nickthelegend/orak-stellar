@@ -5,17 +5,16 @@ import type { AddressInfo } from "node:net";
 import { createInterface } from "node:readline";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
-import { Address, Networks, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { serve } from "../../../packages/relay/src/relay.ts";
 import { Ring, RingLink, newCode, newPass, signLine, type RingPass } from "../../../packages/sdk/src/browser.ts";
-import { ACCOUNT, XLM, preimage, transferInvocation } from "../../../packages/sdk/test/asks.ts";
 import { SEP5_24, independentKeys } from "../../../packages/sdk/test/backup-words.ts";
+import { bytes } from "./bytes.ts";
 
 const server = serve();
 await new Promise<void>((done) => server.listen(Number(process.env.PORT ?? 0), "127.0.0.1", done));
 const port = (server.address() as AddressInfo).port, url = `http://127.0.0.1:${port}/relay`;
 const laptops = new Map<string, { pass: RingPass; ring: Ring; link: RingLink; keys?: { ed: Uint8Array; pq: Uint8Array } }>();
-const TO = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H", ctx = new TextEncoder().encode("orak-stellar/v1");
+const ctx = new TextEncoder().encode("orak-stellar/v1");
 const until = async (what: () => unknown, ms = 15_000) => {
   for (const t0 = Date.now(); !what(); await new Promise((r) => setTimeout(r, 10))) if (Date.now() - t0 > ms) throw new Error("it never happened: " + what);
 };
@@ -24,14 +23,6 @@ async function sit(pass: RingPass) {
   ring.on("fresh", () => void link.meet().catch(() => {}));
   return { pass, ring, link };
 }
-/** `what`: pay, harvest (a call nobody can put on a screen), mainnet, or bytes that are none */
-function bytes(what: string, stroops: string) {
-  if (what === "noise") return Uint8Array.from({ length: 90 }, (_, i) => (i * 37) & 255);
-  const strange = new xdr.InvokeContractArgs({ contractAddress: new Address(XLM).toScAddress(), functionName: "harvest", args: [nativeToScVal(BigInt(stroops), { type: "i128" })] });
-  const pre = preimage(what !== "harvest" ? transferInvocation(ACCOUNT, TO, BigInt(stroops)) : new xdr.SorobanAuthorizedInvocation({ function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(strange), subInvocations: [] }));
-  return what === "mainnet" ? Uint8Array.from([...pre.slice(0, 4), ...hash(Buffer.from(Networks.PUBLIC)), ...pre.slice(36)]) : pre;
-}
-
 const can: Record<string, (q: any) => Promise<unknown>> = {
   async open() {
     const code = newCode();

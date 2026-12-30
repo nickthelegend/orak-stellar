@@ -11,6 +11,7 @@
     "core": "zsh tools/core.sh",
     "test": "pnpm run core && zsh tools/gradle.sh :app:testDebugUnitTest",
     "test:screens": "node test/screens.mjs",
+    "round": "tsx e2e/round.ts",
     "debug": "pnpm run screens && zsh tools/gradle.sh :app:assembleDebug",
     "release": "pnpm run screens && zsh tools/gradle.sh :app:lintRelease :app:assembleRelease"
   },
