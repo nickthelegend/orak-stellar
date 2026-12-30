@@ -1,6 +1,6 @@
 // The window of one ask: who asks, for what, and "answer on your Orak". There is no button in here that signs. Closing it is a no, and so is
 // everything that goes wrong. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { No, answer, keep, ready, type Ready, type SignAsk } from "../answer";
 import { get, keptPass, type Orak } from "../db";
@@ -73,9 +73,9 @@ function Allow({ ask, orak }: { ask: OpenAsk; orak: Orak }) {
     <>
       <Phone />
       <div className="words rise" data-at="allow">
-        <h1 className={host(ask.origin).length > 34 ? "long" : ""}>{host(ask.origin)}</h1>
+        <h1 className="host" style={{ "--fit": Math.max(0.58, Math.min(1, 17 / host(ask.origin).length)) } as CSSProperties}>{host(ask.origin)}</h1>
         <p className="who">wants to see your account</p>
-        <dl className="facts"><div><dt>C</dt><dd>{short(orak.account!)}</dd></div></dl>
+        <dl className="facts"><div><dd title={orak.account}>{short(orak.account!)}</dd></div></dl>
         <div className="do two">
           <button type="button" className="btn main" disabled={sent} onClick={() => (setSent(true), say({ t: "yes" }))}>Connect</button>
           <button type="button" className="quiet" onClick={() => (say({ t: "no", code: -4, message: "The person said no." }), window.close())}>Not now</button>

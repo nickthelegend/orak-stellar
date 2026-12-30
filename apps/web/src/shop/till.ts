@@ -37,15 +37,17 @@ const call = (from: string, k: Keypair, stroops: bigint) => Operation.invokeCont
 const send = async (tx: Transaction, k: Keypair) => (tx.sign(k), (await sendAndWait(s, tx)).hash);
 
 /** The wallet approves the payment alone; the shop puts that into its own transaction. */
-export async function payByApproval(from: string, stroops: bigint): Promise<string> {
+export async function payByApproval(from: string, stroops: bigint, asks: () => void): Promise<string> {
   const k = await openTill(), tx = await build(k, call(from, k, stroops)), sim = await run(tx), until = sim.latestLedger + 120;
+  asks();
   const auth = await Promise.all(sim.result!.auth.map((e) => authorizeContract(e, async (preimage: xdr.HashIdPreimage) => fromB64((await StellarWalletsKit.signAuthEntry(toB64(preimage.toXdr()), { address: from, networkPassphrase: TESTNET.passphrase })).signedAuthEntry) as never, until, TESTNET.passphrase)));
   const op = tx.operations[0] as unknown as { func: xdr.HostFunction }, ready = await build(k, Operation.invokeHostFunction({ func: op.func, auth }));
   return send(rpc.assembleTransaction(ready, await run(ready)).build(), k);
 }
 /** The wallet gets the shop's whole transaction and hands it back with its approval in it. */
-export async function payByTransaction(from: string, stroops: bigint): Promise<string> {
+export async function payByTransaction(from: string, stroops: bigint, asks: () => void): Promise<string> {
   const k = await openTill(), tx = await build(k, call(from, k, stroops)), whole = rpc.assembleTransaction(tx, await run(tx)).build();
+  asks();
   const { signedTxXdr } = await StellarWalletsKit.signTransaction(whole.toXDR(), { address: from, networkPassphrase: TESTNET.passphrase });
   return send(TransactionBuilder.fromXdr(signedTxXdr, TESTNET.passphrase) as Transaction, k);
 }

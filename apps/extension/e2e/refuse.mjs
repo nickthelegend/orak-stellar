@@ -36,7 +36,7 @@ try {
   same(await site.evaluate((q) => ask(q), ask(pays(1n))), { t: "no", code: -3, message: "This site isn't connected to Orak." }, "a site that wasn't allowed can't ask for a signature");
   same(await site.evaluate(() => ask({ t: "address", quiet: true })), { t: "no", code: -3 }, "and learns nothing by asking quietly");
   let w = await start(site, { t: "address" });
-  await button(w, "Connect").waitFor();
+  await w.locator("button.main:enabled").waitFor();
   await snap("allow", w);
   await w.close();
   same(await heard(site), { t: "no", code: -4, message: "Orak's window was closed. Nothing was signed." }, "closing the window is a no");

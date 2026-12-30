@@ -56,7 +56,7 @@ try {
   await snap("shop-kit", shop);
   let w = await b.next(() => shop.getByText("Orak", { exact: true }).last().click(), ASK);
   await asWindow(w);
-  await button(w, "Connect").waitFor();
+  await w.locator("button.main:enabled").waitFor();
   await snap("allow", w);
   await button(w, "Connect").click();
   await button(shop, "Pay 2 XLM").waitFor();
@@ -64,7 +64,7 @@ try {
   await snap("shop", shop);
 
   const pay = async (name, what, shot) => {
-    w = await b.next(() => button(shop, name).click(), ASK);
+    w = await b.next(() => button(shop, name).click(), ASK, 90_000); // the shop fills its till from the faucet before it asks
     await asWindow(w);
     await w.getByText("Answer on your Orak").waitFor({ timeout: 40_000 });
     const to = await w.locator(".facts dd").first().textContent(), sum = await w.locator(".sum").textContent();

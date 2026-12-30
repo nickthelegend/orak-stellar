@@ -9,14 +9,14 @@ import "./shop.css";
 
 const PRICE = 20_000_000n;
 export default function Shop() {
-  const [who, setWho] = useState<string>(), [doing, setDoing] = useState<"connect" | "pay" | null>(null), [paid, setPaid] = useState<string>(), [err, setErr] = useState<string>();
+  const [who, setWho] = useState<string>(), [doing, setDoing] = useState<"connect" | "pay" | "asks" | null>(null), [paid, setPaid] = useState<string>(), [err, setErr] = useState<string>();
   useEffect(() => begin(() => setWho(undefined)), []);
   const go = async (what: "connect" | "pay", f: () => Promise<void>) => {
     setDoing(what), setErr(undefined);
     await f().catch((e: { message?: string; code?: number }) => e.message !== "The user closed the modal." && setErr(e.message ?? "That didn’t work."));
     setDoing(null);
   };
-  const pay = (way: typeof payByApproval) => go("pay", async () => (setPaid(undefined), setPaid(await way(who!, PRICE))));
+  const pay = (way: typeof payByApproval) => go("pay", async () => (setPaid(undefined), setPaid(await way(who!, PRICE, () => setDoing("asks")))));
   return (
     <Page cta={false}>
       <section className="wrap shop">
@@ -29,7 +29,7 @@ export default function Shop() {
             <button type="button" className="btn primary big" disabled={!!doing} onClick={() => void go("connect", async () => (setWho(await connect()), void openTill().catch(() => {})))}>Connect a wallet</button>
           ) : (
             <div className="shop-do">
-              <button type="button" className="btn primary big" disabled={!!doing} onClick={() => void pay(payByApproval)}>{doing === "pay" ? "Answer on your Orak" : "Pay 2 XLM"}</button>
+              <button type="button" className="btn primary big" disabled={!!doing} onClick={() => void pay(payByApproval)}>{doing === "asks" ? "Answer on your Orak" : doing === "pay" ? "One moment" : "Pay 2 XLM"}</button>
               <button type="button" className="btn big" disabled={!!doing} onClick={() => void pay(payByTransaction)}>As a transaction</button>
             </div>
           )}
