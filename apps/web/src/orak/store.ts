@@ -224,7 +224,15 @@ const log = (row: Omit<LogRow, "at">) => {
 };
 const ref = (t: TxRecord): TxRef => ({ hash: t.hash, explorer: t.explorer, fee: t.feeCharged ? Number(t.feeCharged) / 1e7 : undefined });
 
-export const useOrak = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state);
+/** An Orak gives its keys a moment after its screen changed (24 words typed in, a PIN): the page looks again when they are there. */
+const useKeys = (d: Device | null) => useSyncExternalStore(d?.subscribe ?? idle, () => d?.keys ?? null);
+const idle = () => () => {};
+export const useOrak = () => {
+  const o = useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state);
+  useKeys(o.device);
+  useKeys(o.other);
+  return o;
+};
 export const stroops = (x: string) => {
   const [w, f = ""] = x.split(".");
   return BigInt(w || "0") * 10_000_000n + BigInt((f + "0000000").slice(0, 7));
