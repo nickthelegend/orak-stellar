@@ -28,7 +28,7 @@ No account is needed.
 1. Click the Orak icon, then "Connect it". Click "No phone? Practice."
 2. In the window that opens, click "Switch it on".
 3. In the tab, click "Make them on it". In the practice window, hold "I wrote them".
-4. In the tab, click "Open its account". It takes about half a minute.
+4. In the tab, click "Open its account". It can take a minute or two: the test network's faucet is slow.
 5. Open https://orak-stellar.vercel.app/shop, click "Connect a wallet", choose Orak, click "Connect".
 6. Click "Pay 2 XLM". In the practice window, hold the button until the ring is full.
 All of it is on Stellar's test network, with free test money.

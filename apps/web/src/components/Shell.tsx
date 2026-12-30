@@ -71,7 +71,7 @@ export function Footer({ big }: { big?: boolean }) {
   if (!big)
     return (
       <footer className="foot small">
-        <div className="wrap"><Brand /><nav aria-label="More"><Link to="/device">Device</Link><Link to="/costs">Costs</Link><Link to="/docs">Docs</Link></nav></div>
+        <div className="wrap"><Brand /><nav aria-label="More"><Link to="/device">Device</Link><Link to="/costs">Costs</Link><Link to="/docs">Docs</Link><Link to="/extension">Extension</Link><Link to="/privacy">Privacy</Link></nav></div>
       </footer>
     );
   return (
