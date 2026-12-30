@@ -13,6 +13,8 @@ const Address = ({ of }: { of: string }) => (
     {of.match(/.{1,14}/g)?.map((line, i) => <span key={i} aria-hidden="true">{[...line].map((c, k) => <i key={k}>{c}</i>)}</span>)}
   </p>
 );
+/** The same in two lines, for a list of people. */
+const Person = ({ of }: { of: string }) => <li><span className="sr">{[...of].join(" ")}</span>{of.match(/.{1,28}/g)?.map((line, i) => <span key={i} aria-hidden="true">{line}</span>)}</li>;
 /** An amount as large as its digits allow. */
 const Much = ({ amount = "", asset, small }: { amount?: string; asset?: string; small?: boolean }) => (
   <p className={"much" + (small ? " small" : "")} style={{ "--n": Math.max(amount.length + (asset?.length ?? 0) * 0.5 + 0.6, small ? 7 : 4) } as React.CSSProperties}>
@@ -23,18 +25,21 @@ const Fact = ({ is, children, bad }: { is: string; children: ReactNode; bad?: bo
 
 /** The bytes, in words. */
 export function Read({ ask }: { ask: Ask }) {
-  const { does, asset } = ask, change = does === "setting" || does === "rotate";
+  const { does, asset } = ask, change = does === "setting" || does === "rotate" || does === "friends", help = does === "help";
   return (
     <>
-      <h1>{ask.mismatch ? "It says something else." : does === "send" ? "You send" : does === "swap" ? "You pay" : does === "allow" ? "An agent may pay" : "Your account changes"}</h1>
-      {change ? <><p className="big">{ask.title}</p>{ask.detail && <p className="detail">{ask.detail}</p>}</> : <Much amount={ask.amount} asset={asset} />}
+      <h1>{ask.mismatch ? "It says something else." : does === "send" ? "You send" : does === "swap" ? "You pay" : does === "allow" ? "An agent may pay" : help ? "You help a friend" : "Your account changes"}</h1>
+      {change || help ? <><p className="big">{ask.title}</p>{ask.detail && !ask.code && <p className="detail">{ask.detail}</p>}</> : <Much amount={ask.amount} asset={asset} />}
+      {ask.friends && <ol className="people">{ask.friends.split(" ").map((a, i) => <Person key={i} of={a} />)}</ol>}
+      {ask.code && <><h2>Ask your friend for this code</h2><p className="code">{ask.code}</p></>}
+      {help && ask.account && <><h2>Their account</h2><Address of={ask.account} /></>}
       {does === "swap" && <><h2>You get at least</h2><Much amount={ask.get} asset={ask.get_asset} small /></>}
       {(does === "send" || does === "allow") && ask.to && <><h2>{does === "allow" ? "Nobody but" : "To"}{ask.name && !ask.mismatch ? <> <b>{ask.name}</b></> : null}</h2><Address of={ask.to} /></>}
       {ask.mismatch ? <p className="lie" role="alert">{ask.why || "The laptop’s page names another payment."}</p> : (
         <dl>
           {does === "allow" && <><Fact is="Each time, at most">{ask.amount} {asset}</Fact><Fact is="In a day, at most">{ask.day} {asset}</Fact><Fact is="The agent’s key">{ask.agent}</Fact></>}
           {ask.memo && <Fact is="Memo">{ask.memo}</Fact>}
-          {ask.from && <Fact is={change ? "Account" : "From"}>{short(ask.from)}</Fact>}
+          {ask.from && <Fact is={change ? "Account" : help ? "You" : "From"}>{short(ask.from)}</Fact>}
           {ask.calls_itself && <Fact is="Calls itself" bad>{ask.calls_itself}</Fact>}
           {ask.ledger && <Fact is="Until ledger">{Number(ask.ledger).toLocaleString("en")}</Fact>}
         </dl>

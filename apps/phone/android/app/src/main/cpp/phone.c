@@ -64,6 +64,22 @@ static bool other_network(const char *line) {
   refuse(why);
   return true;
 }
+/* What this app's screen has a picture for. The firmware learns to read new calls; until the app can show one in full, it isn't offered
+ * here for signing. The last two came with trusted friends. */
+static const char *does(int action) {
+  switch (action) {
+  case SX_ACT_SEND: return "send";
+  case SX_ACT_SETTING: return "setting";
+  case SX_ACT_ROTATE: return "rotate";
+  case SX_ACT_SWAP: return "swap";
+  case SX_ACT_ALLOW: return "allow";
+#ifdef SX_MAX_FRIENDS
+  case SX_ACT_FRIENDS: return "friends";
+  case SX_ACT_HELP: return "help";
+#endif
+  }
+  return NULL;
+}
 void op_line(const char *line) {
   char t[24];
   if (!whole(line)) return oa_line(line); /* it says that it was damaged */
@@ -71,7 +87,13 @@ void op_line(const char *line) {
   bool sign = !strcmp(t, "sign");
   if (!sign && strcmp(t, "hello") && strcmp(t, "keys") && strcmp(t, "screen") && strcmp(t, "again")) return;
   if (sign && other_network(line)) return;
+  size_t before = SAID_N;
+  int was = SCREEN;
   oa_line(line);
+  if (was != OA_SCR_REVIEW && SCREEN == OA_SCR_REVIEW && !does(REVIEW.action)) {
+    SAID_N = before; /* the laptop hears one answer: no */
+    refuse("this app can't show it yet");
+  }
 }
 void op_holding(bool on) {
   if (SCREEN == OA_SCR_REVIEW) oa_holding(on);
@@ -128,7 +150,6 @@ static void flag(const char *name, bool on) {
   put(on ? "\":true" : "\":false");
 }
 const char *op_ask(size_t *n) {
-  static const char *const DOES[] = {"send", "setting", "rotate", "", "", "swap", "allow"};
   ASK_N = 0;
   put("{");
   if (SCREEN == OA_SCR_REFUSED) {
@@ -140,7 +161,7 @@ const char *op_ask(size_t *n) {
     char ledger[12];
     snprintf(ledger, sizeof ledger, "%u", (unsigned)r->exp_ledger);
     field("id", REQ_ID);
-    field("does", r->action >= 0 && r->action < 7 ? DOES[r->action] : "setting");
+    field("does", does(r->action) ? does(r->action) : "");
     field("title", r->title);
     field("amount", r->amount);
     field("asset", r->asset);
@@ -154,6 +175,13 @@ const char *op_ask(size_t *n) {
     field("from", r->from);
     field("network", r->network);
     field("ledger", ledger);
+#ifdef SX_MAX_FRIENDS
+    char who[SX_MAX_FRIENDS * (SX_STRKEY_LEN + 1) + 1] = "";
+    for (int i = 0; i < r->nfriends; i++) strcat(strcat(who, i ? " " : ""), r->friends[i]);
+    field("friends", who); /* all of them, whole */
+    field("code", r->code);
+    if (r->action == SX_ACT_HELP) field("account", r->contract);
+#endif
     /* a name that comes with an address was compared with the bytes. One that comes alone is only what the caller calls itself */
     field(CLAIM.present ? "name" : "calls_itself", CLAIM.label);
     flag("mismatch", MISMATCH);

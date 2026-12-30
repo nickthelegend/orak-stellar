@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 /** What the Orak read in the bytes. `refused`: why it won't sign them, and then nothing else. Behind the phone's lock there is only the id. */
 export interface Ask {
   id: string;
-  does?: "send" | "swap" | "allow" | "setting" | "rotate" | "";
+  does?: "send" | "swap" | "allow" | "setting" | "rotate" | "friends" | "help" | "";
   title?: string;
   amount?: string;
   asset?: string;
@@ -23,6 +23,11 @@ export interface Ask {
   calls_itself?: string;
   mismatch?: boolean;
   why?: string;
+  /** an account's new friends: every address, with a space between them */
+  friends?: string;
+  /** a friend's yes: the new Orak's code, and whose account */
+  code?: string;
+  account?: string;
   refused?: string;
 }
 export interface Now {
