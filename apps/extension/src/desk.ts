@@ -44,9 +44,9 @@ export const SAYS = {
   frame: no(-3, "Orak answers no page inside another page."),
   who: no(-3, "Orak answers web pages on https."),
   shape: no(-3, "Orak doesn't know this request."),
-  first: no(-3, "Connect an Orak first."),
+  stranger: no(-3, "This site isn't connected to Orak."),
   other: no(-3, "Orak won't sign: another account is in use now. Connect again."),
-  busy: no(-1, "Orak is busy with another request. Answer that one first."),
+  busy: no(-1, "Orak is busy with another request. Answer that one, then ask again."),
   changed: no(-3, "The site changed its request. Nothing was signed."),
   shut: no(-4, "Orak's window was closed. Nothing was signed."),
   window: no(-1, "Orak's window didn't open. Nothing was signed."),
@@ -114,8 +114,8 @@ export class Desk {
     if (q.t === "mine") return origin === this.o.home ? (await this.o.offered(q.accounts), tell({ t: "done" })) : tell(SAYS.shape);
     const [account, sites] = await Promise.all([this.o.account(), this.o.sites()]), allowed = !!account && sites.some((s) => s.origin === origin && s.account === account);
     if (q.t === "address" && allowed) return tell({ t: "address", address: account! });
-    if (q.t === "address" && q.quiet) return tell(SAYS.first);
-    if (q.t !== "address" && !allowed) return tell(SAYS.first);
+    if (q.t === "address" && q.quiet) return tell(SAYS.stranger);
+    if (q.t !== "address" && !allowed) return tell(SAYS.stranger);
     if (q.t !== "address" && q.address !== account) return tell(SAYS.other);
     if (this.open) return tell(SAYS.busy); // never in the place of the one that is on the screen
     const ask: OpenAsk = { id: crypto.randomUUID(), origin, q, at: Date.now() }, me: Open = (this.open = { ask, site: line, account: account ?? "" });
@@ -151,7 +151,7 @@ export class Desk {
     if (q.t !== "address") return signed ? this.end({ t: q.t, signed, address: me.account }, { t: "given" }) : this.end(SAYS.window, { t: "over" });
     const account = await this.o.account(); // a new Orak may have been connected in this very window
     if (this.open !== me) return;
-    if (!account) return this.end(SAYS.first, { t: "over" });
+    if (!account) return this.end(SAYS.stranger, { t: "over" });
     await this.o.allow(origin, account);
     if (this.open === me) this.end({ t: "address", address: account }, { t: "given" });
   }

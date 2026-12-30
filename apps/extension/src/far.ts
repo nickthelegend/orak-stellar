@@ -125,10 +125,21 @@ export class Far {
 
   /** Asks for its approval of these bytes, checks both signatures, and returns them in the account's own form. `site`: who asks, for its screen. */
   async approve(orak: Orak, preimage: Uint8Array, site: string, onReview: (r: Review) => void): Promise<xdr.ScVal> {
+    await this.until(() => !this.waits); // it shows one thing at a time
     const label = site.length > 38 ? `...${site.slice(-35)}` : site; // the end of a name says whose it is
     const keys: Keys = { address: orak.address, ed: fromB64(orak.ed), pq: fromB64(orak.pq), pqFingerprint: orak.fingerprint };
-    const both = await orakApprove({ slot: 0, link: this.link, keys, claim: { label }, waitMs: 9 * 60_000, onReview }, { preimage, payload: payloadOf(preimage) } as AuthRequest);
-    return proofOrak([both]);
+    const both = orakApprove({ slot: 0, link: this.link, keys, claim: { label }, waitMs: 9 * 60_000, onReview: (r) => ((this.asked = true), this.tell(), onReview(r)) }, { preimage, payload: payloadOf(preimage) } as AuthRequest);
+    const signature = proofOrak([await Promise.race([both, this.until(() => false) as Promise<never>])]);
+    this.done = true;
+    this.tell();
+    return signature;
+  }
+  /** Our question is on its screen; our answer is here. */
+  asked = false;
+  done = false;
+  /** It still shows something else: an ask that was given up here, or its words. */
+  get waits() {
+    return !this.asked && !!this.screen && ["review", "signing", "words", "restore"].includes(this.screen);
   }
   /** What it was asked is no longer wanted. */
   forget() {
