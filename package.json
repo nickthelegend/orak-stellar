@@ -43,6 +43,7 @@
     "bridge:qemu": "pnpm --filter orak-stellar-bridge qemu",
     "demo:setup": "pnpm --filter orak-stellar-demos run setup",
     "demo": "pnpm --filter orak-stellar-demos demo",
+    "demo:friends": "pnpm --filter orak-stellar-demos friends",
     "web:build": "pnpm --filter orak-stellar-web build"
   },
   "packageManager": "pnpm@10.30.3"

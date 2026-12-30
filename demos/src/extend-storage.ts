@@ -19,6 +19,7 @@ const accounts: [string, string][] = [
   ["2-of-3 treasury", recorded("6-two-of-three")],
   ["Orak replaced by its owner", recorded("5-restore-rotate")],
   ["The browser Orak's account", recorded("9-browser-orak")],
+  ["The account friends brought back", recorded("10-friends")],
 ];
 const data = (contract: string, key: xdr.ScVal) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract: new Address(contract).toScAddress(), key, durability: xdr.ContractDataDurability.persistent }));
 const instance = (id: string) => data(id, xdr.ScVal.scvLedgerKeyContractInstance());
@@ -32,7 +33,7 @@ for (const [name, id] of accounts) {
   const found = (await s.getLedgerEntries(instance(id))).entries[0]?.val as any;
   if (!found) throw new Error(`${name}: ${id} isn't on testnet any more`);
   const code = found.value.val.value.executable;
-  want("The account contract's code", xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: code.value ?? code.wasmHash })));
+  want(`The contract's code, ${name === "The account friends brought back" ? "with friends" : "before friends"}`, xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: code.value ?? code.wasmHash })));
   want(name, instance(id));
   want(`${name}, its XLM`, balance(TESTNET.xlmSac, id));
   want(`${name}, its USDC`, balance(usdc, id));

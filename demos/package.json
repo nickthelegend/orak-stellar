@@ -7,6 +7,7 @@
   "scripts": {
     "setup": "tsx src/setup.ts",
     "demo": "tsx src/run.ts",
+    "friends": "tsx src/friends.ts",
     "table": "tsx src/table.ts",
     "typecheck": "tsc --noEmit"
   },
