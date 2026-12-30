@@ -322,6 +322,11 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     }
     const dead = [];
     for (const l of links) {
+      if (l.endsWith(".zip")) { // a file to download, not a page: it has to be there, and be one
+        const r = await fetch(l), two = Buffer.from(await r.arrayBuffer()).subarray(0, 2).toString();
+        if (!r.ok || two !== "PK") dead.push(l);
+        continue;
+      }
       await w.goto(l);
       await w.locator("h1").first().waitFor();
       const id = new URL(l).hash.slice(1);
