@@ -5,11 +5,12 @@ import { OrakError, fromB64, notForApps } from "orak-stellar-sdk/browser";
 import { TAG, type Asked, type Said } from "orak-stellar-wallet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ask, RISE, asShown, type OnCall } from "../app/Ask";
-import { Mark } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { shortAddr } from "../data";
+import { drawn } from "../orak/device";
 import { approveFor, askPhone, boot, useOrak } from "../orak/store";
-import { DEMO, Table, type Call } from "../table/Table";
+import { DEMO, RENDER, Table, YOURS, type Call } from "../table/Table";
+import { useTall } from "../table/useTall";
 import Code from "../try/Code";
 import "../orak/orak.css";
 import "../app/app.css";
@@ -18,10 +19,12 @@ import "./ring.css";
 
 const app = typeof window === "undefined" ? null : (window.opener as Window | null);
 const WONT = "Orak won't sign: ";
+/** Above the phone the name, below it the words: as on a phone's page. This window is wide and low, 480 x 780, so the open phone makes 16 px more room. */
+const EDGE: [number, number] = [58, 28];
 
 export default function Sign() {
   const o = useOrak(), [q, setQ] = useState<{ asked: Asked; from: string } | null>(null), [over, setOver] = useState<{ given: true } | { /** what the app is told */ no: string } | null>(null), once = useRef(false);
-  const [{ call, pickUp }, setCall] = useState<{ call: Call; pickUp?: () => void }>({ call: { at: "still", chip: DEMO } });
+  const [{ call, pickUp }, setCall] = useState<{ call: Call; pickUp?: () => void }>({ call: { at: "still" } }), [tall, room] = useTall(EDGE[1]);
   const onCall = useCallback<OnCall>((call, pickUp) => setCall({ call, pickUp }), []);
   const say = (x: Said) => app?.postMessage({ tag: TAG, ...x }, q!.from), no = (code: -1 | -3 | -4, message: string) => (say({ t: "no", code, message }), setOver({ no: message }));
 
@@ -61,13 +64,14 @@ export default function Sign() {
   }, [entry, o.ready, o.account, can]);
 
   const host = q ? new URL(q.from).host : "", r = o.run, far = !!o.usb.phone && o.usb.state !== "on", back = <button type="button" className="btn primary big" onClick={() => close()}>Close</button>;
-  const type = (key: string, h: React.ReactNode, more?: React.ReactNode, line?: string) => <m.div key={key} className="desk-type" {...RISE} role="status"><h1>{h}</h1>{line && <p>{line}</p>}{more && <div className="desk-go">{more}</div>}</m.div>;
+  const mine = d?.kind === "phone" || (!d && !!o.usb.phone && o.real) ? YOURS : drawn(d) || !o.real ? DEMO : RENDER;
+  const type = (key: string, h: React.ReactNode, more?: React.ReactNode, line?: string) => <m.div key={key} ref={tall} className="desk-type" {...RISE} role="status"><h1>{h}</h1>{line && <p>{line}</p>}{more && <div className="desk-go">{more}</div>}</m.div>;
   const wont = over && "no" in over && over.no.startsWith(WONT) ? over.no.slice(WONT.length).replace(/\.$/, "") : null;
   const coded = !!o.pairing || (far && o.usb.state === "pin");
   return (
     <main className="hand deck">
-      <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>
-      <Table call={call} className="desk" bell onPick={pickUp}>
+      <span className="logo">Orak <small>Stellar</small></span>
+      <Table call={{ ...call, chip: call.chip ?? mine, room: call.room ? [call.room[0], call.room[1] + (call.at === "open" ? 16 : 0)] : [EDGE[0], room] }} className="desk" bell onPick={pickUp}>
         <div className="desk-in">
           <AnimatePresence mode="wait" initial={false}>
             {!app ? type("none", <>Nobody <br />asks here.</>)
@@ -78,29 +82,29 @@ export default function Sign() {
             : !o.account ? type("open", <>No account <br />here yet.</>, <a href="/try" target="_blank" rel="noreferrer" className="btn primary big">Open one</a>)
             : !entry ? type("address", <><small className="who">{host}</small> wants your address.</>, <><button type="button" className="btn primary big" onClick={() => (say({ t: "address", address: o.account! }), setOver({ given: true }))}>Show it</button><button type="button" className="btn on-deck big" onClick={() => (no(-4, "Nobody connected an Orak."), close())}>Not now</button></>)
             : (
-              <m.div key="ask" {...RISE}>
-                <Ask
-                  onCall={onCall}
-                  front={d}
-                  locked={!!d?.locked}
-                  by={`${host} asks for`}
-                  same="Is that what you wanted?"
-                  sum={[r?.amount ? <>{r.amount} <small>{r.asset}</small></> : r?.review?.title ?? "", r?.to ? `to ${shortAddr(asShown(r.to).to)}` : null, r?.to]}
-                  end={{ landed: "", stopped: "Nothing signed.", go: back }}
-                  slip={(pick) => (
-                    <div className="desk-type" role="status">
-                      <h1><small className="who">{host}</small> {r?.phase === "error" ? "got no answer." : "asks."}</h1>
-                      {r?.phase === "error" && <p className="note-err" role="alert">{r.error}</p>}
-                      <div className="desk-go">
-                        {r?.phase === "error" ? back
-                        : d?.locked ? <button type="button" className="btn primary big" onClick={pick}>Type your PIN</button>
-                        : far || (o.usb.phone && !d) ? <button type="button" className="btn primary big" onClick={() => void askPhone()}>Scan with your phone</button>
-                        : <p>{d?.away ? "Wake your phone." : o.usb.state === "gone" ? "Plug in your Orak." : "Your Orak looks at it."}</p>}
-                      </div>
+              <Ask
+                key="ask"
+                edge={EDGE}
+                onCall={onCall}
+                front={d}
+                locked={!!d?.locked}
+                by={`${host} asks for`}
+                same="Is that what you wanted?"
+                sum={[r?.amount ? <>{r.amount} <small>{r.asset}</small></> : r?.review?.title ?? "", r?.to ? `to ${shortAddr(asShown(r.to).to)}` : null, r?.to]}
+                end={{ landed: "", stopped: "Nothing signed.", go: back }}
+                slip={(pick) => (
+                  <div className="desk-type" role="status">
+                    <h1><small className="who">{host}</small> {r?.phase === "error" ? "got no answer." : "asks."}</h1>
+                    {r?.phase === "error" && <p className="note-err" role="alert">{r.error}</p>}
+                    <div className="desk-go">
+                      {r?.phase === "error" ? back
+                      : d?.locked ? <button type="button" className="btn primary big" onClick={pick}>Type your PIN</button>
+                      : far || (o.usb.phone && !d) ? <button type="button" className="btn primary big" onClick={() => void askPhone()}>Scan with your phone</button>
+                      : <p>{d?.away ? "Wake your phone." : o.usb.state === "gone" ? "Plug in your Orak." : "Your Orak looks at it."}</p>}
                     </div>
-                  )}
-                />
-              </m.div>
+                  </div>
+                )}
+              />
             )}
           </AnimatePresence>
         </div>

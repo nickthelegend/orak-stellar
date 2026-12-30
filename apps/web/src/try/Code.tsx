@@ -6,7 +6,7 @@ import type { OnCall } from "../app/Ask";
 import { RISE } from "../app/Ask";
 import { AnimatePresence, m } from "../components/motion";
 import { hangUp, useOrak } from "../orak/store";
-import { YOURS } from "../table/Table";
+import { RENDER, YOURS } from "../table/Table";
 import { useTall } from "../table/useTall";
 import { EDGE } from "./parts";
 
@@ -26,7 +26,7 @@ function Qr({ of }: { of: string }) {
 
 export default function Code({ onCall }: { onCall: OnCall }) {
   const o = useOrak(), [tall, room] = useTall(EDGE[1]), code = o.pairing?.code, at = code ? "code" : o.usb.state === "pin" ? "pin" : o.pairing && !o.usb.away ? "tap" : "wait";
-  useEffect(() => onCall({ at: "still", chip: YOURS, room: [EDGE[0], room] }), [room]);
+  useEffect(() => onCall({ at: "still", chip: code ? RENDER : YOURS, room: [EDGE[0], room] }), [room, !code]); // no phone has it yet
   useEffect(() => () => onCall({ at: "still" }), []);
   return (
     <AnimatePresence mode="wait" initial={false}>

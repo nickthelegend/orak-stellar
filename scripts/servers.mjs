@@ -43,13 +43,14 @@ const ROUTES = [
   post("/api/qemu/hold", 409, "Hold Sign on the Orak itself"),
   post("/api/reject", 409, "Reject on the Orak itself"),
   get("/api/there-is-no-such-thing", 404, "no such endpoint"),
+  post("/relay", 502, "the relay can't be reached"),
 ];
 const NOT_ASKED = { "/api/usb": "it opens this computer's serial ports, which restarts a phone that is plugged in" };
 const built = fs.existsSync(path.join(web, "dist/index.html"));
 const page = built ? get("/", 200, '<div id="root"') : get("/", 503, "Setup required: build the web app");
 
 const failed = [];
-const env = { ...process.env, ORAK_ACCOUNT: "not-an-account" };
+const env = { ...process.env, ORAK_ACCOUNT: "not-an-account", ORAK_RELAY: "http://127.0.0.1:9/relay" /* nobody is there: this test asks nobody outside */ };
 delete env.ANTHROPIC_API_KEY;
 delete env.ORAK_AGENT_SITES;
 /** Starts it, asks, stops it. */
