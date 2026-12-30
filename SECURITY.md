@@ -117,6 +117,22 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 - What a contract account can't do, like signing a whole transaction or a message, is refused before a window opens. For everything else the Orak won't sign, the
   app gets the Orak's own reason.
 
+## The Chrome extension
+
+`apps/extension` carries a site's question to the Orak and the answer back. It holds no key that can spend: taking it over gives nobody a signature.
+
+- **Who asks is what Chrome says.** A page can't choose the name in the window. Frames, pages opened ahead of time and pages without https (but for localhost) are refused.
+- **Each site is allowed once, by a click**, and Remove ends it at once. Until then a site learns that the extension is there, and nothing else.
+- **One ask at a time.** A second one is refused while a window is open. A closed window, a page that left and a phone that is gone all end in a no.
+- **An ask can't change after it was shown.** The window reads the bytes it was given at the start, and those go to the Orak. What the Orak read
+  must say the same, or nothing is handed on.
+- **It refuses before the Orak hears of it**: any other network, a call it can't read in full, a payment out of another account, an approval that
+  stays good for more than a day.
+- **Chrome gives it one address**, our relay. No script runs in your pages, and none comes from outside.
+
+What it doesn't do: a browser that somebody else controls can draw anything in that window. The Orak's own screen is what counts. The practice Orak
+runs in the same browser, so there the two aren't apart.
+
 ## Moving an old account in
 
 - **It moves XLM, and it doesn't retire the old key.** That key still signs for what stays: the reserve the network asks for, XLM on offer, and every other asset.
