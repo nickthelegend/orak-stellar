@@ -15,7 +15,7 @@ Exactly as the firmware does it ([`vault.h`](firmware/orak_stellar/src/core/vaul
 - **A PIN slows a thief down, and that is all.** The ESP32-WROOM-32 has no secure element, and flash encryption and secure boot are off. Somebody who copies the
   flash can try all million PINs on a laptop in minutes. So replace a lost Orak the same day, with the passkey or another Orak.
 - **What it does stop** is the laptop. It never gets a key, and the Orak reads what it signs by itself.
-- **Tested in QEMU, not on the phone.** No real phone has run this firmware yet.
+- **The PIN was tested in QEMU, not on a real phone.** The one real phone that has run this firmware had no PIN.
 
 The measured numbers and every limit are under [Limits and honest caveats](#limits-and-honest-caveats).
 
@@ -53,6 +53,50 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
 - **An Orak can't tell from a treasury's address whose keys are in it.** A hacked laptop could open one with keys of its own and ask you to move money there. Move a
   little first, pay it back out with two of your Oraks, and only then move more.
 
+## Friends who can bring it back
+
+An account's owner can pick 2 to 5 people and say how many of them must agree, at least two. They can lock the account and bring it back with a new
+Orak. **They can't spend, change a setting or stop the Orak.** (`contracts/orak-account/src/friends.rs`; every line below has a test in `src/test/friends.rs`.)
+
+**The price, plainly: enough friends together can take the account if its owner doesn't look during the wait.** Pick people who wouldn't, and who don't
+all know each other. The wait, the public notice and the old Orak's Cancel are the protection. There is no other.
+
+| Who | May do | With whose approval |
+|---|---|---|
+| The owner | Set or change the list (`set_friends`), unlock (`unlock`), cancel a bring-back or any other swap (`cancel_rotation`) | The Orak's, both signatures; a treasury's needs as many Oraks as a payment. Never the passkey or the agent |
+| Any one friend | Lock (`friend_lock`) | That friend's own |
+| Any one friend | Vote for one new Orak (`bring_back`) | That friend's own. The vote that makes it enough starts the wait |
+| Anybody | Finish a swap once its wait is over (`finish_rotation`) | Nobody's, as before |
+
+- **Locked** means that the passkey and the agent pay nothing until the Orak unlocks. The Orak still does everything. So a lock is for a stolen phone or a lost Orak.
+  **It doesn't stop somebody who has the Orak itself and can open it.** They can pay, unlock, and cancel every bring-back.
+- **A lock also holds back a swap that the friends didn't start**, for 30 days. Without that, somebody with a stolen passkey could ask for a swap and get the whole
+  account after the normal wait, locked or not. Friends don't have to wait for it: their bring-back takes its place, and the passkey can't ask again until theirs is over.
+- **Why 30 days and not for ever:** if the Orak is lost and the one friend who locked refuses to help, the owner's passkey still leads back. A second lock
+  doesn't make that any longer. When the Orak unlocks, a swap that was held back starts its whole wait again.
+- **One dishonest friend** can lock the account, again after every unlock, and can cast one vote that nothing comes of. The owner sees who it was, sets a list without
+  them, and unlocks. If the Orak is lost too, that friend can delay the passkey's way back by 30 days. If all friends must agree, one who refuses stops a bring-back for
+  good: "2 of 3" is the better choice.
+- **Enough dishonest friends** get a new Orak of theirs in after the wait, and with it the money. During the wait the old Orak cancels with one approval. They could start again at
+  once and wait again, so the owner changes the list right after.
+- **An owner who is asleep** for the whole wait loses the account to them. The wait is the account's own, set when it opens, and the same one a passkey's swap has. An
+  account with none takes no friends. **Our test accounts wait 60 seconds,** so that the story can be tried. A real one should take days.
+- **A vote can't be carried over.** It names the account, the slot and both keys of the new Orak (as a hash), and the round it is given in. Every new list, every
+  cancelled or finished swap and every bring-back that starts begins a new round, and throws the old votes away. A signed vote that somebody held back is refused in the next one (`OldRound`). The host
+  takes each signature once, and binds it to this account, this network and an expiry. Votes for different Oraks never add up, not even if they share one of the two keys. A friend has one vote: a
+  second one for the same Orak is refused, one for another Orak moves it. A vote alone ends after 7 days.
+- **The list can't change while a bring-back waits.** It has to be cancelled before that, by name, so that nobody takes a new list for the end of it.
+- **Storage.** The list, the votes, the lock and a pending swap lie in the account's own instance, and live exactly as long as it does. Every approval and every
+  call by a friend keeps it for at least 60 more days. If nobody touches it for that long, Stellar archives it and doesn't delete it: whoever pays for it brings all of it
+  back as it was, and until then nobody can use the account, friends included. A wait goes on meanwhile.
+- **Names never go on chain.** The page keeps them in this browser. The addresses do go there, and everybody can read them: who your friends are, how many must agree, who
+  locked and who voted. Somebody could use that to put pressure on them, or to pretend to be them. So give your friends addresses that aren't known as theirs, if that matters.
+- **The contract can't know who is behind an address.** Two of them could be one person's. And a friend should call you before they agree: the page shows both of you the
+  same short code for the new Orak, and a wrong code means that somebody else is asking.
+- **Friends' keys are as safe as their owners keep them.** Most will be ordinary ed25519 accounts, so a quantum computer that has enough of them counts as enough
+  dishonest friends. A friend with an Orak account of their own approves with both signatures.
+- **Accounts opened before this can't get it.** Their contract can't be changed, by us or by anybody. They keep working as they are; to have friends, open a new account and move the money.
+
 ## The browser Orak is not a safe place for keys
 
 The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, for trying the product on testnet.
@@ -66,8 +110,17 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
 - The page is served with a Content-Security-Policy: its own scripts only. It may open connections to any https site, because a payment link
   is checked against a file on the shop's own domain, and that can be any domain. Before payment links it could reach only Stellar's testnet
   servers. So if somebody got a script to run on the page, the policy would no longer stop it from sending what it reads elsewhere. That costs
-  the browser Orak, whose keys are test keys, and nothing on a real Orak, whose keys never reach the page. "Start over" deletes the keys.
+  the browser Orak, whose keys are test keys. "Start over" deletes the keys. The normal signing protocol keeps device keys off the page. Granting serial access also exposes the board’s bootloader, as described below.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
+
+## The board installer
+
+`/flash` is a **factory install**. It destroys all wallets, settings and files. Check your recovery words offline before proceeding. For a board with data you need to keep, cancel and disconnect. There is no backup or undo.
+
+- The page checks for an original ESP32 and 4 MB flash. Check the HW-951 marking and the panel yourself. USB cannot establish the screen type. The installer refuses secure boot and a nonzero flash encryption count. It reads eFuse status and never programs eFuses.
+- The ROM reads all 4 MB for a checksum. The installer gets a digest without copying wallet bytes. Any nonblank data could be a wallet, even with an unknown or damaged partition table. Every install requires typing `ERASE`, including on an apparently blank chip. A second read must match before writing.
+- SHA-256 checks the download against the digest compiled into the page. The ROM's MD5 checks transfer integrity. Neither protects against someone replacing both the page and its image. With serial permission, a malicious page could read or replace flash. Use a trusted build on a computer you control. Revoke site access when finished.
+- A failed write can already have destroyed data. Repeat the full install on the same board. Success requires a matching firmware, board and signer in a fresh hello with no wallet present. See [BOARD.md](docs/BOARD.md) for calibration.
 
 ## The Orak on your own phone
 
@@ -139,6 +192,23 @@ The same Orak as in your phone's browser, on the same channel, with the keys in 
   sender of every payment, the account of a swap, and the address in the approval if there is one must all be the account the app was given (tested).
 - What a contract account can't do, like signing a whole transaction or a message, is refused before a window opens. For everything else the Orak won't sign, the
   app gets the Orak's own reason.
+
+## The Chrome extension
+
+`apps/extension` carries a site's question to the Orak and the answer back. It holds no key that can spend: taking it over gives nobody a signature.
+
+- **Who asks is what Chrome says.** A page can't choose the name in the window. Frames, pages opened ahead of time and pages without https (but for localhost) are refused.
+- **No site can ask anything about friends**, through the extension or on `/sign`: no list, no unlock, no lock, no yes to a new Orak. The friend's own page asks, beside the code to compare.
+- **Each site is allowed once, by a click**, and Remove ends it at once. Until then a site learns that the extension is there, and nothing else.
+- **One ask at a time.** A second one is refused while a window is open. A closed window, a page that left and a phone that is gone all end in a no.
+- **An ask can't change after it was shown.** The window reads the bytes it was given at the start, and those go to the Orak. What the Orak read
+  must say the same, or nothing is handed on.
+- **It refuses before the Orak hears of it**: any other network, a call it can't read in full, a payment out of another account, an approval that
+  stays good for more than a day.
+- **Chrome gives it one address**, our relay. No script runs in your pages, and none comes from outside.
+
+What it doesn't do: a browser that somebody else controls can draw anything in that window. The Orak's own screen is what counts. The practice Orak
+runs in the same browser, so there the two aren't apart.
 
 ## Moving an old account in
 
@@ -248,7 +318,8 @@ firmware, so nobody was affected.
 - **Testnet CPU limits.** One ML-DSA-65 verify costs about 2.77 M of the 100 M per-transaction instruction budget; a
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can
-  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot.
+  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot. [Friends](#friends-who-can-bring-it-back) are the
+  other way back.
 - **Payment links (SEP-7).** A link is a request from somebody else, so nothing in it is trusted. A shop's name is shown only when the link's
   signature fits the key in `stellar.toml` on that shop's domain, asked for each time; a changed link, a name without proof, or a shop without a
   key is refused. A shop you haven't paid before says so, and so does one whose key isn't the one from last time. An unsigned link can still be
@@ -265,4 +336,4 @@ firmware, so nobody was affected.
   key (testnet) but no key that can authorize the account.
 - **Sliding off the button.** Moving the finger off "Hold to sign" used to finish the hold. It now cancels it (`ui.c`), and a
   test covers it.
-- **The device is BLOCKED.** No signature has yet come from the physical board; everything ran in Espressif QEMU or a browser.
+- **One signature came from the physical board**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). Everything else ran in Espressif QEMU or a browser.

@@ -18,7 +18,7 @@ Every Orak signature below came from the Orak Stellar firmware in **Espressif QE
 | Orak __check_auth (ed25519 + ML-DSA-65), native test host | 3,396,915 instructions | contract test `cost` |
 | ML-DSA-65 sign on the ESP32 core, Espressif QEMU guest instructions (p50 / max of 50) | 14.7 M / 121 M | spikes/GATE.md |
 | QEMU wall-clock sign time in these demos (ms, not device time) | 38 - 82 | demos/results |
-| Sign time, stack and heap on the physical Orak | **BLOCKED: board not plugged in** | firmware-spike/flash.sh |
+| Sign time on the physical Orak | 351 ms for both signatures of one payment ([e6aaf79b…](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09)). ML-DSA-65 alone, with a test key: p50 104.8 ms, p99 562.1 ms, max 870.1 ms (500 signatures); 14160 bytes of stack | `pnpm phone` |
 
 ## Every transaction
 

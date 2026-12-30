@@ -5,7 +5,7 @@ import { OrakError, fromB64, notForApps } from "orak-stellar-sdk/browser";
 import { TAG, type Asked, type Said } from "orak-stellar-wallet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ask, RISE, asShown, type OnCall } from "../app/Ask";
-import { AnimatePresence, m } from "../components/motion";
+import { Turns, m } from "../components/motion";
 import { shortAddr } from "../data";
 import { drawn } from "../orak/device";
 import { approveFor, askPhone, boot, useOrak } from "../orak/store";
@@ -73,7 +73,7 @@ export default function Sign() {
       <span className="logo">Orak <small>Stellar</small></span>
       <Table call={{ ...call, chip: call.chip ?? mine, room: call.room ? [call.room[0], call.room[1] + (call.at === "open" ? 16 : 0)] : [EDGE[0], room] }} className="desk" bell onPick={pickUp}>
         <div className="desk-in">
-          <AnimatePresence mode="wait" initial={false}>
+          <Turns initial={false}>
             {!app ? type("none", <>Nobody <br />asks here.</>)
             : !q || !o.ready ? type("wait", <>One <br />moment.</>)
             : over && "given" in over && r?.phase !== "signed" ? type("given", <>Done.</>, back)
@@ -106,7 +106,7 @@ export default function Sign() {
                 )}
               />
             )}
-          </AnimatePresence>
+          </Turns>
         </div>
       </Table>
     </main>

@@ -3,6 +3,8 @@
 import http from "node:http";
 import { Account, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { expect, it } from "vitest";
+import { friendbot } from "../src/chain.js";
+import { TESTNET } from "../src/network.js";
 import { PatientServer, isBusy } from "../src/patient.js";
 
 const FULL = { code: -32000, message: "preflight queue full; retry later" }, tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), { fee: "100", networkPassphrase: Networks.TESTNET }).addOperation(Operation.bumpSequence({ bumpTo: "1" })).setTimeout(60).build();
@@ -39,4 +41,28 @@ it("doesn't repeat what failed for another reason", async () => {
 it("takes a refusal as the answer, whatever numbers are in it", async () => {
   const no = { result: { latestLedger: 7, error: "HostError: Error(Contract, #503)\nEvent log: [Diagnostic Event] data: [504, 429]", events: [] } };
   expect(await played([no], async (s) => expect(await s.simulateTransaction(tx)).toMatchObject({ error: no.result.error }))).toBe(1);
+});
+
+/** A faucet that answers with each of these in turn, 0 for a line that breaks. */
+const faucet = async (codes: number[], use: () => Promise<void>) => {
+  let asked = 0;
+  const srv = http.createServer((_, res) => {
+    const code = codes[Math.min(asked++, codes.length - 1)];
+    code ? res.writeHead(code, { "content-type": "application/json" }).end(JSON.stringify({ hash: "ab" })) : res.destroy();
+  }), was = TESTNET.friendbot, at = TESTNET as { friendbot: string };
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  at.friendbot = `http://127.0.0.1:${(srv.address() as { port: number }).port}/`;
+  try {
+    await use();
+  } finally {
+    at.friendbot = was;
+    srv.close();
+  }
+  return asked;
+};
+it("asks a faucet that breaks off again, and no more than three times", async () => {
+  expect(await faucet([504, 0, 200], async () => expect(await friendbot("G", [1, 1])).toBe("ab"))).toBe(3);
+  expect(await faucet([504], async () => void (await expect(friendbot("G", [1, 1])).rejects.toThrow("HTTP 504")))).toBe(3);
+  expect(await faucet([400], async () => expect(await friendbot("G", [1, 1])).toBeUndefined())).toBe(1);
+  expect(await faucet([404], async () => void (await expect(friendbot("G", [1, 1])).rejects.toThrow("HTTP 404")))).toBe(1);
 });

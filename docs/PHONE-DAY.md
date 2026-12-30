@@ -23,8 +23,11 @@ It does everything in order, waits for you, and says what to press. If it stops,
 | **Saves** everything on the phone to `~/orak-backup` (10 min, or 1 when an earlier copy still fits) | Nothing |
 | **Measures** 500 ML-DSA-65 signatures on the phone's chip (5 min) | Nothing. The screen may stay dark |
 | **Flashes** Orak Stellar (3 min) | Type `yes`, if the phone keeps files where the keys go |
-| **Checks** the phone, with no network (5 min) | Tap the tip of each arrow, press each key it names, then hold or reject four times as it asks |
-| **Pays** 1 test XLM from a new testnet account (2 min) | Hold `#` once |
+| **Checks** the phone, with no network (5 min) | Tap the tip of each arrow, if it shows them. Then hold or reject four times as it asks, on its screen |
+| **Pays** 1 test XLM from a new testnet account (2 min) | Hold "Hold to sign" on its screen, once. With a new phone, hold "I wrote them" first |
+
+**The screen does everything; the keypad is optional.** The phone never asks for its keys by itself. Hold a key while it starts, and it learns them, one after the
+other ([wiring](BOARD.md#optional-keypad-wiring)). `pnpm phone check --keypad` then checks `#` and `*` too. "Later" on that screen leaves it.
 
 It reads and writes in pieces of 128 KB, starts the chip again before each, checks each against the chip's own MD5, and does a piece again when the cable
 loses a byte. The minutes are estimates until the day itself.
@@ -57,7 +60,7 @@ The script checks the signatures. Only you can see these:
 
 - The picture is upright, sharp, and nothing is cut off.
 - A tap lands where your finger is.
-- Letting go of `#` early signs nothing.
+- Letting go of "Hold to sign" early signs nothing.
 - The address on the phone's screen is the one in the terminal.
 - It never restarts by itself, also not while it sits there. **Not checked on the real phone yet.** The script watches the cable for it, stops, and
   prints what the chip said. Leave it on for ten minutes with the lights on, then press a key: it should ask for the PIN if it has one, and otherwise
@@ -68,13 +71,13 @@ The script checks the signatures. Only you can see these:
 It's the line `Signing: … ms half the time, … ms or less 99 times in 100`. It is saved in `demos/results/phone.json`, with the
 stack and memory used and the two transactions. To measure it again: `pnpm phone time`, then `pnpm phone flash`.
 
-Then run this. It puts the numbers in the cost table and on the site in place of BLOCKED:
+Then run this. It puts the numbers in the cost table and on the site:
 
 ```sh
 pnpm phone:results
 ```
 
-The README, TESTING, JUDGES, SECURITY and the Docs page still say BLOCKED in words. Ask Claude: "The phone ran. Update the docs from demos/results/phone.json."
+Done so far, on December 30: one payment, signed on the phone and held by hand, both signatures in 351 ms ([record](../demos/results/phone.json)). And the ML-DSA-65 signature alone, 500 times: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst ([log](../demos/results/phone-sign-500.txt)). Left: `pnpm phone check`.
 
 ## 4. Go back to the old firmware
 
@@ -101,7 +104,7 @@ writes the ones that differ, and compares them all again. This erases the keys O
 | "It is locked" | Type the PIN on the phone. After ten wrong ones, the 24 words |
 | "The phone went off during a PIN check" or "Power dropped" | Another cable or port first, then press `#`. It tests its power before it takes the PIN |
 | "3 tries left" and nothing happens after six digits | Hold `#` until the ring is full, or `*` to take digits back |
-| Taps land in the wrong place | `pnpm phone flash`, then `pnpm phone check`: the setup starts again |
+| Taps land in the wrong place | The arrows were tapped badly once, and an update keeps that. `pnpm phone back`, then `pnpm phone flash`: the arrows come again. This erases the keys, so have the 24 words |
 | Anything else | `pnpm phone back`. The copy always works, even if the phone's own firmware doesn't start |
 
 ### "Orak can't read its settings"

@@ -13,10 +13,10 @@ import qrcode from "qrcode-generator";
 export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"], .table:has(.ck[data-screen="words"]) .table-glass')], maskColor: "#0b0f0e" });
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".json": "application/json" };
-/** The built site (apps/web/dist) as Vercel serves it by vercel.json: the headers, the two forwards, and index.html for the app's own paths. It is on
+/** The built site (apps/web/dist, or ORAK_DIST=a copy of it, so that a new build can go on meanwhile) as Vercel serves it by vercel.json: the headers, the two forwards, and index.html for the app's own paths. It is on
  *  this computer under another name than "localhost", so the site takes itself for a hosted copy without a bridge (apps/web/src/api.ts). */
 export async function hostedCopy({ relay } = {}) {
-  const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.resolve(here, "../dist"), v = JSON.parse(fs.readFileSync(path.resolve(here, "../../../vercel.json"), "utf8"));
+  const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.resolve(process.env.ORAK_DIST ?? path.join(here, "../dist")), v = JSON.parse(fs.readFileSync(path.resolve(here, "../../../vercel.json"), "utf8"));
   const own = new RegExp(`^${v.rewrites[0].source}$`), headers = Object.fromEntries(v.headers.find((h) => h.source === "/(.*)").headers.map((h) => [h.key, h.value]));
   const srv = http.createServer(async (q, a) => {
     const at = decodeURIComponent(new URL(q.url, "http://x").pathname), to = v.routes.find((x) => new RegExp(x.src).test(at) && x.methods.includes(q.method));
@@ -64,6 +64,7 @@ export async function reachable() {
 }
 export function finger(page) {
   const press = async (x, y, ms) => {
+    if (x >= 120) await page.waitForFunction(() => document.querySelector(".table")?.dataset.lid !== "shut", null, { timeout: 30_000 }); // nobody signs what they can't see yet, and it wouldn't count
     const glass = page.locator(".orak-glass, .table-glass").first(); // on the table its glass lies a little askew: well inside its large buttons all the same
     let r = await glass.boundingBox(), was;
     do {
@@ -87,7 +88,7 @@ export function finger(page) {
 }
 /** The Orak on the table (src/table), once it is picked up: open, with this on its screen. Its firmware's own word for that screen is on the keys beside it. */
 export const picked = (page, says, screen = "review", ms = 45_000) =>
-  page.waitForFunction(([re, screen]) => document.querySelector(".table")?.dataset.at === "open" && new RegExp(re).test(document.querySelector(".table > p[role=status]")?.textContent ?? "") && document.querySelector(".ck")?.dataset.screen === screen && document.querySelector(".table-glass"), [says, screen], { timeout: ms });
+  page.waitForFunction(([re, screen]) => document.querySelector(".table")?.dataset.at === "open" && document.querySelector(".table").dataset.lid === "open" && new RegExp(re).test(document.querySelector(".table > p[role=status]")?.textContent ?? "") && document.querySelector(".ck")?.dataset.screen === screen && document.querySelector(".table-glass"), [says, screen], { timeout: ms });
 /** Runs in the page: words that are cut off by the window or by a box that hides them, and buttons too small for their label. */
 export function cutOff() {
   const out = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

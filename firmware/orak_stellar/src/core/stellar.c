@@ -499,6 +499,75 @@ static void read_allowance(const sx_auth *a, sx_review *r) {
   fingerprint(key.data, key.len, r->agent);
 }
 
+/* set_friends([address, ...], how many must agree) on the account's own contract. A hacked laptop would put people of its own in, and
+ * enough of those get the account: so every address is shown whole, and a list that doesn't fit isn't signed. */
+static void read_friends(const sx_auth *a, sx_review *r) {
+  const sx_val *who = &a->inv[0].args[0];
+  uint64_t need = a->inv[0].args[1].u;
+  if (who->present && !who->len && !need) {
+    strcpy(r->title, "Remove all friends");
+    strcpy(r->detail, "Nobody else can lock this account or bring it back then.");
+    return;
+  }
+  if (who->present && who->len > SX_MAX_FRIENDS) {
+    snprintf(r->wont, sizeof r->wont, "a list of %u friends, the screen shows %d", (unsigned)who->len, SX_MAX_FRIENDS);
+    return;
+  }
+  bool ok = who->present && who->len >= 2 && need >= 2 && need <= who->len;
+  for (uint32_t i = 0; ok && i < who->len; i++) {
+    sx_val f;
+    ok = vec_at(who, i, &f) && f.type == SX_ADDRESS && (f.addr.kind == SX_ADDR_ACCOUNT || f.addr.kind == SX_ADDR_CONTRACT) && !f.addr.mux_id;
+    if (ok) sx_strkey(&f.addr, r->friends[i]);
+  }
+  if (!ok) {
+    strcpy(r->wont, "a list of friends it can't read");
+    return;
+  }
+  r->action = SX_ACT_FRIENDS;
+  r->nfriends = (int)who->len;
+  snprintf(r->title, sizeof r->title, need == who->len ? "All %u friends" : "Any %u of %u friends", (unsigned)need, (unsigned)who->len);
+  strcpy(r->detail, "together can replace this Orak. Each one can lock the account.");
+}
+
+/* friend_lock(me) and bring_back(me, round, slot, {ed, pq}) on somebody else's account, for the owner of this Orak as that one's friend. */
+static bool read_help(const sx_auth *a, sx_review *r) {
+  const sx_inv *iv = &a->inv[0];
+  const sx_val *A = iv->args;
+  bool lock = sym_eq(iv->fn, "friend_lock") && iv->nargs == 1, back = sym_eq(iv->fn, "bring_back") && iv->nargs == 4;
+  if ((!lock && !back) || A[0].type != SX_ADDRESS) return false;
+  sx_strkey(&A[0].addr, r->from);
+  if (lock) {
+    strcpy(r->title, "Lock a friend's account");
+    strcpy(r->detail, "Its passkey and its agent stop, until its own Orak unlocks it.");
+  } else {
+    sx_val ed, pq;
+    if (A[1].type != SX_U32 || A[2].type != SX_U32 || !map_find(&A[3], "ed", &ed) || ed.type != SX_BYTES || ed.len != 32 ||
+        !map_find(&A[3], "pq", &pq) || pq.type != SX_BYTES || pq.len != 1952 || A[3].len != 2) {
+      strcpy(r->wont, "a new key it can't read");
+      return true;
+    }
+    /* the hash that the vote counts for on chain: its first 60 bits, in the letters of an address */
+    const uint8_t slot[4] = {(uint8_t)(A[2].u >> 24), (uint8_t)(A[2].u >> 16), (uint8_t)(A[2].u >> 8), (uint8_t)A[2].u};
+    uint8_t h[32];
+    char c[16];
+    orak_sha256 s;
+    orak_sha256_init(&s);
+    orak_sha256_update(&s, slot, 4);
+    orak_sha256_update(&s, ed.data, 32);
+    orak_sha256_update(&s, pq.data, pq.len);
+    orak_sha256_final(&s, h);
+    b32(h, 8, c);
+    snprintf(r->code, sizeof r->code, "%.4s-%.4s-%.4s", c, c + 4, c + 8);
+    strcpy(r->title, "Bring a friend's account back");
+    snprintf(r->detail, sizeof r->detail, "New Orak %s. Ask your friend for this code.", r->code);
+  }
+  r->action = SX_ACT_HELP;
+  if (a->ninv != 1) strcpy(r->wont, "a friend's help with something else in it");
+  else if (iv->contract.kind != SX_ADDR_CONTRACT || same_addr(&iv->contract, &A[0].addr)) strcpy(r->wont, "help for no other account");
+  else if (a->has_address && !same_addr(&a->address, &A[0].addr)) strcpy(r->wont, "help in somebody else's name");
+  return true;
+}
+
 /* What it can show in full is signed after a hold. Everything else gets a reason in `wont`, and is never offered: a call it doesn't know,
  * such as a token's approve, a new contract, or a second call inside one that it does know. */
 void sx_review_build(const sx_auth *a, sx_review *r) {
@@ -545,6 +614,7 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
   }
 
   if (read_swap(a, r)) return;
+  if (read_help(a, r)) return;
 
   /* the Orak account's own settings: set_agent has its own reasons, the others share two */
   r->action = SX_ACT_SETTING;
@@ -566,6 +636,12 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
   } else if (sym_eq(iv->fn, "cancel_rotation") && iv->nargs == 0) {
     strcpy(r->title, "Cancel the key rotation");
     strcpy(r->detail, "Keeps the current Orak keys.");
+  } else if (sym_eq(iv->fn, "set_friends") && iv->nargs == 2 && A[0].type == SX_VEC && A[1].type == SX_U32) {
+    read_friends(a, r);
+    if (r->wont[0]) return;
+  } else if (sym_eq(iv->fn, "unlock") && iv->nargs == 0) {
+    strcpy(r->title, "Unlock the account");
+    strcpy(r->detail, "The passkey and the agent may pay again.");
   } else if (sym_eq(iv->fn, "set_daily_limit") && iv->nargs == 1 && A[0].type == SX_I128) {
     char amt[40];
     sx_amount_str(A[0].hi, A[0].lo, amt, sizeof amt);

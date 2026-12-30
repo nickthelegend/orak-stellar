@@ -35,6 +35,7 @@
     "test:browser:pass": "pnpm --filter orak-stellar-web test:pass",
     "test:browser:amounts": "pnpm --filter orak-stellar-web test:amounts",
     "test:browser:move": "pnpm --filter orak-stellar-web test:move",
+    "test:browser:friends": "pnpm --filter orak-stellar-web test:friends",
     "test:browser:wallet": "pnpm --filter orak-stellar-web test:wallet",
     "test:browser:agent": "pnpm --filter orak-stellar-web test:agent",
     "bridge": "pnpm --filter orak-stellar-bridge start",
@@ -44,7 +45,10 @@
     "bridge:qemu": "pnpm --filter orak-stellar-bridge qemu",
     "demo:setup": "pnpm --filter orak-stellar-demos run setup",
     "demo": "pnpm --filter orak-stellar-demos demo",
-    "web:build": "pnpm --filter orak-stellar-web build"
+    "demo:friends": "pnpm --filter orak-stellar-demos friends",
+    "web:build": "pnpm --filter orak-stellar-web build",
+    "test:flash:qemu": "pnpm --filter orak-stellar-web test:flash",
+    "test:browser:flash": "pnpm --filter orak-stellar-web test:browser:flash"
   },
   "packageManager": "pnpm@10.30.3"
 }

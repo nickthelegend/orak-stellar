@@ -8,6 +8,8 @@ import { TESTNET } from "./network.js";
 
 /** Where a call names whose money it moves: the only two calls with money in them that an Orak signs. */
 const WHOSE = new Map([["transfer", 0], ["swap_exact_tokens_for_tokens", 3]]);
+/** What a friend does to somebody else's account: lock it, or say yes to its new Orak. Only the friend's page asks, beside the code to compare. */
+const FRIENDS = new Set(["friend_lock", "bring_back"]);
 
 /** Why an app's request goes no further, or null: then the Orak reads it. `entry`: a HashIdPreimage, base64 XDR. `account`: the one it was given. */
 export function notForApps(entry: unknown, account: string): string | null {
@@ -19,6 +21,7 @@ export function notForApps(entry: unknown, account: string): string | null {
     const all = (i: xdr.SorobanAuthorizedInvocation): xdr.SorobanAuthorizedInvocation[] => [i, ...i.subInvocations.flatMap(all)];
     const calls = all(a.invocation).flatMap((i) => (i.function.type === "sorobanAuthorizedFunctionTypeContractFn" ? [i.function.contractFn] : []));
     if (calls.some((c) => Address.fromScAddress(c.contractAddress).toString() === account)) return "an app can't change this account";
+    if (calls.some((c) => FRIENDS.has(String(c.functionName)))) return "an app can't act as somebody's friend";
     const mine = (v?: xdr.ScVal) => v?.type === "scvAddress" && Address.fromScVal(v).toString() === account;
     if ("address" in a && Address.fromScAddress(a.address).toString() !== account) return "it pays from another account";
     return calls.some((c) => { const at = WHOSE.get(String(c.functionName)); return at !== undefined && !mine(c.args[at]); }) ? "it pays from another account" : null;

@@ -1,0 +1,53 @@
+/* Trusted friends: the list, the new Orak's code, and a friend's own page. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+.friends { width: min(600px, 44vw); }
+.friends :is(h1, h2) { text-wrap: balance; }
+.friends :is(h1, h2) .skeleton { display: inline-block; width: 6em; max-width: 100%; height: 0.8em; border-radius: 0.1em; }
+.pals { list-style: none; margin: 0; padding: 0; width: 100%; border-top: 1px solid var(--deck-line); }
+.pals li { display: flex; align-items: center; gap: 16px; min-height: 76px; border-bottom: 1px solid var(--deck-line); }
+.pals li > i, .who i { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--copper); color: #fff; font: 500 20px/1 var(--display); }
+.pals b { font: 480 26px/1.15 var(--display); letter-spacing: -0.02em; color: #f1f6f2; overflow-wrap: anywhere; }
+.pals b + * { margin-left: auto; }
+.pals span { font: 400 16px/1 var(--mono); color: var(--on-deck-2); }
+.pals .yes { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font: 600 17px/1 var(--sans); color: var(--copper-on-deck); }
+.pals .slip-x { flex: none; width: 46px; height: 46px; margin: 0 -14px 0 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--on-deck-2); cursor: pointer; }
+.pals .slip-x:hover { background: rgba(227, 236, 230, 0.12); color: #fff; }
+.friends .need { display: flex; align-items: center; gap: 14px; text-wrap: nowrap; }
+.need em { font-style: normal; min-width: 0.8em; text-align: center; color: var(--copper-on-deck); font-variant-numeric: tabular-nums; }
+.need button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(227, 236, 230, 0.12); color: #f1f6f2; cursor: pointer; }
+.need button[disabled] { opacity: 0.4; cursor: default; }
+.pal-new { display: grid; gap: 18px; width: 100%; }
+.pal-new label, label.pal-new { display: grid; gap: 6px; }
+.pal-new span { font-size: 17px; color: var(--on-deck-2); }
+.pal-new input { width: 100%; min-height: 56px; padding: 0 18px; border: 1px solid var(--deck-line); border-radius: 16px; background: rgba(8, 20, 17, 0.5); color: #f1f6f2; font: 400 17px/1 var(--sans); outline: none; }
+.pal-new input[pattern] { font-family: var(--mono); font-size: 16px; }
+.pal-new input::placeholder { color: var(--on-deck-2); }
+.pal-new input:focus-visible { border-color: var(--copper-hi); box-shadow: 0 0 0 1px var(--copper-hi); }
+.friends .risk { width: 100%; margin: 0; border-top: 0 !important; }
+.friends .risk div { border-color: var(--deck-line); }
+.friends .risk dt { color: var(--on-deck-2); }
+.friends .risk dd { color: #f1f6f2; }
+.new-orak { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 0; font-size: 17px; color: var(--on-deck-2); }
+.new-orak b { font: 480 28px/1.1 var(--display); letter-spacing: 0.02em; color: var(--copper-on-deck); white-space: nowrap; }
+.new-orak.big b { font-size: clamp(36px, 4.6vw, 66px); letter-spacing: 0; }
+.who { display: flex; align-items: center; gap: 14px; margin: 0 0 -10px; font: 600 19px/1.2 var(--sans); color: #f1f6f2; }
+.helping .soft-chip { background: rgba(8, 20, 17, 0.5); color: var(--on-deck-2); }
+.claim > strong .word.tight { display: inline-block; line-height: 1.04; }
+@media (max-width: 1023px), (max-aspect-ratio: 112/100) {
+  .friends { width: 100%; }
+  .friends .need { gap: 9px; }
+  .pals li { min-height: 60px; gap: 12px; }
+  .pals li > i, .who i { width: 38px; height: 38px; font-size: 18px; }
+  .pals b { font-size: 21px; }
+  .pals .btn { min-height: 44px; padding: 0 18px; }
+  .new-orak b { font-size: 24px; }
+  .new-orak.big b { font-size: min(44px, 10.4vw); }
+  .who { margin: 0; font-size: 17px; }
+  .friends .desk-go .quiet { margin: 0 auto; }
+  .friends .risk div { min-height: 44px; }
+}
+@media (max-width: 389px) { .friends .need { gap: 6px; font-size: 25px; } }
+@media (max-width: 1023px) and (max-height: 740px) { /* short phones: the list and both buttons above the tabs */
+  .pals:has(+ .risk) li { min-height: 52px; }
+  .risk ~ .desk-go .btn { flex: 0 0 auto; }
+  .risk ~ .desk-go .btn.primary { flex: 1 1 200px; padding: 0 14px; }
+}

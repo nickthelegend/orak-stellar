@@ -14,10 +14,16 @@ const b64 = (inv: xdr.SorobanAuthorizedInvocation, withAddress = true) => Buffer
 
 describe("what another app may ask", () => {
   it.each([true, false])("a payment goes on to the Orak (address in it: %s)", (withAddress) => expect(notForApps(b64(pay(), withAddress), ACCOUNT)).toBeNull());
-  it.each(["propose_rotation", "cancel_rotation", "set_agent", "set_passkey", "set_daily_limit", "a_new_one"])("%s on this account doesn't", (fn) => {
+  it.each(["propose_rotation", "cancel_rotation", "set_agent", "set_passkey", "set_daily_limit", "set_friends", "unlock", "a_new_one"])("%s on this account doesn't", (fn) => {
     expect(notForApps(b64(setting(fn)), ACCOUNT)).toBe("an app can't change this account");
     expect(notForApps(b64(setting(fn), false), ACCOUNT)).toBe("an app can't change this account");
     expect(notForApps(b64(pay([pay([setting(fn)])])), ACCOUNT)).toBe("an app can't change this account");
+  });
+  it.each(["friend_lock", "bring_back"])("%s on a friend's account doesn't either, not even inside a payment", (fn) => {
+    const theirs = new xdr.SorobanAuthorizedInvocation({ subInvocations: [], function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({
+      contractAddress: new Address(StrKey.encodeContract(Buffer.alloc(32, 8))).toScAddress(), functionName: fn, args: [new Address(ACCOUNT).toScVal()],
+    })) });
+    for (const x of [theirs, pay([theirs])]) for (const how of [true, false]) expect(notForApps(b64(x, how), ACCOUNT)).toBe("an app can't act as somebody's friend");
   });
   describe("whose money it moves", () => {
     const SHARED = StrKey.encodeContract(Buffer.alloc(32, 8)), ELSE = "it pays from another account"; // an account that the same Orak also signs for

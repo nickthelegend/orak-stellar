@@ -2,7 +2,7 @@
 // bridge: the firmware itself runs here as WebAssembly, and everything lands on Stellar testnet. All three happen on the one table,
 // with the Orak on it; what you did lies under it. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useCallback, useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import Send from "../app/Send";
 import { Ask, type OnCall } from "../app/Ask";
 import { SlipWait } from "../components/AllowSlip";
@@ -30,7 +30,7 @@ const TABS = [["/try", "Send"], ["/try/attack", "Attack it"], ["/try/rotate", "L
 const REST: Call = { at: "still", chip: DEMO, room: [EDGE[0], 404] };
 
 // ------------------------------------------------------------------ what you did
-const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", pass: "By passkey", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak", move: "Moved in" };
+const ROW: Record<string, string> = { open: "Account opened", pay: "Payment", pass: "By passkey", swap: "Swapped address", steal: "Stolen key", fake: "Forged key", replay: "Replay", lie: "Lie", passkey: "Passkey added", propose: "Swap asked", cancel: "Swap cancelled", finish: "New Orak in", old: "Old Orak", move: "Moved in", friends: "Friends set", flock: "Locked by a friend", yes: "A friend said yes", unlock: "Unlocked" };
 function Mine({ o }: { o: State }) {
   const [sure, setSure] = useState(false), screen = useScreen(o.device);
   const top = () => window.scrollTo(0, 0);
@@ -81,6 +81,7 @@ export default function Try() {
     return () => document.documentElement.removeAttribute("data-call");
   }, [calling]);
   const on = none ? "none" : o.pairing || (o.usb.phone && o.usb.state === "pin") ? "code" : waking ? (view === "rotate" ? "wait" : view) : pin ? "pin" : !open ? "open" : view;
+  if (o.lost && !o.account) return <Navigate to="/app/friends" replace />; // this Orak is waiting for an account it will get from friends
   return (
     <Page tone="deck" cta={false}>
       <Table call={none ? REST : call} className="desk try" bell={!none} onPick={none ? undefined : pickUp}>

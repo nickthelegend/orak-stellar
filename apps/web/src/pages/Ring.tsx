@@ -4,9 +4,9 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CallKeys } from "../call/keys";
-import { AnimatePresence, m } from "../components/motion";
+import { Turns, m } from "../components/motion";
 import { READ_SCREENS } from "../orak/engine";
-import { switchOn, take, useHand } from "../orak/hand";
+import { PRACTICE, switchOn, take, useHand } from "../orak/hand";
 import { useScreen } from "../orak/phone/Phone";
 import { Table, YOURS, type Call } from "../table/Table";
 import { useTall } from "../table/useTall";
@@ -49,7 +49,7 @@ export default function RingPage() {
   const lost = h.state === "over" || h.state === "taken" || h.state === "moved" || h.state === "no code";
   const open = !lost && !!dev && (asks ? picked : READ_SCREENS.includes(screen) || screen === "signing" || !!over), rings = asks && !open && !lost;
   const call: Call = {
-    at: open ? "open" : rings ? "ringing" : "still", lamp: lie && open ? "bad" : asks || screen === "words" ? "ask" : "off", dev, chip: YOURS, room: [TOP, open ? 128 : room],
+    at: open ? "open" : rings ? "ringing" : "still", lamp: lie && open ? "bad" : asks || screen === "words" ? "ask" : "off", dev, chip: PRACTICE ? "Practice" : YOURS, room: [TOP, open ? 128 : room],
     end: over?.[1], says: h.review && asks ? `${h.review.title}${h.review.to ? ` to ${h.review.to}` : ""}` : screen === "words" ? "24 new backup words" : "Orak",
   };
   const [key, title, more]: [string, ReactNode, ReactNode?] =
@@ -57,18 +57,18 @@ export default function RingPage() {
     : h.state === "over" ? ["over", <>This code <br />is over.</>, <p>Scan a new one.</p>]
     : h.state === "taken" ? ["taken", <>Another phone <br />has it.</>, <p>Scan a new code.</p>]
     : h.state === "moved" ? ["moved", <>It’s open in <br />another tab.</>]
-    : !dev ? ["off", <>This phone <br />is your Orak.</>, <button type="button" className="btn primary big" disabled={h.waking || h.state === "starting"} onClick={() => void switchOn()}>Switch it on</button>]
-    : rings ? ["rings", <>A laptop <br />asks.</>, <button type="button" className="btn primary big" onClick={() => setPicked(true)}>Pick up</button>]
+    : !dev ? ["off", PRACTICE ? <>Your <br />practice Orak.</> : <>This phone <br />is your Orak.</>, <button type="button" className="btn primary big" disabled={h.waking || h.state === "starting"} onClick={() => void switchOn()}>Switch it on</button>]
+    : rings ? ["rings", PRACTICE ? <>A site <br />asks.</> : <>A laptop <br />asks.</>, <button type="button" className="btn primary big" onClick={() => setPicked(true)}>Pick up</button>]
     : h.state === "offline" ? ["offline", <>No <br />connection.</>]
-    : h.state === "away" ? ["away", <>The laptop <br />is gone.</>, <p>Open Orak on it again.</p>]
+    : h.state === "away" ? PRACTICE ? ["away", <>Nobody <br />asks.</>] : ["away", <>The laptop <br />is gone.</>, <p>Open Orak on it again.</p>]
     : said ? ["said", said]
-    : ["on", <>It’s on.</>, <p>Keep this page open.</p>];
+    : ["on", <>It’s on.</>, <p>Keep this {PRACTICE ? "window" : "page"} open.</p>];
   return (
     <main className="hand deck">
       <span className="logo">Orak <small>Stellar</small></span>
-      <Table call={call} className="desk" bell={!!dev} onPick={lost ? undefined : !dev ? () => void switchOn() : rings ? () => setPicked(true) : undefined}>
+      <Table call={call} className={PRACTICE ? "desk practice" : "desk"} bell={!!dev} onPick={lost ? undefined : !dev ? () => void switchOn() : rings ? () => setPicked(true) : undefined}>
         <div className="desk-in">
-          <AnimatePresence mode="wait" initial={false}>
+          <Turns initial={false}>
             {open ? (
               !over && screen !== "signing" && <m.div key="keys" className="beside" {...RISE}>
                 {asks || screen === "words" || screen === "restore" ? <CallKeys dev={dev} lie={lie} hold={screen === "words" ? "I wrote them" : screen === "restore" ? "Use these" : undefined} hang={asks ? undefined : "Cancel"} /> : null}
@@ -80,7 +80,7 @@ export default function RingPage() {
                 {h.error && <p className="note-err" role="alert">{h.error}</p>}
               </m.div>
             )}
-          </AnimatePresence>
+          </Turns>
         </div>
       </Table>
     </main>

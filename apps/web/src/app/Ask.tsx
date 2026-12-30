@@ -10,7 +10,7 @@ import { Tape } from "../call/Tape";
 import { useCall } from "../call/useCall";
 import { Big } from "../components/Big";
 import { feeXlm } from "../components/kit";
-import { AnimatePresence, m } from "../components/motion";
+import { Turns, m } from "../components/motion";
 import { drawn, type Device } from "../orak/device";
 import { useKeys } from "../orak/Keys";
 import { OnChain } from "../orak/Stage";
@@ -90,7 +90,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   );
   return (
     <>
-      <AnimatePresence mode="wait" onExitComplete={() => setLeft(!rest)}>
+      <Turns onExitComplete={() => setLeft(!rest)}>
         {at === "fee" ? (
           <m.div key="fee" className="desk-type" role="alertdialog" aria-labelledby="fee-h" {...RISE}>
             <h1 id="fee-h">{feeXlm(rose!.xlm)} XLM fee</h1>
@@ -106,7 +106,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         ) : at === "done" ? (
           <m.div key="done" ref={slipped} className={`desk-type done ${r!.phase}${end.win ? " win" : ""}`} {...RISE} role="status">
             <h1 title={r!.error && why(r!.error)}>{r!.phase === "landed" ? end.landed : r!.phase === "refused" ? end.refused ?? "Refused on chain." : end.stopped ?? "Nothing signed."}</h1>
-            {r!.phase !== "stopped" && (end.line || r!.tx?.fee !== undefined) && <p>{end.line}{r!.phase === "landed" && r!.tx?.fee !== undefined && <span>{end.line && " · "}fee {feeXlm(r!.tx.fee)}</span>}</p>}
+            {r!.phase !== "stopped" && (end.line || r!.tx?.fee !== undefined) && <p>{end.line}{r!.phase === "landed" && r!.tx?.fee !== undefined && <span>{end.line && " · "}fee {feeXlm(r!.tx.fee)} XLM</span>}</p>}
             <div className="desk-go">{end.go}{r!.tx && !tape && <OnChain tx={r!.tx} />}</div>
             {tape && <Tape ed={tape.ed} pq={tape.pq} first={end.tape?.first} bad={end.tape?.bad} says={<OnChain tx={r!.tx!}>{end.tape?.says ?? "ML-DSA-65 on chain"}</OnChain>} />}
           </m.div>
@@ -125,7 +125,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         ) : (
           <m.div key={waits ? "waits" : "slip"} ref={slipped} className="desk-slip" {...RISE} transition={{ ...RISE.transition, delay: came.current ? 0.12 : 0.3 }}>{slip(pick)}</m.div>
         )}
-      </AnimatePresence>
+      </Turns>
       {(open || (!soft && r?.phase === "review")) && (
         <m.div className={"beside" + (mine ? "" : " shut")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: r?.phase === "review" || own ? 0.6 : 0, duration: 0.3 }}>
           {locked ? <CallTyping dev={front ?? null}>Type your PIN on the phone.</CallTyping>

@@ -1,0 +1,19 @@
+/* Privacy: a list of facts, two columns wide. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+.privacy { max-width: 1040px; padding-top: 56px; padding-bottom: 96px; }
+.privacy header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.privacy header p { color: var(--ink-3); }
+.privacy section { display: grid; grid-template-columns: 300px 1fr; gap: 16px 40px; padding: 40px 0; border-top: 1px solid var(--line-2); margin-top: 40px; }
+.privacy section + section { margin-top: 0; }
+.privacy h2 { font-size: 28px; }
+.privacy dl { margin: 0; }
+.privacy dl div { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; padding: 14px 0; border-top: 1px solid var(--line); }
+.privacy dl div:first-child { border-top: 0; padding-top: 4px; }
+.privacy dt { font-weight: 600; }
+.privacy dd { margin: 0; color: var(--ink-2); }
+.privacy section > p { grid-column: 2; }
+@media (max-width: 760px) {
+  .privacy { padding-top: 32px; }
+  .privacy section { grid-template-columns: 1fr; padding: 28px 0; }
+  .privacy section > p { grid-column: 1; }
+  .privacy dl div { grid-template-columns: 1fr; }
+}

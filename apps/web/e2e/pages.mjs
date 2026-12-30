@@ -12,6 +12,7 @@
 //   pnpm test:browser call hosted   only those parts. All of them: pages call race holds hosted flat approvals offline vault words pin link; `states` is the last five
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
@@ -40,7 +41,7 @@ const seesWarning = async (p) => {
   });
   if (bad) throw new Error(`the warning about real words: ${bad}`);
 };
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/costs", "/device", "/docs", "/ring", "/sign", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/flash", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/app/friends", "/friend", "/costs", "/device", "/docs", "/ring", "/sign", "/shop", "/extension", "/privacy", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
   bad++;
@@ -137,6 +138,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     const soon = async (slow, how, ms) => {
       const late = slow > 1 || !!process.env.CI; // late is not lost: CI has no graphics card, and some of these are slowed down six times more
       const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), says = `Reject ${how}, ${ms} ms after Pick up${slow > 1 ? `, on a computer ${slow} times slower` : ""}`;
+      if (late) p.setDefaultTimeout(90_000); // the press itself too, not only what it waits for
       if (slow > 1) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: slow });
       await p.goto(BASE + "/");
       await up(p).waitFor({ timeout: 60_000 });
@@ -158,6 +160,62 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     const presses = (slow) => [...["beside the phone", "on the keyboard"].flatMap((how) => [0, 200, 600, 1500].map((ms) => [slow, how, ms])), [slow, "on its glass", 0]];
     const left = [...Array.from({ length: Number(process.env.TIMES ?? 1) }, () => presses(1)).flat(), ...presses(6)]; // TIMES=10: ten of each at full speed
     await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
+    // no graphics card: each frame keeps the page busy for most of a second, and the call can be over before its words have come. What
+    // follows is shown all the same. And a # or a finger that was down before the lid stood open signs nothing, however long it is held
+    const heavy = async (key, ms, tries = 6) => {
+      const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), says = `${key === "*" ? "Reject on the keyboard" : key === "#" ? "# held down" : "a finger on Hold to sign"}, at once after Pick up, ${ms} ms a frame`;
+      await p.addInitScript((ms) => {
+        const raf = window.requestAnimationFrame.bind(window);
+        let last = 0;
+        window.requestAnimationFrame = (f) => raf((t) => {
+          if (window.heavy_ && t !== last) for (const end = performance.now() + ms; performance.now() < end; );
+          last = t;
+          f(t);
+        });
+      }, ms);
+      // did the lid stand open already when # or the finger went down? Then holding it is a yes like any other
+      await p.addInitScript(() => {
+        const lid = (e) => (e.type === "keydown" ? e.key === "#" : e.target.closest?.(".table-glass")) && (window.lid_ ??= document.querySelector(".table")?.dataset.lid);
+        for (const t of ["keydown", "pointerdown"]) addEventListener(t, lid, true);
+      });
+      await p.goto(BASE + "/");
+      await up(p).waitFor({ timeout: 60_000 });
+      const pick = await up(p).boundingBox();
+      await p.waitForTimeout(400);
+      await p.evaluate(() => (window.heavy_ = true));
+      await p.mouse.click(pick.x + pick.width / 2, pick.y + pick.height / 2);
+      let spot;
+      if (key === "finger") {
+        const r = await p.locator(".table-glass").boundingBox();
+        spot = { x: r.x + 0.66 * r.width, y: r.y + 0.91 * r.height };
+        await p.mouse.move(spot.x, spot.y);
+        await p.mouse.down();
+      } else await p.keyboard.down(key);
+      try {
+        if (key !== "*") {
+          if ((await p.evaluate(() => window.lid_)) === "open") {
+            if (!tries) throw new Error("this computer was never quick enough to press before the lid stood open");
+            await p.context().close();
+            return heavy(key, ms, tries - 1);
+          }
+          await p.locator('.ck[data-screen="review"]').waitFor({ timeout: 60_000 });
+          for (let i = 0; i < 12; i++) await p.waitForTimeout(500), key === "finger" && (await p.mouse.move(spot.x + (i % 2), spot.y)); // five times as long as a hold takes
+          const on = await p.evaluate(() => `${document.querySelector(".table")?.dataset.at} ${document.querySelector(".ck")?.dataset.screen}`);
+          if (on !== "open review") throw new Error(`the phone went on to "${on}"`);
+          await (key === "finger" ? p.mouse.up() : p.keyboard.up(key));
+          await p.keyboard.down("*");
+        }
+        await p.keyboard.up("*");
+        await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: 60_000 });
+        console.log(`ok    ${says}`);
+      } catch (e) {
+        fail(`${says}: ${e.message.split("\n")[0]} ${JSON.stringify(await p.evaluate(() => ({ at: document.querySelector(".table")?.dataset.at, words: [...document.querySelector(".first-in").children].map((x) => x.className) })))}`);
+      }
+      await p.context().close();
+    };
+    for (const ms of [650, 700, 750, 800, 850, 900]) await heavy("*", ms);
+    for (const ms of [0, 300]) await heavy("#", ms);
+    await heavy("finger", 0);
     // the narrowest moment, every time: the phone's program comes late, and * is pressed once the call is drawn, before its keys listen
     const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), how = "Reject the instant the call is drawn";
     await p.route(/\.wasm/, async (r) => (await new Promise((ok) => setTimeout(ok, 1500)), r.continue()));
@@ -322,6 +380,17 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     }
     const dead = [];
     for (const l of links) {
+      if (l.endsWith(".bin")) {
+        const note = JSON.parse(fs.readFileSync(new URL("../src/flash/image.json", import.meta.url), "utf8"));
+        const r = await fetch(l);
+        if (!r.ok || createHash("sha256").update(new Uint8Array(await r.arrayBuffer())).digest("hex") !== note.sha256) dead.push(l);
+        continue;
+      }
+      if (l.endsWith(".zip")) { // a file to download, not a page: it has to be there, and be one
+        const r = await fetch(l), two = Buffer.from(await r.arrayBuffer()).subarray(0, 2).toString();
+        if (!r.ok || two !== "PK") dead.push(l);
+        continue;
+      }
       await w.goto(l);
       await w.locator("h1").first().waitFor();
       const id = new URL(l).hash.slice(1);
@@ -477,6 +546,26 @@ for (const [width, height] of TWO) {
   } catch (e) {
     fail(`${at}  ${e.message.split("\n")[0]}`);
   }
+  await ctx.close();
+}
+// a line that comes late moves the words up: the phone has made way in the same frame. Every painted frame is looked at, on a slow computer
+for (const [width, height] of TWO) {
+  const ctx = await t.newContext({ viewport: { width, height } }), at = `${width} /app/agent, its late lines  (testnet cut off)`;
+  await offline(ctx);
+  const p = await ctx.newPage();
+  await p.addInitScript(`(() => {
+    const over = ${onTop}, line = new MessageChannel(), frame = () => requestAnimationFrame(() => line.port2.postMessage(0));
+    window.frames_ = 0, window.over_ = new Set();
+    line.port1.onmessage = () => { if (document.querySelector(".table[data-rest]")) window.frames_++, over().forEach((x) => window.over_.add(x)); frame(); };
+    frame();
+  })()`);
+  await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await p.goto(BASE + "/app/agent");
+  const came = await p.locator(".talk [role=alert], .talk-setup").first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  await p.waitForTimeout(4000);
+  const [frames, over] = await p.evaluate(() => [window.frames_, [...window.over_]]);
+  if (!came || frames < 10 || over.length) fail(`${at}: ${came ? "" : "no late line came; "}${over.join(", ") || `${frames} frames`}`);
+  else console.log(`ok    ${at}: nothing on the phone in ${frames} frames`);
   await ctx.close();
 }
 await look(t, ROUTES, "  (testnet cut off)", offline, cut);

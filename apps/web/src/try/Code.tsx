@@ -1,10 +1,10 @@
 // Use your phone: a code on paper, your phone's camera, and from then on that phone is the Orak. The code goes once a phone is there.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import qrcode from "qrcode-generator";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { OnCall } from "../app/Ask";
 import { RISE } from "../app/Ask";
-import { AnimatePresence, m } from "../components/motion";
+import { Turns, m } from "../components/motion";
 import { hangUp, useOrak } from "../orak/store";
 import { RENDER, YOURS } from "../table/Table";
 import { useTall } from "../table/useTall";
@@ -26,10 +26,10 @@ function Qr({ of }: { of: string }) {
 
 export default function Code({ onCall }: { onCall: OnCall }) {
   const o = useOrak(), [tall, room] = useTall(EDGE[1]), code = o.pairing?.code, at = code ? "code" : o.usb.state === "pin" ? "pin" : o.pairing && !o.usb.away ? "tap" : "wait";
-  useEffect(() => onCall({ at: "still", chip: code ? RENDER : YOURS, room: [EDGE[0], room] }), [room, !code]); // no phone has it yet
+  useLayoutEffect(() => onCall({ at: "still", chip: code ? RENDER : YOURS, room: [EDGE[0], room] }), [room, !code]); // no phone has it yet
   useEffect(() => () => onCall({ at: "still" }), []);
   return (
-    <AnimatePresence mode="wait" initial={false}>
+    <Turns initial={false}>
       {code ? (
         <m.div key="code" ref={tall} className="desk-slip" {...RISE}>
           <div className="slip code">
@@ -44,6 +44,6 @@ export default function Code({ onCall }: { onCall: OnCall }) {
           <button type="button" className="quiet" onClick={() => hangUp()}>Not now</button>
         </m.div>
       )}
-    </AnimatePresence>
+    </Turns>
   );
 }

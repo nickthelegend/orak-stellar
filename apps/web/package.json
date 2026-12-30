@@ -17,9 +17,15 @@
     "test:pass": "tsx e2e/pass.mjs",
     "test:amounts": "node e2e/amounts.mjs",
     "test:move": "node e2e/move.mjs",
-    "test:wallet": "tsx e2e/wallet.mjs"
+    "test:friends": "tsx e2e/friends.mjs",
+    "test:wallet": "tsx e2e/wallet.mjs",
+    "test:flash": "tsx e2e/flash.qemu.mjs",
+    "test:browser:flash": "tsx e2e/flash.mjs",
+    "test": "tsx --test e2e/flash.test.mjs"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "@espressif/esptool-js": "0.8.3",
     "@fontsource-variable/fustat": "^5.3.1",
     "@fontsource-variable/tektur": "^5.3.1",
     "@fontsource/nova-mono": "^5.3.1",
@@ -42,6 +48,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "~0.187.0",
+    "@types/w3c-web-serial": "1.0.8",
     "@vitejs/plugin-react": "^5.1.0",
     "playwright-core": "^1.66.1",
     "tsx": "^4.21.0",

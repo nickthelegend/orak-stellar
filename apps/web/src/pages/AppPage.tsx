@@ -2,6 +2,7 @@
 //   /app            what it holds, what each key may still spend today, and what moved, from the public testnet RPC
 //   /app/send       a payment the Orak must approve: a USB or QEMU Orak through the bridge, or this browser's software Orak
 //   /app/allowance  what an agent may pay, whom, and how much; /app/agent gives this browser's own agent something to do
+//   /app/friends    who can lock this account and bring it back, and the new Orak that asks them
 //   /app/treasury   an account three Oraks share; /app/move brings an old account's XLM in
 //   /app/approvals  the approval in progress, what this browser's Orak did, and every story from the recorded testnet runs
 // Accounts are read straight from the RPC, so nothing here waits for the bridge. Copyright (c) 2026 Nivesh Gajengi. MIT License.
@@ -11,7 +12,7 @@ import { usePoll, type Status } from "../api";
 import { AppBar, type Signer } from "../app/Bar";
 import { Purse, Sheet, type Vault } from "../app/Home";
 import { Icons } from "../components/kit";
-import { AnimatePresence, EASE_OUT, m } from "../components/motion";
+import { EASE_OUT, Turns, m } from "../components/motion";
 import { STATS } from "../data";
 import { MOVED, SOFT, browserAccount, browserTreasury, readAccount, recordInUse, useLive } from "../live";
 import { DEMO, RENDER, Table, type Call } from "../table/Table";
@@ -24,6 +25,7 @@ const Seat = lazy(() => import("../app/Seat"));
 const SoftAllow = lazy(() => import("../orak/SoftAllow"));
 const SoftAgent = lazy(() => import("../orak/SoftAgent"));
 const MoveIn = lazy(() => import("../app/MoveIn"));
+const Friends = lazy(() => import("../app/Friends"));
 const Treasury = lazy(() => import("../orak/Treasury"));
 const Approvals = lazy(() => import("../app/Approvals"));
 const CableSend = lazy(() => import("../app/Cable").then((x) => ({ default: x.CableSend })));
@@ -33,7 +35,7 @@ const CableAllow = lazy(() => import("../app/Cable").then((x) => ({ default: x.C
 const REST: Call = { at: "still" };
 const HOME: Call = { at: "still", chip: DEMO, room: [240, 286] };
 const NEEDS: Record<string, string> = { send: "Sending takes", allowance: "An allowance takes", treasury: "A treasury takes", move: "Moving in takes" };
-const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury", move: "Move in" } as const;
+const TITLES = { overview: "Overview", send: "Send", approvals: "Approvals", allowance: "Allowance", agent: "Agent", treasury: "Treasury", move: "Move in", friends: "Friends" } as const;
 export default function AppPage() {
   const loc = useLocation();
   const st = usePoll<Status>("/api/status", 5000);
@@ -65,7 +67,7 @@ export default function AppPage() {
   const onCall = useCallback((call: Call, pickUp?: () => void) => setCall({ call, pickUp }), []);
   // an Orak behind the bridge is asked there, and answers under Approvals
   const bridged = !!cable && ((view === "send" && !shared) || view === "allowance");
-  const asks = view === "approvals" || bridged || view === "agent" || (view !== "overview" && !!mine);
+  const asks = view === "approvals" || bridged || view === "agent" || view === "friends" || (view !== "overview" && !!mine); // a new Orak without an account asks friends for one
   // money calls: everything but the call steps back
   const calling = asks && call.at !== "still" && !call.past;
   useEffect(() => {
@@ -81,10 +83,10 @@ export default function AppPage() {
       <main className={"app at-" + view}>
         {vault && (
           <>
-            <Table call={asks ? call : { ...HOME, ...(real || cable ? { chip: RENDER } : {}), room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && view !== "move" && !call.past} onPick={asks ? pickUp : undefined}>
+            <Table call={asks ? call : { ...HOME, ...(real || cable ? { chip: RENDER } : {}), room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && view !== "move" && view !== "friends" && !call.past} onPick={asks ? pickUp : undefined}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
-                <AnimatePresence mode="wait" initial={false}>
+                <Turns initial={false}>
                   {view === "overview" ? (
                     <m.div key="home" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE_OUT }}>
                       <Purse key={vault.id} vaults={vaults} vault={vault} onPick={(v) => pick(v.key)} acc={acc} again={again} signs={signs} treasury={!!mine && !team} />
@@ -96,6 +98,7 @@ export default function AppPage() {
                       : view === "allowance" ? <SoftAllow onCall={onCall} />
                       : view === "agent" ? <SoftAgent onCall={onCall} />
                       : view === "move" ? <MoveIn onCall={onCall} />
+                      : view === "friends" ? <Friends onCall={onCall} />
                       : view === "treasury" || shared ? <Treasury onCall={onCall} onOpened={() => (setHere((h) => ({ ...h, team: browserTreasury() })), pick("treasury"))} />
                       : <Send onCall={onCall} />}
                     </Suspense>
@@ -105,7 +108,7 @@ export default function AppPage() {
                       <div className="desk-go"><Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>{view !== "treasury" && <Link to="/start" className="btn on-deck big">Connect yours</Link>}</div>
                     </m.div>
                   )}
-                </AnimatePresence>
+                </Turns>
               </div>
             </Table>
             {view === "overview" && <Sheet key={vault.id} vault={vault} acc={acc} signs={signs} />}

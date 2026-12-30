@@ -2,7 +2,7 @@
 // touching a contract: anybody may pay for any entry. An account pays for itself again when it is used with under 60 days left.
 //
 //   pnpm extend:storage           what there is, until when, and what it costs today. Sends nothing
-//   pnpm extend:storage --send    pays it, from a throwaway account that Friendbot fills
+//   pnpm extend:storage --send    pays it for what has under 150 days left, from a throwaway account that Friendbot fills
 //
 // The idea is from Agon's scripts/extend-storage.ts, by the same author. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
@@ -19,6 +19,7 @@ const accounts: [string, string][] = [
   ["2-of-3 treasury", recorded("6-two-of-three")],
   ["Orak replaced by its owner", recorded("5-restore-rotate")],
   ["The browser Orak's account", recorded("9-browser-orak")],
+  ["The account friends brought back", recorded("10-friends")],
 ];
 const data = (contract: string, key: xdr.ScVal) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract: new Address(contract).toScAddress(), key, durability: xdr.ContractDataDurability.persistent }));
 const instance = (id: string) => data(id, xdr.ScVal.scvLedgerKeyContractInstance());
@@ -32,7 +33,7 @@ for (const [name, id] of accounts) {
   const found = (await s.getLedgerEntries(instance(id))).entries[0]?.val as any;
   if (!found) throw new Error(`${name}: ${id} isn't on testnet any more`);
   const code = found.value.val.value.executable;
-  want("The account contract's code", xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: code.value ?? code.wasmHash })));
+  want(`The contract's code, ${name === "The account friends brought back" ? "with friends" : "before friends"}`, xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: code.value ?? code.wasmHash })));
   want(name, instance(id));
   want(`${name}, its XLM`, balance(TESTNET.xlmSac, id));
   want(`${name}, its USDC`, balance(usdc, id));
@@ -46,6 +47,8 @@ const show = ({ rows, latestLedger }: Awaited<ReturnType<typeof read>>) =>
 
 const before = await read();
 show(before);
+const short = before.rows.filter((r) => r.until - before.latestLedger < 150 * DAY);
+if (!short.length) console.log("All of it has 150 days or more: nothing to pay."), process.exit(0);
 const limits = (await s.getLedgerEntries(xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: xdr.ConfigSettingId.configSettingStateArchival })))).entries[0].val as any;
 const longest = Number(limits.value.value.maxEntryTtl) - 1;
 
@@ -53,13 +56,13 @@ const from = Keypair.random(); // throwaway; its key is never kept or shown
 if (send) await friendbot(from.publicKey());
 const tx = new TransactionBuilder(send ? await s.getAccount(from.publicKey()) : new Account(from.publicKey(), "0"), { fee: "10000", networkPassphrase: TESTNET.passphrase })
   .addOperation(Operation.extendFootprintTtl({ extendTo: longest }))
-  .setSorobanData(new SorobanDataBuilder().setReadOnly(before.rows.map((r) => r.key)).build())
+  .setSorobanData(new SorobanDataBuilder().setReadOnly(short.map((r) => r.key)).build())
   .setTimeout(120)
   .build();
 const sim = await s.simulateTransaction(tx);
 if (!rpc.Api.isSimulationSuccess(sim)) throw new Error("the simulation failed: " + (sim as any).error);
 const cost = Number(sim.minResourceFee);
-console.log(`To ${(longest / DAY).toFixed(0)} days for all ${before.rows.length}: ${(cost / XLM).toFixed(3)} XLM today`);
+console.log(`To ${(longest / DAY).toFixed(0)} days for ${short.length} of them, ${short.map((r) => r.name).join("; ")}: ${(cost / XLM).toFixed(3)} XLM today`);
 if (!send) console.log("Nothing sent. Add --send to pay it.");
 else {
   const has = Number(await spendable(s, from.publicKey()));

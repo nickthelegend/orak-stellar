@@ -1,0 +1,24 @@
+/* The extension's page: its own window on the night table, then three steps on paper. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+.ext { margin-top: -70px; padding: 118px 0 72px; background: #0a1c17; color: var(--on-deck); }
+.ext .wrap { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 56px; }
+.ext-say { display: grid; justify-items: start; gap: 34px; }
+.ext h1 { font-size: clamp(46px, 5.9vw, 92px); line-height: 0.95; letter-spacing: -0.045em; color: #f1f6f2; }
+.ext img { width: 400px; height: auto; justify-self: center; border-radius: 18px; box-shadow: 0 0 0 1px var(--deck-line), 0 50px 90px -40px #000; }
+.ext .note-err { color: #ff9b93; }
+.ext-how { padding-top: 64px; padding-bottom: 88px; }
+.ext-how ol { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.ext-how li { display: grid; gap: 8px; align-content: start; padding: 26px 26px 30px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
+.ext-how li i { font: 460 44px/1 var(--display); color: var(--copper); margin-bottom: 18px; }
+.ext-how li p { color: var(--ink-2); }
+.ext-sum { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 32px; align-items: baseline; }
+.ext-sum span { font-weight: 600; }
+.ext-sum code { font: 400 14px/1.5 var(--mono); overflow-wrap: anywhere; min-width: 0; color: var(--ink-2); }
+.ext-true { margin-top: 14px; color: var(--ink-2); }
+@media (max-width: 900px) {
+  .ext { padding: 96px 0 48px; }
+  .ext .wrap { grid-template-columns: 1fr; gap: 40px; }
+  .ext img { width: min(320px, 82vw); }
+  .ext-say .btn { width: 100%; }
+  .ext-how { padding-top: 40px; padding-bottom: 56px; }
+  .ext-how ol { grid-template-columns: 1fr; gap: 12px; margin-top: 20px; }
+}

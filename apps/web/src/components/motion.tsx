@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, cubicBezier, PresenceContext, LazyMotion, m, MotionConfig, useReducedMotion } from "motion/react";
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { AnimatePresence, cubicBezier, PresenceContext, LazyMotion, m, MotionConfig, usePresence, useReducedMotion } from "motion/react";
 
 /**
  * Orak's motion, in one place. Motion only: nothing here sets a colour, a
@@ -25,11 +25,26 @@ export function MotionRoot({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * One at a time: the next one comes once the last one has left. `AnimatePresence mode="wait"` alone can wait for ever. When the next one's
+ * turn is over in the very moment it comes, it is mounted as already leaving, and such a one never says that it has left: whatever
+ * should follow is not shown, and the page stays empty. Here it isn't drawn, and has left at once.
+ */
+export function Turns({ children, ...how }: Omit<ComponentProps<typeof AnimatePresence>, "mode">) {
+  return <AnimatePresence mode="wait" {...how}>{Children.toArray(children).filter(isValidElement).map((one) => <Turn key={one.key}>{one}</Turn>)}</AnimatePresence>;
+}
+function Turn({ children }: { children: ReactNode }) {
+  const [here, left] = usePresence(), came = useRef(here);
+  if (here) came.current = true;
+  useEffect(() => void (!here && left?.()), [here, left]); // for itself; what it shows still takes its time to fade
+  return came.current ? children : null;
+}
+
 /** Route change: fade with a 6 px rise in, a quick fade out. */
 export function RouteFade({ id, children }: { id: string; children: ReactNode }) {
   const still = useReducedMotion();
   return (
-    <AnimatePresence mode="wait">
+    <Turns>
       <m.div
         key={id}
         initial={{ opacity: 0, y: still ? 0 : 6 }}
@@ -40,7 +55,7 @@ export function RouteFade({ id, children }: { id: string; children: ReactNode })
             without this boundary a mid-flight layout animation can hold the route exit open. */}
         <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>
       </m.div>
-    </AnimatePresence>
+    </Turns>
   );
 }
 

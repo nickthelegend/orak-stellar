@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HORIZON = process.env.ORAK_HORIZON ?? "https://horizon-testnet.stellar.org";
 const dir = path.join(repo, "demos/results");
-const files = fs.readdirSync(dir).filter((f) => /^\d-.*\.json$/.test(f) && !f.startsWith("8-")).sort();
+const files = fs.readdirSync(dir).filter((f) => /^\d+-.*\.json$/.test(f) && !f.startsWith("8-")).sort((a, b) => parseInt(a) - parseInt(b));
 
 let ok = 0;
 let bad = 0;
@@ -36,7 +36,7 @@ for (const f of files) {
     const pass = got === st.tx.status;
     pass ? ok++ : bad++;
     if (!pass) fails.push(`${run.id}: ${st.what} (${st.tx.hash}) recorded ${st.tx.status}, Horizon says ${got}`);
-    const who = /QEMU/.test(st.signer) ? "Orak in Espressif QEMU" : /WebAssembly/.test(st.signer) ? "Orak in a browser" : /physical Orak/.test(st.signer) ? "Orak device" : st.signer.split(" (")[0];
+    const who = /QEMU/.test(st.signer) ? "Orak in Espressif QEMU" : /in a browser/.test(st.signer) ? "Orak in a browser" : /WebAssembly/.test(st.signer) ? "software Orak" : /physical Orak/.test(st.signer) ? "Orak device" : st.signer.split(" (")[0];
     console.log(`  ${pass ? "ok   " : "FAIL "} ${want ? "landed " : "refused"} ${st.tx.hash.slice(0, 12)}…  ${st.what}  [${who}]`);
   }
 }

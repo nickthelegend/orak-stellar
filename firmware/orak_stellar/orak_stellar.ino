@@ -240,6 +240,7 @@ void setup() {
 #if !ORAK_QEMU
   tft.init();
   tft.setRotation(ORAK_ROTATION);
+  tft.setSwapBytes(true); /* LVGL draws RGB565 low byte first, the panel wants the high one first: without this, gold is green */
   tft.setBrightness(200);
   if (!NVS_OFF) touch_setup(); /* or it would ask for the arrows at every start, for a screen without a button */
 #else
@@ -266,7 +267,9 @@ void setup() {
     uint8_t map[GK_KP_KEYS];
     bool saved = prefs.isKey("kpmap") && prefs.getBytes("kpmap", map, sizeof map) == sizeof map;
     Serial.printf("{\"t\":\"keypad\",\"at\":\"PCF8574 0x%02X\",\"learned\":%s}\n", at, saved ? "true" : "false");
-    pad_init(saved ? map : nullptr, pad.links() != 0, [](const uint8_t *m) { prefs.putBytes("kpmap", m, GK_KP_KEYS); });
+    /* touch does everything, so nobody has to teach it the keys: that setup opens only for a key held while it starts */
+    bool held = pad.links() != 0;
+    if (saved || held) pad_init(saved ? map : nullptr, held, [](const uint8_t *m) { prefs.putBytes("kpmap", m, GK_KP_KEYS); });
   }
 #endif
 }

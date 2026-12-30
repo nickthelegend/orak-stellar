@@ -19,7 +19,7 @@
 
 /* what a thief can do */
 .attack, .losing { display: grid; justify-items: start; gap: 30px; }
-.attack h1, .losing h1 { font-size: clamp(44px, 5.2vw, 84px); line-height: 0.96; letter-spacing: -0.04em; color: #f1f6f2; text-wrap: balance; }
+.attack h1, .losing :is(h1, h2) { font-size: clamp(44px, 5.2vw, 84px); line-height: 0.96; letter-spacing: -0.04em; color: #f1f6f2; text-wrap: balance; }
 .attack .kp { gap: 40px; margin: 0; }
 .attack .kp figure { grid-auto-flow: column; align-items: center; gap: 18px; }
 .attack .kp .keyglyph { height: 112px; }
@@ -42,7 +42,7 @@
 .swaps li { width: 46px; height: 5px; border-radius: 5px; background: rgba(227, 236, 230, 0.16); }
 .swaps .done, .swaps .now { background: var(--copper-hi); }
 .swaps .done { opacity: 0.5; }
-.losing h1.small { font-size: clamp(30px, 2.8vw, 44px); letter-spacing: -0.03em; margin-bottom: -18px; }
+.losing :is(h1, h2).small { font-size: clamp(30px, 2.8vw, 44px); letter-spacing: -0.03em; margin-bottom: -18px; }
 .count { position: relative; display: flex; align-items: baseline; gap: 14px; padding-bottom: 18px; }
 .count strong { font: 460 164px/0.92 var(--display); letter-spacing: -0.05em; color: #f1f6f2; font-variant-numeric: tabular-nums; }
 .count b { font: 480 32px/1 var(--display); color: var(--on-deck-2); }
@@ -103,7 +103,7 @@
   @media (max-width: 519px) { .try .table-foot { flex-direction: column; align-items: end; gap: 2px; } } /* its label under the bell: the tabs need the row */
   .attack, .losing { width: 100%; gap: 16px; }
   .attack h1 { font-size: clamp(27px, 7.4vw, 46px); white-space: nowrap; }
-  .losing h1 { font-size: clamp(38px, 10.6vw, 64px); }
+  .losing :is(h1, h2) { font-size: clamp(38px, 10.6vw, 64px); }
   .attack .kp, .weapons, .try .desk-go { max-width: 520px; }
   .attack .kp { width: 100%; gap: 12px; }
   .attack .kp figure { justify-content: start; gap: 12px; height: 62px; }
@@ -118,7 +118,7 @@
   .claim > .kp { width: 100%; margin: 10px 0 0; }
   .claim > .kp .keyglyph { height: 60px; }
   .claim > .kp figure { height: 64px; }
-  .losing h1.small { font-size: 26px; margin-bottom: -10px; }
+  .losing :is(h1, h2).small { font-size: 26px; margin-bottom: -10px; }
   .count strong { font-size: 104px; }
   .count b { font-size: 24px; }
   .losing .trace { justify-content: center; width: 100%; font-size: 16px; }

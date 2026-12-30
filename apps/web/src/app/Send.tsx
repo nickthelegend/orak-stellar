@@ -68,7 +68,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
       chip={team && r && drawn(front) ? `Orak ${held.indexOf(front ?? null) + 1}, software demo` : undefined}
       by={pass ? "With your passkey" : undefined}
       sum={adds ? [<span className="word">{r.title}</span>, null] : [<>{r?.amount} <small>{unit}</small></>, r?.kind === "swap" ? r.title : `to ${who}`, r?.to]}
-      end={{ landed: adds ? "Passkey added." : "Landed.", stopped: team ? "Nothing sent." : undefined, line: adds ? `${mine?.dailyLimitXlm ?? 50} XLM a day, without the Orak` : pass && r.phase === "refused" ? (/OverDailyLimit/.test(why(r.error)) ? "Over your passkey’s limit for today" : undefined) : `${r?.amount} ${unit} to ${who}`, plain: pass, go: <>{r?.phase === "landed" && !adds && !pass && next}<button type="button" className={"btn big " + (r?.phase === "landed" && next && !adds && !pass ? "on-deck" : "primary")} onClick={again}>{adds ? "Pay with it" : "Send another"}</button></> }}
+      end={{ landed: adds ? "Passkey added." : "Landed.", stopped: team ? "Nothing sent." : undefined, line: adds ? `${mine?.dailyLimitXlm ?? 50} XLM a day, without the Orak` : pass && r.phase === "refused" ? (/OverDailyLimit/.test(why(r.error)) ? "Over your passkey’s limit for today" : /Locked/.test(why(r.error)) ? "A friend locked your account" : undefined) : `${r?.amount} ${unit} to ${who}`, plain: pass, go: <>{r?.phase === "landed" && !adds && !pass && next}<button type="button" className={"btn big " + (r?.phase === "landed" && next && !adds && !pass ? "on-deck" : "primary")} onClick={again}>{adds ? "Pay with it" : "Send another"}</button></> }}
       slip={(pick) => (
         <>
           {next && <h1 className="sr">Send</h1>}

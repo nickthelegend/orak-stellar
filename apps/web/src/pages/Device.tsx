@@ -23,7 +23,7 @@ export default function Device() {
             <img src="/orak/real.jpg" alt="The real Orak in a hand: a frosted flip phone, open, its screen asking for a PIN" width={440} height={740} />
             <figcaption><span className="soft-chip">Real device</span></figcaption>
           </figure>
-          <p>Not running Stellar yet.</p>
+          <p>Not running Stellar yet. <Link to="/flash">Install on your HW-951</Link></p>
         </div>
         <Phone className="held-orak soft-edge" dev={null} turn picture={shown && shotUrl(shown.file)} describe={shown?.name} shut={shut} open={heldUp} closed={heldShut} ground="#e4e9e3" chip="Render" chipSide="left">
           {!shut && (

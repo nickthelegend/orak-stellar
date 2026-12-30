@@ -59,7 +59,12 @@ import {
   isBusy,
   readKeys,
   viewAs,
+  friendSends,
+  orakHash,
+  setFriends,
+  unlock,
   txUrl,
+  type Call,
   type AccountInfo,
   type AllowanceAsk,
   type AuthRequest,
@@ -80,6 +85,7 @@ import { MOVED, SOFT, recordInUse, recordOf, switchRecord } from "../live";
 import type { Device } from "./device";
 import { SoftDevice, browserFlash, forgetDevice, hasDevice } from "./engine";
 import { forgetPass, keepPass, keptPass, oneTab } from "./pass";
+import { keepFriends, testFriend, type Friend } from "./friends";
 import { PhoneDevice } from "./phone-device";
 import { UsbDevice } from "./usb";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
@@ -132,6 +138,8 @@ interface Saved {
   account?: string;
   /** the address of the Orak outside this page that signs, or once signed, for this account */
   usb?: string;
+  /** somebody else's Orak is gone, and this one is to take its place: the account that friends are asked for, until it is this one's */
+  lost?: string;
   /** that one is on a phone */
   phone?: boolean;
   /** which Orak holds slot 0 ("usb": the one outside this page, else the name of a software one), and which one it replaced */
@@ -164,6 +172,8 @@ export interface State {
   other: Device | null;
   otherIs?: "new" | "old";
   account?: string;
+  /** the account that this new Orak asks friends for, until it is its own */
+  lost?: string;
   info: AccountInfo | null;
   infoError?: string;
   opening: Opening | null;
@@ -196,7 +206,7 @@ let usb: UsbDevice | PhoneDevice | null = null;
 /** Software Oraks that belong to a real Orak's account keep their keys under a name of their own. */
 const flashName = (name: string) => (key === SOFT ? name : `${name}.${key.slice(9, 25)}`);
 const flash = (name: string) => browserFlash(flashName(name));
-const BLANK = { device: null, other: null, otherIs: undefined, account: undefined, info: null, infoError: undefined, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, treasury: undefined, treasuryInfo: null, crew: [null, null] as [null, null], teamCost: undefined, teamDear: undefined, log: [] };
+const BLANK = { device: null, other: null, otherIs: undefined, account: undefined, lost: undefined, info: null, infoError: undefined, opening: null, openCost: undefined, tooDear: undefined, swapDear: undefined, feeAsk: undefined, run: null, passkey: undefined, treasury: undefined, treasuryInfo: null, crew: [null, null] as [null, null], teamCost: undefined, teamDear: undefined, log: [] };
 let state: State = { ...BLANK, ready: false, real: false, usb: { state: "off" } };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => {
@@ -214,7 +224,15 @@ const log = (row: Omit<LogRow, "at">) => {
 };
 const ref = (t: TxRecord): TxRef => ({ hash: t.hash, explorer: t.explorer, fee: t.feeCharged ? Number(t.feeCharged) / 1e7 : undefined });
 
-export const useOrak = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state);
+/** An Orak gives its keys a moment after its screen changed (24 words typed in, a PIN): the page looks again when they are there. */
+const useKeys = (d: Device | null) => useSyncExternalStore(d?.subscribe ?? idle, () => d?.keys ?? null);
+const idle = () => () => {};
+export const useOrak = () => {
+  const o = useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state);
+  useKeys(o.device);
+  useKeys(o.other);
+  return o;
+};
 export const stroops = (x: string) => {
   const [w, f = ""] = x.split(".");
   return BigInt(w || "0") * 10_000_000n + BigInt((f + "0000000").slice(0, 7));
@@ -223,6 +241,7 @@ export const stroops = (x: string) => {
 const NAMES: Record<string, string> = {
   "1": "PqSignatureMissing", "2": "BelowThreshold", "3": "UnknownDevice", "4": "NeedsOrak", "5": "OverDailyLimit",
   "6": "NotAllowlisted", "7": "OverAgentCap", "8": "NoPasskey", "9": "NoAgent", "10": "BadWebAuthn", "13": "NoRotation", "14": "TimelockActive", "15": "RotationPending",
+  "16": "NotFriend", "17": "Locked", "18": "NotLocked", "19": "AlreadyVoted", "20": "OldRound", "21": "BadFriends",
 };
 /** The account's own reason, in one line. */
 export function why(error = ""): string {
@@ -270,8 +289,8 @@ async function load() {
   const crew = (await Promise.all(CREW.map((n) => (key && hasDevice(flashName(n)) ? SoftDevice.start(flash(n)) : null)))) as State["crew"];
   if (mine !== key) return void [device, other, ...crew].forEach((d) => d !== usb && d?.stop()); // another record took over meanwhile
   if (device) device.onRestored = restored;
-  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: usb ? state.usb : { ...state.usb, state: off(), phone: saved?.phone } });
-  if (saved?.account) void refresh();
+  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, lost: saved?.lost, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: usb ? state.usb : { ...state.usb, state: off(), phone: saved?.phone } });
+  if (saved?.account || saved?.lost) void refresh();
   else void priceOpening();
 }
 /** Another account takes the page over. */
@@ -401,9 +420,10 @@ export const toBrowserOrak = () => (hangUp(), enter(SOFT));
 export const toRealOrak = () => (usb?.keys ? enter(recordOf(usb.keys.address)) : connect());
 
 export async function refresh() {
-  if (!saved?.account) return;
+  const id = saved?.account ?? saved?.lost;
+  if (!saved || !id) return;
   try {
-    const [info, treasuryInfo] = await Promise.all([accountInfo(s, saved.account), saved.treasury ? accountInfo(s, saved.treasury) : null]);
+    const [info, treasuryInfo] = await Promise.all([accountInfo(s, id), saved.treasury ? accountInfo(s, saved.treasury) : null]);
     set({ info, treasuryInfo, infoError: undefined });
   } catch (e) {
     set({ infoError: readable(e) });
@@ -427,7 +447,7 @@ const begin = () => {
   if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: key === SOFT ? "a" : "usb", usb: key === SOFT ? undefined : usb?.keys?.address, phone: usb?.kind === "phone" || undefined, log: [] });
 };
 /** Keys typed on the Orak as 24 words, instead of made there. An account of theirs that this browser knows stays as it is. */
-const restored = () => (saved?.account ? undefined : open());
+const restored = () => (saved?.account || saved?.lost ? undefined : open());
 
 /** Step one: the Orak makes its keys (you hold "I wrote them") while friendbot funds this page's fee payer. */
 export async function makeKeys() {
@@ -438,9 +458,9 @@ export async function makeKeys() {
   await open();
 }
 
-/** The account contract's code, and what its constructor gets: this Orak, one signature, 50 XLM a day, a 60 s timelock. */
+/** The account contract's code, with friends (orak_account.wasm beside it is what older accounts have), and what its constructor gets: this Orak, one signature, 50 XLM a day, a 60 s timelock. */
 const code = () =>
-  fetch("/orak/orak_account.wasm").then(async (r) => {
+  fetch("/orak/orak_account_v2.wasm").then(async (r) => {
     if (!r.ok) throw new Error(`the account contract's code did not load (HTTP ${r.status})`);
     return new Uint8Array(await r.arrayBuffer());
   });
@@ -707,9 +727,9 @@ export async function passPay(to: string, amount: string, label?: string) {
 /** What an agent's tools need from this browser: the account, the agent's own key, and the fee payer. No Orak, and no limit: the contract has that. */
 export const agentHands = () => ({ s, account: saved!.account!, key: agentSecret(), payer: payer(), fee: { show: () => {}, ask: askFee, topUp } satisfies FeeWatch });
 /** A payment the agent made, or was refused, for the account's own list. */
-export const agentPaid = (what: string, hash: string, landed: boolean) => {
-  log({ kind: "agent", what, by: "the agent", result: landed ? "landed" : "refused", tx: { hash, explorer: txUrl(hash) }, ...(!landed && { why: "the account said OverAgentCap" }) });
-  return refresh();
+export const agentPaid = async (what: string, hash: string, landed: boolean) => {
+  await refresh();
+  log({ kind: "agent", what, by: "the agent", result: landed ? "landed" : "refused", tx: { hash, explorer: txUrl(hash) }, ...(!landed && { why: `the account said ${state.info?.locked ? "Locked" : "OverAgentCap"}` }) });
 };
 
 // ------------------------------------------------------------------ the treasury: three Oraks, any two pay
@@ -876,28 +896,114 @@ export async function proposeSwap(by: "orak" | "passkey") {
 
 export const cancelSwap = () => ask({ ...self(), kind: "cancel", title: "Cancel the key swap", device: state.device!, fn: "cancel_rotation" });
 
+// ------------------------------------------------------------------ friends who can lock it and bring it back
+/** Three friends to try it with: ordinary testnet accounts from the faucet, whose keys this page makes and keeps. */
+export async function testFriends(): Promise<Friend[]> {
+  try {
+    return await Promise.all(["Mia", "Sam", "Dad"].map(async (name) => {
+      const k = await sampleAccount(s);
+      return { name, address: k.publicKey(), secret: k.secret() };
+    }));
+  } catch (e) {
+    throw new Error(readable(e));
+  }
+}
+/** The whole list at once, on the Orak: its screen shows every address. Names stay here. */
+export async function pickFriends(who: Friend[], need: number) {
+  const id = saved!.account!;
+  if (who.length) keepFriends(id, who);
+  return ask({ ...setFriends(id, who.map((f) => f.address), need), kind: "friends", title: who.length ? "Set who can bring it back" : "Remove all friends", device: state.device! });
+}
+export const unlockIt = () => ask({ ...unlock(saved!.account!), kind: "unlock", title: "Unlock the account", device: state.device! });
+
+/** What a friend signs with: a test key that this page made, Freighter, or the Orak account in this browser. */
+export type Hand = "test" | "wallet" | "orak";
+export const handOf = (account: string, friend: string): Hand => (testFriend(account, friend) ? "test" : friend === saved?.account ? "orak" : "wallet");
+/** A friend locks somebody's account or says yes to its new Orak. The friend's own key signs, and the friend's account pays the fee. */
+export async function help(account: string, friend: string, name: string, kind: "flock" | "yes", c: Call): Promise<boolean> {
+  const title = kind === "flock" ? "Lock the account" : "Bring the account back", hand = handOf(account, friend);
+  if (hand === "orak") return !!(await ask({ ...c, kind, title, device: state.device! }));
+  if (busy()) return false;
+  set({ run: { kind, title, phase: "asking" } });
+  try {
+    let sign: TxSigner;
+    if (hand === "test") sign = keySigner(Keypair.fromSecret(testFriend(account, friend)!.secret!));
+    else {
+      const { askFreighter, freighterSigner } = await import("./freighter");
+      if ((await askFreighter()) !== friend) throw new Error("Freighter is on another account.");
+      sign = freighterSigner(friend);
+    }
+    const rec = await friendSends(s, friend, c, sign, (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } })), tx = ref(rec);
+    if (rec.status !== "SUCCESS") return setRun({ phase: "error", tx, error: "The network refused it. Nothing changed." }), false;
+    setRun({ phase: "landed", tx });
+    if (saved?.account === account) log({ kind, what: `${name}: ${title}`, by: name, result: "landed", tx });
+    void refresh();
+    dispatchEvent(new Event(MOVED));
+    return true;
+  } catch (e) {
+    if (/Contract, #/.test((e as Error).message)) setRun({ phase: "refused", error: (e as Error).message }), void refresh();
+    else failed(e, e instanceof NotApprovedError ? "stopped" : "error");
+    return false;
+  }
+}
+
+/** This browser has a new Orak for an account whose Orak is gone, and asks that account's friends for it. */
+export async function lostOne(account: string) {
+  try {
+    const info = await accountInfo(s, account);
+    if (!info.friends?.who.length) throw new Error("That account has no friends.");
+  } catch (e) {
+    throw new Error(/MissingValue|non-existent|not found|does not exist/i.test((e as Error).message) ? "That isn’t an Orak account." : readable(e));
+  }
+  begin();
+  save({ lost: account });
+  funding = friendbot(payer().publicKey()); // whoever finishes the swap pays its fee
+  funding.catch(() => {});
+  set({ lost: account });
+  await Promise.all([state.device!.keys ? undefined : state.device!.makeKeys(), refresh()]);
+  set({}); // the device object now has keys
+}
+/** The old Orak was only under the sofa: the new one goes, before anybody was asked for it. */
+export function foundIt() {
+  if (state.otherIs !== "new") return;
+  if (state.other !== usb) state.other?.stop();
+  if (saved!.previous && saved!.previous !== "usb") forgetDevice(flashName(saved!.previous));
+  save({ previous: undefined, otherIs: undefined });
+  set({ other: null, otherIs: undefined, run: null });
+}
+export const giveUp = () => (save({ lost: undefined }), set({ lost: undefined, info: null }));
+
 /** Anyone may finish a swap once the timelock has passed; here the page's fee payer does. */
 export async function finishSwap() {
   if (busy()) return;
-  const id = saved!.account!;
+  const mine = saved!.account, id = mine ?? saved!.lost!;
   const title = "Finish the key swap";
   set({ run: { kind: "finish", title, phase: "asking" } });
   try {
+    // anybody may finish any swap, so this page never does it for an Orak that isn't the one it has here
+    const next = (mine ? state.other : state.device)?.keys, { rotation } = await accountInfo(s, id);
+    if (rotation && (!next || rotation.orak !== toHex(orakHash(rotation.slot, next)))) throw new Error("Another Orak wants in, not yours.");
     // the ledger's clock decides, not this computer's: ask until the account agrees
     for (let i = 0; ; i++) {
       try {
         await viewAs(s, id, "finish_rotation");
         break;
       } catch (e) {
+        if (/#17/.test((e as Error).message)) throw new Error("A friend locked it. Unlock it with the Orak.");
         if (i > 20 || !/#14|TimelockActive|Contract/.test((e as Error).message)) throw e;
         await new Promise((r) => setTimeout(r, 2500));
       }
     }
     const tx = await submitSimple(s, payer(), Operation.invokeContractFunction({ contract: id, function: "finish_rotation", args: [] }), fee);
     if (tx.status !== "SUCCESS") throw new Error(`the swap did not finish: ${tx.hash}`);
-    const [now, before] = [saved!.previous!, saved!.current];
-    save({ current: now, previous: before, otherIs: "old", last: undefined });
-    set({ device: state.other, other: state.device, otherIs: "old" });
+    if (mine) {
+      const [now, before] = [saved!.previous!, saved!.current];
+      save({ current: now, previous: before, otherIs: "old", last: undefined });
+      set({ device: state.other, other: state.device, otherIs: "old" });
+    } else {
+      save({ account: id, lost: undefined, opened: {} });
+      set({ account: id, lost: undefined });
+    }
     setRun({ phase: "landed", tx: ref(tx) });
     log({ kind: "finish", what: "The new Orak took the old one's place", by: "anyone, after the timelock", result: "landed", tx: ref(tx) });
     await refresh();

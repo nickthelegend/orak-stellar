@@ -1,7 +1,8 @@
 # Orak for Android
 
 Your phone becomes an Orak: it reads what a laptop asks, and signs with ed25519 and ML-DSA-65 while you hold a key. It is **software, on your
-phone**, not a hardware wallet, and for Stellar's testnet. No physical Orak has signed on Stellar yet.
+phone**, not a hardware wallet, and for Stellar's testnet. A real Orak signed its first payment on
+December 30; this app is not that one.
 
 ## What it is made of
 

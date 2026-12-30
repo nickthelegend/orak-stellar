@@ -5,9 +5,22 @@ button: with ed25519, and with ML-DSA-65 (FIPS 204), which is built to survive a
 
 Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)** · **[Watch the film](https://orak-stellar-film.vercel.app)** (5 min)
 
-**No physical Orak has signed on Stellar yet.** The one online is the phone's own program running in your browser, and it says so.
+**A real Orak signed its first payment on Stellar testnet on December 30:** [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). The one online is the phone's own program running in your browser, and it says so.
 
 ![A payment of 10 XLM landed on testnet, with its two signatures drawn byte by byte: 64 bytes of ed25519 and 3,309 of ML-DSA-65](docs/media/try-landed.jpg)
+
+## Get it
+
+Stellar testnet, test money, no audit. Everything here is also on the [releases page](https://github.com/nickthelegend/orak-stellar/releases), with checksums.
+
+| What | Where | Status |
+|---|---|---|
+| Put Orak on your board | Open [the installer](https://orak-stellar.vercel.app/flash) in Chrome or Edge on a computer | HW-951 with 4 MB flash. **Erases everything**, including wallets from other editions. [Parts, wiring and setup](docs/BOARD.md). Tested against Espressif QEMU in Node. Chrome and hardware checks pending |
+| Chrome extension | [Download the ZIP](apps/web/public/orak/orak-extension.zip) · [Load unpacked](https://orak-stellar.vercel.app/extension) | Manual install, outside the Chrome Web Store |
+| Firmware | [Merged HW-951 image](apps/web/public/orak/orak-hw-951.bin) · [SHA-256](apps/web/src/flash/image.json) | Device build for an ESP32-WROOM-32 with 3.5″ resistive touch. Its program is what the real phone ran when it signed its first payment |
+| Browser Orak | [Try it online](https://orak-stellar.vercel.app/try) · [Wasm](apps/web/public/orak/orak.wasm) | Software. Its keys are in your browser |
+
+The [release workflow](.github/workflows/release.yml) builds twice and compares the downloads. Manual runs upload artifacts. A `v*` tag push also publishes the kit with [notes](docs/RELEASE-NOTES.md) and SHA-256 checksums.
 
 ## A quantum computer that has your key
 
@@ -43,6 +56,11 @@ If npm answers `EACCES`, the folder for global packages belongs to the system, a
 3. **Attack it**: steal today's key, forge the quantum-safe one, reuse an approval, swap the address, or lie to the Orak. Each one runs for
    real. Three end as failed transactions on testnet, with a link; the other two are never signed.
 4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
+5. **Pick friends** there, and **Use test friends**. Then be Mia: lock the account, or say yes to a new Orak. You play all of them, alone, on testnet.
+
+**Lose your Orak? The people you trust bring your account back.** You pick two to five people, and how many must agree. Any one of them can lock your passkey and your agent at once.
+Enough of them together can bring in a new Orak, after a wait in which the old one can cancel. They never can spend, or change a setting. **But enough of them together can take the
+account if you don't look during the wait.** The rules, and what a dishonest friend can do: [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
 
 Then three things for daily life:
 
@@ -70,20 +88,23 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 
 | Claim | On testnet | Code |
 |---|---|---|
-| An agent pays a real service that isn't ours, Stellar's own [x402 demo](https://stellar.org/x402-demo), and only the contract stops it | paid [`4d90b536…`](https://stellar.expert/explorer/testnet/tx/4d90b536407d5ab8fef5f4e7881b851a372967fb7d5208a79438c5aeb0ce26b7) and [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7), the third [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed: `OverAgentCap` | [`x402.ts`](packages/agent/src/x402.ts), which has no limit in it; [`lib.rs:445`](contracts/orak-account/src/lib.rs#L445-L457), which has |
-| A payment needs both signatures, ed25519 and ML-DSA-65 | [`2d5a69a5…`](https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7) landed | [`lib.rs:361`](contracts/orak-account/src/lib.rs#L361-L368) |
-| Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:352`](contracts/orak-account/src/lib.rs#L352-L354) |
-| A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:367`](contracts/orak-account/src/lib.rs#L367) |
-| An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:361`](contracts/orak-account/src/lib.rs#L361-L368): both signatures cover the exact payment |
-| The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:449`](firmware/orak_stellar/src/app/oa.c#L449-L467) |
-| A lost Orak is replaced, and the old one stops working | swap [`7bd3def3…`](https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d) landed, old Orak [`56d997dc…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) failed | [`lib.rs:297`](contracts/orak-account/src/lib.rs#L297-L335) |
-| The old Orak can stop a swap it didn't want | [`d76a5c33…`](https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6) landed | [`lib.rs:313`](contracts/orak-account/src/lib.rs#L313-L321) |
-| A passkey can spend only up to a daily limit | [`878a5e90…`](https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c) failed: `OverDailyLimit` | [`lib.rs:426`](contracts/orak-account/src/lib.rs#L425-L429) |
-| An AI agent can pay only its allowlist, within caps | [`9909a31e…`](https://stellar.expert/explorer/testnet/tx/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6) failed: `OverAgentCap` | [`lib.rs:445`](contracts/orak-account/src/lib.rs#L445-L457) |
-| A treasury needs 2 of 3 Oraks | one: [`70bfe00b…`](https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2) failed, two: [`f52f904a…`](https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b) landed | [`lib.rs:357`](contracts/orak-account/src/lib.rs#L357-L359) |
+| An agent pays a real service that isn't ours, Stellar's own [x402 demo](https://stellar.org/x402-demo), and only the contract stops it | paid [`4d90b536…`](https://stellar.expert/explorer/testnet/tx/4d90b536407d5ab8fef5f4e7881b851a372967fb7d5208a79438c5aeb0ce26b7) and [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7), the third [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed: `OverAgentCap` | [`x402.ts`](packages/agent/src/x402.ts), which has no limit in it; [`lib.rs:488`](contracts/orak-account/src/lib.rs#L488-L500), which has |
+| A payment needs both signatures, ed25519 and ML-DSA-65 | [`2d5a69a5…`](https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7) landed | [`lib.rs:397`](contracts/orak-account/src/lib.rs#L397-L404) |
+| Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:388`](contracts/orak-account/src/lib.rs#L388-L390) |
+| A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:403`](contracts/orak-account/src/lib.rs#L403) |
+| An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:397`](contracts/orak-account/src/lib.rs#L397-L404): both signatures cover the exact payment |
+| The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:456`](firmware/orak_stellar/src/app/oa.c#L456-L474) |
+| A lost Orak is replaced, and the old one stops working | swap [`7bd3def3…`](https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d) landed, old Orak [`56d997dc…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) failed | [`lib.rs:328`](contracts/orak-account/src/lib.rs#L328-L371) |
+| The old Orak can stop a swap it didn't want | [`d76a5c33…`](https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6) landed | [`lib.rs:342`](contracts/orak-account/src/lib.rs#L342-L351) |
+| A passkey can spend only up to a daily limit | [`878a5e90…`](https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c) failed: `OverDailyLimit` | [`lib.rs:466`](contracts/orak-account/src/lib.rs#L465-L469) |
+| An AI agent can pay only its allowlist, within caps | [`9909a31e…`](https://stellar.expert/explorer/testnet/tx/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6) failed: `OverAgentCap` | [`lib.rs:488`](contracts/orak-account/src/lib.rs#L488-L500) |
+| A treasury needs 2 of 3 Oraks | one: [`70bfe00b…`](https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2) failed, two: [`f52f904a…`](https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b) landed | [`lib.rs:393`](contracts/orak-account/src/lib.rs#L393-L395) |
+| A friend can lock an account, and the passkey stops | lock [`43af2dce…`](https://stellar.expert/explorer/testnet/tx/43af2dce434e36142d6ef4a329bd1461012c7bbd4ff64cea311c3612ea5f2024) landed, 5 XLM by passkey [`dde745af…`](https://stellar.expert/explorer/testnet/tx/dde745af1026e3d17f6bf442c87171db01dc111eee62e7c1dd1ed8d3bf9231aa) failed: `Locked` | [`friends.rs:177`](contracts/orak-account/src/friends.rs#L177-L185), [`lib.rs:456`](contracts/orak-account/src/lib.rs#L456) |
+| Two of three friends bring it back with a new Orak, after a wait | [`bd6cac75…`](https://stellar.expert/explorer/testnet/tx/bd6cac75fb8e2d11bada27b71b8ea4d60ff0c30af445790192c2a5d5426ac6a8) and [`9e692f2e…`](https://stellar.expert/explorer/testnet/tx/9e692f2e42e397ecfd027dbcba2cfa8a806b6cb87a00047b299fc1d523fa1868) agreed, [`0e68a696…`](https://stellar.expert/explorer/testnet/tx/0e68a696b3779de0d886d6c7e120afbb9ea5e30f56bb6b484037fe7edfa30375) finished, the new Orak paid [`7d1e37b0…`](https://stellar.expert/explorer/testnet/tx/7d1e37b0b9f4475ea038ae28d5d7bcf38228262781c6e0c8ce43a5e8dd3c697b) | [`friends.rs:189`](contracts/orak-account/src/friends.rs#L189-L228) |
+| The old Orak can stop the friends too | [`9067ef3c…`](https://stellar.expert/explorer/testnet/tx/9067ef3c687957acc1d9fdbabd861d3c7798ec94b05f3766a7fbf151ed68706c) landed | [`lib.rs:342`](contracts/orak-account/src/lib.rs#L342-L351) |
 | An Orak approval costs about 0.0018 XLM and 4.6% of a transaction's compute | median of 10 landed approvals | [COSTS.md](demos/results/COSTS.md) |
 
-**`pnpm verify`** starts every server once, then checks all 45 recorded transactions against Horizon in about a minute: 33 landed, 12 refused on chain.
+**`pnpm verify`** starts every server once, then checks all 63 recorded transactions against Horizon in about a minute: 49 landed, 14 refused on chain.
 `pnpm test:browser:testnet` runs the whole browser story again on new accounts.
 
 After an update, the Orak looks for an older wallet before ESP-IDF's storage starts. Tested with 547,000 single-bit faults against ESP-IDF's own
@@ -126,15 +147,16 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 
 | Part | State |
 |---|---|
-| Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap | **Real**, on testnet, 26 contract tests |
+| Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap, friends | **Real**, on testnet, 50 contract tests |
 | A payment with a passkey, under the daily limit | **Real**, on testnet: 5 XLM [landed](https://stellar.expert/explorer/testnet/tx/5f51d3b323a767203d7f519836c51e695ddfb42e494537be6f0a209edcd7d23f), 46 more were [refused](https://stellar.expert/explorer/testnet/tx/5c2c03f4359e8cf77e24879403eefd95f31a3dc6444a534982489a656ed7846f). A real WebAuthn passkey, tried in Chrome with its virtual authenticator, not yet with a real finger or phone; in the recorded demos it is a software P-256 key. It isn't post-quantum, and it can start the replacement of an Orak; the old Orak can cancel that during the wait |
+| Trusted friends | **Real**, on testnet, since December 30 ([demo 10](demos/results/10-friends.json)). On that account and on yours the wait is **60 seconds, to try it**; a real one should take days. The friends were test keys that the page or a script made. A friend's page also takes an Orak account of their own, which locked an account on testnet, and Freighter, tried with a stand-in and not with the extension. **Earlier phone images refuse friends calls.** This checkout’s HW-951 image includes the screens, still untried on hardware ([firmware/README.md](firmware/README.md)). Names stay in your browser; the chain has the addresses, for everybody to see. **Accounts opened before December 30 can't get friends:** their contract can't be changed. They work as before |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
 | The Orak on your own phone | **Software, not hardware**: the same firmware logic in that phone's browser, with its keys in the browser's storage. What laptop and phone say to each other is sealed; the relay between them can delay or drop it, not read or change it ([SECURITY.md](SECURITY.md#the-orak-on-your-own-phone)). Tested with two Chromes on one computer, not yet with a real iPhone or Android phone |
 | The Orak app for Android | **Software, on your phone,** not a hardware wallet. The firmware's own C code in an app: keys sealed by Android's Keystore, your finger or the phone's lock for each signature, and it rings while closed, without Google's push service. A signed build ran the whole round on a virtual phone with Android 15, on testnet; it hasn't been on a real one ([apps/phone](apps/phone), [SECURITY.md](SECURITY.md#the-orak-app-for-android)) |
 | The flip phone on the site | A **render**: "Software demo" stands beside it while this browser is the Orak, "Render" while a real one in your hand signs. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
-| The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day it happens](docs/PHONE-DAY.md)) |
+| The physical board (HW-951: ESP32, 3.5" touch) | **Real**, since December 30: the phone made its keys, and a person held its button for one payment of 1 XLM, [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09) ([record](demos/results/phone.json)). With both signatures that took the chip 351 ms. The ML-DSA-65 signature alone, 500 times on the same chip with a test key: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst ([log](demos/results/phone-sign-500.txt)). Stack and heap of the wallet itself are not measured yet |
 | A PIN on the Orak | **Real**, and optional: six digits that encrypt its keys, ten wrong tries erase them, the 24 words bring them back ([vault.c](firmware/orak_stellar/src/core/vault.c)). It slows down somebody who holds the phone. **It doesn't stop somebody who copies the chip's flash and tries every PIN on a computer**: all million took a laptop 8 to 10 minutes, measured ([SECURITY.md](SECURITY.md)). Tested with the power cut at every flash write, and in Espressif QEMU; not on the phone |
 | How the phone connects | **USB only**, straight from the web page in Chrome or Edge on a computer ([web-serial.ts](packages/sdk/src/web-serial.ts)), or through the bridge in any browser. Tested against the ESP32 firmware in Espressif QEMU, through its serial port, with bytes lost and the cable pulled; not with the real phone yet. No Wi-Fi and no Bluetooth in this edition |
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
@@ -147,6 +169,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | An Orak in other apps | A [module for Stellar Wallets Kit](packages/wallet). **Real**, on testnet: it [paid Stellar's x402 demo](https://stellar.expert/explorer/testnet/tx/c5209bf706514b544f9e98564533aad57acbfe439ac7baae310c7a4142e066ce). It signs payments and swaps in XLM and USDC, no other call and no change to the account. Not on npm |
 | Moving an old account in | **Real**, on testnet, for XLM only: the old key approves one transfer, and the page says first what moves and what stays ([`ef6af312…`](https://stellar.expert/explorer/testnet/tx/ef6af312b62ea924c237f3023e6478fb044f18fc79c04e77326b593cf88cf449)). What stays, and every other asset, is still under the old key alone. The way through Freighter was tried against a stand-in that answers Freighter's messages, not yet with the extension itself |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
+| The Chrome extension | [`apps/extension`](apps/extension). **Real**, on testnet: a shop was paid through it, with an approval and with a whole transaction ([TESTING.md](TESTING.md#the-chrome-extension-dec-30-2026)). A download to load by hand; it isn’t in the Chrome Web Store. It holds no key that can spend: the Orak on your phone or the practice one signs. Sites need our module to find it |
 | Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container; not built again since. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
 
@@ -157,11 +180,11 @@ the same authorization: ed25519 and **ML-DSA-65** (FIPS 204, verified by Protoco
 ask, but the Orak decodes the authorization bytes itself, shows what it read, and signs only while you hold its button.
 
 Daily life gets its own rules, all checked by the contract. They are ours, not Stellar's: a passkey for small payments under a daily limit, an AI agent with
-an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restored from 24 words or replaced behind a clock.
+an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restored from 24 words, or replaced behind a clock: by the passkey, or by friends you picked.
 
 | Path | What |
 |---|---|
-| `contracts/orak-account` | The account contract (soroban-sdk 30), 26 tests |
+| `contracts/orak-account` | The account contract (soroban-sdk 30), 50 tests |
 | `firmware/orak_stellar` | The Orak's firmware: payment review, hold to sign, both keys, 24 words |
 | `firmware/web` | The same firmware logic built as WebAssembly, for the browser Orak |
 | `firmware/test` | The same logic built for this computer (ASan, UBSan), for tests |
@@ -172,6 +195,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | `packages/bridge` | The local server: the web app, and an Orak on USB when you ask it to look |
 | `apps/web` | The web app, and its browser tests in `e2e` |
 | `apps/phone` | The Android app: Kotlin, the firmware's C code, and one page drawn on the web app's table |
+| `apps/extension` | The extension for Chrome: it carries a site's question to your Orak and the answer back |
 | `demos` | The testnet demos, their recorded results and the Orak's screens |
 | `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)) |
 
@@ -184,23 +208,27 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | Passkey under the daily limit | 4,393,249 | 0.0014 XLM |
 | Agent within its caps | 1,979,731 | 0.0013 XLM |
 | Checking one ML-DSA-65 signature | 2,772,270 | |
-| Signing on the ESP32 | **BLOCKED**, our firmware isn't on the phone yet; in Espressif QEMU 14.7 M guest instructions (p50) | |
+| Signing on the ESP32 | 351 ms for both signatures on the real phone, one payment; in Espressif QEMU 14.7 M guest instructions (p50) | |
 
 Opening an account costs far more than using it, because it pays for 120 days of storage up front, at a price that moves: 0.52 XLM
 on the morning of Dec 23 2026, over 1,100 the afternoon before, until testnet raised its storage target. A payment stayed near 0.0025 XLM. A separate fee key pays both, not the account.
-What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:storage`](demos/src/extend-storage.ts) shows it).
+What the project has on testnet is paid until June 20, 2027 or later ([`pnpm extend:storage`](demos/src/extend-storage.ts) shows it).
 
 ## Run the rest
 
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
-pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 313 tests in TypeScript: 166 of the firmware's logic, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
+pnpm test:contract           # 50 contract tests
+pnpm test:firmware           # 377 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
+pnpm test:flash:qemu         # the web installer against the ESP32 ROM and firmware
+pnpm test:browser:flash      # the same through /flash in Chrome, plus unsupported browsers
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 18 pages at 6 widths in Chrome, then their special states: 266 checks. `pnpm start` has to be running
+pnpm test:browser            # 24 routes at 6 widths in Chrome, then their special states: 337 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
+pnpm test:browser:friends    # friends lock an account and bring it back, twice, the second time from a browser that never saw it. After `pnpm web:build`
+pnpm demo:friends            # demo 10 again, on a new account. `--record` writes it down
 pnpm test:browser:phone      # a second browser becomes the Orak, and signs three payments. After `pnpm web:build`
 pnpm test:browser:move       # two old accounts move in, one from a stand-in for Freighter. After `pnpm web:build`
 pnpm test:browser:wallet     # another app's page asks for a payment, and for an approve that comes back unsigned. After `pnpm web:build`
@@ -217,10 +245,10 @@ pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_AP
 | `pnpm verify` | nothing: Node and the internet |
 | `pnpm test:contract`, `pnpm build:contract` | [Rust](https://rustup.rs) with `wasm32v1-none` (1.94.0 on macOS arm64 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
 | `pnpm test:firmware` | a C/C++ compiler with ASan, and `git submodule update --init --depth 1` for mldsa-native |
-| `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
+| `pnpm test:browser`, `pnpm test:browser:flash` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
 | `pnpm build:firmware` | `arduino-cli`, then `arduino-cli core install esp32:esp32@3.3.10` and `arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0` |
-| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu`, `pnpm test:pin:qemu` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 (`brew install pixman libgcrypt sdl2-compat`) and Linux x86-64; and the image: `pnpm build:firmware`, or the `esp32-images` file of a "Firmware images" run on GitHub ([firmware/README.md](firmware/README.md)) |
+| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu`, `pnpm test:pin:qemu`, `pnpm test:flash:qemu`, `pnpm test:browser:flash` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 (`brew install pixman libgcrypt sdl2-compat`) and Linux x86-64; and the image: `pnpm build:firmware`, or the `esp32-images` file of a "Firmware images" run on GitHub ([firmware/README.md](firmware/README.md)) |
 
 `pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 
@@ -241,6 +269,7 @@ on a computer. `docker compose up --build` runs the app and its bridge in one co
 | 7 | A merchant's SEP-7 request paid with the Orak | QEMU |
 | 8 | Cost table: [COSTS.md](demos/results/COSTS.md) | built from the runs |
 | 9 | Open, pay, attack and replace, all in Chrome | browser |
+| 10 | Trusted friends: lock, bring back, cancel, bring back again | the firmware as WebAssembly, in Node |
 
 <details>
 <summary>Every recorded transaction</summary>
@@ -298,6 +327,28 @@ on a computer. `docker compose up --build` runs the app and its bridge in one co
 | 9 | The old Orak tries to send 5 XLM | Orak Stellar firmware in a browser (WebAssembly, not the device), the replaced one | **refused on chain** | [`56d997dcf4…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) |
 | 9 | Send 5 XLM to Alice | Orak Stellar firmware in a browser (WebAssembly, not the device) | landed | [`694a2543d5…`](https://stellar.expert/explorer/testnet/tx/694a2543d56ce04e7626d303a4085ff8950eabd869ab0b5e37249f7588110d35) |
 | 9 | Send 10 XLM to Alice | Orak Stellar firmware in a browser (WebAssembly, not the device) | landed | [`b62fbee452…`](https://stellar.expert/explorer/testnet/tx/b62fbee452fe51c415a91bae366d88f5780532c46a6b5d07f4e8539a2fe788ff) |
+| 10 | Upload the account contract with friends (sha256 2584ffcb6a63e939…) | Fee payer (G-account) | landed | [`55346b6d60…`](https://stellar.expert/explorer/testnet/tx/55346b6d604ef72a2ba3225e159c9834f839f4e8386808adec11929b6320e4c6) |
+| 10 | Open an account with one Orak and a wait of 60 seconds | Fee payer (G-account) | landed | [`fa3ba157bd…`](https://stellar.expert/explorer/testnet/tx/fa3ba157bddc1401e0212adf83183ab6397a9fe1f6635bbe9c8aa570c935396d) |
+| 10 | Set a passkey: 50 XLM a day | Orak Stellar firmware as WebAssembly (not the device) | landed | [`0e529fb590…`](https://stellar.expert/explorer/testnet/tx/0e529fb5901f65001f22b07d8c7e2ea66ac0af38672e44b28368f479f25a93a9) |
+| 10 | Set three friends, any two of them may bring it back | Orak Stellar firmware as WebAssembly (not the device) | landed | [`cb4f98d9ef…`](https://stellar.expert/explorer/testnet/tx/cb4f98d9efcde33d09871a3422be327a3499251f55e4611cc0f959f41d6a8480) |
+| 10 | The passkey pays 5 XLM | Software P-256 passkey, in WebAuthn's format | landed | [`553b394205…`](https://stellar.expert/explorer/testnet/tx/553b394205aaf70ba748b8fb4471e75723e938b4062a3516e1612944717769ce) |
+| 10 | Somebody who isn't a friend tries to lock it | A stranger's Stellar key (a test key of this script) | refused in the simulation (no tx) | - |
+| 10 | Mia locks the account | A friend's own Stellar key (a test key of this script) | landed | [`43af2dce43…`](https://stellar.expert/explorer/testnet/tx/43af2dce434e36142d6ef4a329bd1461012c7bbd4ff64cea311c3612ea5f2024) |
+| 10 | The passkey tries 5 XLM while it is locked | Software P-256 passkey, in WebAuthn's format | **refused on chain** | [`dde745af10…`](https://stellar.expert/explorer/testnet/tx/dde745af1026e3d17f6bf442c87171db01dc111eee62e7c1dd1ed8d3bf9231aa) |
+| 10 | The Orak pays 25 XLM all the same | Orak Stellar firmware as WebAssembly (not the device) | landed | [`ec3a990607…`](https://stellar.expert/explorer/testnet/tx/ec3a990607969c3ad17ecd7541bba74b2b255cec46d6c392a6aba2b97a59b02c) |
+| 10 | Mia asks to bring it back with a new Orak | A friend's own Stellar key (a test key of this script) | landed | [`7e168aa1bc…`](https://stellar.expert/explorer/testnet/tx/7e168aa1bc8682e5448cdf79df0e9b735b44ad7ea29e7f9b861f23d7ae85a32c) |
+| 10 | Mia asks twice | A friend's own Stellar key (a test key of this script) | refused in the simulation (no tx) | - |
+| 10 | Sam agrees, and the wait begins | A friend's own Stellar key (a test key of this script) | landed | [`486bfd519a…`](https://stellar.expert/explorer/testnet/tx/486bfd519a748b4e3a075187c6e8ec81ef63fdd04a126d5b9de21e4508aaad95) |
+| 10 | The old Orak cancels it | Orak Stellar firmware as WebAssembly (not the device) | landed | [`9067ef3c68…`](https://stellar.expert/explorer/testnet/tx/9067ef3c687957acc1d9fdbabd861d3c7798ec94b05f3766a7fbf151ed68706c) |
+| 10 | Dad uses the round that was cancelled | A friend's own Stellar key (a test key of this script) | refused in the simulation (no tx) | - |
+| 10 | Dad asks again | A friend's own Stellar key (a test key of this script) | landed | [`bd6cac75fb…`](https://stellar.expert/explorer/testnet/tx/bd6cac75fb8e2d11bada27b71b8ea4d60ff0c30af445790192c2a5d5426ac6a8) |
+| 10 | Mia agrees again, and the wait begins | A friend's own Stellar key (a test key of this script) | landed | [`9e692f2e42…`](https://stellar.expert/explorer/testnet/tx/9e692f2e42e397ecfd027dbcba2cfa8a806b6cb87a00047b299fc1d523fa1868) |
+| 10 | Somebody tries to finish at once | Fee payer (G-account) | refused in the simulation (no tx) | - |
+| 10 | After 60 seconds the new Orak is in; anybody may finish it | Fee payer (G-account) | landed | [`0e68a696b3…`](https://stellar.expert/explorer/testnet/tx/0e68a696b3779de0d886d6c7e120afbb9ea5e30f56bb6b484037fe7edfa30375) |
+| 10 | The old Orak tries 5 XLM | Orak Stellar firmware as WebAssembly (not the device) | **refused on chain** | [`d946325f28…`](https://stellar.expert/explorer/testnet/tx/d946325f28c6acca5dc22607685398c907a6a7e2b2c415ac79264dc4c8320ce8) |
+| 10 | The new Orak unlocks the account | Orak Stellar firmware as WebAssembly (not the device) | landed | [`848bca0d59…`](https://stellar.expert/explorer/testnet/tx/848bca0d591f8ff0e45ae99ed646a634b065fd89071c272a54a82fcf879a6b86) |
+| 10 | The new Orak pays 5 XLM | Orak Stellar firmware as WebAssembly (not the device) | landed | [`7d1e37b0b9…`](https://stellar.expert/explorer/testnet/tx/7d1e37b0b9f4475ea038ae28d5d7bcf38228262781c6e0c8ce43a5e8dd3c697b) |
+| 10 | The passkey pays 5 XLM again | Software P-256 passkey, in WebAuthn's format | landed | [`40703b2dec…`](https://stellar.expert/explorer/testnet/tx/40703b2dec0601a2b5f429aa92dd9182f9b1d4df1c9e38ba00356e9cace1b0ac) |
 
 Through the web app (`pnpm bridge:qemu`, Playwright filling Send and holding the button; the hold is injected into
 the QEMU Orak as a finger): 1.5 XLM to Alice [`9ea9f6e3…`](https://stellar.expert/explorer/testnet/tx/9ea9f6e3ba8ab86b30f8ad68c45b88106dd1f344eda0987af8bf40ee1991e7bb)
@@ -312,8 +363,10 @@ answered `409 Plug in your Orak`.
 | Personal vault (50 XLM a day by passkey, 120 s timelock) | [`CDJF7OEF…DEPBG`](https://stellar.expert/explorer/testnet/contract/CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG) |
 | Treasury (2 of 3 Oraks) | [`CBSKEKYR…YPPRXS7EN`](https://stellar.expert/explorer/testnet/contract/CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN) |
 | Key swap test account (demo 5) | [`CB7Y5JCO…CB6D564Q`](https://stellar.expert/explorer/testnet/contract/CB7Y5JCOQP2NQWF4ICLEEL42NWT4XEGIKX4CNI7GQWO7C4VNCB6D564Q) |
+| Friends' account (demo 10; any 2 of 3, 60 s wait) | [`CD7RUOW7…N5CWVV`](https://stellar.expert/explorer/testnet/contract/CD7RUOW7KQH7EKLALTAQUDWZBPBZCE67FYEZPVVA4BF362PQM5N5CWVV) |
 | Browser account (demo 9) | [`CAEVNKE5…DVB4A`](https://stellar.expert/explorer/testnet/contract/CAEVNKE527EBJXDVLT75RAVTCYIDBIRHVLHZU5VY4YNCV43X3PLDVB4A) |
-| Account Wasm | 20,646 bytes, sha256 `09e85ed0…3fd0967c`; `pnpm build:contract` gives the same file on macOS arm64 with Rust 1.94.0 (on Linux: the same size, another hash) |
+| Account Wasm, with friends | 27,251 bytes, sha256 `2584ffcb…0d4c0bbc`; `pnpm build:contract` gives the same file on macOS arm64 with Rust 1.94.0. Every new account since December 30, and demo 10 |
+| Account Wasm, before that | 20,646 bytes, sha256 `09e85ed0…3fd0967c`; the same command gives it on commit `f1afe33` (on Linux: the same size, another hash). All other addresses here |
 
 A first treasury (`CDQ4K7XH…OOTJY`) was retired: in those runs Espressif QEMU lost the ESP32's storage on restart, so its virtual Oraks came
 back with new keys. They were then restored from their backup cards on every boot.

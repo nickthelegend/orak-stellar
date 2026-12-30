@@ -5,7 +5,18 @@ name: Firmware images
 on:
   push:
     branches: [main, "side/**"]
-    paths: ["firmware/**", "firmware-spike/**", "third_party/**", "packages/sdk/**", "demos/src/phone.ts", ".github/workflows/firmware.yml"]
+    paths:
+      - "firmware/**"
+      - "firmware-spike/**"
+      - "third_party/**"
+      - "packages/sdk/**"
+      - "demos/src/phone.ts"
+      - "apps/web/src/flash/**"
+      - "apps/web/src/pages/Flash.tsx"
+      - "apps/web/src/pages/flash.css"
+      - "apps/web/public/orak/orak-hw-951.bin"
+      - "apps/web/e2e/flash*.mjs"
+      - ".github/workflows/firmware.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -90,6 +101,12 @@ jobs:
         run: pnpm test:words:qemu
       - name: The web page's own USB connection, through a bad cable too
         run: pnpm test:serial:qemu
+      - name: Check the board download and install through the ESP32 ROM
+        run: |
+          pnpm --filter orak-stellar-web test
+          pnpm test:flash:qemu
+      - name: Install from the web page in Chrome over the simulated cable
+        run: pnpm test:browser:flash
       - name: The PIN, power cuts, the update, and a crash whose flash is searched for the keys
         run: OLD_IMAGE="$PWD/old-image/orak_stellar.ino.merged.bin" pnpm test:pin:qemu
       - name: What the phone day checks

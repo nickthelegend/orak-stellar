@@ -13,6 +13,8 @@ const SCREENS: [string, string, ReactNode?][] = [
   ["/app/agent", "Agent"],
   ["/app/treasury", "Treasury"],
 ];
+/** From the overview's last key; on a phone here too. */
+const FRIENDS: [string, string] = ["/app/friends", "Friends"];
 const REST: [string, string][] = [["/device", "Device"], ["/costs", "Costs"], ["/docs", "Docs"]];
 
 export type Signer = { tone: "on" | "soft" | "off"; says: string; title?: string };
@@ -40,10 +42,10 @@ export function AppBar({ deck, signer, seat }: { deck?: boolean; signer: Signer;
       </header>
       <nav className={"tabs" + (deck ? " deck" : "")} aria-label="Account">
         {SCREENS.slice(0, 3).map(([to, label, icon]) => <NavLink key={to} to={to} end={to === "/app"}>{icon}{label}</NavLink>)}
-        <button type="button" onClick={() => more.current?.showModal()} aria-haspopup="dialog" className={SCREENS.slice(3).some(([to]) => loc.pathname.startsWith(to)) ? "active" : ""}>{Icons.dots}More</button>
+        <button type="button" onClick={() => more.current?.showModal()} aria-haspopup="dialog" className={[...SCREENS.slice(3), FRIENDS].some(([to]) => loc.pathname.startsWith(to)) ? "active" : ""}>{Icons.dots}More</button>
       </nav>
       <dialog ref={more} className="more" aria-label="More" onClick={(e) => e.target === e.currentTarget && more.current?.close()}>
-        <nav>{[...SCREENS.slice(3), ...REST].map(([to, label]) => <Link key={to} to={to} onClick={() => more.current?.close()}>{label}</Link>)}</nav>
+        <nav>{[...SCREENS.slice(3), FRIENDS, ...REST].map(([to, label]) => <Link key={to} to={to} onClick={() => more.current?.close()}>{label}</Link>)}</nav>
       </dialog>
     </>
   );

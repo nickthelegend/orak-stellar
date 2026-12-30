@@ -8,14 +8,14 @@ const TOC: [string, string][] = [
   ["run", "Run it"],
   ["verify", "Verify it yourself"],
   ["account", "The account contract"],
-  ["rules", "Four rules, on testnet"],
+  ["rules", "Five rules, on testnet"],
   ["compare", "What each setup stops"],
   ["keys", "Keys and backup words"],
   ["software", "The Orak in your browser"],
   ["bridge", "The bridge"],
   ["board", "The board"],
   ["security", "Security notes"],
-  ["blocked", "What is BLOCKED"],
+  ["blocked", "The real phone"],
   ["questions", "Questions"],
 ];
 
@@ -23,6 +23,7 @@ const RULES: [string, string, string][] = [
   ["3-", "Daily limit", "A passkey alone may send up to 50 XLM a day. Above that, the contract asks for the Orak."],
   ["4-", "Agent allowance", "An AI agent’s key may pay only allowlisted addresses: 5 XLM a payment, 12 a day. Anything else waits for you."],
   ["6-", "2-of-3 treasury", "Three Oraks, any two. One approval alone is refused with BelowThreshold."],
+  ["10-", "Trusted friends", "Any one of the people you picked can lock the passkey and the agent. Enough of them together bring in a new Orak, after a wait that your old one can cancel."],
   ["5-", "Lost Orak", "Restore the same keys from 24 words, or swap in a new Orak after a wait that your old one can cancel."],
 ];
 const QUESTIONS: [string, string][] = [
@@ -34,6 +35,8 @@ const QUESTIONS: [string, string][] = [
   ["Is the Orak in the browser safe to use?", "It’s for trying, not for keeping. It runs the real firmware, but its keys sit in this browser’s storage, where malware could read them. The hardware exists so that they don’t."],
   ["What did the board run?", "Nothing of ours yet: this firmware isn’t on the phone. It is built for it. The recorded signatures came from the same code in Espressif QEMU, and the Orak on this site is that code compiled for the browser. Both say so on their screens."],
   ["Do the keypad’s keys work?", "On this site, yes: # holds the button the Orak is showing, * rejects, and the digits type an amount or pick an attack. The keys go straight to the firmware. Its code for the phone’s own keypad is built and tested on a computer, not yet on the phone."],
+  ["What can my friends do?", "Lock the account, and bring it back with a new Orak. They can’t spend or change a setting. Enough of them together can take the account if you don’t look during the wait, so pick people who wouldn’t. Here the wait is 60 seconds, to try it. A real one should take days."],
+  ["Can my old account have friends?", "Not if you opened it before December 30, 2026. Its contract can’t be changed, by anybody. It works as before; for friends, open a new account and move the money."],
   ["What does a passkey do here?", "Small payments under the daily limit, and starting a key swap that only lands after the timelock. Your Orak can cancel that swap."],
 ];
 /** The first landed and the first refused transaction of a recorded run. */
@@ -87,6 +90,7 @@ pnpm build:wasm               # the browser Orak (clang with a wasm32 target)
 firmware/tools/get-qemu.sh    # Espressif QEMU, once
 pnpm demo:setup               # testnet accounts, contracts, virtual Oraks
 pnpm demo                     # demos 1-7 on testnet, results in demos/results
+pnpm demo:friends             # demo 10, trusted friends, on a new account
 pnpm bridge                   # the site with a USB Orak
 pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled`}</Cmds>
           <p>Without an Orak on USB, the bridge answers every signing request with <b>409 Plug in your Orak</b>. Nothing else signs in its place.</p>
@@ -102,9 +106,9 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
             <li><b>Passkey:</b> a WebAuthn secp256r1 signature, only for SAC transfers that keep today’s passkey spend under the daily limit, and for proposing a key swap.</li>
             <li><b>Agent:</b> ed25519 over <code>"orak-agent/v1" ‖ payload</code>, only for SAC transfers to allowlisted addresses within per-payment and per-day caps.</li>
           </ul>
-          <p>Every other call on the account (config, agent, cancelling a swap) needs the Orak. Refusals come back as account errors: <code>PqSignatureMissing</code>, <code>BelowThreshold</code>, <code>OverDailyLimit</code>, <code>NotAllowlisted</code>, <code>OverAgentCap</code>, <code>TimelockActive</code> and others.</p>
+          <p>A friend’s <code>friend_lock</code> and <code>bring_back</code> need that friend’s own signature, and no friend can ask for anything else (<a href="https://github.com/nickthelegend/orak-stellar/blob/main/SECURITY.md#friends-who-can-bring-it-back">who can do what</a>). Every other call on the account (config, agent, the list of friends, unlocking, cancelling a swap) needs the Orak. Refusals come back as account errors: <code>PqSignatureMissing</code>, <code>BelowThreshold</code>, <code>OverDailyLimit</code>, <code>NotAllowlisted</code>, <code>OverAgentCap</code>, <code>TimelockActive</code>, <code>Locked</code>, <code>NotFriend</code> and others.</p>
 
-          <h2 id="rules">Four rules, on testnet</h2>
+          <h2 id="rules">Five rules, on testnet</h2>
           <p>Each rule lives in the account’s <code>__check_auth</code>, and each one ran on testnet.</p>
           <ul>{RULES.map(([id, t, d]) => <li key={id}><b>{t}.</b> {d}<Seen id={id} /></li>)}</ul>
 
@@ -116,7 +120,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
               { label: "You see what you sign, from the bytes", cells: ["yes", "no", "no"], notes: ["the Orak decodes the XDR", "the app’s screen can be faked", "the OS prompt names the site, not the payment"] },
               { label: "Holds if ed25519 / P-256 break", cells: ["yes", "no", "no"], notes: ["ML-DSA-65 is required too", "one classical key", "one classical key"] },
               { label: "Limits enforced on chain", cells: ["yes", "no", "part"], notes: ["daily limit and agent caps in __check_auth", "none", "if the contract has them"] },
-              { label: "A lost device isn’t lost money", cells: ["yes", "yes", "part"], notes: ["24 words, or a timelocked key swap", "seed phrase", "depends on passkey sync"] },
+              { label: "A lost device isn’t lost money", cells: ["yes", "yes", "part"], notes: ["24 words, a timelocked key swap, or friends you picked", "seed phrase", "depends on passkey sync"] },
             ]}
           />
 
@@ -152,8 +156,8 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
             <li>Unaudited hackathon code. Testnet only.</li>
           </ul>
 
-          <h2 id="blocked">What is BLOCKED</h2>
-          <p>This firmware is not on the real phone yet. Its sign time, stack and heap there, and a physical hold-to-sign, wait for that (<code>pnpm phone</code> does them all). Every Orak signature so far came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
+          <h2 id="blocked">The real phone</h2>
+          <p>A real Orak signed <a href="https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09" target="_blank" rel="noreferrer">one payment</a> on December 30, held by hand. Both signatures took 351 ms. The ML-DSA-65 signature alone, 500 times on that chip with a test key: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst. Every other Orak signature came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
 
           <h2 id="questions">Questions</h2>
           {QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}

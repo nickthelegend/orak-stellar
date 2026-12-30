@@ -4,7 +4,7 @@ import phoneJson from "./data/phone.json";
 import runsJson from "./data/runs.json";
 
 /** Measured on the real phone by `pnpm phone`. Empty until it has been plugged in. */
-export const PHONE: { sign?: { runs: number; p50: number; p99: number; max: number } } = phoneJson;
+export const PHONE: { pay?: { signMs: number; paid: { explorer: string } } } = phoneJson;
 
 export interface Tx {
   hash: string;
@@ -29,13 +29,13 @@ export interface Step {
 export interface Run { id: string; title: string; ranAt: string; network: string; account?: string; steps: Step[]; passed: boolean }
 
 export const RUNS = (runsJson as unknown as Run[]).filter((r) => Array.isArray(r.steps));
-export const DEMOS = RUNS.filter((r) => /^[1-79]-/.test(r.id)); // 8 is the cost table, made from the others
+export const DEMOS = RUNS.filter((r) => !/^[08]-/.test(r.id)); // 0 is the setup, 8 the cost table, made from the others
 export const SETUP = RUNS.find((r) => r.id === "0-setup");
 export const ALL_STEPS = RUNS.flatMap((r) => r.steps.map((s) => ({ ...s, run: r })));
 export const TXS = ALL_STEPS.filter((s) => s.tx);
 export const isOrak = (s: Step) => /QEMU|WebAssembly|physical Orak/.test(s.signer);
 export const signerKind = (s: Step) =>
-  /QEMU/.test(s.signer) ? "Espressif QEMU" : /WebAssembly/.test(s.signer) ? "Orak in a browser" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
+  /QEMU/.test(s.signer) ? "Espressif QEMU" : /in a browser/.test(s.signer) ? "Orak in a browser" : /WebAssembly/.test(s.signer) ? "Software Orak" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /stranger/i.test(s.signer) ? "A stranger" : /friend/i.test(s.signer) ? "A friend" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
 
 /** The runs in a few words each, for lists. Anything new shows in full until it is named here. */
 const NAMES: Record<string, [string, string[]]> = {
@@ -48,13 +48,14 @@ const NAMES: Record<string, [string, string[]]> = {
   "6-two-of-three": ["Treasury", ["100 XLM, one Orak", "100 XLM, two Oraks"]],
   "7-sep7-merchant": ["Shop order", ["7.5 XLM, two coffees"]],
   "9-browser-orak": ["Browser", ["Account opened", "10,000 XLM in", "25 XLM to Alice", "Swapped address", "Stolen key", "Forged key", "Replay", "Lie", "Passkey added", "Asks to swap", "Cancelled", "Asks again", "New Orak in", "5 XLM, old Orak", "5 XLM, new Orak", "10 XLM to Alice"]],
+  "10-friends": ["Trusted friends", ["Contract uploaded", "Account opened", "Passkey added", "Three friends set", "Passkey, 5 XLM", "Stranger tries to lock", "Mia locks it", "Passkey, locked out", "Orak, 25 XLM", "Mia says yes", "Mia, twice", "Sam says yes", "Old Orak cancels", "Dad, too late", "Dad says yes", "Mia says yes", "Too early", "New Orak in", "5 XLM, old Orak", "Unlocked", "5 XLM, new Orak", "Passkey, 5 XLM"]],
 };
 export const nameOf = (r: Run) => NAMES[r.id]?.[0] ?? r.title;
 export const stepName = (r: Run, i: number) => NAMES[r.id]?.[1][i] ?? r.steps[i].what;
 /** What became of a step: on the ledger, refused there, or never sent at all. */
 export const ended = (s: Step): "landed" | "refused" | "never" => (s.tx ? (s.tx.status === "SUCCESS" ? "landed" : "refused") : "never");
 
-const SHOWED: [RegExp, string][] = [[/signed/, "Signed"], [/rejected/, "Rejected"], [/swapped|wont-sign/, "Won’t sign"], [/home/, "Restored"], [/cancel/, "Cancel the swap"], [/passkey/, "Add a passkey"]];
+const SHOWED: [RegExp, string][] = [[/signed/, "Signed"], [/rejected/, "Rejected"], [/swapped|wont-sign/, "Won’t sign"], [/home/, "Restored"], [/cancel/, "Cancel the swap"], [/passkey/, "Add a passkey"], [/friends/, "Set the friends"], [/unlocks/, "Unlock"], [/10-/, "Review"]];
 /** Every picture of its screen the runs kept, in order. */
 export const SCREENS = RUNS.flatMap((r) => r.steps.flatMap((s, i) => (s.screenshots ?? []).map((file) => ({ file, what: s.what, name: SHOWED.find(([re]) => re.test(file.split("/").pop()!))?.[1] ?? stepName(r, i) }))));
 
@@ -89,7 +90,7 @@ export const ALICE_ADDRESS = (RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?
 export function proofOf(s: Step) {
   if (/passkey/i.test(s.signer)) return /propos|key swap/i.test(s.what) ? "Passkey asks for a swap" : "Passkey";
   if (/agent/i.test(s.signer)) return "AI agent";
-  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap/i.test(s.what)) return "Orak, new settings";
+  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap|friends|unlocks|cancels/i.test(s.what)) return "Orak, new settings";
   if (/WebAssembly|QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks" : "Orak";
   return "other";
 }

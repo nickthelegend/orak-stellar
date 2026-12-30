@@ -24,11 +24,15 @@
 //! * **Recovery**: a passkey may *propose* replacing one Orak key; it takes
 //!   effect only after `timelock` seconds, and any Orak approval can cancel it
 //!   in that window.
+//! * **Friends** (`friends.rs`): any one of the people the owner picked can lock
+//!   the passkey and the agent; enough of them together can bring the account
+//!   back with a new Orak, under the same timelock and the same cancel.
 //!
 //! Replays are refused by the host itself: every Soroban auth payload commits
 //! to a nonce the host consumes, and to the network id.
 #![no_std]
 
+mod friends;
 mod webauthn;
 #[cfg(test)]
 mod test;
@@ -88,6 +92,18 @@ pub enum Error {
     TimelockActive = 14,
     /// A rotation is already pending; cancel it first.
     RotationPending = 15,
+    /// This address isn't one of the account's friends.
+    NotFriend = 16,
+    /// A friend locked the account: the passkey and the agent pay nothing, and a swap that friends didn't start waits.
+    Locked = 17,
+    /// The account isn't locked.
+    NotLocked = 18,
+    /// This friend already voted for this new Orak.
+    AlreadyVoted = 19,
+    /// The vote was given for an earlier list, or for a bring-back that is over.
+    OldRound = 20,
+    /// 2 to 5 different friends, at least 2 of them agreeing, never the account itself, and a waiting time to go with it.
+    BadFriends = 21,
 }
 
 /// One Orak: its ed25519 public key and its ML-DSA-65 public key, both derived
@@ -165,6 +181,8 @@ pub struct Rotation {
     pub slot: u32,
     pub new: Orak,
     pub eta: u64,
+    /// enough friends asked for it, not the account's own passkey or Orak
+    pub by_friends: bool,
 }
 
 /// A key rotation was proposed; it can be finished at `eta`.
@@ -191,6 +209,8 @@ enum Key {
     Agent,
     Spent,
     Rotation,
+    Friends,
+    Lock,
 }
 
 #[contract]
@@ -215,6 +235,17 @@ fn spent(env: &Env) -> Spent {
 fn check_config(c: &Config) -> Result<(), Error> {
     let n = c.oraks.len();
     if n == 0 || n > MAX_ORAKS || c.threshold == 0 || c.threshold > n || c.daily_limit < 0 {
+        return Err(Error::BadConfig);
+    }
+    Ok(())
+}
+
+/// A key swap names a slot the account has, and an Orak that isn't in it yet: one device must never count as two.
+fn check_new_orak(c: &Config, slot: u32, new: &Orak) -> Result<(), Error> {
+    if slot >= c.oraks.len() {
+        return Err(Error::UnknownDevice);
+    }
+    if c.oraks.iter().any(|o| o.ed == new.ed || o.pq == new.pq) {
         return Err(Error::BadConfig);
     }
     Ok(())
@@ -297,25 +328,24 @@ impl OrakAccount {
     pub fn propose_rotation(env: Env, slot: u32, new: Orak) -> Result<Rotation, Error> {
         env.current_contract_address().require_auth();
         let c = config(&env);
-        if slot >= c.oraks.len() {
-            return Err(Error::UnknownDevice);
-        }
+        check_new_orak(&c, slot, &new)?;
         if env.storage().instance().has(&Key::Rotation) {
             return Err(Error::RotationPending);
         }
-        let r = Rotation { slot, new, eta: env.ledger().timestamp() + c.timelock };
+        let r = Rotation { slot, new, eta: env.ledger().timestamp() + c.timelock, by_friends: false };
         env.storage().instance().set(&Key::Rotation, &r);
         RotationProposed { slot, eta: r.eta }.publish(&env);
         Ok(r)
     }
 
-    /// Cancel a pending rotation. Needs an Orak approval.
+    /// Cancel a pending rotation, whoever asked for it, and the friends' votes for one. Needs an Orak approval.
     pub fn cancel_rotation(env: Env) -> Result<(), Error> {
         env.current_contract_address().require_auth();
-        if !env.storage().instance().has(&Key::Rotation) {
+        if !env.storage().instance().has(&Key::Rotation) && friends::friends(&env).votes.is_empty() {
             return Err(Error::NoRotation);
         }
         env.storage().instance().remove(&Key::Rotation);
+        friends::next_round(&env);
         RotationCancelled {}.publish(&env);
         Ok(())
     }
@@ -323,13 +353,19 @@ impl OrakAccount {
     /// Anyone may finish a rotation once its timelock has passed.
     pub fn finish_rotation(env: Env) -> Result<(), Error> {
         let r: Rotation = env.storage().instance().get(&Key::Rotation).ok_or(Error::NoRotation)?;
-        if env.ledger().timestamp() < r.eta {
+        let now = env.ledger().timestamp();
+        if now < r.eta {
             return Err(Error::TimelockActive);
+        }
+        // Friends said that something is wrong: only what enough of them asked for gets past their lock.
+        if !r.by_friends && friends::lock(&env).is_some_and(|l| now < l.at + friends::LOCK_HOLDS) {
+            return Err(Error::Locked);
         }
         let mut c = config(&env);
         c.oraks.set(r.slot, r.new);
         env.storage().instance().set(&Key::Config, &c);
         env.storage().instance().remove(&Key::Rotation);
+        friends::next_round(&env);
         RotationFinished { slot: r.slot }.publish(&env);
         Ok(())
     }
@@ -404,6 +440,7 @@ impl CustomAccountInterface for OrakAccount {
     fn __check_auth(env: Env, payload: Hash<32>, proof: Proof, contexts: Vec<Context>) -> Result<(), Error> {
         bump(&env);
         let c = config(&env);
+        let locked = friends::lock(&env).is_some();
         match proof {
             Proof::Orak(sigs) => verify_oraks(&env, &c, &payload, &sigs),
 
@@ -413,7 +450,10 @@ impl CustomAccountInterface for OrakAccount {
                 for ctx in contexts.iter() {
                     let Context::Contract(cc) = ctx else { return Err(Error::NeedsOrak) };
                     if is_self_call(&env, &cc, "propose_rotation") {
-                        continue;
+                        continue; // also while it is locked: finish_rotation holds it back then
+                    }
+                    if locked {
+                        return Err(Error::Locked);
                     }
                     match as_transfer(&env, &cc)? {
                         Some(t) if t.token == c.limit_token => {
@@ -435,6 +475,9 @@ impl CustomAccountInterface for OrakAccount {
 
             Proof::Agent(sig) => {
                 let a: AgentPolicy = env.storage().instance().get(&Key::Agent).ok_or(Error::NoAgent)?;
+                if locked {
+                    return Err(Error::Locked);
+                }
                 let mut total: i128 = 0;
                 for ctx in contexts.iter() {
                     let Context::Contract(cc) = ctx else { return Err(Error::NeedsOrak) };

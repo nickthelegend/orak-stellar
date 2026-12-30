@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { Big } from "../components/Big";
 import { HoldButton, Icons, feeXlm } from "../components/kit";
-import { AnimatePresence, m, Pill } from "../components/motion";
+import { Pill, Turns, m } from "../components/motion";
 import { RUNS, ended, isOrak, nameOf, reason, shotUrl, signerKind, stepName } from "../data";
 import { readRecord } from "../live";
 import type { LogRow } from "../orak/store";
@@ -104,7 +104,7 @@ export default function Approvals({ onCall }: { onCall: OnCall }) {
     onCall(over(stage) || stage === "submitting" ? { at: "still", chip, room: [118, over(stage) ? room + 18 : 236] } : { at: now.screen ? "open" : "ringing", lamp: bad ? "bad" : "ask", picture: now.screen, says, chip, room: [118, 236] });
   }, [stage, bad, says, now.screen, now.qemu, item, tall, room]);
 
-  if (d) return <AnimatePresence mode="wait" initial={false}><Now key={d.id} d={d} seen={seen} qemu={now.qemu} onClose={() => ((closed = d.id), again((x) => x + 1))} /></AnimatePresence>;
+  if (d) return <Turns initial={false}><Now key={d.id} d={d} seen={seen} qemu={now.qemu} onClose={() => ((closed = d.id), again((x) => x + 1))} /></Turns>;
   const seg = (
     <div className="seg has-pill" role="group" aria-label="Which approvals">
       {([["all", "All"], ["ok", "Landed"], ["bad", "Stopped"]] as const).map(([k, l]) => (
