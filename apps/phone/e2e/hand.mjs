@@ -12,7 +12,7 @@ export async function see() {
   const F = "/data/local/tmp/orak.xml", x = (await sh(`rm -f ${F}; uiautomator dump ${F} >/dev/null 2>&1; cat ${F}; rm -f ${F}`).catch(() => "")) || "";
   return [...x.matchAll(/<node ([^>]*)>/g)].map(([, a]) => {
     const at = Object.fromEntries([...a.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, plain(v)])), [l, t, r, b] = at.bounds.match(/-?\d+/g).map(Number);
-    return { text: at.text || at["content-desc"], desc: at["content-desc"], cls: at.class, app: at.package, on: at.enabled === "true", x: (l + r) >> 1, y: (t + b) >> 1, w: r - l, h: b - t };
+    return { text: at.text || at["content-desc"], desc: at["content-desc"], cls: at.class, app: at.package, on: at.enabled === "true", press: at.clickable === "true", x: (l + r) >> 1, y: (t + b) >> 1, w: r - l, h: b - t };
   }).filter((n) => n.w > 0 && n.h > 0);
 }
 const fits = (n, what) => (what instanceof RegExp ? what.test(n.text) : n.text === what);

@@ -7,8 +7,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { REPO, TESTNET, addr, deployContract, friendbot, i128, invokeAuthorized, none, orak as orakVal, orakSigner, submitSimple, u32, u64, uploadWasm, vec, type Claim, type OrakLink } from "../../../packages/sdk/src/index.ts";
+import { pqFingerprint } from "../../../packages/sdk/src/read.ts";
 import { PatientServer } from "../../../packages/sdk/src/patient.ts";
 import { Ring, RingLink, newCode, newPass } from "../../../packages/sdk/src/ring.ts";
+import { SEP5_24, independentKeys } from "../../../packages/sdk/test/backup-words.ts";
 import { bytes } from "../test/bytes.ts";
 import { adb, sh, start, up } from "./emulator.mjs";
 import { APP, PIN, find, holdOn, picture, see, tap, unlock, wait, wake, words } from "./hand.mjs";
@@ -214,6 +216,24 @@ try {
   await tap("About this Orak"), await tap("Erase it"), await find("Erase the keys?"), await holdOn("Hold to erase"), await unlock();
   await find(/becomes/, 15_000);
   must(true, "erased");
+
+  // ---- 24 words from paper, a public test vector, with one of them wrong at first
+  const paper = SEP5_24.split(" "), known = pqFingerprint(independentKeys(SEP5_24).pq.publicKey);
+  await tap("I have 24 words"), await find("Word 1.");
+  const at = Object.fromEntries((await see()).filter((k) => /^[a-z]$/.test(k.text ?? "")).map((k) => [k.text, k]));
+  must(Object.keys(at).length === 26, "the app has its own letters: no keyboard learns the words");
+  const type = async (word: string) => {
+    await sh([...word.slice(0, 4)].map((c) => `input tap ${at[c].x} ${at[c].y}`).join("; ")), await wait(150);
+    await tap(word);
+  };
+  for (const word of [...paper.slice(0, 23), paper[23] === "zoo" ? "zone" : "zoo"]) await type(word);
+  await find("Are they right?"), await tap("Use these"), await find("One word is wrong.");
+  must(true, "a wrong word is noticed");
+  const all = await see(), last = all.find((n) => n.desc?.startsWith("24, "));
+  await sh(`input tap ${last!.x} ${last!.y}`), await find("Word 24."), await type(paper[23]);
+  await tap("Use these"), await find("Lock them in."), await unlock(), await find(/Connect/, 15_000);
+  await tap("About this Orak"), await tap("Its key"), await wait(500);
+  must((await see()).some((n) => n.text === known), `the same keys as from another program: ${known}`);
 } catch (e) {
   failed = e as Error;
   await shot("failed").catch(() => {});
