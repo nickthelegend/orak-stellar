@@ -6,7 +6,7 @@
 import path from "node:path";
 import { Address, Keypair, Networks, hash, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { serve } from "../../../packages/relay/src/relay.ts";
-import { ASK, HAND, ID, asWindow, browser, button, finger, head, picture, practiceOrak, shooter, strangers } from "./lib.mjs";
+import { ASK, ID, asWindow, browser, button, finger, handOf, head, picture, practiceOrak, shooter, switchOn, strangers } from "./lib.mjs";
 
 const T0 = Date.now(), done = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
 const same = (got, want, what) => {
@@ -139,9 +139,8 @@ try {
   if ((await site.evaluate(() => ask({ t: "address", quiet: true }))).t !== "no") throw new Error("a site is still allowed after the Orak was changed");
   say("another Orak: every site has to be allowed anew");
   await home.close();
-  const hand2 = await b.next(() => button(fresh, "No phone? Practice.").click(), HAND);
-  await hand2.setViewportSize({ width: 400, height: 752 });
-  await button(hand2, "Switch it on").click();
+  const hand2 = await handOf(b, () => button(fresh, "No phone? Practice.").click());
+  await switchOn(hand2);
   await fresh.getByRole("heading", { name: "Last asks" }).waitFor({ timeout: 60_000 });
   if ((await fresh.locator(".copy").getAttribute("title")) !== account) throw new Error("the Orak didn't get its account back");
   say("the same Orak gets its account back");
@@ -152,9 +151,8 @@ try {
   w = await start(site, ask(pays(20_000_000n)));
   await w.getByText("It’s closed.").waitFor({ timeout: 40_000 });
   await snap("orak-gone", w);
-  const hand3 = await b.next(() => button(w, "Open it").click(), HAND);
-  await hand3.setViewportSize({ width: 400, height: 752 });
-  await button(hand3, "Switch it on").click();
+  const hand3 = await handOf(b, () => button(w, "Open it").click());
+  await switchOn(hand3);
   await w.getByText("Answer on your Orak").waitFor({ timeout: 40_000 });
   await finger(hand3).reject();
   same(await heard(site), { t: "no", code: -4, message: "Rejected on the Orak." }, "an Orak that was gone comes back, and the ask with it");

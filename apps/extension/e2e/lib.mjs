@@ -89,7 +89,13 @@ export async function browser({ relay, width = 1280, height = 800, scale = 1 } =
   const errors = [];
   ctx.on("page", (p) => (p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`)), p.on("console", (m) => m.type() === "error" && !/net::ERR_FAILED|Failed to load resource/.test(m.text()) && errors.push(`${p.url()}: ${m.text()}`))));
   const page = (f) => `chrome-extension://${ID}/${f}`;
+  // it opens its own tab when it is installed. A second one would take the line from it
+  for (let i = 0; i < 100 && !ctx.pages().some((p) => p.url() === page("home.html")); i++) await new Promise((r) => setTimeout(r, 100));
+  const home = ctx.pages().find((p) => p.url() === page("home.html"));
+  if (!home) throw new Error("the extension's tab didn't open when it was installed");
+  await home.setViewportSize({ width, height });
   return {
+    home,
     ctx, down, errors, copy, page, manifest: JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8")),
     async open(f, w = 1280, h = 800) {
       const p = await ctx.newPage();
@@ -117,16 +123,26 @@ export const asWindow = (p) => p.setViewportSize({ width: 400, height: 612 });
 export const head = (p, name, ms = 60_000) => p.getByRole("heading", { name }).first().waitFor({ timeout: ms });
 export const button = (p, name) => p.getByRole("button", { name });
 
+/** A finger on "Switch it on". On a small screen the Orak lies over that button and takes the press for it; both do the same. */
+export const switchOn = (hand) => button(hand, "Switch it on").click({ force: true });
+
+/** The practice Orak's window that opens because of `f`. Chrome starts loading it before this script can answer for the site: then it loads again. */
+export async function handOf(b, f) {
+  const hand = await b.next(f, HAND);
+  await hand.setViewportSize({ width: 400, height: 752 });
+  if (!(await hand.locator(".table").waitFor({ timeout: 5_000 }).then(() => true, () => false))) await hand.goto(hand.url()), await hand.reload();
+  return hand;
+}
+
 /** From nothing to an account on testnet, with the practice Orak. */
 export async function practiceOrak(b, snap = async () => {}) {
-  const home = b.ctx.pages().find((p) => p.url() === b.page("home.html")) ?? (await b.open("home.html"));
+  const { home } = b;
   await head(home, /Scan it/);
   await snap("code", home);
-  const hand = await b.next(() => button(home, "No phone? Practice.").click(), HAND);
-  await hand.setViewportSize({ width: 400, height: 752 });
+  const hand = await handOf(b, () => button(home, "No phone? Practice.").click());
   await head(home, /switch it on/);
   await snap("tap", home);
-  await button(hand, "Switch it on").click();
+  await switchOn(hand);
   await head(home, /own keys/);
   await snap("keys", home);
   await button(home, "Make them on it").click();

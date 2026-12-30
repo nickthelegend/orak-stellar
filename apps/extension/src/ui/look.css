@@ -40,9 +40,10 @@ svg { display: block; flex: none; }
 .btn[disabled] { background: rgba(227, 236, 230, 0.1); color: var(--on-deck-2); border-color: transparent; cursor: default; }
 .quiet { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--on-deck-2); font: 500 16px/1 var(--sans); cursor: pointer; }
 .quiet:hover { color: #fff; }
+.quiet.edge { justify-self: start; margin-left: -12px; }
 
 /* the phone on the table: three pictures of the same phone, one over the other, so that it can light up */
-.phone { position: absolute; inset: 0 0 auto; z-index: 0; aspect-ratio: 1600 / 1440; pointer-events: none; mask-image: linear-gradient(#000 62%, transparent); }
+.phone { position: absolute; inset: 0 0 auto; z-index: 0; aspect-ratio: 1600 / 1440; pointer-events: none; mask-image: linear-gradient(transparent, #000 16%, #000 62%, transparent); }
 .phone img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.35s; }
 .phone img.on { opacity: 1; }
 .phone.rings img.lit { opacity: 1; animation: ring 2.4s infinite; }
@@ -133,6 +134,13 @@ svg { display: block; flex: none; }
 .home.alone .words { width: min(620px, 52vw); margin: auto 0; padding: 0 0 64px 64px; }
 .home.alone .head { padding: 0 64px; }
 .home .qr { width: 280px; height: 280px; }
+/* alone and wide, the code lies where the phone will */
+@media (min-width: 901px) {
+  .home.alone .words[data-at="code"] { width: auto; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; padding-right: 9vw; }
+  .home.alone .words[data-at="code"] > * { grid-column: 1; }
+  .home.alone .words[data-at="code"] h1 { align-self: end; }
+  .home.alone .qr { grid-area: 1 / 2 / span 3; width: min(35vw, 60vh); height: min(35vw, 60vh); border-radius: 28px; }
+}
 @media (max-width: 900px) {
   .home, .home.alone { grid-template-columns: 1fr; }
   .home .left { position: relative; height: auto; min-height: 520px; }

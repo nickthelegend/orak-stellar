@@ -61,7 +61,7 @@ export function Pair({ wanted, done, who }: { wanted?: Orak; done: (far: Far, or
     err && (!far || over || wanted) ? ["err", err, <button type="button" className="btn main" onClick={again}>Try again</button>]
     : !far || far.at === "finding" ? ["wait", "One moment."]
     : over ? ["over", "This code is over.", <button type="button" className="btn main" onClick={again}>New code</button>]
-    : far.at === "code" ? ["code", <>Scan it with <br />your phone.</>, <button type="button" className="quiet left" onClick={() => (setKind("practice"), void practice(far.code))}>No phone? Practice.</button>]
+    : far.at === "code" ? ["code", <>Scan it with <br />your phone.</>, <button type="button" className="quiet edge" onClick={() => (setKind("practice"), void practice(far.code))}>No phone? Practice.</button>]
     : far.at === "offline" ? ["offline", "Can’t reach the relay."]
     : far.at === "away" ? ["away", its ? "Open the practice Orak." : "Wake your phone.", its && <button type="button" className="btn main" onClick={() => void practice()}>Open it</button>]
     : far.at === "tap" ? ["tap", its ? "Now switch it on." : "Now tap your phone."]

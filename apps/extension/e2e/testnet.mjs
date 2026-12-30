@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import jsQR from "jsqr";
 import { chromium } from "playwright-core";
-import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak, relayed, shooter } from "./lib.mjs";
+import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak, relayed, shooter, switchOn } from "./lib.mjs";
 import { RELAY } from "../manifest.mjs";
 
 const PHONE = process.argv.includes("phone"), T0 = Date.now(), done = [], paid = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
@@ -27,7 +27,7 @@ try {
       const r = u === `${SITE}/relay` ? await relayed(`${RELAY}/relay`, route.request().postData()) : await page(await fetch(b.copy.url + u.slice(SITE.length)).catch(() => null));
       await (r ? route.fulfill(r) : route.abort()).catch(() => {});
     });
-    home = b.ctx.pages().find((p) => p.url() === b.page("home.html")) ?? (await b.open("home.html"));
+    home = b.home;
     await head(home, /Scan it/);
     await home.waitForTimeout(600);
     // what the phone's camera sees: a picture of the screen
@@ -38,7 +38,7 @@ try {
     await hand.goto(code);
     await head(home, /tap your phone/);
     await snap("tap", home);
-    await button(hand, "Switch it on").click();
+    await switchOn(hand);
     await head(home, /own keys/);
     await button(home, "Make them on it").click();
     await hand.waitForFunction(() => document.querySelector(".table")?.dataset.at === "open" && document.querySelector(".ck")?.dataset.screen === "words");
