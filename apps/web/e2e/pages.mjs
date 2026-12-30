@@ -40,7 +40,7 @@ const seesWarning = async (p) => {
   });
   if (bad) throw new Error(`the warning about real words: ${bad}`);
 };
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/costs", "/device", "/docs", "/ring", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/costs", "/device", "/docs", "/ring", "/sign", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
   bad++;
