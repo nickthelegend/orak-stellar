@@ -20,13 +20,14 @@ class Relay(private val urls: List<String>) {
     @Volatile private var at = 0
     class Reply(val status: Int, val json: JSONObject)
 
-    /** An answer that isn't the relay's own (a page, a gateway's error) counts as none. */
+    /** An answer that isn't the relay's own (a page, a gateway's error) counts as none. When there was no answer at all, the next question
+     *  goes the other way. */
     @Throws(IOException::class)
     fun ask(q: JSONObject, timeoutMs: Int, hold: (HttpURLConnection?) -> Unit = {}): Reply {
         var why: IOException? = null
         repeat(urls.size) {
             val from = at
-            try { return post(urls[from], q, timeoutMs, hold) } catch (e: NotTheRelay) { why = e }
+            try { return post(urls[from], q, timeoutMs, hold) } catch (e: NotTheRelay) { why = e } catch (e: IOException) { at = (from + 1) % urls.size; throw e }
             at = (from + 1) % urls.size
         }
         throw why!!
