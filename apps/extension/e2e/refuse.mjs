@@ -6,7 +6,7 @@
 import path from "node:path";
 import { Address, Keypair, Networks, hash, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { serve } from "../../../packages/relay/src/relay.ts";
-import { ASK, HAND, ID, asWindow, browser, button, finger, head, picture, practiceOrak, strangers } from "./lib.mjs";
+import { ASK, HAND, ID, asWindow, browser, button, finger, head, picture, practiceOrak, shooter, strangers } from "./lib.mjs";
 
 const T0 = Date.now(), done = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
 const same = (got, want, what) => {
@@ -16,7 +16,7 @@ const same = (got, want, what) => {
 const relay = serve(), sites = await strangers();
 await new Promise((r) => relay.listen(0, "127.0.0.1", r));
 const b = await browser({ relay: `http://127.0.0.1:${relay.address().port}/relay`, scale: Number(process.env.DSF ?? 1) });
-const snap = async (name, p) => process.env.SHOTS && (await p.waitForTimeout(450), await picture(p, { path: path.join(process.env.SHOTS, `${name}.png`) }));
+const snap = shooter();
 const TESTNET = "Test SDF Network ; September 2015", XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", s = new rpc.Server("https://soroban-testnet.stellar.org");
 let failed;
 try {

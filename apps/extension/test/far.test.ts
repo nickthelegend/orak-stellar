@@ -26,9 +26,11 @@ afterEach(() => ends.splice(0).forEach((f) => f()));
 afterAll(() => (relay.close(), relay.closeAllConnections()));
 
 /** A phone that scanned the code: Orak's own page does the same (apps/web/src/orak/hand.ts). */
-async function phone(code: string | RingPass, flash = memoryFlash()) {
+async function phone(code: string | RingPass, flash = memoryFlash(), deaf = (_: string) => false) {
   const pass = typeof code === "string" ? await newPass(code.split("#")[1]) : code, ring = await Ring.start("phone", pass, { url: at.url, waitMs: 500 });
   const { o, run, press } = await wasmOrak(flash), ticks = setInterval(() => run(64), 8);
+  const write = ring.write.bind(ring);
+  ring.write = (l) => void (deaf(l) || write(l));
   const end = listens(ring, o, () => (flash.load()?.length ?? 0) > 4), stop = () => (clearInterval(ticks), end(), ring.leave(), ring.stop());
   ends.push(stop);
   return { pass, flash, stop, hold: () => press(PANEL.hold, PANEL.holdMs), reject: () => press(PANEL.reject, 120) };
@@ -119,6 +121,14 @@ describe("the line to an Orak", () => {
     p.hold();
     expect((await second).length).toBeGreaterThan(4400);
   }, 60_000);
+  it("an answer that gets lost in the greeting is asked for again", async () => {
+    let lost = 0;
+    const far = await Far.start();
+    ends.push(() => far.stop());
+    await phone(far.code!, memoryFlash(), (l) => l.includes('"t":"screen"') && lost++ < 1);
+    await far.until(() => far.at === "on");
+    expect(lost).toBe(2);
+  }, 20_000);
   it("without a relay there is no code", async () => {
     const was = at.url;
     at.url = "http://127.0.0.1:9/relay";

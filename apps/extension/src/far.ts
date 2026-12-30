@@ -50,13 +50,13 @@ export class Far {
       this.unseen();
       void put("pass", { pass: this.ring.sealed.pass, until: this.ring.until || Date.now() + HOUR });
       this.look();
-      void this.meet().catch(() => {});
+      void this.meet();
     });
     this.link.on("message", (m: { t: string; screen?: ScreenName; on?: boolean }) => {
       if (m.t === "at" && m.screen) (this.screen = m.screen), (this.holding = false);
       if (m.t === "hold") this.holding = !!m.on;
       if (m.t === "locked") this.locked = true;
-      if (m.t === "unlocked") void this.meet().catch(() => {}); // what it was asked before it locked, it has forgotten: it is asked again
+      if (m.t === "unlocked") void this.meet(); // what it was asked before it locked, it has forgotten: it is asked again
       if (m.t === "error" && this.asked && !this.done) this.lost = true;
       this.look();
     });
@@ -77,17 +77,25 @@ export class Far {
   private locked = false;
   private lost = false;
   private meeting?: Promise<void>;
-  /** Who is there. Again after every new start of its page. */
+  /** Who is there. Again after every new start of its page, and for as long as an answer gets lost on the way. */
   private meet() {
     return (this.meeting ??= (async () => {
-      const hello = await this.link.meet(70 * 60_000);
-      this.locked = !!hello.locked;
-      if (hello.has_keys && !this.locked) this.keys = await this.link.keys();
-      if (!hello.has_keys) this.keys = null;
-      this.screen = (await this.link.screen()) as ScreenName;
-      this.met = true;
-      this.look();
+      while (!this.stopped)
+        try {
+          return await this.greet();
+        } catch {
+          await new Promise((r) => setTimeout(r, 500));
+        }
     })().finally(() => (this.meeting = undefined)));
+  }
+  private async greet() {
+    const hello = await this.link.meet(70 * 60_000);
+    this.locked = !!hello.locked;
+    if (hello.has_keys && !this.locked) this.keys = await this.link.keys();
+    if (!hello.has_keys) this.keys = null;
+    this.screen = (await this.link.screen()) as ScreenName;
+    this.met = true;
+    this.look();
   }
   private async read() {
     this.keys = await this.link.keys();

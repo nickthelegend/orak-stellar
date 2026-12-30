@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,43 @@ export { finger, picture };
 export const SITE = "https://orak-stellar.vercel.app", here = path.dirname(fileURLToPath(import.meta.url));
 export const ZIP = path.resolve(here, "../../web/public/orak/orak-extension.zip");
 export const ID = fs.readFileSync(path.resolve(here, "../../../packages/wallet/src/extension.ts"), "utf8").match(/EXTENSION_IDS = \["([a-p]{32})"/)[1];
+/** What a person has to read there: at most 45 words on the first screen, no sentence over 8, nothing under 13 pixels, nothing cut off. Addresses,
+ *  numbers and sites' names aren't counted. Returns what is wrong. */
+export const reads = (p) => p.evaluate(() => {
+  const blocks = new Map(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), wrong = [];
+  for (let n; (n = walk.nextNode()); ) {
+    const el = n.parentElement, s = el && getComputedStyle(el), q = el?.getBoundingClientRect();
+    if (!n.data.trim() || !el || el.closest("script,style,noscript,nav,footer,[aria-hidden=true],.sr-only") || s.visibility === "hidden" || q.width < 2 || q.height < 2 || q.top >= innerHeight) continue;
+    if (parseFloat(s.fontSize) < 13) wrong.push(`${s.fontSize}: "${n.data.trim().slice(0, 30)}"`);
+    if (q.right > innerWidth + 1 || (el.scrollWidth > el.clientWidth + 1 && s.overflow !== "visible" && s.display !== "inline")) wrong.push(`cut off: "${n.data.trim().slice(0, 30)}"`);
+    let k = el;
+    while (k.parentElement && getComputedStyle(k).display.startsWith("inline")) k = k.parentElement;
+    blocks.set(k, `${blocks.get(k) ?? ""} ${n.data}`);
+  }
+  const words = (t) => t.split(/\s+/).filter((x) => /[a-z]{2,}/i.test(x) && !/[.:/][a-z0-9]|^[A-Z0-9]{4,}/.test(x)).length, all = [...blocks.values()];
+  const sum = all.reduce((n, t) => n + words(t), 0);
+  if (sum > 45) wrong.push(`${sum} words`);
+  for (const t of all) for (const one of t.split(/(?<=[.?!])\s/)) if (words(one) > 8) wrong.push(`a long sentence: "${one.replace(/\s+/g, " ").trim()}"`);
+  if (document.documentElement.scrollWidth > innerWidth) wrong.push("it scrolls sideways");
+  return { words: sum, wrong };
+});
+/** A picture of a state, and what is wrong with its text. */
+export const shooter = (prefix = "", wait = 500) => async (name, p) => {
+  if (!process.env.SHOTS) return;
+  await p.waitForTimeout(wait);
+  await picture(p, { path: path.join(process.env.SHOTS, `${prefix}${name}.png`) });
+  if (!/^chrome-extension:|\/(shop|extension|privacy)$/.test(p.url())) return;
+  const { words, wrong } = await reads(p);
+  console.log(`        ${wrong.length ? "LOOK" : "look"}  ${prefix}${name}: ${[`${words} words`, ...wrong].join(", ")}`);
+};
+/** A message to the relay, past those that wait there. Node's own fetch would keep them all in one line. */
+export const relayed = (to, body) => new Promise((ok) => {
+  const q = (to.startsWith("https") ? https : http).request(to, { method: "POST", headers: { "content-type": "application/json" } }, (r) => {
+    const parts = [];
+    r.on("data", (d) => parts.push(d)).on("end", () => ok({ status: r.statusCode, contentType: "application/json", body: Buffer.concat(parts) })).on("error", () => ok(null));
+  });
+  q.on("error", () => ok(null)).end(body);
+});
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "orak-ext-"));
 
 function find() {
@@ -42,8 +80,12 @@ export async function browser({ relay, width = 1280, height = 800, scale = 1 } =
       await route.abort().catch(() => {});
     }
   };
-  await ctx.route(`${SITE}/**`, (route) => (down.relay && route.request().url() === `${SITE}/relay` ? route.abort() : pass(route, copy.url + route.request().url().slice(SITE.length))));
-  await ctx.route(`${RELAY}/**`, (route) => (down.relay ? route.abort() : relay ? pass(route, relay) : route.continue()));
+  const say = async (route) => {
+    const r = down.relay ? null : await relayed(relay ?? `${RELAY}/relay`, route.request().postData());
+    await (r ? route.fulfill(r) : route.abort()).catch(() => {});
+  };
+  await ctx.route(`${SITE}/**`, (route) => (route.request().url() === `${SITE}/relay` ? say(route) : pass(route, copy.url + route.request().url().slice(SITE.length))));
+  await ctx.route(`${RELAY}/**`, (route) => (down.relay || relay ? say(route) : route.continue()));
   const errors = [];
   ctx.on("page", (p) => (p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`)), p.on("console", (m) => m.type() === "error" && !/net::ERR_FAILED|Failed to load resource/.test(m.text()) && errors.push(`${p.url()}: ${m.text()}`))));
   const page = (f) => `chrome-extension://${ID}/${f}`;

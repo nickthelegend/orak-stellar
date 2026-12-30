@@ -8,12 +8,13 @@ import fs from "node:fs";
 import path from "node:path";
 import jsQR from "jsqr";
 import { chromium } from "playwright-core";
-import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak } from "./lib.mjs";
+import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak, relayed, shooter } from "./lib.mjs";
+import { RELAY } from "../manifest.mjs";
 
 const PHONE = process.argv.includes("phone"), T0 = Date.now(), done = [], paid = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
 const must = (ok, what) => { if (!ok) throw new Error(what); say(what); };
 const b = await browser({ scale: Number(process.env.DSF ?? 1) });
-const snap = async (name, p) => process.env.SHOTS && (await p.waitForTimeout(500), await picture(p, { path: path.join(process.env.SHOTS, `${PHONE ? "phone-" : ""}${name}.png`) }));
+const snap = shooter(PHONE ? "phone-" : "");
 let failed, second;
 try {
   let home, hand, account;
@@ -22,8 +23,9 @@ try {
     second = await chromium.launch({ executablePath: CHROMIUM, headless: true });
     const ctx = await second.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await ctx.route(`${SITE}/**`, async (route) => {
-      const q = route.request(), r = await fetch(b.copy.url + q.url().slice(SITE.length), { method: q.method(), headers: { "content-type": "application/json" }, body: q.method() === "POST" ? q.postData() : undefined }).catch(() => null);
-      await (r ? route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) }) : route.abort()).catch(() => {});
+      const u = route.request().url(), page = async (r) => r && { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
+      const r = u === `${SITE}/relay` ? await relayed(`${RELAY}/relay`, route.request().postData()) : await page(await fetch(b.copy.url + u.slice(SITE.length)).catch(() => null));
+      await (r ? route.fulfill(r) : route.abort()).catch(() => {});
     });
     home = b.ctx.pages().find((p) => p.url() === b.page("home.html")) ?? (await b.open("home.html"));
     await head(home, /Scan it/);

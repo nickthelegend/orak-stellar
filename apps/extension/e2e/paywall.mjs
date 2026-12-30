@@ -5,12 +5,12 @@
 //   PAYWALL=http://localhost:3001/protected/testnet pnpm --filter orak-stellar-extension test:paywall
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import path from "node:path";
-import { ASK, asWindow, browser, button, finger, head, picture, practiceOrak } from "./lib.mjs";
+import { ASK, asWindow, browser, button, finger, head, picture, practiceOrak, shooter } from "./lib.mjs";
 
 const at = process.env.PAYWALL;
 if (!at || !(await fetch(at).catch(() => null))) console.error("Setup required: PAYWALL=http://localhost:3001/protected/testnet, and the paywall running there (demos/paywall)."), process.exit(1);
 const b = await browser({ scale: Number(process.env.DSF ?? 1) }), T0 = Date.now(), say = (m) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`);
-const snap = async (name, p) => process.env.SHOTS && (await p.waitForTimeout(500), await picture(p, { path: path.join(process.env.SHOTS, `paywall-${name}.png`) }));
+const snap = shooter("paywall-");
 let failed;
 try {
   const { hand, account } = await practiceOrak(b);
