@@ -50,7 +50,8 @@ svg { display: block; flex: none; }
 @keyframes ring { 0%, 38%, 100% { opacity: 0.12; } 6%, 14%, 24%, 32% { opacity: 1; } 19% { opacity: 0.35; } }
 
 /* an ask: the table, the phone, and under it who wants what */
-.ask { position: relative; display: flex; flex-direction: column; min-height: 100vh; overflow: hidden; }
+/* clip, not hidden: what is hidden can still be scrolled to when something in it gets the focus */
+.ask { position: relative; display: flex; flex-direction: column; min-height: 100vh; overflow: clip; }
 .ask .phone { top: 8px; }
 .words { position: relative; z-index: 1; display: grid; gap: 14px; margin-top: auto; padding: 0 24px 24px; }
 .words .who { font: 500 17px/1.3 var(--sans); color: var(--on-deck-2); overflow-wrap: anywhere; }
@@ -88,7 +89,7 @@ svg { display: block; flex: none; }
 .steps li.did i { background: var(--copper); box-shadow: none; }
 
 /* what the account holds, and what went through */
-.pop { position: relative; width: 380px; min-height: 520px; display: flex; flex-direction: column; overflow: hidden; }
+.pop { position: relative; width: 380px; min-height: 520px; display: flex; flex-direction: column; overflow: clip; }
 .pop .phone { inset: -34px -96px auto 40px; }
 .have { position: relative; z-index: 1; display: grid; gap: 6px; padding: 104px 20px 22px; }
 .have h1 { font-size: calc(58px * var(--fit, 1)); font-weight: 460; letter-spacing: -0.045em; line-height: 0.96; white-space: nowrap; }
@@ -110,11 +111,14 @@ svg { display: block; flex: none; }
 .rows a:hover, .rows button:hover { color: var(--copper); }
 .rows em { font: 500 15px/1 var(--sans); color: var(--ink-3); }
 .none { padding: 14px 0 18px; font: 400 16px/1.4 var(--sans); color: var(--ink-3); }
+.sheet .go { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font: 600 16px/1 var(--sans); color: var(--copper-ink); cursor: pointer; text-decoration: none; }
+.sheet .go:hover { color: var(--copper); }
+.none + .go { margin: -12px 0 8px; }
 .sheet .err { color: #a3201f; }
 
 /* the whole tab */
 .home { position: relative; display: grid; grid-template-columns: minmax(420px, 1fr) minmax(440px, 1.05fr); min-height: 100vh; }
-.home .left { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+.home .left { position: sticky; top: 0; height: 100vh; overflow: clip; display: flex; flex-direction: column; }
 .home .head { height: 84px; padding: 0 44px; }
 .home .logo { font-size: 32px; }
 .home .phone { inset: 40px -4% auto 4%; }

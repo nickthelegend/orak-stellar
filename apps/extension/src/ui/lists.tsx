@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { txUrl } from "orak-stellar-sdk/browser";
 import { chain, holds, type Holds } from "../account";
+import { SITE } from "../config";
 import { change, get, type Asked, type Orak, type Site } from "../db";
 import { lookFor } from "../landed";
 import { Copy, Icons, fit, grouped, host, money, useKept } from "./parts";
@@ -46,39 +47,47 @@ const ago = (t: number) => {
   return m < 1 ? "now" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 };
 const END: Record<Asked["end"], string> = { signed: "Signed", landed: "Paid", lapsed: "Never sent", no: "Rejected", wont: "Refused" };
-export function Asks({ most }: { most?: number }) {
+type Some = { most?: number; onMore?: () => void };
+const More = ({ n, most, onMore }: Some & { n: number }) => (most && n > most ? <button type="button" className="go" onClick={onMore}>All {n}</button> : null);
+export function Asks({ most, onMore }: Some) {
   const all = useKept(async () => (await get("asks")) ?? []);
   if (!all) return null;
   if (!all.length) return <p className="none">Nothing yet.</p>;
   return (
-    <ul className="rows">
-      {all.slice(0, most).map((a) => {
-        const ok = a.end === "landed" || a.end === "signed";
-        return (
-          <li key={a.id}>
-            <i className={`ico ${a.end === "landed" ? "up" : ok ? "" : "no"}`}>{!ok ? Icons.cross : a.kind === "swap" ? Icons.swap : Icons.send}</i>
-            <div><b>{a.amount ? `${grouped(a.amount)} ${a.asset}` : "Unreadable"}</b><span title={a.why ?? a.site}>{host(a.site)}</span></div>
-            {a.hash ? <a href={txUrl(a.hash)} target="_blank" rel="noreferrer" aria-label={`See ${a.amount} ${a.asset} on the explorer`}>{a.kind === "swap" ? "Swapped" : "Paid"} {Icons.ext}</a> : <em>{a.why === "Not answered" ? "No answer" : END[a.end]}</em>}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="rows">
+        {all.slice(0, most).map((a) => {
+          const ok = a.end === "landed" || a.end === "signed";
+          return (
+            <li key={a.id}>
+              <i className={`ico ${a.end === "landed" ? "up" : ok ? "" : "no"}`}>{!ok ? Icons.cross : a.kind === "swap" ? Icons.swap : Icons.send}</i>
+              <div><b>{a.amount ? `${grouped(a.amount)} ${a.asset}` : "Unreadable"}</b><span title={a.why ?? a.site}>{host(a.site)}</span></div>
+              {a.hash ? <a href={txUrl(a.hash)} target="_blank" rel="noreferrer" aria-label={`See ${a.amount} ${a.asset} on the explorer`}>{a.kind === "swap" ? "Swapped" : "Paid"} {Icons.ext}</a> : <em>{a.why === "Not answered" ? "No answer" : END[a.end]}</em>}
+            </li>
+          );
+        })}
+      </ul>
+      <More n={all.length} most={most} onMore={onMore} />
+    </>
   );
 }
 
-export function Sites({ most }: { most?: number }) {
+export function Sites({ most, onMore }: Some) {
   const all = useKept(async () => (await get("sites")) ?? []);
   if (!all) return null;
-  if (!all.length) return <p className="none">No site is connected.</p>;
+  if (!all.length) return <><p className="none">No site is connected.</p><a className="go" href={`${SITE}/shop`} target="_blank" rel="noreferrer">Try our test shop {Icons.ext}</a></>;
   return (
-    <ul className="rows">
-      {all.slice(0, most).map((s: Site) => (
-        <li key={s.origin}>
-          <i className="ico">{host(s.origin).replace(/^www\./, "")[0]}</i>
-          <div><b title={s.origin}>{host(s.origin)}</b></div>
-          <button type="button" aria-label={`Remove ${host(s.origin)}`} onClick={() => void change("sites", (was) => was.filter((x) => x.origin !== s.origin))}>Remove</button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="rows">
+        {all.slice(0, most).map((s: Site) => (
+          <li key={s.origin}>
+            <i className="ico">{host(s.origin).replace(/^www\./, "")[0]}</i>
+            <div><b title={s.origin}>{host(s.origin)}</b></div>
+            <button type="button" aria-label={`Remove ${host(s.origin)}`} onClick={() => void change("sites", (was) => was.filter((x) => x.origin !== s.origin))}>Remove</button>
+          </li>
+        ))}
+      </ul>
+      <More n={all.length} most={most} onMore={onMore} />
+    </>
   );
 }

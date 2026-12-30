@@ -23,9 +23,9 @@ function Popup() {
       <section className="have"><Have orak={orak} h={h} /></section>
       <section className="sheet">
         <h2>Last asks</h2>
-        <Asks most={3} />
+        <Asks most={3} onMore={whole} />
         <h2>Sites</h2>
-        <Sites most={2} />
+        <Sites most={2} onMore={whole} />
       </section>
     </main>
   );
