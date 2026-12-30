@@ -5,7 +5,7 @@
 .hand > .logo small { background: #1c2a22; color: var(--copper-on-deck); }
 .hand .desk { height: 100svh; min-height: 520px; }
 .hand .table-foot { top: 14px; right: 20px; bottom: auto; min-height: 44px; }
-@media (max-width: 389px) { .hand > .logo small { display: none; } } /* the label needs the room */
+@media (max-width: 409px) { .hand > .logo small { display: none; } } /* the label and the bell need the room */
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
   .hand .desk .desk-in { align-items: end; padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
   .hand .desk[data-at="open"] .desk-in { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
