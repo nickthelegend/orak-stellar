@@ -54,10 +54,12 @@ async function stayAwake() {
 
 /** From a tap, because only a tap lets a page make a sound. */
 export async function switchOn() {
-  if (!ring || state.device || state.waking) return;
+  if (state.device || state.waking) return;
   soundOnce();
   set({ waking: true, error: undefined });
   try {
+    await taking; // a tap before the line to the laptop was there counts too
+    if (!ring || state.state === "moved") return set({ waking: false });
     const d = await SoftDevice.start(browserFlash(ME));
     d.link.on("message", (m: { t: string } & Review) => m.t === "review" && set({ review: m }));
     answer(ring, d.orak, () => !!d.keys);
