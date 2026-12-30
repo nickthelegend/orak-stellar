@@ -19,7 +19,7 @@ import "./ring.css";
 
 const app = typeof window === "undefined" ? null : (window.opener as Window | null);
 const WONT = "Orak won't sign: ";
-/** Above the phone the name, below it the words: as on a phone's page. */
+/** Above the phone the name, below it the words: as on a phone's page. This window is wide and low, 480 x 780, so the open phone makes 16 px more room. */
 const EDGE: [number, number] = [58, 28];
 
 export default function Sign() {
@@ -71,7 +71,7 @@ export default function Sign() {
   return (
     <main className="hand deck">
       <span className="logo">Orak <small>Stellar</small></span>
-      <Table call={{ ...call, chip: call.chip ?? mine, room: call.room ?? [EDGE[0], room] }} className="desk" bell onPick={pickUp}>
+      <Table call={{ ...call, chip: call.chip ?? mine, room: call.room ? [call.room[0], call.room[1] + (call.at === "open" ? 16 : 0)] : [EDGE[0], room] }} className="desk" bell onPick={pickUp}>
         <div className="desk-in">
           <AnimatePresence mode="wait" initial={false}>
             {!app ? type("none", <>Nobody <br />asks here.</>)
