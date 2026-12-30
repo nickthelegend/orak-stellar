@@ -19,6 +19,11 @@ import { APP, PIN, codePicture, find, holdOn, lookAt, picture, see, tap, unlock,
 const RELAY = "https://orak-relay.201-18-198-162.sslip.io/relay", XLM = 10_000_000n, apk = process.argv[2], shots = process.argv[3], T0 = Date.now(), did: string[] = [];
 if (!apk) throw new Error("which APK?");
 const say = (m: string) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ${m}`);
+/** What Android says about itself when something didn't go as it should, beside the picture. The keys here are made for the round and hold test money. */
+const evidence = async (name: string) => {
+  const said = await sh("dumpsys window | grep -iE 'keyguard|lockscreen|mCurrentFocus|mFocusedApp'; dumpsys power | grep -E 'mWakefulness=|mStayOn='; dumpsys activity activities | grep -E 'topResumed|ResumedActivity|KeyguardShowing'; dumpsys webviewupdate | head -20; logcat -d -t 250 *:I; true").catch((e) => String(e));
+  if (shots) fs.writeFileSync(path.join(shots, `${name}.txt`), said);
+};
 const must = (ok: unknown, what: string) => {
   if (!ok) throw new Error(what);
   did.push(what);
@@ -45,7 +50,10 @@ try {
   say(`Android ${(await sh("getprop ro.build.version.release")).trim()}, ${(await sh("wm size")).trim()}, ${path.basename(apk)}`);
   if (process.env.ORAK_WEBVIEW) {
     for (const f of fs.readdirSync(process.env.ORAK_WEBVIEW).filter((f) => f.endsWith(".apk")).sort()) await adb("install", "-r", path.join(process.env.ORAK_WEBVIEW, f));
-    say(`     ${/Current WebView package.*/.exec(await sh("dumpsys webviewupdate"))?.[0]}`);
+    const now = async () => /Current WebView package.*?(\d+)\.[\d.]+\)/.exec(await sh("dumpsys webviewupdate"));
+    for (let i = 0; i < 30 && Number((await now())?.[1] ?? 0) < 90; i++) await wait(2000); // Android takes it over in its own time
+    if (Number((await now())?.[1] ?? 0) < 90) throw new Error(`the newer WebView isn't used: ${await sh("dumpsys webviewupdate")}`);
+    say(`     ${(await now())![0]}`);
   }
   await adb("uninstall", APP).catch(() => {});
   await sh("logcat -c; cmd statusbar collapse");
@@ -110,7 +118,9 @@ try {
   await submitSimple(s, payer, Operation.invokeContractFunction({ contract: TESTNET.xlmSac, function: "transfer", args: [addr(payer.publicKey()), addr(acct), i128(200n * XLM)] }));
   say(`     account ${acct}`);
   const pay = (xlm: number, claim: Claim = { to: shop.publicKey(), amount: String(xlm), label: "Corner shop" }) => {
-    const x = invokeAuthorized(s, { payer, account: acct, contract: TESTNET.xlmSac, fn: "transfer", args: [addr(acct), addr(shop.publicKey()), i128(BigInt(xlm) * XLM)], sign: orakSigner([{ slot: 0, link, keys, claim, waitMs: 120_000 }]) });
+    const ask = () => invokeAuthorized(s, { payer, account: acct, contract: TESTNET.xlmSac, fn: "transfer", args: [addr(acct), addr(shop.publicKey()), i128(BigInt(xlm) * XLM)], sign: orakSigner([{ slot: 0, link, keys, claim, waitMs: 120_000 }]) });
+    // the testnet's server doesn't always know yet what the network knows. Nothing was asked of the phone at that point
+    const x = (async () => { for (let i = 0; ; i++) try { return await ask(); } catch (e) { if (i === 4 || !/Account not found/.test(String(e))) throw e; say("     the testnet's server didn't know the payer, asked again"), await wait(4000); } })();
     x.catch(() => {});
     return x;
   };
@@ -119,6 +129,13 @@ try {
     if (!simulation.ok || !tx) throw new Error(`${what}: ${simulation.error}`);
     const on: any = await fetch(`${TESTNET.horizon}/transactions/${tx.hash}`).then((r) => r.json());
     must(on.successful === true, `${what}: ${tx.hash}`);
+  };
+  /** Picks up. On a slow computer a tap can turn into a long press, which is no click: then once more, and it says so. */
+  const pickUp = async (what: string | RegExp = "Hold to sign", ms?: number) => {
+    for (let i = 0; ; i++) {
+      await tap("Pick up", ms);
+      try { return await find(what, 10_000); } catch (e) { if (i === 2) throw e; await evidence("pressed"), say("     pressed again: Pick up"); }
+    }
   };
   const approve = async () => {
     await find("Hold to sign");
@@ -130,8 +147,7 @@ try {
   let x = pay(10);
   await find("Pick up");
   await wait(500), await shot("rings");
-  await tap("Pick up");
-  await find("Hold to sign"), await wait(700), await shot("ask");
+  await pickUp(), await wait(700), await shot("ask");
   await holdOn("Hold to sign", 500), await wait(500);
   must((await see()).some((n) => /Hold to sign$/.test(n.text ?? "")), "half a hold signs nothing");
   await holdOn("Hold to sign");
@@ -143,7 +159,7 @@ try {
 
   if (!process.env.ORAK_SHORT) { // the next ones are left out while the script itself is being repaired
   x = pay(5);
-  await tap("Pick up"), await find("Hold to sign"), await tap("Reject");
+  await pickUp(), await tap("Reject");
   await wait(500), await shot("rejected");
   must(await x.then(() => false, (e) => /reject/i.test(e.message)), "a rejected one never leaves the laptop");
 
@@ -156,7 +172,7 @@ try {
   await find("Not signed."), await wait(900), await shot("mainnet");
   await tap("OK");
   x = pay(3, { to: shop.publicKey(), amount: "1", label: "Corner shop" });
-  await tap("Pick up"), await find(/something else/), await wait(700), await shot("lie");
+  await pickUp(/something else/), await wait(700), await shot("lie");
   must(!(await see()).some((n) => /Hold to sign$/.test(n.text ?? "")), "a laptop that names another amount gets no key to hold");
   await tap("Reject"), await x.catch(() => {});
   }
@@ -165,10 +181,10 @@ try {
   // ---- the app isn't open
   const [wide, high] = (await sh("wm size")).match(/\d+x\d+/g)!.at(-1)!.split("x").map(Number);
   const here = async () => (await sh("dumpsys activity activities")).includes(`${APP}/io.github.nickthelegend.orak.MainActivity t`);
-  for (let i = 0; i < 4 && (await here()); i++) {
+  for (let i = 0; i < 9 && (await here()); i++) {
     await sh("input keyevent KEYCODE_HOME"), await wait(1200);
-    await sh("input keyevent KEYCODE_APP_SWITCH"), await wait(1500 + 1000 * i);
-    await sh(`input swipe ${wide / 2} ${high / 2} ${wide / 2} 50 ${120 + 80 * i}`), await wait(1200);
+    await sh("input keyevent KEYCODE_APP_SWITCH"), await wait(1500 + 700 * i);
+    await sh(`input swipe ${wide / 2} ${high / 2} ${wide / 2} 50 ${120 + 60 * (i % 5)}`), await wait(1200);
   }
   await sh("input keyevent KEYCODE_HOME");
   must(!(await here()), "swiped away");
@@ -178,7 +194,7 @@ try {
   await wait(900), await shot("notice");
   must(true, "it rings with the app closed");
   await fromTheNotice();
-  await tap("Pick up"), await approve();
+  await pickUp(), await approve();
   await landed("a payment approved after the app was closed", x);
 
   // ---- the phone is locked and dark
@@ -215,7 +231,7 @@ try {
   x = pay(1);
   await wait(4000);
   await sh("svc wifi enable; svc data enable");
-  await tap("Pick up", 90_000), await approve();
+  await pickUp("Hold to sign", 90_000), await approve();
   await landed("asked while the phone had no network, approved when it was back", x);
 
   // ---- the phone is restarted
@@ -226,7 +242,7 @@ try {
   x = pay(1);
   await until("the notice", async () => (await notices()).some((t) => /A laptop asks/.test(t)), 60_000);
   await fromTheNotice();
-  await tap("Pick up"), await approve();
+  await pickUp(), await approve();
   await landed("a payment approved after the restart, with the same keys", x);
 
   // ---- what is left behind
@@ -261,7 +277,7 @@ try {
   must(await find(known).catch(() => null), `the same keys as from another program: ${known}`);
 } catch (e) {
   failed = e as Error;
-  await shot("failed").catch(() => {});
+  await shot("failed").catch(() => {}), await evidence("failed");
 }
 ring?.close();
 await phone.stop();

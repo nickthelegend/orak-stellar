@@ -73,7 +73,7 @@ export async function unlock() {
 }
 /** The phone itself was locked. */
 export async function wake() {
-  const locked = async () => /isKeyguardShowing=true|mShowingLockscreen=true/.test(await sh("dumpsys window | grep -E 'isKeyguardShowing|mShowingLockscreen'"));
+  const locked = async () => /(isKeyguardShowing|mShowingLockscreen|KeyguardShowing)=true/.test(await sh("dumpsys window | grep -E 'isKeyguardShowing|mShowingLockscreen'; dumpsys activity activities | grep KeyguardShowing; true"));
   await sh("input keyevent KEYCODE_WAKEUP");
   await wait(600);
   // a slow computer draws the PIN's page later than it takes the digits: again, until it opens
