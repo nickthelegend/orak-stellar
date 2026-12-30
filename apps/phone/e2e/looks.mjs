@@ -7,7 +7,7 @@ import path from "node:path";
 import { adb, sh, start } from "./emulator.mjs";
 import { picture, see, wait } from "./hand.mjs";
 
-const [apk, out] = process.argv.slice(2), ID = "io.github.nickthelegend.orak.stellar.test", PAGES = ["words", "check", "seal", "restore", "scan"];
+const [apk, out] = process.argv.slice(2), ID = "io.github.nickthelegend.orak.stellar.test", PAGES = ["words", "check", "seal", "restore", "review", "scan"];
 mkdirSync(out, { recursive: true });
 const phone = await start();
 let bad = 0;
@@ -19,13 +19,13 @@ try {
     for (const page of PAGES) {
       await sh(`am start -S -W -n ${ID}/io.github.nickthelegend.orak.PreviewActivity -e page ${page}`), await wait(page === "scan" ? 3500 : 900);
       await picture(path.join(out, `${page}-${dp}-${text}.png`));
-      const small = (await see()).filter((n) => n.app === ID && n.on && n.text && /Button|TextView/.test(n.cls) && n.press && (n.h * dp) / 1080 < 47.5).map((n) => `${n.text} ${((n.h * dp) / 1080).toFixed()} dp`);
-      if (small.length) bad++, console.log(`${page} ${dp} dp, text ${text}: too low a key: ${small.join(", ")}`);
+      const small = (await see()).filter((n) => n.app === ID && n.on && n.text && n.press && Math.min(n.h, n.w) * dp / 1080 < 47.5).map((n) => `${n.text} ${((n.w * dp) / 1080).toFixed()} by ${((n.h * dp) / 1080).toFixed()} dp`);
+      if (small.length) bad++, console.log(`${page} ${dp} dp, text ${text}: too small a key: ${small.join(", ")}`);
     }
   }
 } finally {
   await sh("wm density reset; settings put system font_scale 1.0").catch(() => {});
   await phone.stop();
 }
-console.log(`${PAGES.length * 5} pictures, ${bad} with a key that is too low`);
+console.log(`${PAGES.length * 5} pictures, ${bad} with a key that is too small`);
 process.exit(bad ? 1 : 0);
