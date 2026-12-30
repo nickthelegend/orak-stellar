@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 
 object Look {
     val DECK = Color.parseColor("#0a1c17")
@@ -79,7 +80,7 @@ fun TextView.pressed(press: () -> Unit) {
 fun View.say(s: String) { @Suppress("DEPRECATION") announceForAccessibility(s) }
 
 /** One of the app's own pages: what it is about at the top, what to press at the bottom, and it scrolls if the text is set very large. */
-abstract class Page(protected val at: MainActivity, /** no picture of it, and nothing of it in the list of recent apps */ val secret: Boolean) : FrameLayout(at) {
+abstract class Page(protected val at: ComponentActivity, /** no picture of it, and nothing of it in the list of recent apps */ val secret: Boolean) : FrameLayout(at) {
     protected val upper = column()
     protected val foot = column()
     init {

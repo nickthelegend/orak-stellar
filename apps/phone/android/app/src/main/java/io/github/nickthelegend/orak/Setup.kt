@@ -8,10 +8,11 @@ import android.graphics.Color
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 
 /** Shown once, to be written on paper. */
 @SuppressLint("ViewConstructor", "SetTextI18n")
-class WordsPage(at: MainActivity, words: List<String>, wrote: () -> Unit) : Page(at, true) {
+class WordsPage(at: ComponentActivity, words: List<String>, wrote: () -> Unit) : Page(at, true) {
     init {
         upper.put(at.title("Write these down."))
         upper.put(at.text("On paper. They are shown once.", 17f, Look.SOFT), 10)
@@ -45,7 +46,7 @@ private fun wordsIn(p: Page, words: List<String>, press: ((Int) -> Unit)? = null
 
 /** Three of them, asked for on their own. */
 @SuppressLint("ViewConstructor", "SetTextI18n")
-class CheckPage(at: MainActivity, private val words: List<String>, private val good: () -> Unit, private val again: () -> Unit) : Page(at, true) {
+class CheckPage(at: ComponentActivity, private val words: List<String>, private val good: () -> Unit, private val again: () -> Unit) : Page(at, true) {
     private val ask = (0 until 24).shuffled(java.security.SecureRandom()).take(3).sorted()
     private var step = 0
     private val head = at.title("", 44f)
@@ -89,7 +90,7 @@ class CheckPage(at: MainActivity, private val words: List<String>, private val g
 
 /** The seal: a finger or the phone's lock, once now and once for each signature. */
 @SuppressLint("ViewConstructor")
-class SealPage(at: MainActivity, seal: () -> Unit) : Page(at, true) {
+class SealPage(at: ComponentActivity, seal: () -> Unit) : Page(at, true) {
     init {
         upper.gravity = Gravity.BOTTOM
         upper.put(at.title("Lock them in.", 44f))
@@ -101,7 +102,7 @@ class SealPage(at: MainActivity, seal: () -> Unit) : Page(at, true) {
 
 /** 24 words from paper, letter by letter: after three or four letters it can only be one word. */
 @SuppressLint("ViewConstructor", "SetTextI18n")
-class RestorePage(at: MainActivity, private val done: (ShortArray) -> Boolean, private val leave: () -> Unit) : Page(at, true) {
+class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boolean, private val leave: () -> Unit) : Page(at, true) {
     private val list = Core.list
     private val words = ArrayList<String?>().apply { repeat(24) { add(null) } }
     private var n = 0

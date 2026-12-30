@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.Gravity
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -31,7 +32,7 @@ fun readCode(y: ByteArray, stride: Int, w: Int, h: Int): String? {
 }
 
 @SuppressLint("ViewConstructor")
-class ScanPage(at: MainActivity, private val found: (String) -> Boolean, paste: () -> Unit) : Page(at, false) {
+class ScanPage(at: ComponentActivity, private val found: (String) -> Boolean, paste: () -> Unit) : Page(at, false) {
     private val view = PreviewView(at).apply { scaleType = PreviewView.ScaleType.FILL_CENTER; implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
     private val eyes = Executors.newSingleThreadExecutor()
     private var camera: ProcessCameraProvider? = null
