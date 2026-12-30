@@ -63,7 +63,7 @@ function Helping({ x, onCall }: { x: Asked; onCall: OnCall }) {
       edge={EDGE}
       through
       by={hand === "wallet" ? "Approve it in Freighter" : `${me} signs`}
-      sum={[<span className="word">{r?.review?.title ?? r?.title}</span>, null]}
+      sum={[<span className="word tight">{r?.review?.title ?? r?.title}</span>, null]}
       same={code ? "Same code on the phone?" : "Did you mean to?"}
       end={{ landed: "", go: <Main onClick={clearRun}>Go on</Main> }}
       slip={() => (

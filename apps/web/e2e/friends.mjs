@@ -15,6 +15,7 @@ import { accountInfo } from "orak-stellar-sdk/browser";
 import { chrome, cutOff, finger, hostedCopy, onTop, picked, picture } from "./lib.mjs";
 
 const copy = process.env.ORAK_WEB ? undefined : await hostedCopy(), BASE = copy?.url ?? process.env.ORAK_WEB, HORIZON = "https://horizon-testnet.stellar.org/transactions/";
+let away = 0; // testnet's RPC didn't answer: the page asks again by itself, and so does this script
 const T0 = Date.now(), say = (m) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ${m}`), errors = [], bad = [];
 const must = (ok, what) => {
   if (!ok) throw new Error(what);
@@ -24,7 +25,7 @@ const b = await chrome(), s = new rpc.Server("https://soroban-testnet.stellar.or
 async function person(name) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), p = await ctx.newPage();
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
-  p.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
+  p.on("console", (m) => m.type() === "error" && (/soroban-testnet.*CORS policy|net::ERR_FAILED|status of 5\d\d/.test(m.text()) ? away++ : errors.push(`${name}: ${m.text()}`)));
   p.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}"));
   return {
@@ -82,7 +83,16 @@ try {
   await me.hold();
   await me.head(/^Send$/);
   await me.button("Ask the Orak").waitFor({ timeout: 90_000 });
-  const { account } = await me.saved(), read = () => accountInfo(s, account);
+  const { account } = await me.saved(), read = async () => {
+    for (let i = 0; ; i++) {
+      try {
+        return await accountInfo(s, account);
+      } catch (e) {
+        if (i > 20) throw e;
+        away++, await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  };
   say(`account ${account}`);
   await p.goto(BASE + "/try/rotate");
   await look(me, "lose");
@@ -296,6 +306,7 @@ try {
   failed = e;
   if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, "friends-failed.png") }).catch(() => {});
 }
+if (away) say(`testnet's RPC gave no answer ${away} times`);
 for (const x of bad) console.log("LOOKS  " + x);
 for (const x of errors) console.log("ERROR  " + x);
 await b.close();

@@ -13,10 +13,10 @@ import qrcode from "qrcode-generator";
 export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"], .table:has(.ck[data-screen="words"]) .table-glass')], maskColor: "#0b0f0e" });
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".json": "application/json" };
-/** The built site (apps/web/dist) as Vercel serves it by vercel.json: the headers, the two forwards, and index.html for the app's own paths. It is on
+/** The built site (apps/web/dist, or ORAK_DIST=a copy of it, so that a new build can go on meanwhile) as Vercel serves it by vercel.json: the headers, the two forwards, and index.html for the app's own paths. It is on
  *  this computer under another name than "localhost", so the site takes itself for a hosted copy without a bridge (apps/web/src/api.ts). */
 export async function hostedCopy({ relay } = {}) {
-  const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.resolve(here, "../dist"), v = JSON.parse(fs.readFileSync(path.resolve(here, "../../../vercel.json"), "utf8"));
+  const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.resolve(process.env.ORAK_DIST ?? path.join(here, "../dist")), v = JSON.parse(fs.readFileSync(path.resolve(here, "../../../vercel.json"), "utf8"));
   const own = new RegExp(`^${v.rewrites[0].source}$`), headers = Object.fromEntries(v.headers.find((h) => h.source === "/(.*)").headers.map((h) => [h.key, h.value]));
   const srv = http.createServer(async (q, a) => {
     const at = decodeURIComponent(new URL(q.url, "http://x").pathname), to = v.routes.find((x) => new RegExp(x.src).test(at) && x.methods.includes(q.method));

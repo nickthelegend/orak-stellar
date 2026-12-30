@@ -56,7 +56,7 @@ function Row({ account, f, said, next }: { account: string; f: Friend; said?: st
 }
 
 /** The list, before the Orak is asked for it. */
-function Pick({ account, old, onDone, act, busy, wrong }: { account: string; old: Friend[]; onDone?: () => void; act: (f: () => unknown) => void; busy: boolean; wrong: ReactNode }) {
+function Pick({ account, old, wait, onDone, act, busy, wrong }: { account: string; old: Friend[]; /** seconds in which the old Orak can cancel */ wait: number; onDone?: () => void; act: (f: () => unknown) => void; busy: boolean; wrong: ReactNode }) {
   const [who, setWho] = useState<Friend[]>(old), [need, setNeed] = useState(2), [name, setName] = useState(""), [address, setAddress] = useState(""), [typing, setTyping] = useState(false), [making, setMaking] = useState(false);
   const says = address && wrongFriends(account, [...who.map((f) => f.address), address].concat(who.length ? [] : ["G".padEnd(56, "A")]), MIN_FRIENDS);
   const add = (e: FormEvent) => {
@@ -80,8 +80,8 @@ function Pick({ account, old, onDone, act, busy, wrong }: { account: string; old
     );
   return (
     <div className="losing friends">
-      <h2 className="small">{who.length ? "Any" : "Add a friend"}{who.length > 0 && <span className="need"><button type="button" aria-label="Fewer" disabled={n <= MIN_FRIENDS} onClick={() => setNeed(n - 1)}>{Icons.dash}</button><em aria-live="polite">{n}</em><button type="button" aria-label="More" disabled={n >= most} onClick={() => setNeed(n + 1)}>{Icons.plus}</button> of {who.length} together</span>}</h2>
-      {who.length > 0 && (
+      <h2 className={typing ? "" : "small need"}>{typing ? "Add a friend." : "Any"}{!typing && <><button type="button" aria-label="Fewer" disabled={n <= MIN_FRIENDS} onClick={() => setNeed(n - 1)}>{Icons.dash}</button><em aria-live="polite">{n}</em><button type="button" aria-label="More" disabled={n >= most} onClick={() => setNeed(n + 1)}>{Icons.plus}</button> <span>of {who.length} together</span></>}</h2>
+      {!typing && (
         <ul className="pals">
           {who.map((f) => <li key={f.address}><i aria-hidden="true">{(f.name || f.address)[0]}</i><b>{f.name || shortAddr(f.address)}</b><span title={f.address}>{shortAddr(f.address)}</span><button type="button" className="slip-x" aria-label={`Remove ${f.name || shortAddr(f.address)}`} onClick={() => setWho(who.filter((x) => x !== f))}>{Icons.cross}</button></li>)}
         </ul>
@@ -96,8 +96,8 @@ function Pick({ account, old, onDone, act, busy, wrong }: { account: string; old
       ) : (
         <>
           <dl className="slip-facts first risk">
-            <div><dt>{n} together can</dt><dd>take this account</dd></div>
-            <div><dt>You can</dt><dd>cancel in time</dd></div>
+            <div><dt>If you don’t look</dt><dd>{n} together can take it</dd></div>
+            <div><dt>Time to cancel</dt><dd>{spoken(wait).join(" ")}</dd></div>
           </dl>
           {wrong}
           <div className="desk-go">
@@ -172,7 +172,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
         </div>
       );
     }
-    if (edit || !f.who.length) return <Pick account={id} old={edit ? people : []} onDone={edit ? () => setEdit(false) : undefined} act={act} busy={busy} wrong={wrong} />;
+    if (edit || !f.who.length) return <Pick account={id} wait={info.timelockSecs} old={edit ? people : []} onDone={edit ? () => setEdit(false) : undefined} act={act} busy={busy} wrong={wrong} />;
     const said = (a: string) => (votes.some((v: Vote) => v.friend === a) ? "Said yes" : undefined), strange = votes[0];
     return (
       <div className="losing friends">
@@ -200,7 +200,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
       through={!fresh}
       waits={!info && !!id}
       by={r?.kind === "finish" ? "Finishing the swap" : undefined}
-      sum={[<span className="word">{r?.kind === "finish" ? "New Orak in" : r?.review?.title ?? r?.title}</span>, null]}
+      sum={[<span className="word tight">{r?.kind === "finish" ? "New Orak in" : r?.review?.title ?? r?.title}</span>, null]}
       same="Did you ask for this?"
       end={{
         landed: r?.kind === "pay" ? "Landed." : "You have it back.",
