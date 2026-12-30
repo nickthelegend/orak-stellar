@@ -8,8 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import jsQR from "jsqr";
 import { chromium } from "playwright-core";
-import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak, relayed, shooter, switchOn } from "./lib.mjs";
-import { RELAY } from "../manifest.mjs";
+import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak, shooter, switchOn } from "./lib.mjs";
 
 const PHONE = process.argv.includes("phone"), T0 = Date.now(), done = [], paid = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
 const must = (ok, what) => { if (!ok) throw new Error(what); say(what); };
@@ -20,13 +19,8 @@ try {
   let home, hand, account;
   if (!PHONE) ({ home, hand, account } = await practiceOrak(b, snap));
   else {
-    second = await chromium.launch({ executablePath: CHROMIUM, headless: true });
+    second = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: b.ours.args });
     const ctx = await second.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await ctx.route(`${SITE}/**`, async (route) => {
-      const u = route.request().url(), page = async (r) => r && { status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) };
-      const r = u === `${SITE}/relay` ? await relayed(`${RELAY}/relay`, route.request().postData()) : await page(await fetch(b.copy.url + u.slice(SITE.length)).catch(() => null));
-      await (r ? route.fulfill(r) : route.abort()).catch(() => {});
-    });
     home = b.home;
     await head(home, /Scan it/);
     await home.waitForTimeout(600);

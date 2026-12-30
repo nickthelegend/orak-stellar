@@ -1,5 +1,5 @@
 // A browser with the packed extension in it, exactly the files a person downloads, and our site beside it: the built copy (apps/web/dist) answers
-// for https://orak-stellar.vercel.app. Branded Chrome takes no --load-extension, so this needs Playwright's Chromium or Chrome for Testing:
+// for https://orak-stellar.vercel.app, from a server on this computer. Nothing of a test reaches the real one. Branded Chrome takes no --load-extension, so this needs Playwright's Chromium or Chrome for Testing:
 // ORAK_CHROMIUM=/path/to/it, or the one in Playwright's own folder. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -46,8 +46,8 @@ export const shooter = (prefix = "", wait = 500) => async (name, p) => {
   console.log(`        ${wrong.length ? "LOOK" : "look"}  ${prefix}${name}: ${[`${words} words`, ...wrong].join(", ")}`);
 };
 /** A message to the relay, past those that wait there. Node's own fetch would keep them all in one line. */
-export const relayed = (to, body) => new Promise((ok) => {
-  const q = (to.startsWith("https") ? https : http).request(to, { method: "POST", headers: { "content-type": "application/json" } }, (r) => {
+export const relayed = (to, body, signal) => new Promise((ok) => {
+  const q = (to.startsWith("https") ? https : http).request(to, { method: "POST", headers: { "content-type": "application/json" }, signal }, (r) => {
     const parts = [];
     r.on("data", (d) => parts.push(d)).on("end", () => ok({ status: r.statusCode, contentType: "application/json", body: Buffer.concat(parts) })).on("error", () => ok(null));
   });
@@ -65,26 +65,33 @@ function find() {
 }
 export const CHROMIUM = find();
 
+/** The built site under its own https address, for a browser started with these `args`. Its certificate is made for this run and thrown away. */
+export async function site({ relay, down = { relay: false } } = {}) {
+  const copy = await hostedCopy(), dir = temp(), [key, cert] = ["key.pem", "cert.pem"].map((f) => path.join(dir, f)), { hostname } = new URL(SITE);
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${hostname}`, "-keyout", key, "-out", cert], { stdio: "ignore" });
+  const srv = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, async (q, a) => {
+    if (q.url !== "/relay") return void q.pipe(http.request(copy.url + q.url, { method: q.method, headers: { "content-type": q.headers["content-type"] ?? "" } }, (r) => (a.writeHead(r.statusCode, r.headers), r.pipe(a))).on("error", () => a.destroy()));
+    const parts = [], cut = new AbortController();
+    a.on("close", () => cut.abort()); // the page is gone, so nobody waits there any more
+    for await (const x of q) parts.push(x);
+    const r = down.relay ? null : await relayed(relay ?? `${RELAY}/relay`, Buffer.concat(parts), cut.signal);
+    r ? a.writeHead(r.status, { "content-type": r.contentType }).end(r.body) : a.destroy();
+  });
+  fs.rmSync(dir, { recursive: true });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  return { args: [`--host-resolver-rules=MAP ${hostname}:443 127.0.0.1:${srv.address().port}`, "--ignore-certificate-errors"], close: () => (srv.close(), srv.closeAllConnections(), copy.close()) };
+}
+
 /** `relay`: one on this computer instead of the server's. `down.relay = true` cuts it off. */
 export async function browser({ relay, width = 1280, height = 800, scale = 1 } = {}) {
-  const ext = temp(), profile = temp(), copy = await hostedCopy({ relay }), down = { relay: false };
+  const ext = temp(), profile = temp(), down = { relay: false }, ours = await site({ relay, down });
   execFileSync("unzip", ["-q", ZIP, "-d", ext]);
   const root = fs.existsSync(path.join(ext, "manifest.json")) ? ext : path.join(ext, fs.readdirSync(ext)[0]);
-  const ctx = await chromium.launchPersistentContext(profile, { executablePath: CHROMIUM, headless: true, viewport: { width, height }, deviceScaleFactor: scale, args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, "--mute-audio"] });
-  const pass = async (route, to) => {
-    const q = route.request();
-    try {
-      const r = await fetch(to, { method: q.method(), headers: q.method() === "POST" ? { "content-type": "application/json" } : {}, body: q.method() === "POST" ? q.postData() : undefined });
-      await route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
-    } catch {
-      await route.abort().catch(() => {});
-    }
-  };
+  const ctx = await chromium.launchPersistentContext(profile, { executablePath: CHROMIUM, headless: true, viewport: { width, height }, deviceScaleFactor: scale, args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, "--mute-audio", ...ours.args] });
   const say = async (route) => {
     const r = down.relay ? null : await relayed(relay ?? `${RELAY}/relay`, route.request().postData());
     await (r ? route.fulfill(r) : route.abort()).catch(() => {});
   };
-  await ctx.route(`${SITE}/**`, (route) => (route.request().url() === `${SITE}/relay` ? say(route) : pass(route, copy.url + route.request().url().slice(SITE.length))));
   await ctx.route(`${RELAY}/**`, (route) => (down.relay || relay ? say(route) : route.continue()));
   const errors = [];
   ctx.on("page", (p) => (p.on("pageerror", (e) => errors.push(`${p.url()}: ${e.message}`)), p.on("console", (m) => m.type() === "error" && !/net::ERR_FAILED|Failed to load resource/.test(m.text()) && errors.push(`${p.url()}: ${m.text()}`))));
@@ -96,7 +103,7 @@ export async function browser({ relay, width = 1280, height = 800, scale = 1 } =
   await home.setViewportSize({ width, height });
   return {
     home,
-    ctx, down, errors, copy, page, manifest: JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8")),
+    ctx, down, errors, page, ours, manifest: JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8")),
     async open(f, w = 1280, h = 800) {
       const p = await ctx.newPage();
       await p.setViewportSize({ width: w, height: h });
@@ -112,7 +119,7 @@ export async function browser({ relay, width = 1280, height = 800, scale = 1 } =
     },
     async close() {
       await ctx.close();
-      copy.close();
+      ours.close();
       for (const d of [ext, profile]) fs.rmSync(d, { recursive: true, force: true });
     },
   };
@@ -126,11 +133,10 @@ export const button = (p, name) => p.getByRole("button", { name });
 /** A finger on "Switch it on". On a small screen the Orak lies over that button and takes the press for it; both do the same. */
 export const switchOn = (hand) => button(hand, "Switch it on").click({ force: true });
 
-/** The practice Orak's window that opens because of `f`. Chrome starts loading it before this script can answer for the site: then it loads again. */
+/** The practice Orak's window that opens because of `f`. */
 export async function handOf(b, f) {
   const hand = await b.next(f, HAND);
   await hand.setViewportSize({ width: 400, height: 752 });
-  if (!(await hand.locator(".table").waitFor({ timeout: 5_000 }).then(() => true, () => false))) await hand.goto(hand.url()), await hand.reload();
   return hand;
 }
 
