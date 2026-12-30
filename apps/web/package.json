@@ -17,7 +17,8 @@
     "test:pass": "tsx e2e/pass.mjs",
     "test:amounts": "node e2e/amounts.mjs",
     "test:move": "node e2e/move.mjs",
-    "test:friends": "tsx e2e/friends.mjs"
+    "test:friends": "tsx e2e/friends.mjs",
+    "test:wallet": "tsx e2e/wallet.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fustat": "^5.3.1",

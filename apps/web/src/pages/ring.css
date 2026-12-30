@@ -1,10 +1,13 @@
 /* The Orak on your own phone: nothing on the page but the table, a line and a button. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 .hand { position: relative; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; background: #0a1c17; }
 .hand > .logo { position: absolute; z-index: 2; left: 20px; top: 14px; min-height: 44px; }
+.hand > .logo, .hand > .logo:hover { color: var(--on-deck); }
+.hand > .logo small { background: #1c2a22; color: var(--copper-on-deck); }
 .hand .desk { height: 100svh; min-height: 520px; }
-.hand .table-foot { top: 14px; right: 20px; bottom: auto; }
+.hand .table-foot { top: 14px; right: 20px; bottom: auto; min-height: 44px; }
+@media (max-width: 409px) { .hand > .logo small { display: none; } } /* the label and the bell need the room */
 @media (max-width: 1023px), (max-aspect-ratio: 112/100) {
-  .hand .desk .desk-in { padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
+  .hand .desk .desk-in { align-items: end; padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
   .hand .desk[data-at="open"] .desk-in { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 }
 /* who asks, over what it wants: as long as it is, on lines of its own */

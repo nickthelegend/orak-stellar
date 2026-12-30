@@ -79,6 +79,7 @@ import {
   type TxSigner,
   type WebSerialPort,
 } from "orak-stellar-sdk/browser";
+import { LOCAL } from "../api";
 import { RUNS } from "../data";
 import { MOVED, SOFT, recordInUse, recordOf, switchRecord } from "../live";
 import type { Device } from "./device";
@@ -320,6 +321,8 @@ const RING = "orak.ring.v2";
 const tabsRing = (room?: string | null): string | null => {
   try { room ? sessionStorage.setItem(RING, room) : room === null && sessionStorage.removeItem(RING); return sessionStorage.getItem(RING); } catch { return null; }
 };
+/** Where a phone opens Orak. It can't reach this computer's own localhost, so then it opens the page online; the same relay stands between the two. */
+const PHONE_AT = LOCAL ? "https://orak-stellar.vercel.app" : typeof window === "undefined" ? "" : location.origin;
 let ring: Ring | null = null, alone: (() => void) | undefined;
 if (typeof window !== "undefined") { // the phone hears at once that this page is gone
   addEventListener("pagehide", () => ring?.leave());
@@ -334,7 +337,7 @@ export async function askPhone(pass?: RingPass) {
   try {
     const code = pass ? "" : newCode(); // on the screen, and nowhere else
     r = ring = await Ring.start("laptop", pass ?? (await newPass(code)));
-    const at = r, tell = () => ring === at && !usb && set({ usb: { state: "opening", phone: true, away: at.state === "away" || at.state === "offline" }, ...(state.pairing && { pairing: at.sealed.pass.other ? {} : { code: `${location.origin}/ring#${code}` } }) });
+    const at = r, tell = () => ring === at && !usb && set({ usb: { state: "opening", phone: true, away: at.state === "away" || at.state === "offline" }, ...(state.pairing && { pairing: at.sealed.pass.other ? {} : { code: `${PHONE_AT}/ring#${code}` } }) });
     at.on("state", tell);
     at.on("fresh", () => ring === at && (tabsRing(at.sealed.room), tell()));
     await keepPass(at.sealed.room, at);

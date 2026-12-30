@@ -72,7 +72,7 @@ function Pick({ account, old, onDone, act, busy, wrong }: { account: string; old
   if (!who.length && !typing)
     return (
       <div className="losing friends">
-        <h1>Who can bring you back?</h1>
+        <h2>Who can bring you back?</h2>
         {wrong}
         <div className="desk-go"><Main disabled={making} onClick={make}>{making ? "Making three" : "Use test friends"}</Main><Main second onClick={() => setTyping(true)}>Add your own</Main></div>
         <p className="trace">Names stay on this device.</p>
@@ -80,7 +80,7 @@ function Pick({ account, old, onDone, act, busy, wrong }: { account: string; old
     );
   return (
     <div className="losing friends">
-      <h1 className="small">{who.length ? "Any" : "Add a friend"}{who.length > 0 && <span className="need"><button type="button" aria-label="Fewer" disabled={n <= MIN_FRIENDS} onClick={() => setNeed(n - 1)}>{Icons.dash}</button><em aria-live="polite">{n}</em><button type="button" aria-label="More" disabled={n >= most} onClick={() => setNeed(n + 1)}>{Icons.plus}</button> of {who.length} together</span>}</h1>
+      <h2 className="small">{who.length ? "Any" : "Add a friend"}{who.length > 0 && <span className="need"><button type="button" aria-label="Fewer" disabled={n <= MIN_FRIENDS} onClick={() => setNeed(n - 1)}>{Icons.dash}</button><em aria-live="polite">{n}</em><button type="button" aria-label="More" disabled={n >= most} onClick={() => setNeed(n + 1)}>{Icons.plus}</button> of {who.length} together</span>}</h2>
       {who.length > 0 && (
         <ul className="pals">
           {who.map((f) => <li key={f.address}><i aria-hidden="true">{(f.name || f.address)[0]}</i><b>{f.name || shortAddr(f.address)}</b><span title={f.address}>{shortAddr(f.address)}</span><button type="button" className="slip-x" aria-label={`Remove ${f.name || shortAddr(f.address)}`} onClick={() => setWho(who.filter((x) => x !== f))}>{Icons.cross}</button></li>)}
@@ -134,24 +134,24 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
   const trace = r?.tx && r.phase === "landed" && DONE[r.kind] && <p className="trace">{DONE[r.kind]}{r.tx.fee !== undefined && <Cost paid={r.tx.fee} />}<OnChain tx={r.tx} /></p>;
 
   const words = (): ReactNode => {
-    if (!o.ready && !o.bootError) return <div className="losing friends" aria-busy="true"><h1><i className="skeleton" /></h1></div>;
+    if (!o.ready && !o.bootError) return <div className="losing friends" aria-busy="true"><h2><i className="skeleton" /></h2></div>;
     if (!id)
       return (
         <form className="losing friends" onSubmit={(e) => (e.preventDefault(), act(() => lostOne(typed)))}>
-          <h1>Lost your Orak?</h1>
+          <h2>Lost your Orak?</h2>
           <label className="pal-new"><span>Your account</span><input value={typed} onChange={(e) => setTyped(e.target.value.trim())} placeholder="C…" spellCheck={false} autoComplete="off" required pattern="C[A-Z2-7]{55}" /></label>
           {wrong}
           <div className="desk-go"><button className="btn primary big">Start a new Orak</button><Link to="/try" className="btn on-deck big">I have none yet</Link></div>
         </form>
       );
-    if (o.lost && !mine) return <div className="losing friends"><h1>Unbox a new Orak.</h1>{wrong}<div className="desk-go"><Main onClick={() => act(() => lostOne(o.lost!))}>Start the new Orak</Main><button type="button" className="quiet" onClick={giveUp}>Another account</button></div></div>;
-    if (!info) return <div className="losing friends" aria-busy={!o.infoError}><h1>{o.infoError ? "Testnet didn’t answer." : <i className="skeleton" />}</h1>{wrong}{o.infoError && <div className="desk-go"><Main onClick={() => act(refresh)}>Try again</Main></div>}</div>;
-    if (!f) return <div className="losing friends"><h1>This account came before friends.</h1><p className="trace">Open a new one to have them.</p><div className="desk-go"><Link to="/try/rotate" className="btn primary big">Use a passkey</Link></div></div>;
+    if (o.lost && !mine) return <div className="losing friends"><h2>Unbox a new Orak.</h2>{wrong}<div className="desk-go"><Main onClick={() => act(() => lostOne(o.lost!))}>Start the new Orak</Main><button type="button" className="quiet" onClick={giveUp}>Another account</button></div></div>;
+    if (!info) return <div className="losing friends" aria-busy={!o.infoError}><h2>{o.infoError ? "Testnet didn’t answer." : <i className="skeleton" />}</h2>{wrong}{o.infoError && <div className="desk-go"><Main onClick={() => act(refresh)}>Try again</Main></div>}</div>;
+    if (!f) return <div className="losing friends"><h2>This account came before friends.</h2><p className="trace">Open a new one to have them.</p><div className="desk-go"><Link to="/try/rotate" className="btn primary big">Use a passkey</Link></div></div>;
     if (rot) {
       const ours = rot.orak === hash, over = now >= rot.eta;
       return (
         <div className="losing friends">
-          <h1 className="small">{ours ? (over ? "The wait is over." : "The clock is running.") : <>Another Orak <br />wants in.</>}</h1>
+          <h2 className="small">{ours ? (over ? "The wait is over." : "The clock is running.") : <>Another Orak <br />wants in.</>}</h2>
           <Count eta={rot.eta} now={now} whole={info.timelockSecs} />
           <p className="code"><span>New Orak</span> <b>{codeOf(fromHex(rot.orak))}</b></p>
           {wrong}
@@ -163,7 +163,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
       const for_ = votes.filter((v) => v.orak === hash), yes = (a: string) => (for_.some((v) => v.friend === a) ? "Said yes" : undefined);
       return (
         <div className="losing friends">
-          <h1 className="small">{for_.length ? `${for_.length} of ${f.need} said yes.` : `Ask ${f.need} friends.`}</h1>
+          <h2 className="small">{for_.length ? `${for_.length} of ${f.need} said yes.` : `Ask ${f.need} friends.`}</h2>
           <p className="code"><span>New Orak</span> <b>{code}</b></p>
           {list(yes, mine)}
           {wrong}
@@ -176,7 +176,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
     const said = (a: string) => (votes.some((v: Vote) => v.friend === a) ? "Said yes" : undefined), strange = votes[0];
     return (
       <div className="losing friends">
-        <h1 className="small">{info.locked ? `${name(info.locked.by)} locked it.` : strange ? `${name(strange.friend)} wants a new Orak in.` : f.need === f.who.length ? `All ${f.need} together can bring it back.` : `Any ${f.need} of ${f.who.length} can bring it back.`}</h1>
+        <h2 className="small">{info.locked ? `${name(info.locked.by)} locked it.` : strange ? `${name(strange.friend)} wants a new Orak in.` : f.need === f.who.length ? `All ${f.need} together can bring it back.` : `Any ${f.need} of ${f.who.length} can bring it back.`}</h2>
         {strange && <p className="code"><span>New Orak</span> <b>{strange.code}</b></p>}
         {list(said)}
         {wrong}

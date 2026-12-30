@@ -1,7 +1,7 @@
 /* Trusted friends: the list, the new Orak's code, and a friend's own page. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 .friends { width: min(600px, 44vw); }
-.friends h1 { text-wrap: balance; }
-.friends h1 .skeleton { display: inline-block; width: 6em; max-width: 100%; height: 0.8em; border-radius: 0.1em; }
+.friends :is(h1, h2) { text-wrap: balance; }
+.friends :is(h1, h2) .skeleton { display: inline-block; width: 6em; max-width: 100%; height: 0.8em; border-radius: 0.1em; }
 .pals { list-style: none; margin: 0; padding: 0; width: 100%; border-top: 1px solid var(--deck-line); }
 .pals li { display: flex; align-items: center; gap: 16px; min-height: 76px; border-bottom: 1px solid var(--deck-line); }
 .pals li > i, .who i { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--copper); color: #fff; font: 500 20px/1 var(--display); }

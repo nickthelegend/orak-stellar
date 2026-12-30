@@ -36,6 +36,7 @@
     "test:browser:amounts": "pnpm --filter orak-stellar-web test:amounts",
     "test:browser:move": "pnpm --filter orak-stellar-web test:move",
     "test:browser:friends": "pnpm --filter orak-stellar-web test:friends",
+    "test:browser:wallet": "pnpm --filter orak-stellar-web test:wallet",
     "test:browser:agent": "pnpm --filter orak-stellar-web test:agent",
     "bridge": "pnpm --filter orak-stellar-bridge start",
     "extend:storage": "pnpm --filter orak-stellar-demos exec tsx src/extend-storage.ts",

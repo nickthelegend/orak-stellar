@@ -3,7 +3,7 @@
 **The post-quantum hardware wallet. Every large payment from your Stellar account is signed twice on the phone, while you hold its
 button: with ed25519, and with ML-DSA-65 (FIPS 204), which is built to survive a quantum computer. Stellar checks both.**
 
-Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)**
+Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)** · **[Watch the film](https://orak-stellar-film.vercel.app)** (5 min)
 
 **No physical Orak has signed on Stellar yet.** The one online is the phone's own program running in your browser, and it says so.
 
@@ -49,6 +49,14 @@ If npm answers `EACCES`, the folder for global packages belongs to the system, a
 Enough of them together can bring in a new Orak, after a wait in which the old one can cancel. They never can spend, or change a setting. **But enough of them together can take the
 account if you don't look during the wait.** The rules, and what a dishonest friend can do: [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
 
+Then three things for daily life:
+
+- **A passkey for small payments.** After your first payment press **Add a passkey**, and hold once. From then on your fingerprint alone sends up to 50 XLM a
+  day, and the contract refuses more. A passkey isn't post-quantum.
+- **Your own phone rings.** Press **Use your phone** and scan the code: that phone makes the keys, rings when the laptop asks, and signs while you hold it. It is
+  software in the phone's browser, not the hardware. Both need the internet, and a small relay of ours that can't read what it passes on.
+- **Your old account moves in.** **Bring your old account** puts its XLM behind both keys. Other assets stay where they are, and the old key goes on working for them.
+
 **Opening cost 0.52 test XLM on the morning of December 23, 2026, and over 1,000 the day before.** It pays for 120 days of storage, at a price that moves; you see it before
 you press. On December 22, 2026 testnet held more than its storage target, and 1 KB for 30 days went from 10 to 190 XLM in hours. At 18:40 UTC the network
 raised the target and it fell to 0.20. It can come back when testnet fills up again, so the app is ready for it. A plain transaction can offer 429 XLM at most, so a dearer one goes inside a fee bump
@@ -72,7 +80,7 @@ Each claim, the testnet transaction that shows it, and the line that does it.
 | Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:388`](contracts/orak-account/src/lib.rs#L388-L390) |
 | A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:403`](contracts/orak-account/src/lib.rs#L403) |
 | An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:397`](contracts/orak-account/src/lib.rs#L397-L404): both signatures cover the exact payment |
-| The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:453`](firmware/orak_stellar/src/app/oa.c#L453-L471) |
+| The Orak reads the real address from the bytes and won't sign a swapped one | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:456`](firmware/orak_stellar/src/app/oa.c#L456-L474) |
 | A lost Orak is replaced, and the old one stops working | swap [`7bd3def3…`](https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d) landed, old Orak [`56d997dc…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) failed | [`lib.rs:328`](contracts/orak-account/src/lib.rs#L328-L371) |
 | The old Orak can stop a swap it didn't want | [`d76a5c33…`](https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6) landed | [`lib.rs:342`](contracts/orak-account/src/lib.rs#L342-L351) |
 | A passkey can spend only up to a daily limit | [`878a5e90…`](https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c) failed: `OverDailyLimit` | [`lib.rs:466`](contracts/orak-account/src/lib.rs#L465-L469) |
@@ -120,22 +128,23 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | December 18 and 19 | The web app's design, and setup steps that work from a fresh clone |
 | December 22 | That firmware running in a browser, so anybody can try it. The 3D phone. The keypad as signing keys, the 24 words typed on it, and the PIN. Fee bumps and top-ups for the week storage was dear. The script for the real phone |
 | December 23 | Payment links from shops (SEP-7). An agent's allowance and a 2-of-3 treasury, set up in the app. An agent that pays Stellar's x402 demo service from that allowance. An Orak on USB straight from the web page. The site rebuilt around one table, where the Orak rings and you pick up. A phone that went off during a PIN check says so. Three faults in the firmware, looked for after a review of its sister, two of them found here and fixed ([SECURITY.md](SECURITY.md#faults-found-in-our-own-firmware-dec-23-2026)) |
+| December 24 to 30 | A small payment with a passkey alone. The Orak on your own phone, with its relay, and a module that lets other apps ask an Orak through Stellar Wallets Kit. Moving an old account in. A call the Orak can't show in full is refused, where before it was still offered for signing |
 
 ## What's real, and what's not
 
 | Part | State |
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap, friends | **Real**, on testnet, 50 contract tests |
-| A payment with a passkey, under the daily limit | **Real**, on testnet: 5 XLM [landed](https://stellar.expert/explorer/testnet/tx/5f51d3b323a767203d7f519836c51e695ddfb42e494537be6f0a209edcd7d23f), 46 more were [refused](https://stellar.expert/explorer/testnet/tx/5c2c03f4359e8cf77e24879403eefd95f31a3dc6444a534982489a656ed7846f). Tried in Chrome with its virtual authenticator, not yet with a real finger or phone. A passkey is P-256, not post-quantum, and it can start the replacement of an Orak; the old Orak can cancel that during the wait |
+| A payment with a passkey, under the daily limit | **Real**, on testnet: 5 XLM [landed](https://stellar.expert/explorer/testnet/tx/5f51d3b323a767203d7f519836c51e695ddfb42e494537be6f0a209edcd7d23f), 46 more were [refused](https://stellar.expert/explorer/testnet/tx/5c2c03f4359e8cf77e24879403eefd95f31a3dc6444a534982489a656ed7846f). A real WebAuthn passkey, tried in Chrome with its virtual authenticator, not yet with a real finger or phone; in the recorded demos it is a software P-256 key. It isn't post-quantum, and it can start the replacement of an Orak; the old Orak can cancel that during the wait |
 | Trusted friends | **Real**, on testnet, since December 30 ([demo 10](demos/results/10-friends.json)). On that account and on yours the wait is **60 seconds, to try it**; a real one should take days. The friends so far were test keys that the page or the script made. A friend's page also takes Freighter, or an Orak account of their own: built, not tried yet. Names stay in your browser; the chain has the addresses, for everybody to see. **Accounts opened before December 30 can't get friends:** their contract can't be changed. They work as before |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
+| The Orak on your own phone | **Software, not hardware**: the same firmware logic in that phone's browser, with its keys in the browser's storage. What laptop and phone say to each other is sealed; the relay between them can delay or drop it, not read or change it ([SECURITY.md](SECURITY.md#the-orak-on-your-own-phone)). Tested with two Chromes on one computer, not yet with a real iPhone or Android phone |
 | The flip phone on the site | A **render**: "Software demo" stands beside it while this browser is the Orak, "Render" while a real one in your hand signs. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
 | Recorded demos 1 to 7 | **Real firmware image in Espressif QEMU**, not the device; every screen and record says so |
 | The physical board (HW-951: ESP32, 3.5" touch) | **BLOCKED.** The firmware builds for it, but it isn't on the phone yet: no measured sign time, no physical hold. What the phone held before was copied off it on December 23. `pnpm phone` will do all of it in one go ([the day it happens](docs/PHONE-DAY.md)) |
 | A PIN on the Orak | **Real**, and optional: six digits that encrypt its keys, ten wrong tries erase them, the 24 words bring them back ([vault.c](firmware/orak_stellar/src/core/vault.c)). It slows down somebody who holds the phone. **It doesn't stop somebody who copies the chip's flash and tries every PIN on a computer**: all million took a laptop 8 to 10 minutes, measured ([SECURITY.md](SECURITY.md)). Tested with the power cut at every flash write, and in Espressif QEMU; not on the phone |
-| How it connects | **USB only**, straight from the web page in Chrome or Edge on a computer ([web-serial.ts](packages/sdk/src/web-serial.ts)), or through the bridge in any browser. Tested against the ESP32 firmware in Espressif QEMU, through its serial port, with bytes lost and the cable pulled; not with the real phone yet. No Wi-Fi and no Bluetooth in this edition |
-| Passkey | A real WebAuthn passkey in the browser app. In the recorded demos it is a software P-256 key, and in the browser test it is Chrome's virtual authenticator |
+| How the phone connects | **USB only**, straight from the web page in Chrome or Edge on a computer ([web-serial.ts](packages/sdk/src/web-serial.ts)), or through the bridge in any browser. Tested against the ESP32 firmware in Espressif QEMU, through its serial port, with bytes lost and the cable pulled; not with the real phone yet. No Wi-Fi and no Bluetooth in this edition |
 | Restoring an Orak from its 24 words | **Typed on the Orak**, with its 12 keys or on its screen, three or four presses a word ([words_in.c](firmware/orak_stellar/src/app/words_in.c)). They never touch the laptop: the board refuses words sent to it. Tested in the browser build and in Espressif QEMU, not on the phone. The recorded demo 5 is older and sent its test words over the line |
 | A shop's payment link (SEP-7) | **Real**: open, paste or scan a `web+stellar:pay` link. The shop's signature is checked against its own domain, and the Orak shows the address, the amount and the memo it signs. A shop that wants USDC is paid with XLM through Soroswap, in two approvals. Paid live on testnet; the shop's web site was a stand-in, because no real shop's was at hand. Links that need a written memo, a callback or another token are refused, with the reason |
 | An agent that pays over x402 | **Real**, on testnet: it bought pages from Stellar's own x402 demo service in USDC, with its own key, from an allowance set on the browser Orak. Its key is software, by design: all it can spend is the allowance. The Orak can't know that an address belongs to stellar.org, so that name is the laptop's word |
@@ -143,9 +152,10 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | An allowance for an agent, in the app | **Real**: the Orak shows the amounts and the address and holds once; after that the agent's key pays alone, and the contract refuses what is over the limits. Its key is in the browser. The screen takes one address; the contract could take more |
 | A treasury, in the app | **A real account on testnet that needs two of three Oraks.** All three run in the one browser, so it shows the rule and not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)) |
 | Calls the Orak doesn't know | **Refused**, with the reason and the contract's whole address on its screen: a token's `approve`, a new contract, a token it doesn't know, or a second call hidden in a payment ([SECURITY.md](SECURITY.md#what-the-design-protects)) |
+| An Orak in other apps | A [module for Stellar Wallets Kit](packages/wallet). **Real**, on testnet: it [paid Stellar's x402 demo](https://stellar.expert/explorer/testnet/tx/c5209bf706514b544f9e98564533aad57acbfe439ac7baae310c7a4142e066ce). It signs payments and swaps in XLM and USDC, no other call and no change to the account. Not on npm |
 | Moving an old account in | **Real**, on testnet, for XLM only: the old key approves one transfer, and the page says first what moves and what stays ([`ef6af312…`](https://stellar.expert/explorer/testnet/tx/ef6af312b62ea924c237f3023e6478fb044f18fc79c04e77326b593cf88cf449)). What stays, and every other asset, is still under the old key alone. The way through Freighter was tried against a stand-in that answers Freighter's messages, not yet with the extension itself |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
-| Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
+| Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container; not built again since. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
 
 ## How it works
@@ -164,6 +174,8 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | `firmware/web` | The same firmware logic built as WebAssembly, for the browser Orak |
 | `firmware/test` | The same logic built for this computer (ASan, UBSan), for tests |
 | `packages/sdk` | Talks to an Orak (USB, QEMU, host, browser), builds and checks Soroban approvals |
+| `packages/relay` | The relay between a laptop and a phone: it passes sealed messages on, and keeps none |
+| `packages/wallet` | The module for Stellar Wallets Kit, for apps that want to ask an Orak |
 | `packages/agent` | The agent: its tools, the loop around Claude, and x402 payments from an Orak account |
 | `packages/bridge` | The local server: the web app, and an Orak on USB when you ask it to look |
 | `apps/web` | The web app, and its browser tests in `e2e` |
@@ -190,14 +202,17 @@ What the project has on testnet is paid until June 20, 2027 or later ([`pnpm ext
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 50 contract tests
-pnpm test:firmware           # 161 tests of the firmware logic, 16 of the friends' codes, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices, 4 of a busy server, 5 of the daily limit
+pnpm test:firmware           # 371 tests in TypeScript: 208 of the firmware's logic, 16 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 236 checks. `pnpm start` has to be running
+pnpm test:browser            # 18 pages at 6 widths in Chrome, then their special states: 266 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
 pnpm test:browser:friends    # friends lock an account and bring it back, twice, the second time from a browser that never saw it. After `pnpm web:build`
 pnpm demo:friends            # demo 10 again, on a new account. `--record` writes it down
+pnpm test:browser:phone      # a second browser becomes the Orak, and signs three payments. After `pnpm web:build`
+pnpm test:browser:move       # two old accounts move in, one from a stand-in for Freighter. After `pnpm web:build`
+pnpm test:browser:wallet     # another app's page asks for a payment, and for an approve that comes back unsigned. After `pnpm web:build`
 pnpm test:browser:amounts    # amounts with seven decimals beside the open phone, at 8 window sizes. After `pnpm web:build`
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
@@ -219,7 +234,7 @@ pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_AP
 `pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 
 **Hosting it.** `vercel.json` builds the site as static files, and that is how it is online: the browser Orak and live reads need no server. A hosted copy
-has no bridge, so no Claude: its agent runs as a script, through one forward to Stellar's paid page. An Orak on USB connects from the page itself, in Chrome or Edge
+has no bridge, so no Claude: its agent runs as a script. Two forwards in `vercel.json` go to Stellar's paid page and to our relay, for "Use your phone". An Orak on USB connects from the page itself, in Chrome or Edge
 on a computer. `docker compose up --build` runs the app and its bridge in one container, on this computer only. It hasn't been deployed.
 
 ## The recorded demos
