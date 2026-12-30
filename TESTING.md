@@ -479,7 +479,7 @@ nothing on top of anything, no sideways scroll, at most 45 words, no letter unde
 [`CA4KWZOD…QNM36I`](https://stellar.expert/explorer/testnet/contract/CA4KWZODKTAAWV2ATP2BXMD4YVX7W5L5IC5Z6U6Y6SVMC6KBM5QNM36I) with 15 transactions, 4 of them refused on chain, and 2 attacks stopped on the Orak;
 `pnpm test:browser:pass` passes too: the passkey paid 5 XLM alone and was refused 46, which [the Orak then paid](https://stellar.expert/explorer/testnet/tx/6de64d1e81cffc5d22c2b69da8891ede25f4d30918ecbd7743210081e8784ddd).
 
-**Not tried:** a friend who signs with the real Freighter extension; a friend's own Orak that says yes to a new Orak on testnet (it locked an account there); a wait of days; and the real phone: no released image knows friends, and none with these screens was tried, on a phone or in QEMU.
+**Not tried:** a friend who signs with the real Freighter extension; a friend's own Orak that says yes to a new Orak on testnet (it locked an account there); a wait of days; and the real phone: no released image knows friends. An image with these screens passes the usual checks in Espressif QEMU, but no friends call was tried on it, and no phone has it.
 
 ## The PIN (Dec 22 2026)
 
