@@ -34,6 +34,7 @@ your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vau
 ## Frozen, and known
 
 The firmware is frozen for the submission since December 23, 2026. Only a fault that can lose a wallet, leak a key or sign without a press opens it again.
+It was opened once for something else, on December 30: the calls of [trusted friends](../SECURITY.md#friends-who-can-bring-it-back), which the Orak refused as unknown until then. The browser build has them. No image for the phone was made since.
 Known, and left as it is:
 
 - **Another edition's old wallet on the same phone.** Each edition looks for its own old wallet before the settings store starts, and lets it start once that one is

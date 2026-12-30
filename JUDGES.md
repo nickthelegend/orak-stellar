@@ -22,13 +22,13 @@ The page shows the price first and the faucet pays it, more than once if it has 
 pnpm verify
 ```
 
-It starts every server of the repo once, asks it for answers and stops it. Then it fetches all 45 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 33 recorded as landed are
-`successful: true` and the 12 recorded as refused failed on chain. No keys, about a minute. Expected last line:
-`45 transactions match Horizon, 0 do not.`
+It starts every server of the repo once, asks it for answers and stops it. Then it fetches all 63 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 49 recorded as landed are
+`successful: true` and the 14 recorded as refused failed on chain. No keys, about a minute. Expected last line:
+`63 transactions match Horizon, 0 do not.`
 
 ## What to look at, in order
 
-1. **The contract:** `contracts/orak-account/src/lib.rs`, `verify_oraks` and `__check_auth`. 26 tests: `pnpm test:contract`.
+1. **The contract:** `contracts/orak-account/src/lib.rs`, `verify_oraks` and `__check_auth`, then `friends.rs`. 50 tests: `pnpm test:contract`.
 2. **What the Orak does before it signs:** `firmware/orak_stellar/src/core/stellar.c` reads the authorization bytes, and
    `src/app/oa.c` compares them with what the laptop claimed and runs the signing job. `pnpm test:firmware` checks that C
    code against independent implementations, as a native build and as the browser build.
@@ -40,6 +40,8 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
    [TESTING.md](TESTING.md#a-shops-payment-link-dec-22-2026), with its transactions.
 6. **An agent with an allowance:** `packages/agent/src/x402.ts` pays, and nothing in `packages/agent` checks a limit; `__check_auth` does.
    The live run against Stellar's own x402 service is in [TESTING.md](TESTING.md#an-agent-that-pays-over-x402-dec-22-2026). On the page: `/app/allowance`, then `/app/agent`.
+7. **Friends who bring a lost account back:** `contracts/orak-account/src/friends.rs`, and `demos/results/10-friends.json` for the whole story on testnet. On the page: `/app/friends`,
+   **Use test friends**, then be Mia and Sam yourself. The wait is 60 seconds there, to try it. What dishonest friends can do is in [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
 
 ## What is not done
 
@@ -48,6 +50,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.
 - The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
+- **Friends**: the ones who signed so far were test keys, made by the page or the script. Freighter and a friend's own Orak are built into their page and not tried. Accounts opened before December 30 can't have friends.
 - Orak Stellar talks over USB only. The recorded demos' passkey is a software key.
 - Payment links were paid live, but the shop in that run was ours: its account is real, its web site a stand-in.
 - Claude chose the agent's calls in five live runs ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-and-24-2026)). You need your own `ANTHROPIC_API_KEY` for that. Without one, and
