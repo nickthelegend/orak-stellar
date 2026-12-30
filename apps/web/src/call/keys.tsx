@@ -62,7 +62,7 @@ export function CallKeys({ dev, hold = "Hold to sign", hang = "Reject", lie, war
   useOwnKeys((e) => (e.key === "#" || e.key === "*" ? e.key : e.key === "Enter" && (document.activeElement ?? document.body) === document.body && "#"), soft ? key : undefined);
   if (!soft)
     return (
-      <div className="ck real">
+      <div className="ck afar">
         <p className="ck-row"><span className="ck-cap"><m.i style={{ clipPath: fill }} />#</span><b>{hold} on your {dev?.kind === "phone" ? "phone" : "Orak"}</b></p>
       </div>
     );
