@@ -34,7 +34,7 @@ export default function Extension() {
               : f ? <a className="btn primary big" href={f.file} download>Download for Chrome</a>
               : f === null ? <p className="note-err" role="alert">The file isn’t here right now.</p> : <span className="btn primary big" aria-hidden="true" style={{ visibility: "hidden" }}>Download for Chrome</span>}
           </div>
-          <img src="/art/extension-ask.webp" alt="The extension’s window: a shop asks to pay 2 XLM, and the Orak rings" width={400} height={640} />
+          <img src="/art/extension-ask.webp" alt="The extension’s window: a shop asks to pay 2 XLM, and the Orak rings" width={400} height={612} />
         </div>
       </section>
       <section className="wrap ext-how">

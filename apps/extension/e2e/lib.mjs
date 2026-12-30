@@ -40,7 +40,11 @@ export const reads = (p) => p.evaluate(() => {
 export const shooter = (prefix = "", wait = 500) => async (name, p) => {
   if (!process.env.SHOTS) return;
   await p.waitForTimeout(wait);
+  // while it rings, the picture is taken in the moment when it's lit
+  const ring = (go) => p.evaluate((go) => document.getAnimations().filter((a) => ["ring", "beat"].includes(a.animationName)).forEach((a) => go ? a.play() : (a.pause(), (a.currentTime = a.animationName === "ring" ? 300 : 0))), go).catch(() => {});
+  await ring(false);
   await picture(p, { path: path.join(process.env.SHOTS, `${prefix}${name}.png`) });
+  await ring(true);
   if (!/^chrome-extension:|\/(shop|extension|privacy)$/.test(p.url())) return;
   const { words, wrong } = await reads(p);
   console.log(`        ${wrong.length ? "LOOK" : "look"}  ${prefix}${name}: ${[`${words} words`, ...wrong].join(", ")}`);
