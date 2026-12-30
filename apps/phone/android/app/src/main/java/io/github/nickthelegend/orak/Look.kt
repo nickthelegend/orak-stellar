@@ -79,7 +79,7 @@ fun TextView.pressed(press: () -> Unit) {
 }
 fun View.say(s: String) { @Suppress("DEPRECATION") announceForAccessibility(s) }
 
-/** One of the app's own pages: what it is about at the top, what to press at the bottom, and it scrolls if the text is set very large. */
+/** One of the app's own pages: what it is about at the top, what to press at the bottom, always in sight. What is above it scrolls if there isn't room. */
 abstract class Page(protected val at: ComponentActivity, /** no picture of it, and nothing of it in the list of recent apps */ val secret: Boolean) : FrameLayout(at) {
     protected val upper = column()
     protected val foot = column()
@@ -89,11 +89,18 @@ abstract class Page(protected val at: ComponentActivity, /** no picture of it, a
         if (Build.VERSION.SDK_INT >= 30 && secret) importantForContentCapture = IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         if (Build.VERSION.SDK_INT >= 34 && secret) setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        val all = column().apply {
-            addView(upper, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(foot, LinearLayout.LayoutParams(-1, -2))
+        val scroll = ScrollView(at).apply {
+            isFillViewport = true
+            overScrollMode = OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            isVerticalFadingEdgeEnabled = true // there is more below
+            setFadingEdgeLength(dp(36))
+            addView(upper, ViewGroup.LayoutParams(-1, -2))
         }
-        addView(ScrollView(at).apply { isFillViewport = true; clipToPadding = false; overScrollMode = OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false; addView(all, ViewGroup.LayoutParams(-1, -2)) }, LayoutParams(-1, -1))
+        addView(column().apply {
+            addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(foot, LinearLayout.LayoutParams(-1, -2))
+        }, LayoutParams(-1, -1))
     }
     protected fun column() = LinearLayout(at).apply { orientation = LinearLayout.VERTICAL }
     protected fun row() = LinearLayout(at).apply { orientation = LinearLayout.HORIZONTAL }
