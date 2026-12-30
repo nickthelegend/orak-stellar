@@ -456,6 +456,10 @@ Three went unnoticed at the start, so the tests were made stricter; now each of 
 The wallet is a stand-in that answers Freighter's messages and signs with a real testnet key; it is not the extension. Every screen of the story was measured at 1440 x 900 and 390 x 844, most of them at three more sizes: nothing cut off,
 nothing on top of anything, no sideways scroll, at most 45 words, no letter under 13 px. The run found a real fault in the page, which is mended: nobody could add a friend of their own as the first one.
 
+**The older stories on the new contract** (Dec 30): `pnpm test:browser:testnet` passes on account
+[`CA4KWZOD…QNM36I`](https://stellar.expert/explorer/testnet/contract/CA4KWZODKTAAWV2ATP2BXMD4YVX7W5L5IC5Z6U6Y6SVMC6KBM5QNM36I) with 15 transactions, 4 of them refused on chain, and 2 attacks stopped on the Orak;
+`pnpm test:browser:pass` passes too: the passkey paid 5 XLM alone and was refused 46, which [the Orak then paid](https://stellar.expert/explorer/testnet/tx/6de64d1e81cffc5d22c2b69da8891ede25f4d30918ecbd7743210081e8784ddd).
+
 **Not tried:** a friend who signs with the real Freighter extension; a friend's own Orak that says yes to a new Orak on testnet (it locked an account there); a wait of days; and the real phone, for which no image with these screens was built.
 
 ## The PIN (Dec 22 2026)
