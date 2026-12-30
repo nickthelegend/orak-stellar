@@ -11,6 +11,11 @@ import { Head, Phone, fit, grouped, host, practice, short, useFar } from "./part
 
 type End = { title: string; tone?: "bad" | "good"; closes?: boolean };
 const id = location.hash.slice(1), port = chrome.runtime.connect({ name: id });
+// The desk says what is asked as soon as the line is open, before anything is drawn, and Chrome keeps nothing for a listener that comes later
+const early: WindowHears[] = [];
+let hears = (x: WindowHears) => void early.push(x);
+port.onMessage.addListener((x: WindowHears) => hears(x));
+port.onDisconnect.addListener(() => hears({ t: "over" }));
 const say = (x: WindowSays) => {
   try { port.postMessage(x); } catch { /* the desk is gone, and the site has been told */ }
 };
@@ -25,13 +30,13 @@ function Window() {
     if (e.closes) setTimeout(() => window.close(), 1700);
   };
   useEffect(() => {
-    port.onMessage.addListener((x: WindowHears) => {
+    hears = (x) => {
       if (x.t === "ask") void get("orak").then((o) => (setOrak(o ?? null), setAsk(x.ask)));
       if (x.t === "gone") over({ title: x.why === "left" ? "The site left. Nothing was signed." : "The site changed its ask. Nothing was signed.", tone: "bad" });
       if (x.t === "given") last.current?.(), over({ title: "", tone: "good", closes: true });
       if (x.t === "over") over({ title: "This ask is over." });
-    });
-    port.onDisconnect.addListener(() => over({ title: "This ask is over." }));
+    };
+    early.splice(0).forEach(hears);
   }, []);
   const site = ask && host(ask.origin), signs = ask && ask.q.t !== "address", kind = orak?.kind === "practice";
   if (!ask || orak === undefined) return <main className="ask"><Head /><Phone />{end && <Over end={end} />}</main>;
