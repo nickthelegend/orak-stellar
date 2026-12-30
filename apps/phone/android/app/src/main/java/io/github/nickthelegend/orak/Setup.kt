@@ -109,12 +109,15 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
     private var typed = ""
     private var wrong = false
 
+    /** The letters stay where they are while the words change above them: a quick finger is already on the next one. */
+    private val letters = LinkedHashMap<String, TextView>()
+    private var board = false
+
     init { draw() }
 
     private fun draw() {
         upper.removeAllViews()
-        foot.removeAllViews()
-        if (n == 24) review() else typing()
+        if (n == 24) { foot.removeAllViews(); board = false; review() } else typing()
     }
     private fun fit() = if (typed.isEmpty()) emptyList() else list.filter { it.startsWith(typed) }
 
@@ -126,16 +129,32 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
             pair.forEachIndexed { i, w -> share(at.text(w, 19f, Color.WHITE, Look.sans(at, 600), 1.2f).apply { gravity = Gravity.CENTER; minHeight = dp(52); maxLines = 1; background = Look.plate(context, Look.COPPER); pressed { take(w) } }, if (i == 0) 0 else 8, -2) }
             if (pair.size == 1 && fit.size > 1) share(android.view.View(at), 8)
         }, if (pair === fit.take(2)) 16 else 8)
-        val can = list.filter { it.startsWith(typed) }.mapNotNull { it.getOrNull(typed.length) }.toSet()
-        for (line in ('a'..'z').map { it.toString() }.plus("⌫").chunked(7)) foot.put(row().apply {
-            line.forEachIndexed { i, k -> share(letter(k, k == "⌫" || k[0] in can), if (i == 0) 0 else 4) }
+        val can = list.filter { it.startsWith(typed) }.mapNotNull { it.getOrNull(typed.length)?.toString() }.toSet()
+        if (!board) letters()
+        for ((k, v) in letters) light(v, k == BACK || k in can)
+    }
+    private fun letters() {
+        board = true
+        foot.removeAllViews()
+        for (line in ('a'..'z').map { it.toString() }.plus(BACK).chunked(7)) foot.put(row().apply {
+            line.forEachIndexed { i, k -> share(letters.getOrPut(k) { letter(k) }.also { (it.parent as? android.view.ViewGroup)?.removeView(it) }, if (i == 0) 0 else 4) }
             repeat(7 - line.size) { share(android.view.View(at), 4) }
         }, 4, dp(54))
     }
-    private fun letter(k: String, on: Boolean) = at.text(k, 21f, if (on) Look.TITLE else Color.parseColor("#4a5a53"), Look.sans(at, 600), 1.2f).apply {
+    private fun letter(k: String) = at.text(k, 21f, Look.TITLE, Look.sans(at, 600), 1.2f).apply {
         gravity = Gravity.CENTER
-        contentDescription = if (k == "⌫") "Delete" else k
-        if (on) { background = Look.plate(context, Look.KEY, round = 12f); setOnClickListener { if (k == "⌫") delete() else { typed += k; draw() } } } else isEnabled = false
+        contentDescription = if (k == BACK) "Delete" else k
+        setOnClickListener { if (k == BACK) delete() else if (n < 24 && fit().let { f -> typed.isEmpty() || f.any { it.startsWith(typed + k) } }) { typed += k; draw() } }
+        tag = false
+        isEnabled = false
+        setTextColor(OFF)
+    }
+    private fun light(v: TextView, on: Boolean) {
+        if (v.tag == on) return
+        v.tag = on
+        v.isEnabled = on
+        v.setTextColor(if (on) Look.TITLE else OFF)
+        v.background = if (on) Look.plate(context, Look.KEY, round = 12f) else null
     }
     private fun delete() {
         if (typed.isNotEmpty()) typed = typed.dropLast(1) else if (n > 0) n-- else { leave(); return }
@@ -164,4 +183,9 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
         return true
     }
     override fun leaves() { words.clear(); typed = "" }
+
+    private companion object {
+        const val BACK = "⌫"
+        val OFF = Color.parseColor("#4a5a53")
+    }
 }
