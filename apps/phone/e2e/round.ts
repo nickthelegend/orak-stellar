@@ -38,7 +38,7 @@ const notices = async () => (await sh("dumpsys notification --noredact")).split(
 /** Android's reader finds nothing in the shade while a clock runs in it, so "Open" is pressed where it stands. */
 const fromTheNotice = async () => {
   await sh("cmd statusbar expand-notifications"), await wait(1500), await shot("notices");
-  await tap(/^open$/i, 5000).catch(() => sh("input tap 511 834"));
+  await tap(/^open$/i, 5000).catch(async () => sh(`input tap ${(await sh("getprop ro.build.version.sdk")).trim() === "29" ? "796 813" : "511 834"}`)); // the shade can't always be read; "Open" is there
 };
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
@@ -57,6 +57,9 @@ try {
   }
   await adb("uninstall", APP).catch(() => {});
   await sh("logcat -c; cmd statusbar collapse");
+  // ORAK_SIZE=360,2 is a small phone whose owner likes large letters
+  const [dp, text] = (process.env.ORAK_SIZE ?? "").split(",");
+  await sh(`wm density ${dp ? Math.round((1080 * 160) / Number(dp)) : "reset"}; settings put system font_scale ${text ?? "1.0"}`);
   await adb("install", apk);
   if (/Error|fail/i.test(await sh(`locksettings set-pin ${PIN} 2>&1`).catch((e) => String(e)))) await sh(`locksettings set-pin --old ${PIN} ${PIN}`); // it has one from the last round
   await wake();
