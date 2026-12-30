@@ -159,11 +159,15 @@ try {
   await find("It’s on.");
 
   // ---- the app isn't open
-  await sh("input keyevent KEYCODE_HOME"), await wait(800);
-  await sh("input keyevent KEYCODE_APP_SWITCH"), await wait(1200);
   const [wide, high] = (await sh("wm size")).match(/\d+x\d+/g)!.at(-1)!.split("x").map(Number);
-  await sh(`input swipe ${wide / 2} ${high / 2} ${wide / 2} 50 120`), await wait(1000), await sh("input keyevent KEYCODE_HOME");
-  must(!(await sh("dumpsys activity activities")).includes(`${APP}/io.github.nickthelegend.orak.MainActivity t`), "swiped away");
+  const here = async () => (await sh("dumpsys activity activities")).includes(`${APP}/io.github.nickthelegend.orak.MainActivity t`);
+  for (let i = 0; i < 4 && (await here()); i++) {
+    await sh("input keyevent KEYCODE_HOME"), await wait(1200);
+    await sh("input keyevent KEYCODE_APP_SWITCH"), await wait(1500 + 1000 * i);
+    await sh(`input swipe ${wide / 2} ${high / 2} ${wide / 2} 50 ${120 + 80 * i}`), await wait(1200);
+  }
+  await sh("input keyevent KEYCODE_HOME");
+  must(!(await here()), "swiped away");
   must((await notices()).some((t) => /Waiting for your laptop/.test(t)), "its lasting notice stays");
   x = pay(2);
   await until("the notice", async () => (await notices()).some((t) => /A laptop asks/.test(t)));
