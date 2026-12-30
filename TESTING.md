@@ -453,10 +453,10 @@ Three went unnoticed at the start, so the tests were made stricter; now each of 
 | A second browser that never saw the account brings it back once more, with links for two friends, and pays 5 XLM | [`b6ac1c15…`](https://stellar.expert/explorer/testnet/tx/b6ac1c1570df8b0787b84d9593d6624a15f85062b912e4ac5ca4bf023d999814) |
 | The list becomes two friends with keys of their own: a wallet, and another Orak account. Each locks the account | [`e2666cdf…`](https://stellar.expert/explorer/testnet/tx/e2666cdff00451dae2872040d667f7a41dcbd3fb8257f3a8cdfd7d47fe1fcd2e) |
 
-The wallet is a stand-in that answers Freighter's messages and signs with a real testnet key; it is not the extension. Every screen of the story was measured at five window sizes: nothing cut off,
+The wallet is a stand-in that answers Freighter's messages and signs with a real testnet key; it is not the extension. Every screen of the story was measured at 1440 x 900 and 390 x 844, most of them at three more sizes: nothing cut off,
 nothing on top of anything, no sideways scroll, at most 45 words, no letter under 13 px. The run found a real fault in the page, which is mended: nobody could add a friend of their own as the first one.
 
-**Not tried:** a friend who signs with the real Freighter extension; a friend with an Orak of their own who says yes to a new Orak on testnet (that one was only locked with); a wait of days; and the real phone, for which no image with these screens was built.
+**Not tried:** a friend who signs with the real Freighter extension; a friend's own Orak that says yes to a new Orak on testnet (it locked an account there); a wait of days; and the real phone, for which no image with these screens was built.
 
 ## The PIN (Dec 22 2026)
 
