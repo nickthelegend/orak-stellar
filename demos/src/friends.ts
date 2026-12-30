@@ -83,7 +83,7 @@ const byFriend = async (what: string, who: Keypair, c: Call) => step({ what, sig
 /** A friend's own transaction is only ever sent when it would land, so what the account refuses here never costs them a fee. */
 const friendCant = async (what: string, who: Keypair, c: Call, name: string) => {
   const error = await friendSends(s, who.publicKey(), c, keySigner(who)).then(() => "it went through", (e: Error) => reason(e.message));
-  step({ what, signer: FRIEND, expected: "refused", simulation: { ok: false, error }, note: "refused by testnet's own simulation of the call; nothing was sent" });
+  step({ what, signer: who === shop ? "a stranger's Stellar key (a test key of this script)" : FRIEND, expected: "refused", simulation: { ok: false, error }, note: "refused by testnet's own simulation of the call; nothing was sent" });
   must(error.endsWith(name), `the reason is ${name}`);
 };
 const info = () => accountInfo(s, account);

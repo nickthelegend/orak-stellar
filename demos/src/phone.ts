@@ -364,7 +364,7 @@ async function pay() {
   if (!account) {
     say("   Opening its account.");
     if (!was) await friendbot(payer.publicKey());
-    const { wasmHash } = await uploadWasm(s, payer, fs.readFileSync(path.join(REPO, "apps/web/public/orak/orak_account.wasm")));
+    const { wasmHash } = await uploadWasm(s, payer, fs.readFileSync(path.join(REPO, "apps/web/public/orak/orak_account_v2.wasm")));
     const d = await deployContract(s, payer, wasmHash, [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(50n * STROOPS), u64(60)], crypto.randomBytes(32), fee);
     await friendbot(d.contractId);
     (account = d.contractId), (opened = d.tx);

@@ -35,7 +35,7 @@ export const ALL_STEPS = RUNS.flatMap((r) => r.steps.map((s) => ({ ...s, run: r 
 export const TXS = ALL_STEPS.filter((s) => s.tx);
 export const isOrak = (s: Step) => /QEMU|WebAssembly|physical Orak/.test(s.signer);
 export const signerKind = (s: Step) =>
-  /QEMU/.test(s.signer) ? "Espressif QEMU" : /in a browser/.test(s.signer) ? "Orak in a browser" : /WebAssembly/.test(s.signer) ? "Software Orak" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /friend/i.test(s.signer) ? "A friend" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
+  /QEMU/.test(s.signer) ? "Espressif QEMU" : /in a browser/.test(s.signer) ? "Orak in a browser" : /WebAssembly/.test(s.signer) ? "Software Orak" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /stranger/i.test(s.signer) ? "A stranger" : /friend/i.test(s.signer) ? "A friend" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
 
 /** The runs in a few words each, for lists. Anything new shows in full until it is named here. */
 const NAMES: Record<string, [string, string[]]> = {

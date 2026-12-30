@@ -198,7 +198,7 @@
     },
     {
       "what": "Somebody who isn't a friend tries to lock it",
-      "signer": "a friend's own Stellar key (a test key of this script)",
+      "signer": "a stranger's Stellar key (a test key of this script)",
       "expected": "refused",
       "simulation": {
         "ok": false,
