@@ -42,7 +42,7 @@ export async function ready(ask: SignAsk, account: string): Promise<Ready> {
 
 /** Asks the Orak and hands back what the site gets, in base64 XDR. Throws No. */
 export async function answer(ask: SignAsk, r: Ready, orak: Orak, far: Far): Promise<string> {
-  if (far.keys && (far.keys.address !== orak.address || toB64(far.keys.pq) !== orak.pq)) throw new No(-1, "Another Orak answered. Nothing was signed.", "That’s another Orak.");
+  if (far.keys?.address !== orak.address || toB64(far.keys.pq) !== orak.pq) throw new No(-1, "Another Orak answered. Nothing was signed.", "That’s another Orak.");
   try {
     const signature = await far.approve(orak, fromB64(r.entry), new URL(ask.origin).host, (review) => {
       if (!agrees(r.reading, review)) throw new No(-1, "The Orak read something else. Nothing was signed.", "Your Orak read something else.", "wont");

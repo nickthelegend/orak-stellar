@@ -58,7 +58,12 @@ function Over({ end, who }: { end: End; who?: string }) {
 }
 
 function Allow({ ask, orak }: { ask: OpenAsk; orak: Orak }) {
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(true);
+  // a site can open this window under a finger that is already clicking: the button waits until it can have been read
+  useEffect(() => {
+    const t = setTimeout(() => setSent(false), 800);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <>
       <Phone />

@@ -21,6 +21,7 @@ const PARTS: [string, [string, string][]][] = [
     ["Our relay", "Your IP address. It writes nothing down."],
     ["Stellar’s test servers", "Your IP address and account address."],
     ["Everybody", "Every payment. The ledger is public."],
+    ["Any site", "That you have the extension."],
   ]],
   ["It never", [
     ["Reads your pages", "Sites speak to it, or nothing happens."],
