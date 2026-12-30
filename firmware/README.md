@@ -37,7 +37,7 @@ The firmware is frozen for the submission since December 23, 2026. Only a fault 
 It was opened once for something else, on December 30: the calls of [trusted friends](../SECURITY.md#friends-who-can-bring-it-back), which the Orak refused as unknown until then. The browser build has them.
 And once more on December 31: the phone opened its keypad setup at every start until all twelve keys were learned. Now it opens only for a key held while it starts, and
 touch does everything without it. The same day a photo of its real screen showed wrong colours (gold was green): LVGL and the panel want the two bytes of a colour
-in a different order. No emulator could show that, because QEMU draws on a panel of its own. Fixed in the same version.
+in a different order. No emulator could show that, because QEMU draws on a panel of its own. Changed in the same version; nobody has compared the new colours by eye yet.
 
 **Which phone image knows friends: every released one, from v0.1.0 on.** Images from before December 30 refuse the calls as unknown. One with the new screens ran in Espressif QEMU on December 30 ([words, PIN, USB and the phone day's checks](https://github.com/nickthelegend/orak-stellar/actions/runs/52739610464), all green). The calls of friends were not tried on it, nor on a real phone.
 
