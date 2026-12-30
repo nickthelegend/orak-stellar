@@ -35,9 +35,10 @@ your older firmware used nothing at 0x310000. Copy the tests too: `test/test_vau
 
 The firmware is frozen for the submission since December 23, 2026. Only a fault that can lose a wallet, leak a key or sign without a press opens it again.
 It was opened once for something else, on December 30: the calls of [trusted friends](../SECURITY.md#friends-who-can-bring-it-back), which the Orak refused as unknown until then. The browser build has them.
+And once more on December 31: the phone opened its keypad setup at every start until all twelve keys were learned. Now it opens only for a key held while it starts, and
+touch does everything without it.
 
-**Which phone image knows friends: none that was released.** The images from before that day refuse the calls as unknown, so a physical Orak can't set friends, unlock, or act as somebody's friend yet.
-An image that GitHub builds from this version on has the new screens. One ran in Espressif QEMU on December 30 ([words, PIN, USB and the phone day's checks](https://github.com/nickthelegend/orak-stellar/actions/runs/52739610464), all green). The calls of friends were not tried on it, and no phone has it.
+**Which phone image knows friends: every released one, from v0.1.0 on.** Images from before December 30 refuse the calls as unknown. One with the new screens ran in Espressif QEMU on December 30 ([words, PIN, USB and the phone day's checks](https://github.com/nickthelegend/orak-stellar/actions/runs/52739610464), all green). The calls of friends were not tried on it, nor on a real phone.
 
 Known, and left as it is:
 

@@ -59,7 +59,7 @@ Power down before wiring. Match signals by label, with common ground and 3.3 V p
 | Middle column | 2 5 8 0 | P0 |
 | Right column | 3 6 9 # | P4 |
 
-P7 stays free. With the keypad unplugged, a continuity meter can identify each row and column by the pair joined when a key is pressed. [Keypad setup](../firmware/orak_stellar/src/app/pad.c) learns the pairs in order from 1 through 9, then *, 0 and #. Release between presses. Hold a key while restarting to learn again. With no expander, GPIO21 and GPIO22 return to inputs.
+P7 stays free. With the keypad unplugged, a continuity meter can identify each row and column by the pair joined when a key is pressed. [Keypad setup](../firmware/orak_stellar/src/app/pad.c) learns the pairs in order from 1 through 9, then *, 0 and #. Release between presses. The phone never asks for this by itself: hold a key while it starts to open the setup, also to learn the keys again. "Later" leaves it, and touch keeps doing everything. With no expander, GPIO21 and GPIO22 return to inputs.
 
 ## Build and verify
 

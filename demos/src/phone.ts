@@ -4,7 +4,8 @@
 //   pnpm phone save     copy everything on the phone to ~/orak-backup, so it can go back exactly as it was. What an earlier copy has isn't read again
 //   pnpm phone time     measure signing on the phone's chip: 500 ML-DSA-65 signatures, nobody has to press anything
 //   pnpm phone flash    put Orak Stellar on it
-//   pnpm phone check    its screen, its keys and its signatures, with a person holding it. No network, nothing is sent
+//   pnpm phone check    its screen, its touch and its signatures, with a person holding it. No network, nothing is sent.
+//                       With --keypad the same on its keys, once its keypad setup is done (hold a key while it starts)
 //   pnpm phone pay      open an account for it on Stellar testnet and pay 1 XLM from it, signed on the phone
 //   pnpm phone back     put the saved copy back, and compare every byte
 //   pnpm phone check --qemu, pnpm phone pay --qemu   the same on the firmware in Espressif QEMU (not the phone), pressing for you
@@ -284,7 +285,7 @@ async function holding() {
     link = q.link;
   } else {
     link = new OrakLink(await open(await port()));
-    say("On the phone, if it asks: tap the tip of each arrow, then press each key it names.");
+    say('On the phone, if it shows arrows: tap the tip of each. If it says "KEYPAD SETUP": tap "Later", its screen does everything.');
   }
   // the chip says so on this same line when it crashes, or when its watchdog restarts it
   link.transport.on("line", (l: string) => /Guru Meditation|^abort\(\)|Stack smashing/.test(l) && stop(`${qemu ? "QEMU" : "the phone"} restarted by itself: "${l.trim().slice(0, 140)}". Its keys are safe, but this must not happen: keep this line.`));
@@ -307,7 +308,8 @@ async function holding() {
   say(`It answered: ${hello.fw}, on ${hello.board}.`);
   if (!hello.has_keys) {
     say("\n1. Make keys. The phone shows 24 words: they're for this test, no need to write them.\n   HOLD the gold button on its screen for a second.");
-    const made = link.wait((m) => m.t === "new_keys" || m.t === "error", 15 * 60_000, "new keys");
+    // Two hours, or ORAK_WAIT_MINUTES: a person writes 24 words down here. "busy" means our own question from an earlier start is still on its screen, so listen on.
+    const made = link.wait((m) => m.t === "new_keys" || (m.t === "error" && !/another request/.test(m.error)), Number(process.env.ORAK_WAIT_MINUTES ?? 120) * 60_000, "new keys");
     link.send({ t: "new_keys" });
     await press({ t: "touch", ...PANEL.hold, ms: PANEL.holdMs });
     const m = await made;
@@ -320,7 +322,7 @@ async function holding() {
 
 async function check() {
   step(qemu ? "Check the firmware in Espressif QEMU (NOT the phone; it presses for you)" : "Check the phone in your hand (5 minutes). No network: nothing is sent");
-  const { link, press, hello, keys, done } = await holding(), ms: number[] = [];
+  const { link, press, hello, keys, done } = await holding(), ms: number[] = [], pad = qemu || args.includes("--keypad"); // QEMU presses both ways
   const ask = async (n: number, words: string, does: Record<string, unknown>, sign: boolean) => {
     say(`\n${n}. The phone shows "Send ${n}.5 XLM". ${words}`);
     const pre = madeUp(n);
@@ -339,14 +341,14 @@ async function check() {
     say(`   Signed in ${s.signMs} ms, and both signatures are right.`);
   };
   await ask(2, 'HOLD "Hold to sign" on its screen.', { t: "touch", ...PANEL.hold, ms: PANEL.holdMs }, true);
-  await ask(3, "HOLD the # key on its keypad.", { t: "key", k: "#", ms: 1600 }, true);
-  await ask(4, "PRESS the * key on its keypad.", { t: "key", k: "*", ms: 120 }, false);
-  await ask(5, "HOLD the # key once more.", { t: "key", k: "#", ms: 1600 }, true);
+  await ask(3, pad ? "HOLD the # key on its keypad." : "HOLD it once more, on its screen.", { t: "key", k: "#", ms: 1600 }, true);
+  await ask(4, pad ? "PRESS the * key on its keypad." : 'TAP "Reject" on its screen.', { t: "key", k: "*", ms: 120 }, false);
+  await ask(5, pad ? "HOLD the # key once more." : "HOLD it one last time.", { t: "key", k: "#", ms: 1600 }, true);
   const stats = link.log.map((l) => l.line).filter((l) => l.startsWith('{"t":"stats"')).map((l) => JSON.parse(l)).at(-1);
   await done();
   if (qemu) return say("\nPASS in Espressif QEMU. That says nothing about the phone.");
-  save({ check: { passed: true, fw: hello.fw, board: hello.board, touch: true, keypad: true, rejects: true, signMs: ms, heapLowest: stats?.heap_min, at: new Date().toISOString() } });
-  say("\nPASS: its screen, its touch, its keypad and both signatures work.");
+  save({ check: { passed: true, fw: hello.fw, board: hello.board, touch: true, keypad: pad, rejects: true, signMs: ms, heapLowest: stats?.heap_min, at: new Date().toISOString() } });
+  say(`\nPASS: its screen, its touch${pad ? ", its # and * keys" : ""} and both signatures work.`);
 }
 
 /** The account it opened for this phone, and the throwaway test key that pays its fees. The bridge reads it. */
@@ -371,7 +373,7 @@ async function pay() {
     if (!qemu) fs.mkdirSync(path.dirname(ACCOUNT), { recursive: true, mode: 0o700 }), fs.writeFileSync(ACCOUNT, JSON.stringify({ account, payer: payer.secret(), address: keys.address, ed: hex(keys.ed) }), { mode: 0o600 });
     say(`   Opened: ${opened.explorer}`);
   }
-  say('\n   The phone shows "Send 1 XLM". HOLD the # key on its keypad.');
+  say('\n   The phone shows "Send 1 XLM". HOLD "Hold to sign" on its screen.');
   let signMs = 0;
   const out = await invokeAuthorized(s, {
     payer, account, fee, contract: TESTNET.xlmSac, fn: "transfer", args: [addr(account), addr(ALICE()), i128(STROOPS)],
