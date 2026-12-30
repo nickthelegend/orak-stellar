@@ -1,0 +1,40 @@
+{
+  "name": "orak-stellar-phone",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "screens": "vite build",
+    "typecheck": "tsc --noEmit",
+    "core": "zsh tools/core.sh",
+    "test": "pnpm run core && zsh tools/gradle.sh :app:testDebugUnitTest",
+    "test:screens": "node test/screens.mjs",
+    "debug": "pnpm run screens && zsh tools/gradle.sh :app:assembleDebug",
+    "release": "pnpm run screens && zsh tools/gradle.sh :app:lintRelease :app:assembleRelease"
+  },
+  "dependencies": {
+    "@fontsource-variable/fustat": "^5.3.1",
+    "@fontsource-variable/tektur": "^5.3.1",
+    "@fontsource/nova-mono": "^5.3.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "motion": "^12.43.0"
+  },
+  "devDependencies": {
+    "@noble/curves": "^2.0.0",
+    "@noble/post-quantum": "^0.8.0",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "orak-stellar-relay": "workspace:*",
+    "orak-stellar-sdk": "workspace:*",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0"
+  }
+}

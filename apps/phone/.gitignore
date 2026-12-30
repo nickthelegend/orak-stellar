@@ -1,0 +1,14 @@
+/dist
+/build
+/android/.gradle
+/android/.kotlin
+/android/build
+/android/app/build
+/android/app/.cxx
+/android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+*.idsig
+hs_err*.log
