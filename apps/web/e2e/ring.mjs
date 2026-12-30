@@ -34,14 +34,15 @@ const page = async (who, o) => {
 const laptop = await page("laptop", { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }), phone = await page("phone", { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const { hold } = finger(phone), button = (p, name) => p.getByRole("button", { name }).first();
 const head = (p, name, ms = 60_000) => p.getByRole("heading", { name }).first().waitFor({ timeout: ms });
-const snap = async (name, at = [390, 375, 430]) => {
-  for (const [who, p] of [["laptop", laptop], ["phone", phone]]) for (const width of who === "phone" ? at : [1440]) {
-    if (who === "phone") await p.setViewportSize({ width, height: 844 }), await p.waitForTimeout(700);
-    const cut = [...(await p.evaluate(cutOff)), ...(await p.evaluate(onTop))], wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    if (cut.length || wide > 0) cuts.push(`${name}, ${who} at ${width}: ${cut.join(", ")}${wide > 0 ? ` scrolls sideways by ${wide}px` : ""}`);
+const snap = async (name, at = [390, 375, 430], wide = [1440]) => {
+  for (const [who, p] of [["laptop", laptop], ["phone", phone]]) for (const width of who === "phone" ? at : wide) {
+    await p.setViewportSize({ width, height: { 1440: 900, 1280: 720, 480: 780 }[width] ?? 844 }), await p.waitForTimeout(900);
+    const cut = [...(await p.evaluate(cutOff)), ...(await p.evaluate(onTop))], over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (cut.length || over > 0) cuts.push(`${name}, ${who} at ${width}: ${cut.join(", ")}${over > 0 ? ` scrolls sideways by ${over}px` : ""}`);
     if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `ring-${name}-${who}-${width}.png`) });
   }
   await phone.setViewportSize({ width: 390, height: 844 });
+  await laptop.setViewportSize({ width: 1440, height: 900 });
 };
 /** What a camera reads off the laptop's screen. */
 const scan = async () => {
@@ -57,7 +58,7 @@ const pay = async (what) => {
   await button(phone, "Pick up").click({ timeout: 30_000 });
   await picked(phone, "10 XLM", "review");
   await phone.waitForTimeout(700);
-  if (what === "first") await snap("review");
+  if (what === "first") await snap("review", undefined, [1440, 1280, 480, 390]);
   await hold();
   await head(laptop, /^Landed/, 90_000);
   const { log } = await saved(), tx = log[0].tx.hash, on = await fetch(`https://horizon-testnet.stellar.org/transactions/${tx}`).then((r) => r.json());

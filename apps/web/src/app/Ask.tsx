@@ -65,7 +65,7 @@ const ROOM = { call: 236, own: 236, sending: 236, fee: 376 };
 export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, address], by = "You asked for", same = "Same on the phone?", crew, end, through, waits, mid, edge: [top, foot] = [104, 106] }: AskProps) {
   const [slipped, room] = useTall(foot), short = useMedia(SHORT);
   const o = useOrak(), r = o.run, soft = drawn(front);
-  const { call, up, pick } = useCall(r, front), looks = useKeys(front ?? null, r), lie = !!r?.review?.mismatch, pair = !locked && !lie;
+  const { call, up, pick } = useCall(r, front), looks = useKeys(front ?? null, r), lie = !!r?.review?.mismatch, pair = !!soft && !locked && !lie; // the two keys fill beside the open phone; one in your hand stays shut here
   const busy = !!r && ["asking", "review", "signed", "sent"].includes(r.phase), rose = o.feeAsk;
   const over = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase) && !(through && r.phase === "landed");
   const at = rose ? "fee" : own ? "own" : over ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
@@ -127,7 +127,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         )}
       </AnimatePresence>
       {(open || (!soft && r?.phase === "review")) && (
-        <m.div className="beside" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: r?.phase === "review" || own ? 0.6 : 0, duration: 0.3 }}>
+        <m.div className={"beside" + (mine ? "" : " shut")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: r?.phase === "review" || own ? 0.6 : 0, duration: 0.3 }}>
           {locked ? <CallTyping dev={front ?? null}>Type your PIN on the phone.</CallTyping>
           : own?.typed ? <CallTyping dev={front ?? null}>{own.typed}</CallTyping>
           : own ? <CallKeys dev={front ?? null} hold={own.hold ?? "I wrote them"} hang={own.hang ?? "Cancel"} />
