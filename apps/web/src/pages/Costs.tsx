@@ -43,7 +43,7 @@ export default function Costs() {
           </table>
           <dl className="timing">
             <div><dt>The ML-DSA-65 key your account stores</dt><dd>1,952<small> bytes</small></dd></div>
-            <div><dt>Signing, on the phone</dt>{PHONE.sign ? <dd title={`${PHONE.sign.p99} ms or less in 99 of 100, from ${PHONE.sign.runs} signatures`}>{Math.round(PHONE.sign.p50)}<small> ms</small></dd> : PHONE.pay ? <dd title="Both signatures of one payment, timed by the phone itself">{PHONE.pay.signMs}<small> ms, once</small></dd> : <dd className="blocked">BLOCKED</dd>}</div>
+            <div><dt>Signing one payment, on the phone</dt>{PHONE.sign ? <dd title={`${PHONE.sign.p99} ms or less in 99 of 100, from ${PHONE.sign.runs} signatures`}>{Math.round(PHONE.sign.p50)}<small> ms</small></dd> : PHONE.pay ? <dd title="Both signatures of one payment, timed by the phone itself">{PHONE.pay.signMs}<small> ms</small></dd> : <dd className="blocked">BLOCKED</dd>}</div>
           </dl>
         </div>
       </section>
