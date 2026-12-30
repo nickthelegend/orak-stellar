@@ -9,6 +9,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import path from "node:path";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import {
@@ -284,8 +285,22 @@ function readJson(req: http.IncomingMessage, most = 10_000): Promise<any> {
   });
 }
 
+const HOSTED = JSON.parse(fs.readFileSync(path.join(REPO, "vercel.json"), "utf8"));
 // the page may run only its own code and talk only to this bridge and to Stellar testnet (vercel.json sends the same)
-const CSP = (JSON.parse(fs.readFileSync(path.join(REPO, "vercel.json"), "utf8")).headers as any[]).flatMap((h) => h.headers).find((h) => h.key === "Content-Security-Policy").value;
+const CSP = (HOSTED.headers as any[]).flatMap((h) => h.headers).find((h) => h.key === "Content-Security-Policy").value;
+/** "Use your phone": sealed messages for the relay between this page and a phone, passed on as vercel.json passes them on for the hosted page. */
+const RELAY: string = process.env.ORAK_RELAY ?? (HOSTED.routes as any[]).find((r) => r.src === "^/relay$").dest;
+function toRelay(req: http.IncomingMessage, res: http.ServerResponse) {
+  const len = req.headers["content-length"];
+  // a connection of its own for each request: one waits for news up to 20 s, and the next must not wait behind it
+  const up = (RELAY.startsWith("https:") ? https : http).request(RELAY, { method: "POST", agent: false, headers: { "content-type": "application/json", ...(len && { "content-length": len }) } }, (got) => {
+    res.writeHead(got.statusCode ?? 502, { "content-type": "application/json", "cache-control": "no-store" });
+    got.pipe(res);
+  });
+  up.on("error", () => (res.headersSent ? res.destroy() : res.writeHead(502, { "content-type": "application/json" }).end(JSON.stringify({ error: "the relay can't be reached" }))));
+  res.on("close", () => up.destroy());
+  req.pipe(up);
+}
 
 const srv = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
@@ -313,6 +328,7 @@ const srv = http.createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       return res.end(JSON.stringify(out, (_k, v) => big(v)));
     }
+    if (url.pathname === "/relay" && req.method === "POST") return toRelay(req, res);
     let f = path.join(WEB, decodeURIComponent(url.pathname));
     if (!f.startsWith(WEB)) throw httpError(400, "bad path");
     if (url.pathname.startsWith("/assets/") && !fs.existsSync(f)) throw httpError(404, "no such file");
