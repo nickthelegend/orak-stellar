@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.nickthelegend.orak.stellar",
+      "sha256_cert_fingerprints": ["18:BB:5C:75:61:8F:7D:EA:DF:C5:E8:F3:78:0D:DF:4E:70:83:28:2D:5C:81:FA:09:52:94:73:DF:2E:0C:DD:6E"]
+    }
+  }
+]
