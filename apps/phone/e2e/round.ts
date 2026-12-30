@@ -257,8 +257,8 @@ try {
   const all = await see(), last = all.find((n) => n.desc?.startsWith("24, "));
   await sh(`input tap ${last!.x} ${last!.y}`), await find("Word 24."), await type(paper[23]);
   await tap("Use these"), await unlock(), await find(/Connect/, 15_000);
-  await tap("About this Orak"), await tap("Its key"), await wait(500);
-  must((await see()).some((n) => n.text === known), `the same keys as from another program: ${known}`);
+  await tap("About this Orak"), await tap("Its key");
+  must(await find(known).catch(() => null), `the same keys as from another program: ${known}`);
 } catch (e) {
   failed = e as Error;
   await shot("failed").catch(() => {});

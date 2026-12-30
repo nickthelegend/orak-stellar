@@ -73,11 +73,18 @@ export async function unlock() {
 }
 /** The phone itself was locked. */
 export async function wake() {
+  const locked = async () => /isKeyguardShowing=true|mShowingLockscreen=true/.test(await sh("dumpsys window | grep -E 'isKeyguardShowing|mShowingLockscreen'"));
   await sh("input keyevent KEYCODE_WAKEUP");
   await wait(600);
-  await sh("wm dismiss-keyguard");
-  await wait(900);
-  if (/isKeyguardShowing=true|mShowingLockscreen=true/.test(await sh("dumpsys window | grep -E 'isKeyguardShowing|mShowingLockscreen'"))) await sh(`input text ${PIN}`), await sh("input keyevent 66"), await wait(1500);
+  // a slow computer draws the PIN's page later than it takes the digits: again, until it opens
+  for (let i = 0; i < 8; i++) {
+    await sh("wm dismiss-keyguard");
+    await wait(900 + 700 * i);
+    if (!(await locked())) return;
+    await sh(`input keyevent 67 67 67 67; input text ${PIN}; input keyevent 66`);
+    for (let n = 0; n < 12; n++) if ((await wait(250), !(await locked()))) return void (await wait(900));
+  }
+  throw new Error("the phone stayed locked");
 }
 export const picture = async (file) => writeFileSync(file, await adb("exec-out", "screencap", "-p"));
 /** The 24 words of a throwaway Orak, for the check that follows. They stay in this process. */
