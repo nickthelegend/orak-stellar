@@ -94,6 +94,20 @@ class RingTest {
         assertTrue(refusals[1].getString("refused"), refusals[1].getString("refused").contains("testnet"))
         assertTrue(asks.isEmpty())
     }
+    @Test fun `new friends for an account are shown whole, or refused by a firmware that doesn't know them`() {
+        pair()
+        val r = laptop("ask", "code" to code, "what" to "friends")
+        if (r.has("refused")) {
+            until("it is shown as refused") { orak.end == Orak.End.REFUSED }
+            assertFalse(orak.approve(orak.ask!!.getString("id"), seed.copyOf()))
+            return assertTrue(asks.isEmpty())
+        }
+        until("it asks") { orak.ask != null }
+        val a = orak.ask!!
+        assertEquals("friends", a.getString("does"))
+        assertEquals(listOf(TO, "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"), a.getString("friends").split(" "))
+        assertTrue(a.getString("title"), a.getString("title").contains("2"))
+    }
     @Test fun `a laptop that says another amount than its bytes gets no signature`() {
         pair()
         val r = laptop("ask", "code" to code, "claim" to JSONObject().put("to", TO).put("amount", "1"))

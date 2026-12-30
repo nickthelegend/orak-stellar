@@ -20,6 +20,7 @@ export const sh = async (cmd) => (await adb("shell", cmd)).toString();
 
 export async function start({ window = false, gpu = process.env.ORAK_GPU ?? "host", more = [] } = {}) {
   await run(ADB, ["--one-device", "no-usb-device", "start-server"], { env });
+  if ((await sh("getprop sys.boot_completed").catch(() => "")).trim() === "1") return { pid: 0, stop: async () => {} }; // one of ours is up already, and whoever started it stops it
   const p = spawn(path.join(SDK, "emulator/emulator"), ["-avd", process.env.ORAK_AVD ?? "orak-phone", "-port", String(PORT), "-no-audio", "-no-boot-anim", "-no-snapshot", "-no-metrics", "-gpu", gpu, ...(window ? [] : ["-no-window"]), ...more], { env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (log = (log + d).slice(-4000)));
