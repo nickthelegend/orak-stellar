@@ -28,8 +28,8 @@ The same account carries the rules people need day to day, all enforced on chain
 passkey daily limit for small payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
 and a timelocked key swap the old Orak can cancel. Friends you pick can lock the account, and enough of them together bring it back with a new Orak after the same wait; they can never spend. It also pays a shop's SEP-7 payment link: opened, pasted or scanned, checked against the shop's own
 domain, and paid in USDC through Soroswap when that is what the shop wants. An agent with an allowance buys pages from Stellar's own x402 demo
-service, which isn't ours, until the contract refuses the third: its code has no limit. Claude chooses its calls (Haiku 5.5, live on December 23); without an API key a script does, and says so. Seven demos with the firmware in the emulator and one in the browser made 45 Horizon-checked transactions,
-including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
+service, which isn't ours, until the contract refuses the third: its code has no limit. Claude chooses its calls (Haiku 5.5, live on December 23); without an API key a script does, and says so. Seven demos with the firmware in the emulator, one in the browser and one with friends made 63 Horizon-checked transactions,
+including 14 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
 Anyone can try it with `pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account
 on testnet, signs a real payment while you hold its button, lets you attack that account five ways, and replaces a lost Orak.
@@ -37,7 +37,7 @@ on testnet, signs a real payment while you hold its button, lets you attack that
 ## How it was built
 
 soroban-sdk 30 contract (50 contract tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 240 tests of the device's logic and the SDK); 11 tests of the agent; local bridge; React web app (236 checks of the pages in Chrome).
+Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 371 tests of the device's logic and the SDK); 11 tests of the agent; local bridge; React web app (236 checks of the pages in Chrome).
 
 ## Honest status
 
