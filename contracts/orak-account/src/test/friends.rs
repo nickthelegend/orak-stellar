@@ -204,7 +204,7 @@ fn only_an_orak_sets_friends_unlocks_and_cancels() {
     let who = vec![&t.env, f.stranger.at.clone(), f.mia.at.clone()];
     assert_eq!(locks(t, &f.mia), Ok(()));
     for (name, args) in [("set_friends", (who.clone(), 2u32).into_val(&t.env)), ("unlock", vec![&t.env]), ("cancel_rotation", vec![&t.env])] {
-        for locked in [true, false] {
+        for locked in [false, true] {
             let refused = err(if locked { Error::Locked } else { Error::NeedsOrak });
             t.env.as_contract(&t.account, || {
                 let i = t.env.storage().instance();
@@ -215,19 +215,21 @@ fn only_an_orak_sets_friends_unlocks_and_cancels() {
             assert_eq!(check(t, agent_proof(t, &PAYLOAD), ctx()), refused, "{name}, agent");
         }
     }
-    // a friend's own signature is no approval of the account
+    // a friend's own signature is no approval of the account, while there is something to unlock and to cancel
+    assert_eq!(votes(t, &f.sam, &f.new), Ok(None));
+    assert!(t.client().locked().is_some());
     for (name, args) in [("set_friends", std::vec![sv(&t.env, who.clone()), sv(&t.env, 2u32)]), ("unlock", std::vec![]), ("cancel_rotation", std::vec![])] {
         for as_who in [&f.mia.at, &t.account] {
             t.env.set_auths(&[signed_by(t, as_who, &f.mia.key, call(t, name, &args))]);
-            let ok = match name {
-                "set_friends" => t.client().try_set_friends(&who, &2).is_ok(),
-                "unlock" => t.client().try_unlock().is_ok(),
-                _ => t.client().try_cancel_rotation().is_ok(),
+            let r = match name {
+                "set_friends" => got(t.client().try_set_friends(&who, &2)),
+                "unlock" => got(t.client().try_unlock()),
+                _ => got(t.client().try_cancel_rotation()),
             };
-            assert!(!ok, "{name} by a friend");
+            assert_eq!(r, Err(None), "{name} by a friend: the host has no approval for it");
         }
     }
-    assert_eq!(t.client().friends().who.len(), 3);
+    assert_eq!((t.client().friends().who.len(), t.client().friends().votes.len(), t.client().locked().is_some()), (3, 1, true));
 }
 
 // ------------------------------------------------------------------ the lock
@@ -511,6 +513,7 @@ fn unlocking_gives_a_held_back_swap_its_whole_wait_again() {
     // a bring-back by the friends keeps its time: unlocking says nothing about it
     assert!(matches!((votes(t, &f.mia, &f.new), votes(t, &f.sam, &f.new)), (Ok(None), Ok(Some(_)))));
     let r = t.client().rotation();
+    passes(t, WAIT / 2);
     assert_eq!((locks(t, &f.mia), unlocks(t, &t.devices[0])), (Ok(()), Ok(())));
     assert_eq!(t.client().rotation(), r);
 }
@@ -532,6 +535,19 @@ fn a_thief_with_the_passkey_and_one_friend_is_still_one_vote_short() {
     assert_eq!(finishes(t), Err(Some(Error::Locked)));
     assert!(matches!((votes(t, &f.sam, &f.new), votes(t, &f.dad, &f.new)), (Ok(None), Ok(Some(_)))));
     assert_eq!(t.client().rotation().unwrap().new, f.new);
+}
+
+#[test]
+fn a_vote_doesnt_outlive_another_swap() {
+    // Mia votes, then the owner's own passkey swap finishes: her vote was for the Orak before that
+    let f = setup_friends();
+    let t = &f.t;
+    assert_eq!(votes(t, &f.mia, &f.new), Ok(None));
+    assert!(passkey_swaps(t, &Device::new(56).orak(&t.env)).is_ok());
+    passes(t, WAIT);
+    assert_eq!(finishes(t), Ok(()));
+    assert_eq!(votes(t, &f.sam, &f.new), Ok(None));
+    assert_eq!(t.client().rotation(), None);
 }
 
 // ------------------------------------------------------------------ treasury, friends with an Orak, storage
