@@ -86,6 +86,7 @@ export default function Flash() {
       <div>
         <span className="eyebrow">Stellar testnet · No audit</span>
         <h1>Put Orak on your board</h1>
+        <img src="/art/step-build.webp" width={640} height={640} alt="A small green board above a laptop's keys" />
       </div>
       <div className="flash-panel">
         {!hasWebSerial() ? <p>Open this in Chrome or Edge on a computer.</p>
