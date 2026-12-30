@@ -36,6 +36,7 @@ A signed build reads `~/.config/orak-android/orak-android.properties`: `storeFil
 pnpm --filter orak-stellar-phone test:app       # the C code, the sealed channel and a laptop through the real relay, on this computer
 pnpm --filter orak-stellar-phone test:screens   # each screen at 360, 393 and 430 dp and three sizes of text, in Chrome
 ORAK_AVD_HOME=… pnpm --filter orak-stellar-phone round <signed.apk> [pictures]   # the whole round on a virtual phone, on testnet
+ORAK_AVD_HOME=… pnpm --filter orak-stellar-phone page <signed.apk> [pictures]    # the website itself in Chrome asks, after `pnpm web:build`
 ```
 
 ## Put it online

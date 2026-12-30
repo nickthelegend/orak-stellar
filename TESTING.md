@@ -23,6 +23,10 @@
 | The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 30) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
 | A small payment with a passkey | `pnpm test:browser:pass` | PASS (Dec 30), [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome with its virtual authenticator; not a real finger |
 | Your own phone as the Orak | `pnpm test:browser:phone`, and `… phone local` | PASS (Dec 30): three payments each, [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, two Chromes that share nothing but the code on the laptop's screen, and the real relay on this computer. `local` has the laptop on `pnpm start`'s server. Not a real iPhone or Android phone |
+| The Orak app for Android: its core | `pnpm --filter orak-stellar-phone test:app` | 36 passed (Dec 30) | on this computer: the firmware's C code as the app calls it, the sealed channel, and a laptop through the real relay |
+| The Orak app for Android: its screens | `pnpm --filter orak-stellar-phone test:screens` | 175 screens, 0 wrong (Dec 30) | in Chrome at 360, 393 and 430 dp and three sizes of text: words counted, nothing cut off, no key under 48 dp |
+| The Orak app for Android: the whole round | `pnpm --filter orak-stellar-phone round <signed.apk>` | 33 checks passed (Dec 30), [linked below](#the-orak-app-on-a-virtual-phone-dec-30-2026) | the signed build on a virtual phone with Android 15, live testnet, the relay on its server. Not a real phone or finger |
+| The website and the app together | `pnpm --filter orak-stellar-phone page <signed.apk>` | PASS (Dec 30): a payment typed on the page [landed](https://stellar.expert/explorer/testnet/tx/775ac3daab011baea179f5f8e53f9619342bf4d688e1ab08bdd8c46a1359f34a), the next one was rejected in the app and never sent | the built page on `pnpm start`'s server in Chrome, its code read off a picture of the screen, the signed app on a virtual phone, live testnet |
 | An old account moves in, on the page | `pnpm test:browser:move` | PASS (Dec 30): a sample and an account from a wallet, [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome; Freighter is a stand-in that answers its messages |
 | Another app asks for an Orak | `pnpm test:browser:wallet` | PASS (Dec 30): one payment, and an `approve` that came back unsigned, [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome, on an address of its own; the app is the test's, and it uses the module without the kit around it |
 | Long amounts | `pnpm test:browser:amounts` | PASS (Dec 30): 8 window sizes | live testnet, in Chrome: seven decimals beside the open phone, in a payment, a swap, a treasury and a move |
@@ -333,6 +337,25 @@ nothing on the phone or on each other, nothing sideways.
 | **Another app**: 1.25 XLM that it asked an Orak for, and sent itself | [`2cc59041…`](https://stellar.expert/explorer/testnet/tx/2cc59041f4e897f48778c0a785ae83b231c6585c136a194961fe8ca689a4ee7d) |
 
 A passkey prompt that was closed sent nothing. An old account whose wallet said no, or signed with another key, still had all of its XLM.
+
+## The Orak app on a virtual phone (Dec 30 2026)
+
+The signed build on Android 15; the laptop is a script with the page's own channel, and the relay is the one on its server. Each payment was held in the app, opened with the
+phone's lock in Android's window, and checked on Horizon.
+
+| | Transaction |
+|---|---|
+| 10 XLM, held in the app | [`035840b7…`](https://stellar.expert/explorer/testnet/tx/035840b7ddb3a68f26b1f9abdfbb1a2fd8e2cbeef75161dc448eed712e7db15a) |
+| After the app was swiped away | [`62da3dd4…`](https://stellar.expert/explorer/testnet/tx/62da3dd4c0b6df167293ffd8a3a764453b57d4640de30ade4f9136196a851a82) |
+| From the lock screen, out of deep sleep | [`bb44f50e…`](https://stellar.expert/explorer/testnet/tx/bb44f50ee7271782ec5a1a5d2bdac195a6487c3ad7860e2c2607a589bfda1971) |
+| Asked while the phone had no network | [`28a3ce7a…`](https://stellar.expert/explorer/testnet/tx/28a3ce7a4d0d75258d28075e3a44eda11598e783cf3076c6b0e1ea46ab1d4b9e) |
+| After a restart; nobody had opened the app | [`078b7c4a…`](https://stellar.expert/explorer/testnet/tx/078b7c4afd93d4dee92c407a0df68452c051fbf9c0755c8a6c98f56d21351d4e) |
+
+The same round also saw: the pairing code read by the phone's camera, off a wall of the virtual room; half a hold that signs nothing; a rejected payment, a call that
+can't be read, a request for real money and a laptop that names another amount, none of them signed; the app back by itself after Android had ended it; the 24 words black
+in a screenshot; and a log without the code, the words or the address. The same round, with a debug build and without the camera (32 checks), passed on GitHub's virtual phones with Android 10, 12 and 16 ([android.yml](.github/workflows/android.yml)), on 16 before the last change of the app's own pages. Those machines are slow, and not every run there gets to its end. Android 10 had the WebView of 2021 there, since the app asks for an update of the one from 2019.
+
+Not tried: a real phone, a real fingerprint sensor, a phone whose maker ends apps in the background.
 
 ## An agent that pays over x402 (Dec 22 2026)
 
