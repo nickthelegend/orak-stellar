@@ -18,9 +18,11 @@ import {
 import { toB64, toHex } from "./bytes.js";
 import { FEE_LIMIT, SentError, feeMargin, payWith, sendOnce, spendable, type Payable } from "./fee-bump.js";
 import { TESTNET, horizonTxUrl, txUrl } from "./network.js";
+import { AcceptedError } from "./limit.js";
+import { PatientServer } from "./patient.js";
 import { EACH, MOST, topUp, topUpsUsed } from "./top-up.js";
 
-export const server = () => new rpc.Server(TESTNET.rpc);
+export const server = (): rpc.Server => new PatientServer(TESTNET.rpc);
 const NOBODY = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 // ------------------------------------------------------------------ fees
@@ -155,7 +157,8 @@ export async function horizonCheck(h: string, timeoutMs = 60000): Promise<NonNul
   }
 }
 
-async function sendAndWait(s: rpc.Server, tx: Payable, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
+/** Sends a signed transaction, follows it, and checks it on Horizon. */
+export async function sendAndWait(s: rpc.Server, tx: Payable, instructions?: number, onSent?: (hash: string) => void): Promise<TxRecord> {
   const { hash: id, got } = await sendOnce(s, tx, onSent);
   const rec: TxRecord = {
     hash: id,
@@ -376,7 +379,7 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   const simulation = rpc.Api.isSimulationError(sim2)
     ? { ok: false, error: contractErrorIn(sim2) ?? sim2.error }
     : { ok: true, instructions: Number(sim2.transactionData.build().resources.instructions) };
-  if (simulation.ok) throw new Error("submitRefused: the account accepts this proof; use invokeAuthorized");
+  if (simulation.ok) throw new AcceptedError();
 
   const nonce = credentialNonce(signed.find((e) => credentialAddress(e) === o.account)!);
   const fp = await accountFootprint(s, o.account, nonce);

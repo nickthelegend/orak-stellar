@@ -1,14 +1,17 @@
-// Your Orak account in this browser: a real account contract on Stellar testnet whose only signer is an Orak, the software one
-// in this page or a real one on this computer's USB port.
+// Your Orak account in this browser: a real account contract on Stellar testnet whose only signer is an Orak: the software one
+// in this page, one on the phone in your hand, or a real one on this computer's USB port.
 // The page plays the laptop. It pays the fees from its own friendbot-funded key, builds every transaction and asks the
 // Orak; it can never spend the account's money by itself. Everything here talks to the public testnet RPC, Horizon and
 // friendbot, and a failure is shown, never papered over. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useSyncExternalStore } from "react";
 import { Keypair, Operation, hash, type xdr } from "@stellar/stellar-sdk";
 import {
+  AcceptedError,
   FeeTooHighError,
   MLDSA65_PK,
+  NotApprovedError,
   OrakError,
+  Ring,
   SentError,
   TESTNET,
   accountInfo,
@@ -28,13 +31,21 @@ import {
   fromB64,
   i128,
   invokeAuthorized,
+  keySigner,
   knownPorts,
+  newCode,
+  newPass,
   noAllowanceStep,
   none,
   onPortBack,
   orak as orakVal,
   orakSigner,
+  payWithin,
+  payloadOf,
+  planMove,
   proofOrak,
+  sampleAccount,
+  sendMove,
   server,
   stepsFor,
   submitRefused,
@@ -45,23 +56,30 @@ import {
   u64,
   uploadWasm,
   vec,
+  isBusy,
   readKeys,
   viewAs,
   txUrl,
   type AccountInfo,
   type AllowanceAsk,
+  type AuthRequest,
   type AuthSigner,
   type Claim,
   type FeeWatch,
   type InvokeOutcome,
+  type Move,
   type Review,
+  type RingPass,
   type TxRecord,
+  type TxSigner,
   type WebSerialPort,
 } from "orak-stellar-sdk/browser";
 import { RUNS } from "../data";
 import { MOVED, SOFT, recordInUse, recordOf, switchRecord } from "../live";
 import type { Device } from "./device";
 import { SoftDevice, browserFlash, forgetDevice, hasDevice } from "./engine";
+import { forgetPass, keepPass, keptPass, oneTab } from "./pass";
+import { PhoneDevice } from "./phone-device";
 import { UsbDevice } from "./usb";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
 
@@ -102,6 +120,8 @@ export interface Run {
   /** network fee in XLM, simulated once it is signed. The page's own fee payer pays it, not the account */
   cost?: number;
   tx?: TxRef;
+  /** an old account that moved in: the XLM it kept */
+  stays?: number;
   instructions?: number;
   error?: string;
 }
@@ -109,9 +129,11 @@ interface Saved {
   v: 1;
   payer: string;
   account?: string;
-  /** the address of the real Orak that signs, or once signed, for this account */
+  /** the address of the Orak outside this page that signs, or once signed, for this account */
   usb?: string;
-  /** which Orak holds slot 0 ("usb": the real one, else the name of a software one), and which one it replaced */
+  /** that one is on a phone */
+  phone?: boolean;
+  /** which Orak holds slot 0 ("usb": the one outside this page, else the name of a software one), and which one it replaced */
   current: string;
   previous?: string;
   otherIs?: "new" | "old";
@@ -125,15 +147,17 @@ interface Saved {
   last?: { ed: string; pq: string; amount: string };
   log: LogRow[];
 }
-/** The real Orak on this computer's USB port. "pin": it waits for its PIN; "empty": it has no keys yet; "gone": this account is
- *  its own, and it isn't plugged in. */
-export interface Usb { state: "off" | "opening" | "pin" | "empty" | "on" | "gone"; error?: string; /** a chip in an emulator */ emulated?: boolean }
+/** The Orak outside this page: on this computer's USB port, or on a phone. "pin": it waits for its PIN; "empty": it has no keys yet;
+ *  "gone": this account is its own, and it isn't here. */
+export interface Usb { state: "off" | "opening" | "pin" | "empty" | "on" | "gone"; error?: string; /** a chip in an emulator */ emulated?: boolean; /** it is on a phone */ phone?: boolean; /** that phone went dark */ away?: boolean }
 export interface State {
   ready: boolean;
   bootError?: string;
-  /** the account in use belongs to a real Orak */
+  /** the account in use belongs to an Orak outside this page */
   real: boolean;
   usb: Usb;
+  /** a phone is being asked in: with the address its camera reads, until it is there */
+  pairing?: { code?: string };
   device: Device | null;
   /** the replacement, while a key swap is under way, or the replaced one afterwards */
   other: Device | null;
@@ -167,7 +191,7 @@ const s = server();
 /** the record in use; "" while a real Orak has no keys, and so no address, yet */
 let key = SOFT;
 let saved: Saved | null = null;
-let usb: UsbDevice | null = null;
+let usb: UsbDevice | PhoneDevice | null = null;
 /** Software Oraks that belong to a real Orak's account keep their keys under a name of their own. */
 const flashName = (name: string) => (key === SOFT ? name : `${name}.${key.slice(9, 25)}`);
 const flash = (name: string) => browserFlash(flashName(name));
@@ -213,7 +237,9 @@ const failed = (e: unknown, phase: Phase = "error") => {
 };
 const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
-  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : m;
+  if (e instanceof OrakError && usb?.kind === "phone" && e.kind === "timeout") return "Your phone didn’t answer.";
+  if (e instanceof AcceptedError) return "Your account would accept this now. Nothing was sent. Try again.";
+  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Can’t reach testnet. Check your connection." : isBusy(m) ? "Testnet is busy. Try again in a moment." : m;
 };
 
 // ------------------------------------------------------------------ starting up
@@ -224,7 +250,7 @@ export function boot() {
       key = recordInUse();
       await load();
       // a port this browser still remembers needs no click: a reload keeps the Orak
-      if (state.real || saved?.usb) await back();
+      if (state.real || saved?.usb || tabsRing()) await back();
       onPortBack(() => state.usb.state === "gone" && void back());
     } catch (e) {
       booting = undefined;
@@ -243,7 +269,7 @@ async function load() {
   const crew = (await Promise.all(CREW.map((n) => (key && hasDevice(flashName(n)) ? SoftDevice.start(flash(n)) : null)))) as State["crew"];
   if (mine !== key) return void [device, other, ...crew].forEach((d) => d !== usb && d?.stop()); // another record took over meanwhile
   if (device) device.onRestored = restored;
-  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: { ...state.usb, state: usb ? state.usb.state : key !== SOFT || saved?.current === "usb" ? "gone" : "off" } });
+  set({ ...BLANK, ready: true, bootError: undefined, real: key !== SOFT, device, other, otherIs: saved?.otherIs, account: saved?.account, passkey: saved?.passkey, treasury: saved?.treasury, crew, log: saved?.log ?? [], usb: usb ? state.usb : { ...state.usb, state: off(), phone: saved?.phone } });
   if (saved?.account) void refresh();
   else void priceOpening();
 }
@@ -256,14 +282,16 @@ async function enter(k: string) {
   dispatchEvent(new Event(MOVED));
 }
 
-// ------------------------------------------------------------------ a real Orak
+// ------------------------------------------------------------------ an Orak outside this page
+/** Nobody is there: is that worth a word? */
+const off = () => (key !== SOFT || saved?.current === "usb" ? "gone" : "off");
 /** Opens the browser's own list of ports and talks to the Orak on the one the person picks. Only from a click. */
 export async function connect(known?: WebSerialPort) {
-  if (state.usb.state === "opening" || busy()) return;
-  const off = () => (key !== SOFT || saved?.current === "usb" ? "gone" : "off");
+  if ((state.usb.state === "opening" && !state.usb.phone) || busy()) return;
   try {
     const port = known ?? (await askForPort());
     if (!port) return;
+    hangUp();
     usb?.stop();
     set({ usb: { state: "opening" } });
     usb = await UsbDevice.start(port);
@@ -275,38 +303,98 @@ export async function connect(known?: WebSerialPort) {
   d.subscribe(() => void plugged(d));
   await plugged(d);
 }
-/** The ports this browser remembers and that are there now. */
+
+/** Which phone this tab has: the name it is kept under (pass.ts), nothing that opens anything. It goes with the tab. */
+const RING = "orak.ring.v2";
+const tabsRing = (room?: string | null): string | null => {
+  try { room ? sessionStorage.setItem(RING, room) : room === null && sessionStorage.removeItem(RING); return sessionStorage.getItem(RING); } catch { return null; }
+};
+let ring: Ring | null = null, alone: (() => void) | undefined;
+if (typeof window !== "undefined") { // the phone hears at once that this page is gone
+  addEventListener("pagehide", () => ring?.leave());
+  addEventListener("pageshow", (e) => e.persisted && ring?.back());
+}
+/** Shows a code for a phone to scan. With `pass`: finds the phone that scanned one before this page was reloaded. */
+export async function askPhone(pass?: RingPass) {
+  if (busy()) return;
+  if (!pass) hangUp();
+  set({ usb: { state: "opening", phone: true }, pairing: pass ? undefined : {} });
+  let r: Ring | undefined;
+  try {
+    const code = pass ? "" : newCode(); // on the screen, and nowhere else
+    r = ring = await Ring.start("laptop", pass ?? (await newPass(code)));
+    const at = r, tell = () => ring === at && !usb && set({ usb: { state: "opening", phone: true, away: at.state === "away" || at.state === "offline" }, ...(state.pairing && { pairing: at.sealed.pass.other ? {} : { code: `${location.origin}/ring#${code}` } }) });
+    at.on("state", tell);
+    at.on("fresh", () => ring === at && (tabsRing(at.sealed.room), tell()));
+    await keepPass(at.sealed.room, at);
+    alone = oneTab(`orak.ring.${at.sealed.room}`, () => ring === at && (at.stop(), hangUp("Your phone is in another tab.", true)));
+    tell();
+    const d = await PhoneDevice.start(at);
+    if (ring !== at) return;
+    usb?.stop(); // a cable, until now
+    usb = d;
+    d.subscribe(() => void plugged(d));
+    await plugged(d);
+  } catch (e) {
+    if (ring !== (r ?? null)) return; // another code took its place, or nobody wants one any more
+    hangUp(r && !pass ? "That code is over." : r ? readable(e) : "No line to phones now. Use this Orak.");
+  }
+}
+/** No phone, and no code for one. `moved`: another tab has it now, and keeps what it needs for that. */
+export function hangUp(error?: string, moved = false) {
+  const r = ring, room = tabsRing();
+  ring = null;
+  alone = alone?.() as undefined;
+  tabsRing(null);
+  if (room && !moved) void forgetPass(room);
+  if (usb?.kind === "phone") usb.stop();
+  else void r?.close();
+  if (state.usb.phone) set({ pairing: undefined, usb: { state: off(), phone: true, error } });
+}
+
+/** The phone that this tab knows, or the ports this browser remembers and that are there now. */
 async function back() {
+  const pass = await keptPass(tabsRing());
+  if (pass?.other) return void askPhone(pass); // it may be asleep: nothing here waits for it
+  if (saved?.phone) return;
   for (const port of await knownPorts()) {
     await connect(port);
     if (usb) return;
   }
 }
-async function plugged(d: UsbDevice) {
+async function plugged(d: UsbDevice | PhoneDevice) {
   if (d !== usb) return;
-  const was = state.usb.state, emulated = d.emulated;
+  const phone = d.kind === "phone", was = state.usb.state, is = { emulated: d.emulated, phone, away: d.away };
   if (d.gone) {
     usb = null;
-    return set({ usb: { state: key !== SOFT || saved?.current === "usb" ? "gone" : "off" }, ...(state.device === d && { device: null }), ...(state.other === d && { other: null }) });
+    if (phone) tabsRing(null);
+    return set({ pairing: undefined, usb: { state: off(), phone }, ...(state.device === d && { device: null }), ...(state.other === d && { other: null }) });
   }
-  if (d.locked) return void (was !== "pin" && set({ usb: { state: "pin", emulated } }));
+  if (d.locked) return void ((was !== "pin" || phone) && set({ pairing: undefined, usb: { state: "pin", ...is } }));
   if (!d.keys) {
-    set({ usb: { state: "empty", emulated } });
-    if (state.device !== d) await enter("");
+    set({ pairing: undefined, usb: { state: "empty", ...is, error: was === "empty" ? state.usb.error : undefined } });
+    if (state.device === d) return;
+    await enter("");
+    if (phone) await makeKeys().catch((e) => set({ usb: { ...state.usb, error: readable(e) } })); // that is why somebody scanned it
     return;
   }
-  if (was === "on") return set({});
+  const same = !saved?.usb || saved.usb === d.keys.address;
+  if (was === "on" && same) return set({ usb: { state: "on", ...is } });
   const k = recordOf(d.keys.address);
-  set({ usb: { state: "on", emulated } });
+  set({ pairing: undefined, usb: { state: "on", ...is } });
   // keys made or typed on it just now belong to the account that is being opened; otherwise it brings its own
-  if (key || localStorage.getItem(k)) return enter(k);
+  if (key || localStorage.getItem(k)) {
+    await enter(k);
+    if (phone && !saved?.account) void open(); // its keys are older than this laptop's record of them
+    return;
+  }
   key = k;
   switchRecord(k);
   if (saved) save({ usb: d.keys.address });
   set({ real: true });
 }
-/** Back to the Orak in this browser; the real one stays connected. */
-export const toBrowserOrak = () => enter(SOFT);
+/** Back to the Orak in this browser; one on a cable stays connected. */
+export const toBrowserOrak = () => (hangUp(), enter(SOFT));
 export const toRealOrak = () => (usb?.keys ? enter(recordOf(usb.keys.address)) : connect());
 
 export async function refresh() {
@@ -333,7 +421,7 @@ let funding: Promise<string | undefined> | undefined;
 const payer = () => Keypair.fromSecret(saved!.payer);
 
 const begin = () => {
-  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: key === SOFT ? "a" : "usb", usb: key === SOFT ? undefined : usb?.keys?.address, log: [] });
+  if (!saved) save({ v: 1, payer: Keypair.random().secret(), current: key === SOFT ? "a" : "usb", usb: key === SOFT ? undefined : usb?.keys?.address, phone: usb?.kind === "phone" || undefined, log: [] });
 };
 /** Keys typed on the Orak as 24 words, instead of made there. An account of theirs that this browser knows stays as it is. */
 const restored = () => (saved?.account ? undefined : open());
@@ -416,6 +504,7 @@ const busy = () => !!state.run && ["asking", "review", "signed", "sent"].include
 async function ask(a: Ask): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
   const holders = a.team ?? [{ slot: 0, device: a.device }], account = a.account ?? saved!.account!;
+  if (holders.some((h) => h.device.away)) throw new Error("Wake your phone first.");
   if (holders.some((h) => h.device.locked)) throw new Error("Type your PIN on the Orak first.");
   set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, on: a.team && holders[0].slot } });
   for (const h of holders) await h.device.dismiss();
@@ -444,6 +533,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
     const out = await go(s, { payer: payer(), account, contract: a.contract, fn: a.fn, args: a.args, sign, fee, onSent: (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }) });
     return finish({ ...a, shot: read.by?.shot() }, out);
   } catch (e) {
+    for (const h of holders) h.device.drop();
     const stopped = e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused");
     failed(e, stopped ? "stopped" : "error");
     if (stopped) log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "stopped", why: state.run?.review?.mismatch ? "the Orak would not sign" : "rejected on the Orak", shot: read.by?.shot() });
@@ -463,6 +553,28 @@ function finish(a: { kind: string; title: string; by?: string; shot?: string }, 
   setRun({ phase: "refused", tx, error: out.simulation.error });
   log({ kind: a.kind, what: a.title, by: a.by ?? "your Orak", result: "refused", tx, why: why(out.simulation.error), shot: a.shot });
   return null;
+}
+
+/** Another site asks for this account's approval of one call (/sign). The Orak reads it and a person holds; the site gets the two signatures
+ *  and sends the payment itself, so nothing here claims to know what became of it. */
+export async function approveFor(site: string, preimage: Uint8Array): Promise<string> {
+  const device = state.device;
+  if (busy()) throw new Error("the Orak is busy with another request");
+  if (!saved?.account || !device?.keys) throw new Error("There is no account here yet.");
+  set({ run: { kind: "site", title: site, phase: "asking" } });
+  await device.dismiss();
+  const sign = orakSigner([{
+    slot: 0, link: device.link, keys: device.keys, waitMs: 9 * 60_000,
+    onReview: (review) => setRun({ phase: "review", review, amount: review.amount, asset: review.asset, to: review.to }),
+    onSigned: (x) => setRun({ phase: "signed", halves: { ed: true, pq: true }, signMs: x.signMs }),
+  }]);
+  try {
+    return (await sign({ preimage, payload: payloadOf(preimage) } as AuthRequest)).toXdr("base64");
+  } catch (e) {
+    device.drop();
+    failed(e, e instanceof OrakError && (e.kind === "rejected" || e.kind === "refused") ? "stopped" : "error");
+    throw e;
+  }
 }
 
 const transfer = (to: string, amount: string) => ({
@@ -489,6 +601,47 @@ export async function pay(to: string, amount: string, label?: string, asset: "XL
 export async function price(to: string, amount: string, asset: "XLM" | "USDC", from = saved!.account!): Promise<number | undefined> {
   const [first] = await stepsFor(s, from, to, amount, asset);
   return first.kind === "swap" ? Number(first.amount) : undefined;
+}
+
+// ------------------------------------------------------------------ an old account moves in
+/** An old account with one ordinary key, and what of it moves. `sample`: a new faucet account whose key only this page has, until it is closed. */
+export interface Old { sample: boolean; move: Move; sign: TxSigner }
+/** Asks Freighter for its account, or makes a sample one, and reads what can move into this account. Nothing is signed. */
+export async function findOld(sample: boolean): Promise<Old> {
+  let from: string, sign: TxSigner;
+  try {
+    if (sample) {
+      const key = await sampleAccount(s);
+      [from, sign] = [key.publicKey(), keySigner(key)];
+    } else {
+      const { askFreighter, freighterSigner } = await import("./freighter");
+      sign = freighterSigner((from = await askFreighter()));
+    }
+    return { sample, sign, move: await planMove(s, from, saved!.account!) };
+  } catch (e) {
+    throw new Error(readable(e));
+  }
+}
+export const lookAgain = async (old: Old): Promise<Old> => ({ ...old, move: await planMove(s, old.move.from, saved!.account!) });
+
+/** The old key approves it once and pays its fee. The Orak has no part in it: receiving takes no approval. Never another amount than `old` shows. */
+export async function moveIn(old: Old): Promise<boolean> {
+  if (busy()) return false;
+  const amount = (Number(old.move.amount) / 1e7).toLocaleString("en-US", { maximumFractionDigits: 7 });
+  set({ run: { kind: "move", title: `${amount} XLM moved in from ${old.sample ? "a sample" : "your"} old account`, phase: "asking", amount, asset: "XLM" } });
+  try {
+    const m = await planMove(s, old.move.from, saved!.account!, old.move.amount); // the page may have been open for long
+    const rec = await sendMove(s, m, old.sign, (h) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } })), tx = ref(rec);
+    if (rec.status !== "SUCCESS") return setRun({ phase: "error", tx, error: `${rec.ranShort ? "The network fee rose." : "Testnet refused it."} Nothing moved.` }), false;
+    setRun({ phase: "landed", tx, stays: Number(m.stays + m.fee) / 1e7 - (tx.fee ?? 0) });
+    log({ kind: "move", what: state.run!.title, by: "the old key", result: "landed", tx });
+    void refresh();
+    dispatchEvent(new Event(MOVED));
+    return true;
+  } catch (e) {
+    failed(e, e instanceof NotApprovedError ? "stopped" : "error");
+    return false;
+  }
 }
 
 export const clearRun = () => !busy() && set({ run: null });
@@ -525,6 +678,24 @@ export async function agentPay(to: string, amount: string, asset: string, label?
   try {
     const out = await invokeAuthorized(s, o);
     finish({ kind: "agent", title, by }, out.simulation.ok ? out : await submitRefused(s, o));
+  } catch (e) {
+    failed(e);
+  }
+}
+
+/** A small payment with the passkey alone: the Orak isn't asked. More than is left of the day's limit is sent all the same, and the account refuses it. */
+export async function passPay(to: string, amount: string, label?: string) {
+  if (busy()) throw new Error("the Orak is busy with another request");
+  const title = `Send ${amount} XLM${label ? ` to ${label}` : ""}, with the passkey`, by = "your passkey";
+  set({ run: { kind: "pass", title, phase: "asking", amount, asset: "XLM", to } });
+  const o = {
+    payer: payer(), account: saved!.account!, contract: TESTNET.xlmSac, fn: "transfer", args: [addr(saved!.account!), addr(to), i128(stroops(amount))],
+    sign: passkeySigner(saved!.passkey!), fee, onSent: (h: string) => setRun({ phase: "sent", tx: { hash: h, explorer: txUrl(h) } }),
+  };
+  try {
+    // the page may have been open since yesterday, or another tab has paid: the account says what is left, now
+    const left = () => accountInfo(s, o.account).then((info) => (set({ info }), info.dailyLimitXlm - info.spentToday.passkeyXlm));
+    finish({ kind: "pass", title, by }, await payWithin(Number(amount), left, () => invokeAuthorized(s, o), () => submitRefused(s, o)));
   } catch (e) {
     failed(e);
   }

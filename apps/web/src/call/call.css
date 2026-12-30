@@ -1,10 +1,10 @@
 /* What stands beside the open phone: what the laptop says at the left, the two keys at the right (under the thumb on a phone).
    Copyright (c) 2026 Nivesh Gajengi. MIT License. */
 /* what the laptop asked for, in the room left of the open phone (--lid-l is the screen's own edge, from Table) */
-.claim { width: calc(var(--lid-l) - max(64px, calc(50vw - 656px)) - 72px); display: grid; justify-items: start; }
+.claim { width: calc(var(--lid-l) - max(64px, calc(50vw - 656px)) - 72px); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .claim > span { font-size: 19px; color: var(--on-deck-2); margin-bottom: 14px; }
 .claim > .memo { margin: 14px 0 0; color: var(--on-deck); }
-.claim > strong { font: 440 clamp(60px, 6.6vw, 104px)/0.9 var(--display); letter-spacing: -0.05em; color: #f1f6f2; white-space: nowrap; }
+.claim > strong { font: 440 calc(clamp(60px, 6.6vw, 104px) * var(--fit, 1))/0.9 var(--display); letter-spacing: -0.05em; color: #f1f6f2; white-space: nowrap; }
 .claim > strong small { font-size: 0.36em; letter-spacing: 0; color: var(--on-deck-2); }
 .claim > b { font: 480 30px/1.2 var(--display); margin-top: 14px; overflow-wrap: anywhere; }
 .lines14 { position: relative; display: grid; margin-top: 16px; font: 500 17px/1.45 var(--sans); color: var(--on-deck-2); white-space: nowrap; }
@@ -86,6 +86,7 @@
   .claim > span { font-size: 16px; margin: 0; }
   .claim > .memo { margin: 0; }
   .claim:has(> .memo) > span:first-child { display: none; } /* its line has room for one of the two */
+  .claim.paired[data-long] > span:first-child { display: none; } /* Big: a second line would lie on the phone's screen */
   .claim > strong, .claim > b { font: 600 16px/1.4 var(--sans); letter-spacing: 0; margin: 0; color: #f1f6f2; }
   .claim > strong small { font-size: 1em; color: inherit; }
   .lines14 { width: 100%; margin: 0 0 4px; grid-template-columns: auto auto; justify-content: center; gap: 0 8px; font-size: 14px; }

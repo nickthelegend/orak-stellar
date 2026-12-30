@@ -8,13 +8,14 @@ import { CallKeys, CallTyping } from "../call/keys";
 import { Pair } from "../call/Pair";
 import { Tape } from "../call/Tape";
 import { useCall } from "../call/useCall";
+import { Big } from "../components/Big";
 import { feeXlm } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { drawn, type Device } from "../orak/device";
 import { useKeys } from "../orak/Keys";
 import { OnChain } from "../orak/Stage";
 import { clearRun, useOrak, why } from "../orak/store";
-import { DEMO, RENDER, type Call } from "../table/Table";
+import { DEMO, RENDER, YOURS, type Call } from "../table/Table";
 import type { Room } from "../table/scene";
 import { SHORT, useMedia, useTall } from "../table/useTall";
 
@@ -69,7 +70,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   const over = !up && !busy && !!r && ["landed", "stopped", "refused"].includes(r.phase) && !(through && r.phase === "landed");
   const at = rose ? "fee" : own ? "own" : over ? "done" : up || r?.phase === "review" ? "call" : busy ? "sending" : "slip";
   const reads = address ? asShown(address) : null;
-  const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own;
+  const tape = !end.plain && (r?.phase === "landed" || r?.phase === "refused") && r.tx && r.made, open = up || !!own, mine = soft || !front; // its own screen is here to be read
   useEffect(() => () => (onCall({ at: "still" }), void clearRun()), []);
   // it rings: whoever had scrolled away from it sees it
   const rings = open || busy, came = useRef(false); // the phone makes room first, then its words come
@@ -79,11 +80,12 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
   }, [rings]);
   // the phone grows only once the words at rest have left their place
   const rest = at === "slip" || at === "done", [left, setLeft] = useState(!rest), want: Room = at === "call" || at === "own" ? [top, short ? 228 : ROOM[at]] : [top, at === "slip" ? room : at === "done" ? room + 18 : ROOM[at as "fee"] + foot - 106], place = useRef(want);
-  const label = chip ?? (soft || !o.real ? DEMO : RENDER), says = useRef(label); // a longer one waits for its room
+  const phone = front?.kind === "phone" || (!front && !!o.usb.phone && o.real), dark = phone && !!front?.away;
+  const label = chip ?? (phone ? YOURS : soft || !o.real ? DEMO : RENDER), says = useRef(label); // a longer one waits for its room
   if (rest || left) (place.current = want), (says.current = label);
   useEffect(() => void (rest && setLeft(false)), [rest]);
   useEffect(
-    () => onCall({ ...call, ...(own && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: says.current, room: place.current }, !own && call.at === "ringing" && soft ? pick : undefined),
+    () => onCall({ ...call, ...(own && mine && { at: "open" as const, lamp: "ask" as const, says: own.says }), chip: says.current, room: place.current }, !own && call.at === "ringing" && soft ? pick : undefined),
     [call.at, call.lamp, call.dev, call.says, call.end, label, at, room, left, short, own?.says, top, foot],
   );
   return (
@@ -99,7 +101,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
           <m.div key={own!.name} className="claim" {...RISE} aria-live="polite">
             <strong className="word" role="heading" aria-level={1}>{own!.name}</strong>
             <b>{own!.what}</b>
-            <h2>{own!.todo}</h2>
+            <h2>{dark ? "Wake your phone." : own!.todo}</h2>
           </m.div>
         ) : at === "done" ? (
           <m.div key="done" ref={slipped} className={`desk-type done ${r!.phase}${end.win ? " win" : ""}`} {...RISE} role="status">
@@ -111,12 +113,12 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         ) : at === "call" || at === "sending" ? (
           <m.div key="call" className={"claim" + (at === "call" && pair ? " paired" : "")} {...RISE} aria-live="polite">
             <span>{at === "sending" ? (o.toppingUp ? "Getting more test XLM" : r!.phase !== "asking" ? "Sending" : by === "You asked for" ? "Asking your Orak" : by) : r?.of ? `${by}, ${r.of[0]} of 2` : by}</span>
-            <strong>{big}</strong>
+            <Big>{big}</Big>
             {line && <b title={address}>{line}</b>}
             {at === "call" && crew}
             {at === "call" && reads?.memo && <span className="memo">Memo {reads.memo}</span>}
             {at === "call" && reads && <Address of={reads.to} />}
-            {at === "call" && <h2>{lie ? "The phone read something else." : soft ? (busy && r?.phase !== "review" ? "Signed twice." : same) : "Same on your Orak?"}</h2>}
+            {at === "call" && <h2>{dark ? "Wake your phone." : lie ? "The phone read something else." : soft ? (busy && r?.phase !== "review" ? "Signed twice." : same) : phone ? "Same on your phone?" : "Same on your Orak?"}</h2>}
             {at === "sending" && mid}
             {at === "sending" && <i className="run" aria-hidden="true" />}
           </m.div>

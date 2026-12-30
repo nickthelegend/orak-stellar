@@ -1,0 +1,35 @@
+# The relay on a server behind Traefik: the stock Node image with this folder's source read-only in it. Nothing to build, no key,
+# no volume, no access log. Everything it knows is in memory and is gone after a restart.
+name: orak-relay
+services:
+  relay:
+    image: node:24-alpine
+    command: ["node", "--max-old-space-size=64", "--disable-warning=ExperimentalWarning", "/app/src/main.ts"]
+    environment: { HOST: 0.0.0.0, PORT: "7540", NODE_ENV: production }
+    volumes: ["./src:/app/src:ro", "./package.json:/app/package.json:ro"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 40
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: 100k, max-file: "1" } }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7540/health"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.hk-orak-relay.rule=Host(`orak-relay.201-18-198-162.sslip.io`)
+      - traefik.http.routers.hk-orak-relay.entrypoints=https
+      - traefik.http.routers.hk-orak-relay.tls=true
+      - traefik.http.routers.hk-orak-relay.tls.certresolver=letsencrypt
+      - traefik.http.services.hk-orak-relay.loadbalancer.server.port=7540
+networks:
+  coolify: { external: true }

@@ -18,6 +18,12 @@ export function setSound(to: boolean) {
   else pressed = true, play("yes");
   heard.forEach((f) => f());
 }
+/** On, unless somebody has switched it off before: for a page whose one button is there to make it ring. */
+export function soundOnce() {
+  let said: string | null = null;
+  try { said = localStorage.getItem(KEY); } catch { /* private window */ }
+  if (said !== "off") setSound(true);
+}
 /** The page can make sound now. */
 function ready() {
   if (!on || !pressed || document.hidden) return null;

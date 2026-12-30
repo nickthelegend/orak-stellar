@@ -13,13 +13,20 @@ import qrcode from "qrcode-generator";
 export const picture = (p, opts) => p.screenshot({ ...opts, mask: [p.locator('.orak-glass[aria-label*="24 new backup words"], .table:has(.ck[data-screen="words"]) .table-glass')], maskColor: "#0b0f0e" });
 export const BASE = process.env.ORAK_WEB ?? "http://localhost:7457";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".glb": "model/gltf-binary", ".json": "application/json" };
-/** The built site (apps/web/dist) as Vercel serves it by vercel.json: the headers, the one forward, and index.html for the app's own paths. It is on
+/** The built site (apps/web/dist) as Vercel serves it by vercel.json: the headers, the two forwards, and index.html for the app's own paths. It is on
  *  this computer under another name than "localhost", so the site takes itself for a hosted copy without a bridge (apps/web/src/api.ts). */
-export async function hostedCopy() {
+export async function hostedCopy({ relay } = {}) {
   const here = path.dirname(fileURLToPath(import.meta.url)), dist = path.resolve(here, "../dist"), v = JSON.parse(fs.readFileSync(path.resolve(here, "../../../vercel.json"), "utf8"));
   const own = new RegExp(`^${v.rewrites[0].source}$`), headers = Object.fromEntries(v.headers.find((h) => h.source === "/(.*)").headers.map((h) => [h.key, h.value]));
   const srv = http.createServer(async (q, a) => {
     const at = decodeURIComponent(new URL(q.url, "http://x").pathname), to = v.routes.find((x) => new RegExp(x.src).test(at) && x.methods.includes(q.method));
+    if (to && at === "/relay") { // `relay`: one on this computer instead of the server's
+      const parts = [], cut = new AbortController();
+      a.on("close", () => cut.abort());
+      for await (const x of q) parts.push(x);
+      const r = await fetch(relay ?? to.dest, { method: "POST", headers: { "content-type": "application/json" }, body: Buffer.concat(parts), signal: cut.signal }).catch(() => null);
+      return r ? a.writeHead(r.status, { "content-type": "application/json" }).end(Buffer.from(await r.arrayBuffer())) : a.writeHead(502).end();
+    }
     if (to) {
       const paid = q.headers["payment-signature"], r = await fetch(to.dest, { headers: paid ? { "payment-signature": paid } : {} }).catch(() => null);
       if (!r) return a.writeHead(502).end();

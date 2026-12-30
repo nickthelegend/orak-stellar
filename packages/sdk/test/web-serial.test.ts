@@ -8,12 +8,16 @@ import os from "node:os";
 import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { OrakLink, WebSerialTransport, crc32, readLine, signLine, toHex, verifyOrak, type WebSerialPort } from "../src/browser.js";
 import { ABANDON, HOST, preimage, transferInvocation, ACCOUNT } from "./hands.js";
 
 const TO = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H";
 const running: ChildProcessWithoutNullStreams[] = [];
+// without this, stopping a program that never started can end the shell the tests run in
+beforeAll(() => {
+  if (!fs.existsSync(HOST)) throw new Error("The firmware's build for this computer is missing. `pnpm test:firmware` makes it first.");
+});
 afterEach(() => running.splice(0).forEach((c) => c.kill()));
 
 type Bend = (chunk: Uint8Array) => Uint8Array;

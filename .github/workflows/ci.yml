@@ -74,6 +74,10 @@ jobs:
       - run: pnpm typecheck
       - name: The agent's loop, on answers written by hand
         run: pnpm --filter orak-stellar-agent test
+      - name: The relay between a laptop and a phone
+        run: pnpm --filter orak-stellar-relay test
+      - name: The module for Stellar Wallets Kit
+        run: pnpm --filter orak-stellar-wallet test
       - name: Every server starts, answers and stops
         run: pnpm test:servers
       - name: The one start command, and every page in Chrome

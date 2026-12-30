@@ -11,6 +11,9 @@
 .talk-lines li { scroll-margin-bottom: 20px; }
 .talk-lines .agent { margin: 12px 0 4px; font-size: 18px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
 .talk-lines .note { margin: 14px 0 4px; font-size: 16px; color: var(--ink-3); text-align: center; }
+.talk-past { display: grid; gap: 14px; }
+.talk-past .soft-chip { justify-self: start; }
+.talk-past .talk-lines { max-height: none; }
 .talk-did { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 46px; font-size: 17px; color: var(--ink-2); }
 .talk-did i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(14, 21, 18, 0.06); color: var(--ink-2); }
 .talk-did i svg { width: 15px; height: 15px; }

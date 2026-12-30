@@ -40,7 +40,7 @@ const seesWarning = async (p) => {
   });
   if (bad) throw new Error(`the warning about real words: ${bad}`);
 };
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/costs", "/device", "/docs", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/costs", "/device", "/docs", "/ring", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
   bad++;
@@ -333,7 +333,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
       const p = await (await h.newContext({ viewport: { width, height } })).newPage(), at = `${width} hosted, the 24 words`;
       try {
         await p.goto(away + "/try");
-        await p.getByText(/The faucet pays the/).waitFor({ timeout: 45_000 });
+        await p.getByText(/^Free: test money pays the/).waitFor({ timeout: 45_000 });
         await p.waitForTimeout(1500);
         const offers = await p.evaluate(() => [...document.querySelectorAll("a, button, h1, h2, label, input")].map((x) => x.innerText || x.getAttribute("aria-label") || x.placeholder || "").filter((x) => /24 words|seed|phrase/i.test(x)));
         if (offers.length) throw new Error(`the page offers: ${offers.join(", ")}`);
@@ -520,7 +520,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   await noWrites(429_080_000_000)(ctx);
   const p = await ctx.newPage(), at = `${width} opening at 42,909 XLM`;
   await p.goto(BASE + "/try");
-  await p.getByText("The faucet pays the 42,909 test XLM.").waitFor({ timeout: 45_000 }).then(() => p.getByRole("button", { name: /Make my keys/ }).click({ trial: true, timeout: 5000 })).then(() => console.log(`ok    ${at}: said first, and it can be pressed`), (e) => fail(`${at}: ${e.message.split("\n")[0]}`));
+  await p.getByText("Free: test money pays the 42,909 XLM fee.").waitFor({ timeout: 45_000 }).then(() => p.getByRole("button", { name: /Make my keys/ }).click({ trial: true, timeout: 5000 })).then(() => console.log(`ok    ${at}: said first, and it can be pressed`), (e) => fail(`${at}: ${e.message.split("\n")[0]}`));
   await ctx.unrouteAll({ behavior: "ignoreErrors" });
   await ctx.close();
 }
@@ -549,7 +549,7 @@ if (does("words")) for (const [width, height] of [[1440, 900], [390, 844]]) {
   const p = await ctx.newPage(), at = `${width} the 24 words, typed on the Orak`, shot = (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/words-${n}-${width}.png` });
   try {
     await p.goto(BASE + "/try");
-    await p.getByText(/The faucet pays the/).waitFor({ timeout: 45_000 });
+    await p.getByText(/^Free: test money pays the/).waitFor({ timeout: 45_000 });
     await p.waitForTimeout(1500);
     await shot("first");
     // the first presses are on its screen

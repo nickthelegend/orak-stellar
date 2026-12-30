@@ -17,7 +17,7 @@ const safe: KeyLook = { fill: NONE, state: "wait", says: "On the phone" }, stole
 const ATTACKS = [
   { k: "swap", t: "Swap", h: "Swap the address.", run: () => attackSwap(false), has: [safe, safe], end: "", i: ico("M6 13h24M24 6l7 7-7 7M34 27H10M16 20l-7 7 7 7") },
   { k: "steal", t: "Steal", h: "Steal today’s key.", run: attackStolenKey, has: [stolen, bad("Missing")], end: "One key is not enough.", tape: { first: "ed25519: genuine", says: "ML-DSA-65: missing" }, i: ico("M27 5a8 8 0 1 1-6.6 12.6L7 31v4h6v-4h4v-4h3l3.6-3.6M28.5 11.5h.01") },
-  { k: "fake", t: "Forge", h: "Forge the quantum-safe key.", run: attackFakePq, has: [stolen, bad("Forged")], end: "Random bytes are not a signature.", tape: { first: "ed25519: genuine", says: "ML-DSA-65: forged", bad: [false, true] as [boolean, boolean] }, i: ico("M8 6h24v18H8zM16 6v18M24 6v18M8 15h24M20 24v11M20 30h5") },
+  { k: "fake", t: "Forge", h: "Forge the second key.", run: attackFakePq, has: [stolen, bad("Forged")], end: "Random bytes are not a signature.", tape: { first: "ed25519: genuine", says: "ML-DSA-65: forged", bad: [false, true] as [boolean, boolean] }, i: ico("M8 6h24v18H8zM16 6v18M24 6v18M8 15h24M20 24v11M20 30h5") },
   { k: "replay", t: "Replay", h: "Reuse your last signature.", run: attackReplay, has: [bad("Reused"), bad("Reused")], end: "They signed another payment.", tape: { first: "ed25519: reused", says: "ML-DSA-65: reused", bad: [true, true] as [boolean, boolean] }, i: ico("M33 20a13 13 0 1 1-4-9.4M33 5v8h-8M20 13v8l5 3") },
   { k: "lie", t: "Lie", h: "Lie to the Orak too.", run: () => attackSwap(true), has: [safe, safe], end: "", i: ico("M6 8h28v19H20l-8 7v-7H6zM14 15v3M26 15v3M15 22.5c3-2 7-2 10 0") },
 ] as const;

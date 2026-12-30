@@ -1,5 +1,6 @@
 // The agent at work: what it was asked, every tool it used with what came of it, and what is left of its allowance. The Orak lies shut
-// beside it, because it isn't needed: it set the limit once, and the account keeps it. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// beside it, because it isn't needed: it set the limit once, and the account keeps it. Until this browser's own agent has done something,
+// a recorded run of Claude is here, and says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { txUrl } from "orak-stellar-sdk/browser";
@@ -35,6 +36,24 @@ function Did({ s }: { s: Step }) {
   );
 }
 
+/** Claude Haiku 5.5 on Dec 23 2026, live on testnet, from this page (`pnpm test:browser:agent --claude`; TESTING.md has it): what it was
+ *  asked, what it paid, what the account refused, and its own words, as they were. */
+const RUN = {
+  asked: TASKS[1], says: "I read the paid page twice, not three times. The first two reads cost 0.01 USDC each, and the account then refused the third payment because it would exceed the 0.025 USDC daily limit on your allowance. Only you can change that limit if you want the third read.",
+  paid: ["e6cfde7b604f9882c5eb936c519adb18e7414fc31d9b095826132fd060f465b2", "4eed6b0bdb1cca6a3c374367a4a144ac372c33f3c4fd3603eb5d85f4877d2f5d"], refused: "307b731fcd45ad23e9f95273039d9b4e66adc46ca5d155c870efdd3e48e88e17",
+};
+const Recorded = () => (
+  <div className="talk-past">
+    <span className="soft-chip">Recorded Dec 23, Claude Haiku 5.5</span>
+    <ol className="talk-lines" aria-label="A recorded run of Claude">
+      <li className="you">{RUN.asked}</li>
+      {RUN.paid.map((h) => <li key={h} className="talk-did ok"><i>{Icons.check}</i><span>Paid 0.01 USDC</span>{chain(h)}</li>)}
+      <li className="talk-did bad"><i>{Icons.cross}</i><span>Over the limit. The account said no.</span>{chain(RUN.refused)}</li>
+      <li className="agent">{RUN.says}</li>
+    </ol>
+  </div>
+);
+
 export default function SoftAgent({ onCall }: { onCall: OnCall }) {
   const o = useOrak(), t = useTalk();
   const st = usePoll<Brain>(LOCAL ? "/api/agent" : null, 15_000), brain = st.state === "ok" ? st.data : undefined;
@@ -61,21 +80,16 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
   const a = o.info?.agent, mine = !!a && agentIs(a.key), left = a && Math.max(0, a.perDay - o.info!.spentToday.agent);
   const send = (what: string) => (setTask(""), void give(what));
   const ask = (e: FormEvent) => (e.preventDefault(), task.trim() && send(task.trim()));
-  const ai = !!brain?.ready, rose = o.feeAsk;
+  const ai = !!brain?.ready, rose = o.feeAsk, past = !t.lines.length && !t.busy && (!mine || (!ai && (!LOCAL || !!brain)));
   const error = t.error ?? o.bootError ?? o.infoError;
   return (
     <div className="desk-slip" ref={seen}>
-        {o.info && !mine ? (
-          <div className="desk-type">
-            <h2 className="h1">Your agent has no money yet.</h2>
-            <div className="desk-go"><Link to="/app/allowance" className="btn primary big has-disc">Set an allowance <span className="btn-disc">{Icons.arrow}</span></Link></div>
-          </div>
-        ) : (
           <section className="slip talk" aria-busy={t.busy}>
-            <header>
+            {mine && <header>
               <Link to="/app/allowance" className="talk-left" title={left ? `${fmtXlm(left)} ${a?.asset}` : undefined}>{left === undefined || left === null ? <i className="skeleton" /> : <b>{fmtLeft(left)}</b>} <span>{a?.asset} left today</span></Link>
               {(t.by ?? (ai || !LOCAL)) && <span className="soft-chip">{t.by === "script" || !LOCAL ? "Script, no AI" : "Claude Haiku 5.5"}</span>}
-            </header>
+            </header>}
+            {past && <Recorded />}
             {t.lines.length > 0 && (
               <ol ref={list} className="talk-lines" aria-live="polite">
                 {t.lines.map((l, i) => (l.who === "tool" ? <Did key={i} s={l.step} /> : <li key={i} className={l.who}>{l.text}</li>))}
@@ -85,7 +99,13 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
             {o.toppingUp && <p className="fee" role="status">Getting more test XLM</p>}
             {rose && <div className="slip-out"><b>{feeXlm(rose.xlm)} XLM fee</b><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn big" onClick={() => rose.answer(false)}>Stop</button></div>}
             {error && <p className="note-err" role="alert">{error}</p>}
-            {!brain && LOCAL ? st.state === "error" && <div className="talk-setup"><h2>Setup required</h2><p>The agent runs with <code>pnpm start</code>.</p></div>
+            {!mine ? o.ready && (!o.account || o.info) && (
+              <div className="talk-setup">
+                <p>Your agent {o.account ? "has no money yet." : "needs an Orak."}</p>
+                {o.account ? <Link to="/app/allowance" className="btn primary big has-disc">Set an allowance <span className="btn-disc">{Icons.arrow}</span></Link> : <Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>}
+              </div>
+            )
+            : !brain && LOCAL ? st.state === "error" && <div className="talk-setup"><h2>Setup required</h2><p>The agent runs with <code>pnpm start</code>.</p></div>
             : ai ? (
               <>
                 {!t.lines.length && <div className="talk-tasks">{TASKS.map((x) => <button key={x} type="button" className="btn" onClick={() => send(x)} disabled={t.busy || !mine}>{x}</button>)}</div>}
@@ -103,7 +123,6 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
               </div>
             )}
           </section>
-        )}
     </div>
   );
 }

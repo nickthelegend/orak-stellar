@@ -118,6 +118,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | Part | State |
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap | **Real**, on testnet, 26 contract tests |
+| A payment with a passkey, under the daily limit | **Real**, on testnet: 5 XLM [landed](https://stellar.expert/explorer/testnet/tx/5f51d3b323a767203d7f519836c51e695ddfb42e494537be6f0a209edcd7d23f), 46 more were [refused](https://stellar.expert/explorer/testnet/tx/5c2c03f4359e8cf77e24879403eefd95f31a3dc6444a534982489a656ed7846f). Tried in Chrome with its virtual authenticator, not yet with a real finger or phone. A passkey is P-256, not post-quantum, and it can start the replacement of an Orak; the old Orak can cancel that during the wait |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
 | The flip phone on the site | A **render**: "Software demo" stands beside it while this browser is the Orak, "Render" while a real one in your hand signs. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
 | The phone's own keypad (PCF8574 on I2C) | **Built, tested on a computer, not on the phone.** Orak Solana's keypad driver, copied byte for byte ([keypad.c](firmware/orak_stellar/src/app/keypad.c)), and the glue that turns scans into keys ([pad.c](firmware/orak_stellar/src/app/pad.c)); 20 tests scan an electrical model of the keypad, wired as Orak Solana's setup measured it on the real one |
@@ -133,6 +134,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | An allowance for an agent, in the app | **Real**: the Orak shows the amounts and the address and holds once; after that the agent's key pays alone, and the contract refuses what is over the limits. Its key is in the browser. The screen takes one address; the contract could take more |
 | A treasury, in the app | **A real account on testnet that needs two of three Oraks.** All three run in the one browser, so it shows the rule and not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)) |
 | Calls the Orak doesn't know | **Refused**, with the reason and the contract's whole address on its screen: a token's `approve`, a new contract, a token it doesn't know, or a second call hidden in a payment ([SECURITY.md](SECURITY.md#what-the-design-protects)) |
+| Moving an old account in | **Real**, on testnet, for XLM only: the old key approves one transfer, and the page says first what moves and what stays ([`ef6af312…`](https://stellar.expert/explorer/testnet/tx/ef6af312b62ea924c237f3023e6478fb044f18fc79c04e77326b593cf88cf449)). What stays, and every other asset, is still under the old key alone. The way through Freighter was tried against a stand-in that answers Freighter's messages, not yet with the extension itself |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
 | Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
@@ -179,13 +181,17 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 119 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices
+pnpm test:firmware           # 119 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices, 4 of a busy server, 5 of the daily limit
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 236 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
+pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
+pnpm test:browser:amounts    # amounts with seven decimals beside the open phone, at 8 window sizes. After `pnpm web:build`
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses
+pnpm test:relay:public       # the relay on its server: two seats, a third refused, 50 rooms at once
+pnpm test:wallet:testnet     # the Orak itself pays it, asked through the module for Stellar Wallets Kit
 pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_API_KEY, at most 8 calls. --script: no AI, no key
 ```
 

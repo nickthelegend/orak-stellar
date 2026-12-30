@@ -57,7 +57,7 @@ async function server(name, cwd, args, portIn, asks) {
   const port = await freePort(), more = portIn(port);
   const p = spawn(process.execPath, [...args, ...(more.args ?? [])], { cwd, env: { ...env, ...more.env }, stdio: ["ignore", "pipe", "pipe"] });
   const ended = new Promise((r) => p.once("exit", (code, signal) => r(code ?? signal)));
-  let out = "", over;
+  let out = "", said = "", over;
   void ended.then((x) => (over = x));
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (out += d));
   const bad = [], at = `http://127.0.0.1:${port}`;
@@ -65,9 +65,11 @@ async function server(name, cwd, args, portIn, asks) {
   for (const t0 = Date.now(); !up && over === undefined && Date.now() - t0 < 60_000; ) up = await fetch(at, { method: "HEAD" }).then(() => true, () => wait(100).then(() => false));
   if (!up) bad.push(over === undefined ? "it didn't answer within a minute" : `it ended by itself (${over}) and never answered`);
   else
-    for (const [method, p, body, status, says] of asks) {
+    for (let [method, p, body, status, says] of asks) {
+      if (p instanceof RegExp) p = said.match(p)?.[1] ?? "/what the last answer should have linked to"; // the next one is in the last answer
       const r = await fetch(at + p, { method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000) }).then(async (r) => [r.status, await r.text()], (e) => [0, e.message]);
       if (r[0] !== status || !r[1].includes(says)) bad.push(`${method} ${p}: wanted ${status} with ${says}, got ${r[0]} ${r[1].slice(0, 160)}`);
+      said = r[1];
     }
   if (over !== undefined) up && bad.push(`it ended by itself (${over})`);
   else {
@@ -98,7 +100,9 @@ await server("pnpm start's server, and Docker's", bridge, [...tsx, "--web"], por
 // these two only have to start and answer: any question about their Orak would open a USB port or start the emulator
 await server("pnpm bridge, for an Orak on USB", bridge, tsx, port, [get("/api/pending", 200, "null")]);
 await server("pnpm bridge --qemu", bridge, [...tsx, "--qemu"], port, [get("/api/pending", 200, "null")]);
-await server("the web app's dev server", web, ["node_modules/vite/bin/vite.js"], (n) => ({ args: ["--host", "127.0.0.1", "--port", String(n), "--strictPort"] }), [get("/", 200, '<div id="root"'), get("/src/main.tsx", 200, "createRoot")]);
+// Vite bundles the libraries on a clone's first start, and one that is asked to stop meanwhile hangs. It answers for a library once they are done.
+const VITE_LIB = get(/"(\/node_modules\/\.vite\/deps\/[^"]+)"/, 200, "export");
+await server("the web app's dev server", web, ["node_modules/vite/bin/vite.js"], (n) => ({ args: ["--host", "127.0.0.1", "--port", String(n), "--strictPort"] }), [get("/", 200, '<div id="root"'), get("/src/main.tsx", 200, "createRoot"), VITE_LIB]);
 for (const [p, why] of Object.entries(NOT_ASKED)) console.log(`--    ${p} isn't asked: ${why}`);
 if (!built) console.log("--    the web app isn't built here, so the page itself wasn't asked for: pnpm start builds it");
 if (failed.length) {

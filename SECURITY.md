@@ -69,6 +69,67 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
   the browser Orak, whose keys are test keys, and nothing on a real Orak, whose keys never reach the page. "Start over" deletes the keys.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
 
+## The Orak on your own phone
+
+A laptop shows a code, your phone scans it, and from then on the Orak runs in your phone's browser. It is software: the section above holds for it
+too, with one difference. The laptop that asks isn't the computer that holds the keys. (`packages/sdk/src/ring.ts`, `packages/relay`)
+
+- **The keys stay on the phone.** Over the wire, the web build takes neither a finger nor words, and every signature needs a held finger. The phone's
+  page also lets only six requests through (hello, keys, sign, new keys, which screen, repeat the last answer).
+- **What the relay between the two can still learn:** the visitor's IP address, a random room number, when each side is there, how many messages, and their
+  size in rough steps. From the timing it could guess which payment on the public chain belongs to that IP address. Vercel, which passes the requests on, sees the same.
+- **What it can do:** delay, drop, switch off. Not read, change, forge or repeat (tested).
+- **As with the browser Orak, you have to trust whoever serves the page.** A page that was changed on its way or at its source could take the keys on the phone,
+  and no channel helps against that.
+- **How the two agree:** the code holds 32 random bytes and stands after the `#`, which browsers send to no server; the phone's page takes it out of the
+  address bar before it draws anything. Each side also makes a P-256 pair for this one hour. The two keys, one for each direction, come out of HKDF-SHA256
+  from the code, the pairs' shared secret, fresh random bytes from both sides, a fixed name with a version, the room, both public keys and the
+  direction. Messages are AES-256-GCM, each with its number, filled up to one of four sizes.
+- **Even a quantum computer at the relay can't read along,** because the 32 bytes travel by camera and never over the network. That is true for this
+  channel. It says nothing about the page itself, which comes over the web's ordinary encryption.
+- **A reload never uses a number twice.** Every start of a page, on either side, makes a new handshake and gets new keys. A session's keys and counters live in the
+  page's memory only. What a browser keeps in IndexedDB is the pair, the other side's public key and the code, as keys that no script can read out. They go when
+  the hour is over; if no page is open then, the next time one is opened.
+- **The first phone wins.** The laptop remembers its public key, so somebody who photographs the code later doesn't get in. If a stranger is faster, your own
+  phone says that another one has it, and nothing is lost: that Orak has no money yet.
+- **Scan only a code on your own screen.** Whoever showed it can make your phone ring, and only your hold signs. The phone says "A laptop asks", because it can't
+  know whose. What it signed for one laptop it doesn't repeat to another (tested).
+- **The relay keeps nothing.** No disk, no log of addresses or rooms, no key. An hour a room at most, ten minutes without a phone, 300 rooms, 12 KB a message, 48 KB
+  waiting for one side. It counts requests per address, but only as a brake: whoever calls it directly can write any address into the header. So when it is full, codes that nobody has
+  scanned go first, the oldest first, and two that found each other are never thrown out for a newcomer. Somebody who fills all 300 with pairs of their own can keep
+  others out for as long as they go on. Then `/try` works as before, with the Orak in the page. A visitor costs about 16 requests a minute (`TESTING.md`).
+
+## When another app asks
+
+`packages/wallet` is a module for Stellar Wallets Kit. It opens this site's `/sign` in a window of its own, and the two talk by `postMessage`.
+
+- **The app gets an address, and one approval at a time.** It never gets a key, and it can't press anything: the address goes out after a click, an
+  approval after a held finger on the Orak.
+- **Who asks is what the browser says**, not what the app calls itself. The window listens only to the one that opened it, and answers only to the address
+  that asked.
+- **The Orak reads the same bytes it signs.** The app's own words about a payment are shown nowhere. What the window beside the Orak says comes from the Orak.
+- **An approval is for one call, once, for a few minutes.** The app sends it; it could also hold it back or send it later, until it runs out. It can't change it.
+- The window can't be put into another page's frame (`frame-ancestors 'none'`).
+- **An app can't change the account.** A new Orak key, a passkey, a limit or an agent's allowance is asked for on Orak's own page only. The window refuses such a
+  request before the Orak sees it, also when it is hidden inside a payment (tested).
+- **An app gets nothing out of another account.** An Orak can sign for a shared account too, and its screen says how much and to whom. So the window compares: the
+  sender of every payment, the account of a swap, and the address in the approval if there is one must all be the account the app was given (tested).
+- What a contract account can't do, like signing a whole transaction or a message, is refused before a window opens. For everything else the Orak won't sign, the
+  app gets the Orak's own reason.
+
+## Moving an old account in
+
+- **It moves XLM, and it doesn't retire the old key.** That key still signs for what stays: the reserve the network asks for, XLM on offer, and every other asset.
+  The page shows both before the approval. Whoever gets the old key later gets what is left there, and whatever is sent there afterwards.
+- **The transfer is signed by the old key, so it is only as safe as that key is today.** After it, the money needs both of the Orak's signatures.
+- **A wallet's answer is checked.** It has to be the very transaction it was given, with the old key's signature, or nothing is sent (tested on testnet). This was
+  tried against a stand-in that answers Freighter's messages, not yet with the extension itself.
+- **The amount never changes silently.** If the account has less by the time you press, or the fee rose, it stops and shows the new numbers.
+- An account that takes more than its own key is refused before anybody is asked.
+- **The Orak isn't asked,** because receiving needs no approval. A changed page could name another
+  receiver. So compare the receiver in the wallet with your account's address, which "Receive" copies. The sample account's key lives in the page and is gone when
+  it is closed.
+
 ## The agent
 
 - **Its limit is in the account's contract and nowhere else.** `packages/agent` never compares a price with the allowance. A page, a prompt or a bug that

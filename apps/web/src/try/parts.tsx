@@ -6,6 +6,9 @@ import type { State } from "../orak/store";
 /** In a tall window the tabs lie above the phone, and there is no bar at the foot. */
 export const EDGE: [number, number] = [134, 92];
 
+/** A computer: a phone can scan what it shows. */
+export const LAPTOP = typeof matchMedia !== "undefined" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 export const working = (o: State) => !!o.run && ["asking", "review", "signed", "sent"].includes(o.run.phase);
 
 /** Runs an action and keeps its error next to the button that caused it. */

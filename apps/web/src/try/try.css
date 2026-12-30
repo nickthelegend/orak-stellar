@@ -5,6 +5,17 @@
 .accts [aria-current="page"] { color: #f1f6f2; box-shadow: inset 0 -2px 0 var(--copper-hi); }
 [data-call] .tries { opacity: 0; visibility: hidden; }
 .try .table-foot { bottom: 56px; }
+/* the way down to it, once there is something */
+.to-did { position: absolute; left: calc(50% - 22px); bottom: 12px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--deck-line); color: var(--on-deck-2); transition: opacity 0.3s, color 0.2s; }
+.to-did:hover { color: #fff; }
+.to-did:focus-visible { border-radius: 50%; outline-color: var(--copper-on-deck); }
+.to-did svg { width: 18px; height: 18px; transform: rotate(90deg); }
+[data-call] .to-did { opacity: 0; visibility: hidden; }
+
+/* the code for your phone, on the same paper as a payment */
+.slip.code { width: min(100%, 400px); padding: 14px 14px 34px; justify-items: center; gap: 6px; text-align: center; }
+.slip.code h1 { font-size: 34px; line-height: 1.04; letter-spacing: -0.03em; color: var(--ink); }
+.qr { width: 100%; height: auto; display: block; }
 
 /* what a thief can do */
 .attack, .losing { display: grid; justify-items: start; gap: 30px; }
@@ -45,7 +56,14 @@
 .recorded .holds strong { font: 460 40px/1 var(--display); letter-spacing: -0.03em; color: #f1f6f2; }
 .recorded .holds small { font-size: 0.5em; letter-spacing: 0; }
 .desk-type.recorded .why { font-size: 17px; max-width: 30em; }
-.did, .recorded-list { position: relative; z-index: 2; margin-top: -32px; border-radius: 32px 32px 0 0; background: var(--surface); }
+.did, .recorded-list { position: relative; z-index: 2; margin-top: -32px; border-radius: 32px 32px 0 0; background: var(--surface); scroll-margin-top: 32px; }
+/* the first screen is the phone's alone: the sheet waits under the window's edge and comes up over the table with the first scroll */
+@supports (animation-timeline: scroll()) {
+  .did, .recorded-list { animation: sheet-up linear both; animation-timeline: scroll(root); animation-range: 0 64px; }
+  @keyframes sheet-up { from { translate: 0 32px; } to { translate: none; } }
+  .to-did:not(:focus-visible) { animation: done linear both; animation-timeline: scroll(root); animation-range: 0 64px; }
+  @keyframes done { to { opacity: 0; } }
+}
 .recorded-list { padding: 0; overflow: clip; }
 .recorded-list .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: center; gap: 72px; padding-right: 0; }
 .recorded-list ul { list-style: none; margin: 0; padding: 0; }
@@ -81,6 +99,7 @@
   @media (max-height: 760px) { .try[data-at="open"] .desk-in { padding-bottom: calc(12px + env(safe-area-inset-bottom)); } }
   .tries { gap: 24px; }
   .try .table-foot { top: 84px; bottom: auto; }
+  .to-did { bottom: calc(6px + env(safe-area-inset-bottom)); }
   @media (max-width: 519px) { .try .table-foot { flex-direction: column; align-items: end; gap: 2px; } } /* its label under the bell: the tabs need the row */
   .attack, .losing { width: 100%; gap: 16px; }
   .attack h1 { font-size: clamp(27px, 7.4vw, 46px); white-space: nowrap; }

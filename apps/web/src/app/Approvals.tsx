@@ -3,6 +3,7 @@
 // While a USB or QEMU Orak is asked through the bridge, that request has the table. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
+import { Big } from "../components/Big";
 import { HoldButton, Icons, feeXlm } from "../components/kit";
 import { AnimatePresence, m, Pill } from "../components/motion";
 import { RUNS, ended, isOrak, nameOf, reason, shotUrl, signerKind, stepName } from "../data";
@@ -50,7 +51,7 @@ function Now({ d, qemu, seen, onClose }: { d: Pending; qemu: boolean; seen: (el:
     <>
       <m.div key="now" className="claim" {...RISE} aria-live="polite">
         <span>{d.stage === "asking" ? "Asking the Orak" : d.stage === "submitting" ? "Sending" : "You asked for"}</span>
-        {r && <strong>{r.amount ? <>{r.amount} <small>{r.asset}</small></> : <span className="word">{r.title}</span>}</strong>}
+        {r && <Big>{r.amount ? <>{r.amount} <small>{r.asset}</small></> : <span className="word">{r.title}</span>}</Big>}
         {r?.to && <b title={r.to}>{r.day ? "each time, " : ""}to {nameFor(r.to)}{r.day && <>, {r.day} {r.asset} a day</>}</b>}
         {d.stage === "review" ? <h2>{r?.mismatch ? "The phone read something else." : qemu ? "Same on the phone?" : "Same on your Orak? Hold #."}</h2> : <i className="run" aria-hidden="true" />}
         {err && <p className="note-err">{err}</p>}

@@ -25,6 +25,9 @@ importers:
       '@react-three/fiber':
         specifier: ^9.8.2
         version: 9.8.2(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.187.0)
+      '@stellar/freighter-api':
+        specifier: 6.0.0
+        version: 6.0.0
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
@@ -40,6 +43,12 @@ importers:
       orak-stellar-sdk:
         specifier: workspace:*
         version: link:../../packages/sdk
+      orak-stellar-wallet:
+        specifier: workspace:*
+        version: link:../../packages/wallet
+      qrcode-generator:
+        specifier: ^2.0.4
+        version: 2.0.4
       react:
         specifier: ^19.2.0
         version: 19.3.1
@@ -68,9 +77,6 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
-      qrcode-generator:
-        specifier: ^2.0.4
-        version: 2.0.4
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -130,6 +136,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
+      orak-stellar-wallet:
+        specifier: workspace:*
+        version: link:../wallet
       tsx:
         specifier: ^4.21.0
         version: 4.23.16
@@ -165,6 +174,15 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/relay:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/sdk:
     dependencies:
       '@noble/curves':
@@ -189,6 +207,24 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.0
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16))
+
+  packages/wallet:
+    devDependencies:
+      '@stellar/stellar-sdk':
+        specifier: ^17.5.0
+        version: 17.5.0
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      orak-stellar-sdk:
+        specifier: workspace:*
+        version: link:../sdk
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -857,6 +893,10 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
+  '@stellar/freighter-api@6.0.0':
+    resolution: {integrity: sha512-8CTQcKQmTq/wL715ZUzn1x1POpR0eYhYPKEiaeA7AT0WYBOauOGTxfWPFtSidX3ohAlJZP5HFXy1kG29cVjqxw==}
+    deprecated: '@stellar/freighter-api is deprecated. Use @stellar/varial-sdk for new features. Bug fixes continue for now.'
+
   '@stellar/js-xdr@5.0.0':
     resolution: {integrity: sha512-HBDNKnxr+ecdaEmbZ0mcKkirOF8tXXEbWSw34P3wT40Tn3g+u+cCH17xAWZymzscq8cojHB8340pR8QNVaD32w==}
     engines: {node: '>=22.0.0', pnpm: '>=10.0.0'}
@@ -1443,6 +1483,11 @@ packages:
 
   semver@6.3.2:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
+    hasBin: true
+
+  semver@7.7.1:
+    resolution: {integrity: sha512-hlq8tAfn0m/61p4BVRcPzIGr6LKiMwo4VM6dGi6pt4qcRkmNzTcWq6eCEjEh+qXjkMDvPlOFFSGwQjoEa6gyMA==}
+    engines: {node: '>=10'}
     hasBin: true
 
   serialport@13.0.0:
@@ -2146,6 +2191,11 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
+  '@stellar/freighter-api@6.0.0':
+    dependencies:
+      buffer: 6.0.3
+      semver: 7.7.1
+
   '@stellar/js-xdr@5.0.0': {}
 
   '@stellar/stellar-sdk@17.5.0':
@@ -2736,6 +2786,8 @@ snapshots:
   scheduler@0.28.0: {}
 
   semver@6.3.2: {}
+
+  semver@7.7.1: {}
 
   serialport@13.0.0:
     dependencies:

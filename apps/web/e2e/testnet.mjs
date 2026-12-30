@@ -139,7 +139,7 @@ let failed;
 const extra = [];
 try {
   await p.goto(BASE + "/try");
-  await text(/The faucet pays the \d+/); // the price is there before anyone agrees to it
+  await text(/Free: test money pays the \d+/); // the price is there before anyone agrees to it
   await snap("open-cost");
   await fits("first");
   await button(/Make my keys/).click();
@@ -184,7 +184,7 @@ try {
     await fits("swap-stopped");
     for (const [label, kind, why] of [
       [/Steal today’s key/, "steal", /PqSignatureMissing/],
-      [/Forge the quantum-safe key/, "fake", /signature check failed/],
+      [/Forge the second key/, "fake", /signature check failed/],
       [/Reuse your last/, "replay", /signature check failed/],
     ]) {
       await attack(label);
