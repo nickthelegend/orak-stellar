@@ -11,11 +11,11 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 
 ## Get it
 
-Stellar testnet, test money, no audit. The board installer is in this checkout. No GitHub release has been published from this work.
+Stellar testnet, test money, no audit. Everything here is also on the [releases page](https://github.com/nickthelegend/orak-stellar/releases), with checksums.
 
 | What | Where | Status |
 |---|---|---|
-| Put Orak on your board | Run `pnpm start` below and open [the installer](http://localhost:7457/flash) in desktop Chrome or Edge | HW-951 with 4 MB flash. **Erases everything**, including wallets from other editions. [Parts, wiring and setup](docs/BOARD.md). Tested against Espressif QEMU in Node. Chrome and hardware checks pending |
+| Put Orak on your board | Open [the installer](https://orak-stellar.vercel.app/flash) in Chrome or Edge on a computer | HW-951 with 4 MB flash. **Erases everything**, including wallets from other editions. [Parts, wiring and setup](docs/BOARD.md). Tested against Espressif QEMU in Node. Chrome and hardware checks pending |
 | Chrome extension | [Download the ZIP](apps/web/public/orak/orak-extension.zip) · [Load unpacked](https://orak-stellar.vercel.app/extension) | Manual install, outside the Chrome Web Store |
 | Firmware | [Merged HW-951 image](apps/web/public/orak/orak-hw-951.bin) · [SHA-256](apps/web/src/flash/image.json) | Device build for an ESP32-WROOM-32 with 3.5″ resistive touch. No physical test here |
 | Browser Orak | [Try it online](https://orak-stellar.vercel.app/try) · [Wasm](apps/web/public/orak/orak.wasm) | Software. Its keys are in your browser |
@@ -222,7 +222,7 @@ pnpm test:flash:qemu         # the web installer against the ESP32 ROM and firmw
 pnpm test:browser:flash      # the same through /flash in Chrome, plus unsupported browsers
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 24 routes at 6 widths in Chrome, then their special states. `pnpm start` has to be running
+pnpm test:browser            # 24 routes at 6 widths in Chrome, then their special states: 337 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
 pnpm test:browser:friends    # friends lock an account and bring it back, twice, the second time from a browser that never saw it. After `pnpm web:build`
