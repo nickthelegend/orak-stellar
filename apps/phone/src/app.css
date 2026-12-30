@@ -29,7 +29,7 @@ body, body:has(.table-gl, .table-flat) { background: #0a1c17; color: var(--on-de
 .orak .btn:active { transform: scale(0.985); }
 
 /* the Orak's own screen, grown to the size of yours */
-.glass { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; background: #060d0b; color: var(--on-deck); --hot: #f1f6f2; clip-path: inset(var(--lid-t) calc(100% - var(--lid-r)) calc(100% - var(--lid-b)) var(--lid-l) round 5px); opacity: 0; transition: clip-path 0.4s var(--ease), opacity 0.16s; pointer-events: none; }
+.glass { position: absolute; z-index: 3; inset: 0; padding: 0; display: flex; flex-direction: column; background: #060d0b; color: var(--on-deck); --hot: #f1f6f2; clip-path: inset(var(--lid-t) calc(100% - var(--lid-r)) calc(100% - var(--lid-b)) var(--lid-l) round 5px); opacity: 0; transition: clip-path 0.4s var(--ease), opacity 0.16s; pointer-events: none; }
 .glass[data-full="true"] { clip-path: inset(0 0 0 0 round 0px); opacity: 1; pointer-events: auto; }
 .glass > * { opacity: 0; transition: opacity 0.22s 0.16s; }
 .glass[data-full="true"] > * { opacity: 1; }
@@ -50,14 +50,14 @@ body, body:has(.table-gl, .table-flat) { background: #0a1c17; color: var(--on-de
 .fourteen { display: grid; margin-top: 8px !important; font: 500 min(calc(21px * var(--text)), calc((100vw - 44px) / 14 / 0.86))/1.34 var(--sans); color: var(--hot); }
 .fourteen i { display: inline-block; width: 0.86em; text-align: center; font-style: normal; }
 .fourteen span:not(.sr) { white-space: nowrap; margin-left: -0.1em; }
-.people { list-style: none; counter-reset: who; margin-top: 16px !important; }
+.people { list-style: none; counter-reset: who; padding: 0 !important; margin-top: 16px !important; }
 .people li { counter-increment: who; position: relative; display: grid; padding: 7px 0 7px 26px; font: 500 min(calc(15px * var(--text)), calc((100vw - 70px) / 28 / 0.72))/1.3 var(--sans); letter-spacing: 0.02em; color: var(--hot); white-space: nowrap; }
 .people li::before { content: counter(who); position: absolute; left: 0; top: 7px; color: var(--on-deck-2); }
-.glass .code { margin-top: 6px; font: 500 min(calc(30px * var(--text)), calc((100vw - 44px) / 14 / 0.68))/1.2 var(--sans); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--hot); }
+.new-code { margin-top: 6px !important; font: 500 min(calc(30px * var(--text)), calc((100vw - 44px) / 14 / 0.68))/1.2 var(--sans); letter-spacing: 0.03em; white-space: nowrap; color: var(--hot); }
 .glass dl { margin-top: auto; padding-top: min(3.4vh, 26px) !important; }
 .glass dl div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 14px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--deck-line); font-size: calc(16px * min(var(--text), 1.7)); line-height: 1.25; }
 .glass dt { color: var(--on-deck-2); }
-.glass dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.glass dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .glass .bad :is(dt, dd) { color: #ff8f85; }
 .lie { margin-top: min(3.4vh, 26px) !important; font-size: calc(18px * min(var(--text), 1.5)); line-height: 1.35; color: #ff8f85; }
 .glass-foot { flex: none; display: grid; gap: 12px; padding: 10px 20px calc(var(--bottom) + 16px); }

@@ -31,7 +31,7 @@ export function Read({ ask }: { ask: Ask }) {
       <h1>{ask.mismatch ? "It says something else." : does === "send" ? "You send" : does === "swap" ? "You pay" : does === "allow" ? "An agent may pay" : help ? "You help a friend" : "Your account changes"}</h1>
       {change || help ? <><p className="big">{ask.title}</p>{ask.detail && !ask.code && <p className="detail">{ask.detail}</p>}</> : <Much amount={ask.amount} asset={asset} />}
       {ask.friends && <ol className="people">{ask.friends.split(" ").map((a, i) => <Person key={i} of={a} />)}</ol>}
-      {ask.code && <><h2>Ask your friend for this code</h2><p className="code">{ask.code}</p></>}
+      {ask.code && <><h2>Ask your friend for this code</h2><p className="new-code">{ask.code}</p></>}
       {help && ask.account && <><h2>Their account</h2><Address of={ask.account} /></>}
       {does === "swap" && <><h2>You get at least</h2><Much amount={ask.get} asset={ask.get_asset} small /></>}
       {(does === "send" || does === "allow") && ask.to && <><h2>{does === "allow" ? "Nobody but" : "To"}{ask.name && !ask.mismatch ? <> <b>{ask.name}</b></> : null}</h2><Address of={ask.to} /></>}
