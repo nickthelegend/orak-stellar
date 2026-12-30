@@ -61,7 +61,7 @@ const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "orak-ext-"));
 
 function find() {
   if (process.env.ORAK_CHROMIUM) return process.env.ORAK_CHROMIUM;
-  for (const dir of [process.env.PLAYWRIGHT_BROWSERS_PATH, "/Volumes/Extreme SSD/.playwright", path.join(os.homedir(), "Library/Caches/ms-playwright"), path.join(os.homedir(), ".cache/ms-playwright")].filter((d) => d && fs.existsSync(d)))
+  for (const dir of [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(os.homedir(), "Library/Caches/ms-playwright"), path.join(os.homedir(), ".cache/ms-playwright")].filter((d) => d && fs.existsSync(d)))
     for (const v of fs.readdirSync(dir).filter((x) => /^chromium-\d+$/.test(x)).sort().reverse())
       for (const at of ["chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "chrome-mac/Chromium.app/Contents/MacOS/Chromium", "chrome-linux64/chrome", "chrome-linux/chrome"]) if (fs.existsSync(path.join(dir, v, at))) return path.join(dir, v, at);
   console.error("Setup required: Chrome for Testing. Run `npx playwright install chromium`, or set ORAK_CHROMIUM=/path/to/it.");
