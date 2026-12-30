@@ -54,7 +54,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.
 - The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
-- **Friends**: the ones who signed so far were test keys, made by the page or a script, and one browser Orak, which locked an account. Freighter was a stand-in, not the extension. Accounts opened before December 30 can't have friends.
+- **Friends**: the ones who signed so far were test keys, made by the page or a script, and one browser Orak, which locked an account. Freighter was a stand-in, not the extension. Accounts opened before December 30 can't have friends, and no released phone image knows them.
 - The Orak itself talks over USB only. The recorded demos' passkey is a software key, and the one in our browser tests is Chrome's virtual one, not a finger.
 - "Use your phone" was tested with two Chromes on one computer, not yet with a real iPhone or Android phone. The Orak on that phone is software.
 - An old account gives its XLM only. Other assets and the old key stay as they are. Freighter was a stand-in in our tests, not the extension.

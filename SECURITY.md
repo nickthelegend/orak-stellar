@@ -166,6 +166,7 @@ too, with one difference. The laptop that asks isn't the computer that holds the
 `apps/extension` carries a site's question to the Orak and the answer back. It holds no key that can spend: taking it over gives nobody a signature.
 
 - **Who asks is what Chrome says.** A page can't choose the name in the window. Frames, pages opened ahead of time and pages without https (but for localhost) are refused.
+- **No site can ask anything about friends**, through the extension or on `/sign`: no list, no unlock, no lock, no yes to a new Orak. The friend's own page asks, beside the code to compare.
 - **Each site is allowed once, by a click**, and Remove ends it at once. Until then a site learns that the extension is there, and nothing else.
 - **One ask at a time.** A second one is refused while a window is open. A closed window, a page that left and a phone that is gone all end in a no.
 - **An ask can't change after it was shown.** The window reads the bytes it was given at the start, and those go to the Orak. What the Orak read

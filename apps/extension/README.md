@@ -35,6 +35,12 @@ Orak's page when it isn't. [`/shop`](../web/src/shop/till.ts) is a whole example
 own, with one payment or swap in it that needs the Orak's approval. The same transaction comes back with that approval in it and its fee worked out
 anew. The sender signs after that.
 
+## Trusted friends
+
+It opens accounts with the same contract as the site, the one that can have [trusted friends](../../SECURITY.md#friends-who-can-bring-it-back); a test compares the two files.
+No site can ask for anything about friends through it. A list, an unlock, a lock or a yes to a new Orak is refused before the Orak sees it, also when it hides inside a payment.
+The Orak's own page asks for those. Accounts that the extension opened before December 30's merge have the older contract and can't get friends.
+
 ## What it can't do
 
 - Sites find it through our module. A site whose wallet list is fixed doesn't show Orak.
