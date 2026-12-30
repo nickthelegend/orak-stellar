@@ -19,7 +19,9 @@ try {
     for (const page of PAGES) {
       await sh(`am start -S -W -n ${ID}/io.github.nickthelegend.orak.PreviewActivity -e page ${page}`), await wait(page === "scan" ? 3500 : 900);
       await picture(path.join(out, `${page}-${dp}-${text}.png`));
-      const small = (await see()).filter((n) => n.app === ID && n.on && n.text && n.press && Math.min(n.h, n.w) * dp / 1080 < 47.5).map((n) => `${n.text} ${((n.w * dp) / 1080).toFixed()} by ${((n.h * dp) / 1080).toFixed()} dp`);
+      // a word that is half under the edge of the part that scrolls isn't a small key
+      const all = await see(), roll = all.find((n) => /ScrollView/.test(n.cls)), edge = roll ? roll.y + roll.h / 2 : 0;
+      const small = all.filter((n) => !(roll && n.y < edge && Math.abs(n.y + n.h / 2 - edge) < 3) && n.app === ID && n.on && n.text && n.press && Math.min(n.h, n.w) * dp / 1080 < 47.5).map((n) => `${n.text} ${((n.w * dp) / 1080).toFixed()} by ${((n.h * dp) / 1080).toFixed()} dp`);
       if (small.length) bad++, console.log(`${page} ${dp} dp, text ${text}: too small a key: ${small.join(", ")}`);
     }
   }
