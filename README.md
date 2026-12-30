@@ -202,7 +202,7 @@ What the project has on testnet is paid until June 20, 2027 or later ([`pnpm ext
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 50 contract tests
-pnpm test:firmware           # 371 tests in TypeScript: 208 of the firmware's logic, 16 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
+pnpm test:firmware           # 372 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 18 pages at 6 widths in Chrome, then their special states: 266 checks. `pnpm start` has to be running
