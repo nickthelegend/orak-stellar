@@ -41,6 +41,7 @@ class ScanPage(at: ComponentActivity, private val found: (String) -> Boolean, pa
     private var last: String? = null
 
     init {
+        clipToPadding = false // the picture goes to the edges of the glass
         addView(view, 0, LayoutParams(-1, -1))
         addView(object : View(at) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(4).toFloat(); color = Look.COPPER_HI; strokeCap = Paint.Cap.ROUND }

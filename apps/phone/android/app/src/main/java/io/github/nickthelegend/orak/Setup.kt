@@ -146,13 +146,15 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
         contentDescription = if (k == BACK) "Delete" else k
         setOnClickListener { if (k == BACK) delete() else if (n < 24 && fit().let { f -> typed.isEmpty() || f.any { it.startsWith(typed + k) } }) { typed += k; draw() } }
         tag = false
-        isEnabled = false
         setTextColor(OFF)
+        // never switched off as a view: a press that comes a moment before its letter lights up counts as well
+        accessibilityDelegate = object : android.view.View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(v: android.view.View, i: android.view.accessibility.AccessibilityNodeInfo) { super.onInitializeAccessibilityNodeInfo(v, i); i.isEnabled = v.tag == true }
+        }
     }
     private fun light(v: TextView, on: Boolean) {
         if (v.tag == on) return
         v.tag = on
-        v.isEnabled = on
         v.setTextColor(if (on) Look.TITLE else OFF)
         v.background = if (on) Look.plate(context, Look.KEY, round = 12f) else null
     }
