@@ -48,7 +48,6 @@
 @media (max-width: 389px) { .friends .need { gap: 6px; font-size: 25px; } }
 @media (max-width: 1023px) and (max-height: 740px) { /* short phones: the list and both buttons above the tabs */
   .pals:has(+ .risk) li { min-height: 52px; }
-  .risk ~ .desk-go { flex-wrap: nowrap; }
   .risk ~ .desk-go .btn { flex: 0 0 auto; }
-  .risk ~ .desk-go .btn.primary { flex: 1 1 auto; min-width: 0; padding: 0 14px; }
+  .risk ~ .desk-go .btn.primary { flex: 1 1 200px; padding: 0 14px; }
 }
