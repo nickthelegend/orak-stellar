@@ -138,6 +138,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     const soon = async (slow, how, ms) => {
       const late = slow > 1 || !!process.env.CI; // late is not lost: CI has no graphics card, and some of these are slowed down six times more
       const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await ctx.newPage(), says = `Reject ${how}, ${ms} ms after Pick up${slow > 1 ? `, on a computer ${slow} times slower` : ""}`;
+      if (late) p.setDefaultTimeout(90_000); // the press itself too, not only what it waits for
       if (slow > 1) await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: slow });
       await p.goto(BASE + "/");
       await up(p).waitFor({ timeout: 60_000 });
@@ -161,7 +162,7 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
     // no graphics card: each frame keeps the page busy for most of a second, and the call can be over before its words have come. What
     // follows is shown all the same. And a # or a finger that was down before the lid stood open signs nothing, however long it is held
-    const heavy = async (key, ms) => {
+    const heavy = async (key, ms, tries = 6) => {
       const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), says = `${key === "*" ? "Reject on the keyboard" : key === "#" ? "# held down" : "a finger on Hold to sign"}, at once after Pick up, ${ms} ms a frame`;
       await p.addInitScript((ms) => {
         const raf = window.requestAnimationFrame.bind(window);
@@ -172,6 +173,11 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
           f(t);
         });
       }, ms);
+      // did the lid stand open already when # or the finger went down? Then holding it is a yes like any other
+      await p.addInitScript(() => {
+        const lid = (e) => (e.type === "keydown" ? e.key === "#" : e.target.closest?.(".table-glass")) && (window.lid_ ??= document.querySelector(".table")?.dataset.lid);
+        for (const t of ["keydown", "pointerdown"]) addEventListener(t, lid, true);
+      });
       await p.goto(BASE + "/");
       await up(p).waitFor({ timeout: 60_000 });
       const pick = await up(p).boundingBox();
@@ -187,6 +193,11 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
       } else await p.keyboard.down(key);
       try {
         if (key !== "*") {
+          if ((await p.evaluate(() => window.lid_)) === "open") {
+            if (!tries) throw new Error("this computer was never quick enough to press before the lid stood open");
+            await p.context().close();
+            return heavy(key, ms, tries - 1);
+          }
           await p.locator('.ck[data-screen="review"]').waitFor({ timeout: 60_000 });
           for (let i = 0; i < 12; i++) await p.waitForTimeout(500), key === "finger" && (await p.mouse.move(spot.x + (i % 2), spot.y)); // five times as long as a hold takes
           const on = await p.evaluate(() => `${document.querySelector(".table")?.dataset.at} ${document.querySelector(".ck")?.dataset.screen}`);
