@@ -4,7 +4,6 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CallKeys } from "../call/keys";
-import { Mark } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { READ_SCREENS } from "../orak/engine";
 import { switchOn, take, useHand } from "../orak/hand";
@@ -66,7 +65,7 @@ export default function RingPage() {
     : ["on", <>It’s on.</>, <p>Keep this page open.</p>];
   return (
     <main className="hand deck">
-      <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>
+      <span className="logo">Orak <small>Stellar</small></span>
       <Table call={call} className="desk" bell={!!dev} onPick={lost ? undefined : !dev ? () => void switchOn() : rings ? () => setPicked(true) : undefined}>
         <div className="desk-in">
           <AnimatePresence mode="wait" initial={false}>

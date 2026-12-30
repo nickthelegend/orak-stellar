@@ -5,7 +5,6 @@ import { OrakError, fromB64, notForApps } from "orak-stellar-sdk/browser";
 import { TAG, type Asked, type Said } from "orak-stellar-wallet";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ask, RISE, asShown, type OnCall } from "../app/Ask";
-import { Mark } from "../components/kit";
 import { AnimatePresence, m } from "../components/motion";
 import { shortAddr } from "../data";
 import { approveFor, askPhone, boot, useOrak } from "../orak/store";
@@ -66,7 +65,7 @@ export default function Sign() {
   const coded = !!o.pairing || (far && o.usb.state === "pin");
   return (
     <main className="hand deck">
-      <span className="logo"><Mark tone="deck" /> Orak <small>Stellar</small></span>
+      <span className="logo">Orak <small>Stellar</small></span>
       <Table call={call} className="desk" bell onPick={pickUp}>
         <div className="desk-in">
           <AnimatePresence mode="wait" initial={false}>
