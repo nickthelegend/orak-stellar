@@ -21,10 +21,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.5.1"
       - name: Install the board and browser toolchains
         run: |
           sudo apt-get update && sudo apt-get install -y clang lld
           pnpm install --frozen-lockfile
+          pnpm --filter orak-stellar-web test
           arduino-cli config init --overwrite --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@3.3.10
@@ -55,6 +58,7 @@ jobs:
               echo "$file matches byte for byte."
             else
               echo "$file differs between builds."
+              cmp -l "first/$file" "$path" | awk 'NR == 1 {start=$1} {end=$1} END {print NR, "bytes differ, from byte", start, "through", end "."}' || test "${PIPESTATUS[0]}" = 1
               sha256sum "first/$file" "$path"
               case "$file" in *.wasm|*.zip) failed=1 ;; esac
             fi
