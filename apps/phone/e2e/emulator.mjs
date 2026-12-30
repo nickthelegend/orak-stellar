@@ -48,7 +48,7 @@ export async function up(gone = () => null, ms = 240_000) {
   for (const t0 = Date.now(); ; await wait(1000)) {
     if (gone() !== null) throw new Error("the virtual phone stopped");
     if (Date.now() - t0 > ms) throw new Error("the virtual phone didn't start in time");
-    if ((await sh("getprop sys.boot_completed; getprop init.svc.bootanim").catch(() => "")).replace(/\s+/g, " ").startsWith("1 stopped")) break;
+    if ((await sh("getprop sys.boot_completed; getprop init.svc.bootanim").catch(() => "")).replace(/\s+/g, " ").match(/^1(?! running)/)) break;
   }
   await wait(1500);
 }

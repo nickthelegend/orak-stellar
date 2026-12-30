@@ -46,7 +46,7 @@ try {
   await adb("uninstall", APP).catch(() => {});
   await sh("logcat -c; cmd statusbar collapse");
   await adb("install", apk);
-  if (!/true/.test(await sh("locksettings get-disabled 2>/dev/null; dumpsys lock_settings | grep -c 'CredentialType: PIN' | sed s/1/true/"))) await sh(`locksettings set-pin ${PIN}`).catch(() => {});
+  if (/Error|fail/i.test(await sh(`locksettings set-pin ${PIN} 2>&1`).catch((e) => String(e)))) await sh(`locksettings set-pin --old ${PIN} ${PIN}`); // it has one from the last round
   await wake();
   await open();
 
