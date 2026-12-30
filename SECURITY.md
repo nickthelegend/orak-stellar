@@ -99,6 +99,29 @@ too, with one difference. The laptop that asks isn't the computer that holds the
   scanned go first, the oldest first, and two that found each other are never thrown out for a newcomer. Somebody who fills all 300 with pairs of their own can keep
   others out for as long as they go on. Then `/try` works as before, with the Orak in the page. A visitor costs about 16 requests a minute (`TESTING.md`).
 
+## The Orak app for Android
+
+The same Orak as in your phone's browser, on the same channel, with the keys in a better place. It is still software, on your phone, and not a hardware wallet.
+(`apps/phone`)
+
+- **Where the keys are.** 32 secret bytes lie in one file, sealed with AES-256-GCM by a key that Android's Keystore made and never gives away. From Android 11
+  on that key opens for one use at a time, after a finger, a face or the phone's own lock. Android 10 has no such key for the phone's lock: there it opens for ten
+  seconds. The app asks for a security chip of its own (StrongBox), and without one for the processor's secure side, and its page "What it is" says what
+  the phone answered. Take the phone's lock away and Android throws the key out: then the 24 words are the way back.
+- **For the moment of a signature the seed is in the app's memory,** in the C code, and is wiped after it. Somebody who controls the phone's system, or who has root on it,
+  can take it there. A hardware wallet is made for that case, and this isn't one.
+- **The page that you look at never has a secret.** It is inside the APK, the network is closed to it, and all it can do is name a request. Android's window says the
+  amount and the address again, as the C code read them, before your finger opens the keys.
+- **The 24 words** are shown on a page that Android keeps out of pictures, recordings and the list of recent apps, and typed with the app's own letters, so no
+  keyboard sees them. The app never copies them. An accessibility service that you turned on can read them, as it can read every screen.
+- **No copy goes to Google or to a new phone.** Backup and transfer are off. The app's log lines hold no code, no word and no address, which the test on the virtual phone looks for.
+- **Requests for real money are refused** before any screen offers them, and so is every kind of call that the app has no screen for.
+- **Ringing without Google.** The app holds the line to the relay itself, with a notice that stays, as long as a laptop's code counts: an hour at most. No push
+  service learns when you are asked. The price: phones that stop apps to save power stop this too. The app says so under "When it rings".
+- **On a locked phone** it lights up and says that a laptop asks. What it asks is behind the lock.
+- **You have to trust the APK.** It is signed with a key of ours, and no store has looked at it. Compare its SHA-256 with the one on the release. Nobody
+  from outside has gone through the code.
+
 ## When another app asks
 
 `packages/wallet` is a module for Stellar Wallets Kit. It opens this site's `/sign` in a window of its own, and the two talk by `postMessage`.
