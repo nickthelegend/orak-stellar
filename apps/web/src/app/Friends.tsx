@@ -12,6 +12,7 @@ import { Cost, OnChain } from "../orak/Stage";
 import { ALICE, boot, cancelSwap, clearRun, finishSwap, foundIt, giveUp, lostOne, newOrak, pay, pickFriends, refresh, testFriends, unlockIt, useOrak } from "../orak/store";
 import { Wrong, useAct, working } from "../try/parts";
 import { Ask, type OnCall } from "./Ask";
+import "../components/slip.css";
 import "../try/try.css";
 import "./friends.css";
 
@@ -56,8 +57,8 @@ function Row({ account, f, said, next }: { account: string; f: Friend; said?: st
 }
 
 /** The list, before the Orak is asked for it. */
-function Pick({ account, old, wait, onDone, act, busy, wrong }: { account: string; old: Friend[]; /** seconds in which the old Orak can cancel */ wait: number; onDone?: () => void; act: (f: () => unknown) => void; busy: boolean; wrong: ReactNode }) {
-  const [who, setWho] = useState<Friend[]>(old), [need, setNeed] = useState(2), [name, setName] = useState(""), [address, setAddress] = useState(""), [typing, setTyping] = useState(false), [making, setMaking] = useState(false);
+function Pick({ account, old, had, wait, onDone, act, busy, wrong }: { account: string; old: Friend[]; /** how many had to agree so far */ had: number; /** seconds in which the old Orak can cancel */ wait: number; onDone?: () => void; act: (f: () => unknown) => void; busy: boolean; wrong: ReactNode }) {
+  const [who, setWho] = useState<Friend[]>(old), [need, setNeed] = useState(Math.max(MIN_FRIENDS, had)), [name, setName] = useState(""), [address, setAddress] = useState(""), [typing, setTyping] = useState(false), [making, setMaking] = useState(false);
   const says = address && wrongFriend(account, who.map((f) => f.address), address);
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -69,6 +70,15 @@ function Pick({ account, old, wait, onDone, act, busy, wrong }: { account: strin
     setMaking(true);
     try { setWho(await testFriends()); } finally { setMaking(false); }
   });
+  const send = () => act(async () => (await pickFriends(who, n)) && onDone?.()), back = onDone && <button type="button" className="quiet" onClick={onDone}>Back</button>;
+  if (!who.length && !typing && old.length)
+    return (
+      <div className="losing friends">
+        <h2>Remove everyone?</h2>
+        {wrong}
+        <div className="desk-go"><Main disabled={busy} onClick={send}>Approve on your Orak</Main><Main second onClick={() => setTyping(true)}>Add your own</Main>{back}</div>
+      </div>
+    );
   if (!who.length && !typing)
     return (
       <div className="losing friends">
@@ -80,7 +90,8 @@ function Pick({ account, old, wait, onDone, act, busy, wrong }: { account: strin
     );
   return (
     <div className="losing friends">
-      <h2 className={typing ? "" : "small need"}>{typing ? "Add a friend." : "Any"}{!typing && <><button type="button" aria-label="Fewer" disabled={n <= MIN_FRIENDS} onClick={() => setNeed(n - 1)}>{Icons.dash}</button><em aria-live="polite">{n}</em><button type="button" aria-label="More" disabled={n >= most} onClick={() => setNeed(n + 1)}>{Icons.plus}</button> <span>of {who.length} together</span></>}</h2>
+      {typing || who.length <= MIN_FRIENDS ? <h2 className={typing ? "" : "small"}>{typing ? "Add a friend." : who.length < MIN_FRIENDS ? "Add one more." : "Both together"}</h2>
+        : <h2 className="small need">Any<button type="button" aria-label="Fewer" disabled={n <= MIN_FRIENDS} onClick={() => setNeed(n - 1)}>{Icons.dash}</button><em aria-live="polite">{n}</em><button type="button" aria-label="More" disabled={n >= most} onClick={() => setNeed(n + 1)}>{Icons.plus}</button> <span>of {who.length} together</span></h2>}
       {!typing && (
         <ul className="pals">
           {who.map((f) => <li key={f.address}><i aria-hidden="true">{(f.name || f.address)[0]}</i><b>{f.name || shortAddr(f.address)}</b><span title={f.address}>{shortAddr(f.address)}</span><button type="button" className="slip-x" aria-label={`Remove ${f.name || shortAddr(f.address)}`} onClick={() => setWho(who.filter((x) => x !== f))}>{Icons.cross}</button></li>)}
@@ -95,15 +106,17 @@ function Pick({ account, old, wait, onDone, act, busy, wrong }: { account: strin
         </form>
       ) : (
         <>
-          <dl className="slip-facts first risk">
-            <div><dt>If you don’t look</dt><dd>{n} together can take it</dd></div>
-            <div><dt>Time to cancel</dt><dd>{spoken(wait).join(" ")}</dd></div>
-          </dl>
+          {who.length >= MIN_FRIENDS && (
+            <dl className="slip-facts first risk">
+              <div><dt>If you don’t look</dt><dd>{n} together can take it</dd></div>
+              <div><dt>Time to cancel</dt><dd>{spoken(wait).join(" ")}</dd></div>
+            </dl>
+          )}
           {wrong}
           <div className="desk-go">
-            <Main disabled={busy || who.length < MIN_FRIENDS} onClick={() => act(async () => (await pickFriends(who, n)) && onDone?.())}>Approve on your Orak</Main>
-            {who.length < MAX_FRIENDS && <Main second onClick={() => setTyping(true)}>Add</Main>}
-            {onDone && <button type="button" className="quiet" onClick={onDone}>Back</button>}
+            {who.length >= MIN_FRIENDS && <Main disabled={busy} onClick={send}>Approve on your Orak</Main>}
+            {who.length < MAX_FRIENDS && <Main second={who.length >= MIN_FRIENDS} onClick={() => setTyping(true)}>Add</Main>}
+            {back}
           </div>
         </>
       )}
@@ -172,7 +185,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
         </div>
       );
     }
-    if (edit || !f.who.length) return <Pick account={id} wait={info.timelockSecs} old={edit ? people : []} onDone={edit ? () => setEdit(false) : undefined} act={act} busy={busy} wrong={wrong} />;
+    if (edit || !f.who.length) return <Pick account={id} had={f.need} wait={info.timelockSecs} old={edit ? people : []} onDone={edit ? () => setEdit(false) : undefined} act={act} busy={busy} wrong={wrong} />;
     const said = (a: string) => (votes.some((v: Vote) => v.friend === a) ? "Said yes" : undefined), strange = votes[0];
     return (
       <div className="losing friends">

@@ -236,7 +236,10 @@ try {
   const theirs = (await pal.saved()).account;
   await other.p.goto(BASE + "/app/friends");
   await other.button("Change").click({ timeout: 90_000 });
+  await other.p.getByText("Any").first().waitFor();
   for (let i = 0; i < 3; i++) await other.p.getByRole("button", { name: /^Remove / }).first().click();
+  await other.head("Remove everyone?");
+  await look(other, "none-left", [[1440, 900], [390, 844]]);
   for (const [i, [name, address]] of [["Ann", ann.publicKey()], ["Bo", theirs]].entries()) {
     await other.button(i ? "Add" : "Add your own").click();
     await other.p.getByLabel("Name").fill(name);
@@ -247,8 +250,12 @@ try {
     }
     await other.p.getByLabel("Address").fill(address);
     await other.p.locator("form .btn.primary").click();
+    await other.head(i ? "Both together" : "Add one more.");
+    if (!i) await look(other, "one", [[1440, 900], [390, 844]]);
   }
   await look(other, "own", [[1440, 900], [390, 844]]);
+  const row = await other.p.locator(".risk div").first().evaluate((e) => getComputedStyle(e).display);
+  must(row === "flex", "the page brings its own styles, opened as the only one");
   await other.button("Approve on your Orak").click();
   await picked(other.p, "All 2 friends");
   await other.hold();
@@ -300,6 +307,20 @@ try {
   await me.button("Lock the account").click();
   await me.head("Locked.");
   must((await read()).locked?.by === ann.publicKey(), "locked by the friend with a wallet");
+
+  // the owner takes everybody off the list again
+  await other.head("Ann locked it.");
+  await other.button("Unlock with your Orak").click();
+  await picked(other.p, "Unlock the account");
+  await other.hold();
+  await other.head("All 2 together can bring it back.");
+  await other.button("Change").click();
+  for (let i = 0; i < 2; i++) await other.p.getByRole("button", { name: /^Remove / }).first().click();
+  await other.button("Approve on your Orak").click();
+  await picked(other.p, "Remove all friends");
+  await other.hold();
+  await other.head("Who can bring you back?");
+  must((await read()).friends.who.length === 0, "nobody is on the list any more");
   if (bad.length) throw new Error(`looks wrong: ${bad.join("; ")}`);
   if (errors.length) throw new Error(`console errors: ${errors.join(" | ")}`);
 } catch (e) {
