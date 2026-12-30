@@ -1,6 +1,6 @@
 // The same two slips for an Orak behind the bridge, on USB or in QEMU: what it is asked goes to Approvals, where its screen is.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Pending, type Status } from "../api";
 import { AllowForm, AllowSet, type AllowDraft } from "../components/AllowSlip";
@@ -19,7 +19,7 @@ const friends = ALICE ? [{ name: "Alice", address: ALICE }] : [];
 /** Asks the Orak through the bridge, then shows it there. */
 function useAsk(signer: Signer, onCall: OnCall) {
   const [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), nav = useNavigate(), [seen, room] = useTall();
-  useEffect(() => onCall({ at: "still", chip: signer.kind === "qemu" ? signer.label : RENDER, room: [118, room] }), [signer.kind, signer.label, room]);
+  useLayoutEffect(() => onCall({ at: "still", chip: signer.kind === "qemu" ? signer.label : RENDER, room: [118, room] }), [signer.kind, signer.label, room]);
   const ask = async (path: string, body: object, then?: () => void) => {
     setErr(null);
     setBusy(true);

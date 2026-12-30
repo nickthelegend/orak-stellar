@@ -71,7 +71,7 @@ export function Footer({ big }: { big?: boolean }) {
   if (!big)
     return (
       <footer className="foot small">
-        <div className="wrap"><Brand /><nav aria-label="More"><Link to="/device">Device</Link><Link to="/costs">Costs</Link><Link to="/docs">Docs</Link></nav></div>
+        <div className="wrap"><Brand /><nav aria-label="More"><Link to="/device">Device</Link><Link to="/costs">Costs</Link><Link to="/docs">Docs</Link><Link to="/extension">Extension</Link><Link to="/privacy">Privacy</Link></nav></div>
       </footer>
     );
   return (
@@ -87,6 +87,7 @@ export function Footer({ big }: { big?: boolean }) {
           <Link to="/start">Connect your Orak</Link>
           <Link to="/app">Account</Link>
           <Link to="/device">Device screens</Link>
+          <Link to="/extension">Extension for Chrome</Link>
         </div>
         <div className="foot-col">
           <h4>Proof</h4>
@@ -98,6 +99,7 @@ export function Footer({ big }: { big?: boolean }) {
           <h4>Read</h4>
           <Link to="/docs#run">Run it</Link>
           <Link to="/docs#security">Security notes</Link>
+          <Link to="/privacy">Privacy</Link>
           <Link to="/docs#blocked">What isn’t done yet</Link>
         </div>
         <div className="foot-base">

@@ -116,9 +116,12 @@ export function Table({ call, className, children, bell, onPick, onOpen, onShown
     };
   }, [still]);
 
-  useEffect(() => {
-    const s = scene.current, el = box.current!;
-    if (s) s.make(room, !still && performance.now() - born.current > 1500), wake.current(); // the first words have only just been measured: no slide for that
+  // before the words are painted. It makes way for them at once, and takes its place back slowly; the first words have only just been measured
+  const had = useRef(room);
+  useLayoutEffect(() => {
+    const s = scene.current, el = box.current!, more = !!room && [0, 1].some((i) => (room[i] ?? 0) > (had.current?.[i] ?? 0));
+    had.current = room;
+    if (s) s.make(room, !still && !more && performance.now() - born.current > 1500), wake.current();
     setPlace(fit(el.clientWidth, el.clientHeight, room));
   }, [room?.[0], room?.[1], room?.[2], still]);
 

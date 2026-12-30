@@ -194,7 +194,7 @@ section { padding: 104px 0; }
 .foot.small .wrap { grid-template-columns: none; display: flex; align-items: center; justify-content: space-between; padding-top: 14px; padding-bottom: 14px; min-height: 84px; }
 .foot.small nav { display: flex; gap: 22px; font-size: 16px; }
 .foot.small nav a { min-width: 44px; justify-content: center; }
-@media (max-width: 480px) { .foot.small nav { gap: 12px; } .foot.small .logo small { display: none; } }
+@media (max-width: 480px) { .foot.small .wrap { flex-wrap: wrap; row-gap: 2px; } .foot.small nav { width: 100%; gap: 10px; justify-content: space-between; } .foot.small .logo small { display: none; } }
 @media (max-width: 860px) { .foot:not(.small) .wrap { grid-template-columns: 1fr 1fr; } .foot .foot-brand { grid-column: 1 / -1; } }
 
 /* reveal on scroll (off under reduced motion) */

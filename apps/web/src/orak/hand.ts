@@ -7,11 +7,13 @@ import { soundOnce } from "../table/sound";
 import { SoftDevice, browserFlash } from "./engine";
 import { keepPass, keptPass, oneTab } from "./pass";
 
+/** The extension's practice Orak (apps/extension): the same page in a window of the same computer, with keys of its own, and marked as practice. */
+export const PRACTICE = typeof location !== "undefined" && location.search === "?practice";
 /** One phone is one Orak, whichever tab it is in. */
-const ME = "phone";
+const ME = PRACTICE ? "practice" : "phone";
 // the code leaves the address bar before anything is drawn: no history, no shared link and no screenshot keeps it
 const code = typeof location !== "undefined" && location.pathname.startsWith("/ring") ? location.hash.slice(1) : "";
-if (code) history.replaceState(history.state, "", location.pathname);
+if (code) history.replaceState(history.state, "", location.pathname + location.search);
 
 /** `starting`: finding the laptop. `no code`: opened without one. `moved`: another tab of this phone has it. */
 export interface Hand { state: RingState | "starting" | "no code" | "moved"; device: SoftDevice | null; waking?: boolean; /** what it was asked last, as it read it */ review?: Review; error?: string }
@@ -33,7 +35,7 @@ export const take = () =>
       if (scanned.room !== pass?.room) pass = scanned; // the same code once more: the laptop knows this phone by the pair it has
     }
     if (!pass) return set({ state: "no code" });
-    oneTab("orak.hand", () => (ring?.stop(), state.device?.stop(), set({ state: "moved", device: null }))); // the older tab is quiet before this one speaks
+    oneTab(PRACTICE ? "orak.hand.practice" : "orak.hand", () => (ring?.stop(), state.device?.stop(), set({ state: "moved", device: null }))); // the older tab is quiet before this one speaks
     const r = (ring = await Ring.start("phone", pass));
     r.on("state", (s: RingState) => set({ state: s }));
     await keepPass(ME, r);
@@ -52,11 +54,13 @@ async function stayAwake() {
 
 /** From a tap, because only a tap lets a page make a sound. */
 export async function switchOn() {
-  if (!ring || state.device || state.waking) return;
+  if (state.device || state.waking) return;
   soundOnce();
   set({ waking: true, error: undefined });
   try {
-    const d = await SoftDevice.start(browserFlash("phone"));
+    await taking; // a tap before the line to the laptop was there counts too
+    if (!ring || state.state === "moved") return set({ waking: false });
+    const d = await SoftDevice.start(browserFlash(ME));
     d.link.on("message", (m: { t: string } & Review) => m.t === "review" && set({ review: m }));
     answer(ring, d.orak, () => !!d.keys);
     set({ device: d, waking: false });

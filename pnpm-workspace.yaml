@@ -6,3 +6,18 @@ packages:
 ignoredBuiltDependencies:
   - "@serialport/bindings-cpp"
   - esbuild
+# Stellar Wallets Kit (the page /shop) brings every wallet's own packages along. This site uses the kit's core and one module, so they stay out
+overrides:
+  "@creit.tech/stellar-wallets-kit>@albedo-link/intent": "-"
+  "@creit.tech/stellar-wallets-kit>@creit.tech/xbull-wallet-connect": "-"
+  "@creit.tech/stellar-wallets-kit>@hot-wallet/sdk": "-"
+  "@creit.tech/stellar-wallets-kit>@ledgerhq/hw-app-str": "-"
+  "@creit.tech/stellar-wallets-kit>@ledgerhq/hw-transport": "-"
+  "@creit.tech/stellar-wallets-kit>@ledgerhq/hw-transport-webusb": "-"
+  "@creit.tech/stellar-wallets-kit>@lobstrco/signer-extension-api": "-"
+  "@creit.tech/stellar-wallets-kit>@metamask/connect-stellar": "-"
+  "@creit.tech/stellar-wallets-kit>@reown/appkit": "-"
+  "@creit.tech/stellar-wallets-kit>@stellar/freighter-api": "-"
+  "@creit.tech/stellar-wallets-kit>@trezor/connect-web": "-"
+  "@creit.tech/stellar-wallets-kit>@walletconnect/sign-client": "-"
+  "@creit.tech/stellar-wallets-kit>@walletconnect/types": "-"

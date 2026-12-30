@@ -40,7 +40,7 @@ const seesWarning = async (p) => {
   });
   if (bad) throw new Error(`the warning about real words: ${bad}`);
 };
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/app/friends", "/friend", "/costs", "/device", "/docs", "/ring", "/sign", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/app/friends", "/friend", "/costs", "/device", "/docs", "/ring", "/sign", "/shop", "/extension", "/privacy", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
   bad++;
@@ -322,6 +322,11 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     }
     const dead = [];
     for (const l of links) {
+      if (l.endsWith(".zip")) { // a file to download, not a page: it has to be there, and be one
+        const r = await fetch(l), two = Buffer.from(await r.arrayBuffer()).subarray(0, 2).toString();
+        if (!r.ok || two !== "PK") dead.push(l);
+        continue;
+      }
       await w.goto(l);
       await w.locator("h1").first().waitFor();
       const id = new URL(l).hash.slice(1);
@@ -477,6 +482,26 @@ for (const [width, height] of TWO) {
   } catch (e) {
     fail(`${at}  ${e.message.split("\n")[0]}`);
   }
+  await ctx.close();
+}
+// a line that comes late moves the words up: the phone has made way in the same frame. Every painted frame is looked at, on a slow computer
+for (const [width, height] of TWO) {
+  const ctx = await t.newContext({ viewport: { width, height } }), at = `${width} /app/agent, its late lines  (testnet cut off)`;
+  await offline(ctx);
+  const p = await ctx.newPage();
+  await p.addInitScript(`(() => {
+    const over = ${onTop}, line = new MessageChannel(), frame = () => requestAnimationFrame(() => line.port2.postMessage(0));
+    window.frames_ = 0, window.over_ = new Set();
+    line.port1.onmessage = () => { if (document.querySelector(".table[data-rest]")) window.frames_++, over().forEach((x) => window.over_.add(x)); frame(); };
+    frame();
+  })()`);
+  await (await ctx.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  await p.goto(BASE + "/app/agent");
+  const came = await p.locator(".talk [role=alert], .talk-setup").first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  await p.waitForTimeout(4000);
+  const [frames, over] = await p.evaluate(() => [window.frames_, [...window.over_]]);
+  if (!came || frames < 10 || over.length) fail(`${at}: ${came ? "" : "no late line came; "}${over.join(", ") || `${frames} frames`}`);
+  else console.log(`ok    ${at}: nothing on the phone in ${frames} frames`);
   await ctx.close();
 }
 await look(t, ROUTES, "  (testnet cut off)", offline, cut);

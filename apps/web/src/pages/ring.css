@@ -12,3 +12,7 @@
 }
 /* who asks, over what it wants: as long as it is, on lines of its own */
 .hand .who { display: block; margin-bottom: 10px; font: 500 18px/1.3 var(--sans); letter-spacing: 0; color: var(--on-deck-2, var(--on-deck)); overflow-wrap: anywhere; }
+/* the practice one says so while it shows an ask, too */
+.hand .practice[data-at="open"] .table-foot { display: flex; }
+.hand .practice[data-at="open"] .table-foot > :not(.soft-chip) { display: none; }
+.hand .practice[data-at="open"] .soft-chip { background: rgba(8, 20, 17, 0.82); color: var(--copper-on-deck); }

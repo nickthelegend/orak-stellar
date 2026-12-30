@@ -1,7 +1,7 @@
 // The agent at work: what it was asked, every tool it used with what came of it, and what is left of its allowance. The Orak lies shut
 // beside it, because it isn't needed: it set the limit once, and the account keeps it. Until this browser's own agent has done something,
 // a recorded run of Claude is here, and says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { txUrl } from "orak-stellar-sdk/browser";
 import type { Step } from "orak-stellar-agent";
@@ -62,7 +62,7 @@ export default function SoftAgent({ onCall }: { onCall: OnCall }) {
   useEffect(() => (void boot(), () => onCall({ at: "still" })), []);
   // the newest line is in view inside the list, also after the window changed; the page moves only if an answer would be out of sight
   const some = t.lines.length > 0;
-  useEffect(() => onCall({ at: "still", chip: o.real ? RENDER : DEMO, room: [104, room] }), [room, o.real]);
+  useLayoutEffect(() => onCall({ at: "still", chip: o.real ? RENDER : DEMO, room: [104, room] }), [room, o.real]);
   useEffect(() => {
     const el = list.current;
     if (!el) return;

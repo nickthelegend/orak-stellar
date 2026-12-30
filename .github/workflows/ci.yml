@@ -78,6 +78,8 @@ jobs:
         run: pnpm --filter orak-stellar-relay test
       - name: The module for Stellar Wallets Kit
         run: pnpm --filter orak-stellar-wallet test
+      - name: The Chrome extension, without a browser
+        run: pnpm --filter orak-stellar-extension test
       - name: Every server starts, answers and stops
         run: pnpm test:servers
       - name: The one start command, and every page in Chrome

@@ -1,13 +1,16 @@
 // The room the words need under the phone in a tall window, measured. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** How high the words at rest are, so that in a tall window the phone lies above them; with the bar at the foot. */
 export function useTall(foot = 106): [(el: HTMLElement | null) => void, room: number] {
-  const [room, setRoom] = useState(424), ro = useRef<ResizeObserver>(undefined);
+  const [room, setRoom] = useState(424), ro = useRef<ResizeObserver>(undefined), box = useRef<HTMLElement>(null);
   const seen = useCallback((el: HTMLElement | null) => {
     ro.current?.disconnect();
+    box.current = el;
     if (el) (ro.current = new ResizeObserver(() => setRoom(el.offsetHeight + foot))).observe(el);
   }, [foot]);
+  // a line that comes late is measured before it is painted, so that it never lies on the phone; the observer sees the rest
+  useLayoutEffect(() => void (box.current && setRoom(box.current.offsetHeight + foot)));
   return [seen, room];
 }
 

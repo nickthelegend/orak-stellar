@@ -1,0 +1,17 @@
+/* A test shop: one thing, its price, one button. Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+.shop { display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 56px; min-height: calc(100svh - 160px); padding-top: 40px; padding-bottom: 56px; }
+.shop > img { width: min(620px, 100%); height: auto; justify-self: center; }
+.shop > div { display: grid; justify-items: start; gap: 18px; }
+.shop h1 { font-size: clamp(44px, 5.4vw, 80px); line-height: 0.96; }
+.shop-price { font: 460 56px/1 var(--display); letter-spacing: -0.04em; margin-bottom: 14px; }
+.shop-price small { font-size: 26px; letter-spacing: -0.01em; color: var(--ink-3); }
+.shop-do { display: flex; flex-wrap: wrap; gap: 12px; }
+.shop-who, .shop-paid { display: flex; align-items: center; gap: 14px; font-size: 16px; min-height: 44px; }
+.shop-who button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--copper-ink); font-weight: 600; cursor: pointer; }
+.shop-paid { font: 500 24px/1.2 var(--display); }
+.shop-paid a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 600 16px/1 var(--sans); }
+@media (max-width: 860px) {
+  .shop { grid-template-columns: 1fr; gap: 20px; padding-top: 20px; }
+  .shop > img { width: min(300px, 74vw); }
+  .shop-do, .shop-do .btn, .shop > div > .btn { width: 100%; }
+}

@@ -416,9 +416,12 @@ export async function submitRefused(s: rpc.Server, o: InvokeOptions): Promise<In
   return { simulation, tx: rec, requests };
 }
 
-/** 10,000 testnet XLM for a G account or a contract. Returns the funding tx, or undefined if it was funded before. */
-export async function friendbot(pub: string): Promise<string | undefined> {
-  const r = await fetch(`${TESTNET.friendbot}?addr=${pub}`);
+/** 10,000 testnet XLM for a G account or a contract. Returns the funding tx, or undefined if it was funded before. A faucet that breaks off is
+ *  asked again, twice at most: it funds an address once, however often it is asked. */
+export async function friendbot(pub: string, waits = [1000, 3000]): Promise<string | undefined> {
+  const r = await fetch(`${TESTNET.friendbot}?addr=${pub}`).catch((e: Error) => e), broken = r instanceof Error || r.status >= 500 || r.status === 429;
+  if (broken && waits.length) return await new Promise((f) => setTimeout(f, waits[0])), friendbot(pub, waits.slice(1));
+  if (r instanceof Error) throw r;
   if (!r.ok && r.status !== 400) throw new Error(`friendbot: HTTP ${r.status}`);
   return r.ok ? ((await r.json()) as { hash?: string }).hash : undefined;
 }

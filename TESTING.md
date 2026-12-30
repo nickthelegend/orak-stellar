@@ -19,6 +19,9 @@
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test`, and `packages/sdk/test/asked.test.ts` | 10 and 21 passed | a window that plays the browser: whom the module listens to, whom it tells, the Orak's reasons word for word; Stellar's SDK taking a contract account's answer; and that no app can ask for a change to the account, or for money from another one |
 | The same module paying | `pnpm test:wallet:testnet` | PASS (Dec 24): Stellar's x402 demo paid in USDC, a tip in XLM through the public facilitator, and a payment out of somebody else's account refused, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the facilitator at x402.org, the browser Orak. The window is played by the script |
+| The Chrome extension, without a browser | `pnpm --filter orak-stellar-extension test` | 85 passed (Dec 30) | who may ask and how each ask ends, what it reads and refuses, compared with the firmware's own reading; its line over the real relay to the browser Orak; the manifest |
+| Everything it must refuse | `pnpm --filter orak-stellar-extension test:browser` | 31 checks passed (Dec 30) | the packed extension in Chrome for Testing, an account on testnet, a relay on this computer that gets cut off |
+| A shop paid through it | `pnpm --filter orak-stellar-extension test:testnet`, and again with `phone` | PASS (Dec 30): four payments, [linked below](#the-chrome-extension-dec-30-2026) | the same package, live testnet, the relay on its server; the site's built copy; a second browser stands in for the phone |
 | The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 31 passed (Dec 30) | the real relay in between, and the browser Orak behind it: a second laptop, reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
 | The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 30) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
 | A small payment with a passkey | `pnpm test:browser:pass` | PASS (Dec 30), [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome with its virtual authenticator; not a real finger |
@@ -300,6 +303,22 @@ The official x402 client asks the module, the module asks the Orak, and the Orak
 | 0.01 USDC for the page of Stellar's demo, fee paid by the service's side | [`c5209bf7…`](https://stellar.expert/explorer/testnet/tx/c5209bf706514b544f9e98564533aad57acbfe439ac7baae310c7a4142e066ce) |
 | A tip of 1 XLM, sent by the facilitator at x402.org | [`7dda7089…`](https://stellar.expert/explorer/testnet/tx/7dda7089c05cb1f0f2e0c214996afc82e51f9cdcf6f21d688ad5451d20b2c275) |
 | A payment out of another account | not signed: "Orak won't sign: it pays from another account" |
+
+## The Chrome extension (Dec 30 2026)
+
+The packed extension in Chrome for Testing 151, because Chrome itself takes no `--load-extension`. The site is the built copy from this
+repository, answering under its real address. Each payment comes out of a new Orak account, 2 XLM where nothing else is said, and is checked on
+Horizon. The extension found the shop's four again on the ledger by itself.
+
+| | Who signs | Transaction |
+|---|---|---|
+| Our shop, an approval | the practice Orak in a window | [`34a0e9d3…`](https://stellar.expert/explorer/testnet/tx/34a0e9d3050725207ebd2447b8c11119e400c7996da498780d35c4d8b6bbb113) |
+| Our shop, a whole transaction | the practice Orak in a window | [`36e3ccad…`](https://stellar.expert/explorer/testnet/tx/36e3ccad53ed3b19cf2a05e589917eaf366e4ecd833d5c0f72bab6ab5d509b52) |
+| Our shop, an approval | an Orak in the second browser, paired by the code | [`030223ea…`](https://stellar.expert/explorer/testnet/tx/030223eade7023f2656c9f6f9a1c645fa039cd6be0f2406d41e56c655e99e9d6) |
+| Our shop, a whole transaction | an Orak in the second browser, paired by the code | [`8b49fadc…`](https://stellar.expert/explorer/testnet/tx/8b49fadce8aa94544efd0ba1365870ad41ef3103de56d6e59e8fdc92df162d0f) |
+| Stellar's own [x402 paywall](demos/paywall), 1 XLM, the facilitator pays the fee | the practice Orak | [`bdb91e03…`](https://stellar.expert/explorer/testnet/tx/bdb91e033c1738a3e5faf12a6acb74908673b24320bf772fb01edde02884611e) |
+
+A second browser that shares nothing with the first but the code it scans stands in for the phone. No real phone and no physical Orak took part.
 
 ## Old accounts moving in (Dec 24 2026)
 
