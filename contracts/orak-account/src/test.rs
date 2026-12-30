@@ -6,6 +6,8 @@
 //! signed `SorobanAuthorizationEntry`s, so the host's nonce check runs too.
 extern crate std;
 
+mod friends;
+
 use super::*;
 use ed25519_dalek::{Signer, SigningKey as EdKey};
 use ml_dsa::{Keypair, MlDsa65};
