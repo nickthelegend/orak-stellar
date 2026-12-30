@@ -240,6 +240,7 @@ void setup() {
 #if !ORAK_QEMU
   tft.init();
   tft.setRotation(ORAK_ROTATION);
+  tft.setSwapBytes(true); /* LVGL draws RGB565 low byte first, the panel wants the high one first: without this, gold is green */
   tft.setBrightness(200);
   if (!NVS_OFF) touch_setup(); /* or it would ask for the arrows at every start, for a screen without a button */
 #else
