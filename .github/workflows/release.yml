@@ -1,0 +1,96 @@
+name: Release kit
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # always a dry run, even when a tag is selected
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the board and browser toolchains
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang lld
+          pnpm install --frozen-lockfile
+          arduino-cli config init --overwrite --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.10
+          arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0
+          echo "LVGL_DIR=$(arduino-cli config get directories.user)/libraries/lvgl" >> "$GITHUB_ENV"
+      - name: Build twice from source
+        run: |
+          for out in first kit; do
+            mkdir "$out"
+            firmware/tools/build.sh device
+            node scripts/board-image.mjs --release "$out"
+            firmware/web/build.sh "$out/orak.wasm"
+            pnpm --filter orak-stellar-extension build
+            pnpm --filter orak-stellar-extension run pack
+            cp apps/web/public/orak/orak-extension.zip "$out/"
+            if [[ $out == first ]]; then
+              for dir in device cache web; do
+                if [[ -d firmware/build/$dir ]]; then mv "firmware/build/$dir" "$RUNNER_TEMP/$dir"; fi
+              done
+            fi
+          done
+      - name: Compare every download and require identical Wasm and zip
+        run: |
+          failed=0
+          for path in kit/*; do
+            file=${path#kit/}
+            if cmp -s "first/$file" "$path"; then
+              echo "$file matches byte for byte."
+            else
+              echo "$file differs between builds."
+              sha256sum "first/$file" "$path"
+              case "$file" in *.wasm|*.zip) failed=1 ;; esac
+            fi
+          done > comparison.txt
+          cat comparison.txt
+          cat comparison.txt >> "$GITHUB_STEP_SUMMARY"
+          test "$failed" = 0
+          cp comparison.txt kit/
+          cat docs/RELEASE-NOTES.md > kit/RELEASE-NOTES.md
+          printf '\n## Two builds on this runner\n\n```\n' >> kit/RELEASE-NOTES.md
+          cat comparison.txt >> kit/RELEASE-NOTES.md
+          echo '```' >> kit/RELEASE-NOTES.md
+          cd kit
+          sha256sum *.bin *.wasm *.zip *.txt *.md > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orak-kit
+          path: kit/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: orak-kit
+          path: kit
+      - name: Attach the checked files to the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd kit
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file RELEASE-NOTES.md ./*

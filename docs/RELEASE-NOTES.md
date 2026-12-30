@@ -1,0 +1,7 @@
+Orak Stellar runs on **Stellar testnet**. Use test money. No security audit. No physical Orak has signed on Stellar yet.
+
+- **HW-951 with 4 MB flash** · [Parts and wiring](https://github.com/nickthelegend/orak-stellar/blob/HEAD/docs/BOARD.md). The complete `orak-hw-951.bin` starts at 0x0 and erases everything, including wallets from other editions. Check your recovery words offline before installing. Never enter them on a web page. For separate files the offsets are `bootloader.bin` 0x1000, `partitions.bin` 0x8000, `boot_app0.bin` 0xe000 and `app.bin` 0x10000.
+- **Chrome** · Unzip `orak-extension.zip`. Enable Developer mode in chrome://extensions and load the extracted orak-extension folder unpacked.
+- **Browser Orak** · `orak.wasm` is the signing and display code for the web app. Its test keys live in browser storage.
+
+Verify the downloads with `sha256sum -c SHA256SUMS` in the download folder. The web installer uses its own pinned build. ESP32 builds can embed toolchain paths and build metadata. Compare each file against the sums shipped with that build.
