@@ -33,7 +33,7 @@ async function person(name) {
     button: (n) => p.getByRole("button", { name: n, exact: true }).first(),
     link: (n) => p.getByRole("link", { name: n }).first(),
     head: (n, ms = 90_000) => p.getByRole("heading", { name: n }).first().waitFor({ timeout: ms }),
-    code: async () => (await p.locator(".code b").first().textContent()).trim(),
+    code: async () => (await p.locator(".new-orak b").first().textContent()).trim(),
   };
 }
 const SIZES = [[1440, 900], [1180, 820], [430, 932], [390, 844], [375, 667]];

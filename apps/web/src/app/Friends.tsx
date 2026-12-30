@@ -153,7 +153,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
         <div className="losing friends">
           <h2 className="small">{ours ? (over ? "The wait is over." : "The clock is running.") : <>Another Orak <br />wants in.</>}</h2>
           <Count eta={rot.eta} now={now} whole={info.timelockSecs} />
-          <p className="code"><span>New Orak</span> <b>{codeOf(fromHex(rot.orak))}</b></p>
+          <p className="new-orak"><span>New Orak</span> <b>{codeOf(fromHex(rot.orak))}</b></p>
           {wrong}
           <div className="desk-go">{ours && over && <Main disabled={busy} onClick={() => act(finishSwap)}>Let the new Orak in</Main>}{!(ours && over) && cancel}</div>
         </div>
@@ -164,7 +164,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
       return (
         <div className="losing friends">
           <h2 className="small">{for_.length ? `${for_.length} of ${f.need} said yes.` : `Ask ${f.need} friends.`}</h2>
-          <p className="code"><span>New Orak</span> <b>{code}</b></p>
+          <p className="new-orak"><span>New Orak</span> <b>{code}</b></p>
           {list(yes, mine)}
           {wrong}
           {old && <div className="desk-go">{votes.length > 0 ? cancel : <button type="button" className="quiet" onClick={foundIt}>I found my Orak</button>}</div>}
@@ -177,7 +177,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
     return (
       <div className="losing friends">
         <h2 className="small">{info.locked ? `${name(info.locked.by)} locked it.` : strange ? `${name(strange.friend)} wants a new Orak in.` : f.need === f.who.length ? `All ${f.need} together can bring it back.` : `Any ${f.need} of ${f.who.length} can bring it back.`}</h2>
-        {strange && <p className="code"><span>New Orak</span> <b>{strange.code}</b></p>}
+        {strange && <p className="new-orak"><span>New Orak</span> <b>{strange.code}</b></p>}
         {list(said)}
         {wrong}
         <div className="desk-go">

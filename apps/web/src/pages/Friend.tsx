@@ -41,13 +41,13 @@ function Helping({ x, onCall }: { x: Asked; onCall: OnCall }) {
   else if (!on) (head = "You’re not on this list now."), (body = home && <div className="desk-go">{home}</div>);
   else if (rot) {
     head = now >= rot.eta ? "The wait is over." : "The clock is running.";
-    body = <><Count eta={rot.eta} now={now} whole={a.timelockSecs} /><p className="code"><span>New Orak</span> <b>{codeOf(fromHex(rot.orak))}</b></p><div className="desk-go">{home}</div></>;
+    body = <><Count eta={rot.eta} now={now} whole={a.timelockSecs} /><p className="new-orak"><span>New Orak</span> <b>{codeOf(fromHex(rot.orak))}</b></p><div className="desk-go">{home}</div></>;
   } else if (x.next && a.oraks.some((k) => k.pqFingerprint === pqFingerprint(x.next!.pq))) (head = "They have it back."), (small = false), (body = home && <div className="desk-go">{home}</div>);
-  else if (x.next && said) (head = `You said yes. ${f!.need - yes} more.`), (body = <><p className="code"><span>New Orak</span> <b>{code}</b></p><div className="desk-go">{other ? <Link to={linkFor({ account: x.account, friend: other.address, name: other.name, next: x.next })} className="btn big primary" onClick={() => void clearRun()}>Now be {other.name}</Link> : home}</div></>);
+  else if (x.next && said) (head = `You said yes. ${f!.need - yes} more.`), (body = <><p className="new-orak"><span>New Orak</span> <b>{code}</b></p><div className="desk-go">{other ? <Link to={linkFor({ account: x.account, friend: other.address, name: other.name, next: x.next })} className="btn big primary" onClick={() => void clearRun()}>Now be {other.name}</Link> : home}</div></>);
   else if (x.next)
     body = (
       <>
-        <p className="code big"><b>{code}</b></p>
+        <p className="new-orak big"><b>{code}</b></p>
         <p className="trace">Call them. Compare every letter.</p>
         {wrong}
         <div className="desk-go"><Main disabled={busy || !!cant} onClick={agree}>Same code, bring it back</Main>{!a.locked && <Main second disabled={busy || !!cant} onClick={lock}>Lock it</Main>}</div>
@@ -71,7 +71,7 @@ function Helping({ x, onCall }: { x: Asked; onCall: OnCall }) {
           <p className="who"><i aria-hidden="true">{me[0]}</i>{play ? `You are ${me}` : `Hello, ${me}`}{play && <span className="soft-chip">Test friend</span>}</p>
           <h1 className={small ? "small" : ""} aria-live="polite">{head}</h1>
           {body}
-          {r?.tx && r.phase === "landed" && <p className="trace">{r.kind === "flock" ? "Locked." : "Your yes is in."}{r.tx.fee !== undefined && <Cost paid={r.tx.fee} />}<OnChain tx={r.tx} /></p>}
+          {r?.tx && r.phase === "landed" && <p className="trace">{r.tx.fee !== undefined && <Cost paid={r.tx.fee} />}<OnChain tx={r.tx} /></p>}
         </div>
       )}
     />

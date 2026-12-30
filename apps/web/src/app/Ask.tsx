@@ -106,7 +106,7 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         ) : at === "done" ? (
           <m.div key="done" ref={slipped} className={`desk-type done ${r!.phase}${end.win ? " win" : ""}`} {...RISE} role="status">
             <h1 title={r!.error && why(r!.error)}>{r!.phase === "landed" ? end.landed : r!.phase === "refused" ? end.refused ?? "Refused on chain." : end.stopped ?? "Nothing signed."}</h1>
-            {r!.phase !== "stopped" && (end.line || r!.tx?.fee !== undefined) && <p>{end.line}{r!.phase === "landed" && r!.tx?.fee !== undefined && <span>{end.line && " · "}fee {feeXlm(r!.tx.fee)}</span>}</p>}
+            {r!.phase !== "stopped" && (end.line || r!.tx?.fee !== undefined) && <p>{end.line}{r!.phase === "landed" && r!.tx?.fee !== undefined && <span>{end.line && " · "}fee {feeXlm(r!.tx.fee)} XLM</span>}</p>}
             <div className="desk-go">{end.go}{r!.tx && !tape && <OnChain tx={r!.tx} />}</div>
             {tape && <Tape ed={tape.ed} pq={tape.pq} first={end.tape?.first} bad={end.tape?.bad} says={<OnChain tx={r!.tx!}>{end.tape?.says ?? "ML-DSA-65 on chain"}</OnChain>} />}
           </m.div>
