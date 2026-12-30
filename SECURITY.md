@@ -53,6 +53,50 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
 - **An Orak can't tell from a treasury's address whose keys are in it.** A hacked laptop could open one with keys of its own and ask you to move money there. Move a
   little first, pay it back out with two of your Oraks, and only then move more.
 
+## Friends who can bring it back
+
+An account's owner can pick 2 to 5 people and say how many of them must agree, at least two. They can lock the account and bring it back with a new
+Orak. **They can't spend, change a setting or stop the Orak.** (`contracts/orak-account/src/friends.rs`; every line below has a test in `src/test/friends.rs`.)
+
+**The price, plainly: enough friends together can take the account if its owner doesn't look during the wait.** Pick people who wouldn't, and who don't
+all know each other. The wait, the public notice and the old Orak's Cancel are the protection. There is no other.
+
+| Who | May do | With whose approval |
+|---|---|---|
+| The owner | Set or change the list (`set_friends`), unlock (`unlock`), cancel a bring-back or any other swap (`cancel_rotation`) | The Orak's, both signatures; a treasury's needs as many Oraks as a payment. Never the passkey or the agent |
+| Any one friend | Lock (`lock`) | That friend's own |
+| Any one friend | Vote for one new Orak (`bring_back`) | That friend's own. The vote that makes it enough starts the wait |
+| Anybody | Finish a swap once its wait is over (`finish_rotation`) | Nobody's, as before |
+
+- **Locked** means that the passkey and the agent pay nothing until the Orak unlocks. The Orak still does everything. So a lock is for a stolen phone or a lost Orak.
+  **It doesn't stop somebody who has the Orak itself and can open it.** They can pay, unlock, and cancel every bring-back.
+- **A lock also holds back a swap that the friends didn't start**, for 30 days. Without that, somebody with a stolen passkey could ask for a swap and get the whole
+  account after the normal wait, locked or not. Friends don't have to wait for it: their bring-back takes its place, and the passkey can't ask again until theirs is over.
+- **Why 30 days and not for ever:** if the Orak is lost and the one friend who locked refuses to help, the owner's passkey still leads back. A second lock
+  doesn't make the first one longer. When the Orak unlocks, a swap that was held back starts its whole wait again.
+- **One dishonest friend** can lock the account, again after every unlock, and can cast one vote that nothing comes of. The owner sees who it was, sets a list without
+  them, and unlocks. If the Orak is lost too, that friend can delay the passkey's way back by 30 days. If all friends must agree, one who refuses stops a bring-back for
+  good: "2 of 3" is the better choice.
+- **Enough dishonest friends** get a new Orak of theirs in after the wait, and with it the money. During the wait the old Orak cancels with one approval. They could start again at
+  once and wait again, so the owner changes the list right after.
+- **An owner who is asleep** for the whole wait loses the account to them. The wait is the account's own, set when it opens, and the same one a passkey's swap has. An
+  account with none takes no friends. **Our test accounts wait 60 seconds,** so that the story can be tried. A real one should take days.
+- **Votes count in one place only.** A vote names the account, the slot and both keys of the new Orak (as a hash), and the round it is given in. Every new list, every
+  cancelled or finished swap and every bring-back that starts begins a new round, and throws the old votes away. A signed vote that somebody held back is refused in the next one (`OldRound`). The host
+  takes each signature once, and binds it to this account, this network and an expiry. Votes for different Oraks never add up, not even if they share one of the two keys. A friend has one vote: a
+  second one for the same Orak is refused, one for another Orak moves it. A vote alone ends after 7 days.
+- **The list can't change while a bring-back waits.** It has to be cancelled first, by name, so that nobody takes a new list for the end of it.
+- **Storage.** The list, the votes, the lock and a pending swap lie in the account's own instance, and live exactly as long as it does. Every approval and every
+  call by a friend keeps it for at least 60 more days. If nobody touches it for that long, Stellar archives it and doesn't delete it: whoever pays for it brings all of it
+  back as it was, and until then nobody can use the account, friends included. A wait goes on meanwhile.
+- **Names never go on chain.** The page keeps them in this browser. The addresses do go there, and everybody can read them: who your friends are, how many must agree, who
+  locked and who voted. Somebody could use that to put pressure on them, or to pretend to be them. So give your friends addresses that aren't known as theirs, if that matters.
+- **The contract can't know who is behind an address.** Two of them could be one person's. And a friend should call you before they agree: the page shows both of you the
+  same short code for the new Orak, and a wrong code means that somebody else is asking.
+- **Friends' keys are as safe as their owners keep them.** Most will be ordinary ed25519 accounts, so a quantum computer that has enough of them counts as enough
+  dishonest friends. A friend with an Orak account of their own approves with both signatures.
+- **Accounts opened before this can't get it.** Their contract can't be changed, by us or by anybody. They keep working as they are; to have friends, open a new account and move the money.
+
 ## The browser Orak is not a safe place for keys
 
 The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, for trying the product on testnet.
@@ -225,7 +269,8 @@ firmware, so nobody was affected.
 - **Testnet CPU limits.** One ML-DSA-65 verify costs about 2.77 M of the 100 M per-transaction instruction budget; a
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can
-  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot.
+  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot. [Friends](#friends-who-can-bring-it-back) are the
+  other way back.
 - **Payment links (SEP-7).** A link is a request from somebody else, so nothing in it is trusted. A shop's name is shown only when the link's
   signature fits the key in `stellar.toml` on that shop's domain, asked for each time; a changed link, a name without proof, or a shop without a
   key is refused. A shop you haven't paid before says so, and so does one whose key isn't the one from last time. An unsigned link can still be
