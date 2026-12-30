@@ -12,7 +12,7 @@ export const manifest = {
   name: "Orak for Stellar",
   short_name: "Orak",
   version,
-  description: "A site asks, your Orak answers. Approve Stellar testnet payments on your phone, never in the browser.",
+  description: "A site asks, your Orak answers. Approve Stellar testnet payments on your phone.",
   homepage_url: "https://orak-stellar.vercel.app",
   minimum_chrome_version: "116",
   icons: { 16: "icons/16.png", 32: "icons/32.png", 48: "icons/48.png", 128: "icons/128.png" },

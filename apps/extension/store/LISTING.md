@@ -8,7 +8,7 @@ From the package: **Orak for Stellar**
 ## Summary
 From the package:
 
-> A site asks, your Orak answers. Approve Stellar testnet payments on your phone, never in the browser.
+> A site asks, your Orak answers. Approve Stellar testnet payments on your phone.
 
 ## Detailed description
 
@@ -23,7 +23,7 @@ HOW IT WORKS
 • Your phone reads the same payment by itself. Hold the button there, or reject it.
 
 WHAT IT PROTECTS
-• The extension holds no key that can spend. A stolen laptop can't pay.
+• The extension holds no key that can spend. With your phone as the Orak, a stolen laptop can't pay.
 • Every approval carries two signatures: ed25519, and ML-DSA-65, the post-quantum signature that NIST standardised as FIPS 204.
 • What can't be read in full is refused: unknown tokens, unknown calls, hidden payments.
 • You allow each site once, and remove it whenever you like.
