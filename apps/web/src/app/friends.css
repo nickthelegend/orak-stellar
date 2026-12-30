@@ -22,10 +22,10 @@
 .pal-new input[pattern] { font-family: var(--mono); font-size: 16px; }
 .pal-new input::placeholder { color: var(--on-deck-2); }
 .pal-new input:focus-visible { border-color: var(--copper-hi); box-shadow: 0 0 0 1px var(--copper-hi); }
-.risk { width: 100%; margin: 0; border-top: 0 !important; }
-.risk div { border-color: var(--deck-line); }
-.risk dt { color: var(--on-deck-2); }
-.risk dd { color: #f1f6f2; }
+.friends .risk { width: 100%; margin: 0; border-top: 0 !important; }
+.friends .risk div { border-color: var(--deck-line); }
+.friends .risk dt { color: var(--on-deck-2); }
+.friends .risk dd { color: #f1f6f2; }
 .new-orak { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin: 0; font-size: 17px; color: var(--on-deck-2); }
 .new-orak b { font: 480 28px/1.1 var(--display); letter-spacing: 0.02em; color: var(--copper-on-deck); white-space: nowrap; }
 .new-orak.big b { font-size: clamp(36px, 4.6vw, 66px); letter-spacing: 0; }
@@ -43,7 +43,7 @@
   .new-orak.big b { font-size: min(44px, 10.4vw); }
   .who { margin: 0; font-size: 17px; }
   .friends .desk-go .quiet { margin: 0 auto; }
-  .risk div { min-height: 44px; }
+  .friends .risk div { min-height: 44px; }
 }
 @media (max-width: 389px) { .friends .need { gap: 6px; font-size: 25px; } }
 @media (max-width: 1023px) and (max-height: 740px) { /* short phones: the list and both buttons above the tabs */
