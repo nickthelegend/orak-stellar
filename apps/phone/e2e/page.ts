@@ -23,7 +23,7 @@ const phone = await start(), b = await chrome();
 const laptop = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), button = (name: string) => laptop.getByRole("button", { name }).first();
 const head = (name: RegExp, ms = 60_000) => laptop.getByRole("heading", { name }).first().waitFor({ timeout: ms });
 const both = async (name: string) => { if (shots) await laptop.screenshot({ path: path.join(shots, `page-${name}-laptop.png`) }), await picture(path.join(shots, `page-${name}-phone.png`)); };
-const log = (): Promise<{ tx: { hash: string } }[]> => laptop.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("orak.usb.") && k.endsWith(".v1")) ?? "") ?? "{}").log ?? []);
+const log = (): Promise<{ tx?: { hash: string } }[]> => laptop.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("orak.usb.") && k.endsWith(".v1")) ?? "") ?? "{}").log ?? []);
 let failed: Error | undefined;
 try {
   // ---- the app, with keys of its own
@@ -52,7 +52,7 @@ try {
   const url = jsQR(Uint8ClampedArray.from(seen.data), seen.width, seen.height)?.data ?? "";
   must(new RegExp(`^${SITE}/ring#[A-Za-z0-9_-]{43}$`).test(url), "the page shows a code that a camera can read");
   await sh(`am start -a android.intent.action.VIEW -d '${url}' ${APP}`);
-  await tap("Answer it"), await find("It’s on.", 60_000);
+  await tap("Answer it"), await tap("Allow", 15_000).catch(() => {}), await find("It’s on.", 60_000); // Android asks about notices since 13
   await head(/^Send$/, 150_000);
   must(true, "the app answers the website: an account of its own on testnet, opened from the page");
   await both("on");
@@ -64,13 +64,13 @@ try {
   await both("ask");
   await holdOn("Hold to sign"), await unlock();
   await head(/^Landed/, 120_000), await both("landed");
-  const [{ tx }] = await log(), on = await fetch(`https://horizon-testnet.stellar.org/transactions/${tx.hash}`).then((r) => r.json() as Promise<{ successful?: boolean }>);
+  const tx = (await log())[0].tx!, on = await fetch(`https://horizon-testnet.stellar.org/transactions/${tx.hash}`).then((r) => r.json() as Promise<{ successful?: boolean }>);
   must(on.successful === true, `a payment from the website, approved in the app: ${tx.hash}`);
 
   await button("Send another").click(), await button("Ask the Orak").click({ timeout: 60_000 });
   await tap("Pick up", 60_000), await find("Hold to sign"), await tap("Reject");
   await laptop.getByText(/Nothing signed|reject/i).first().waitFor({ timeout: 30_000 }), await both("rejected");
-  must((await log()).length === 1, "one rejected in the app: the website says so, and nothing was sent");
+  must((await log()).filter((x) => x.tx?.hash).length === 1, "one rejected in the app: the website says so, and nothing was sent");
 } catch (e) {
   failed = e as Error;
   await both("failed").catch(() => {});

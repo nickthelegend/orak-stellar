@@ -195,6 +195,7 @@ try {
   for (let i = 0; i < 9 && (await here()); i++) {
     await sh("input keyevent KEYCODE_HOME"), await wait(1200);
     await sh("input keyevent KEYCODE_APP_SWITCH"), await wait(1500 + 700 * i);
+    if (i % 2) await sh(`input swipe ${wide * 0.15} ${high / 2} ${wide * 0.85} ${high / 2} 300`), await wait(1200); // its card may lie at the edge
     await sh(`input swipe ${wide / 2} ${high / 2} ${wide / 2} 50 ${120 + 60 * (i % 5)}`), await wait(1200);
   }
   await sh("input keyevent KEYCODE_HOME");
