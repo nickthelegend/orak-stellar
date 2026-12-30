@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { hasWebSerial } from "orak-stellar-sdk/browser";
 import { LOCAL, api, usePoll, type Status } from "../api";
 import { feeXlm, Icons } from "../components/kit";
-import { AnimatePresence, m } from "../components/motion";
+import { Turns, m } from "../components/motion";
 import { shortAddr } from "../data";
 import { OnChain } from "../orak/Stage";
 import { boot, connect, makeKeys, open, useOrak, type OpenStep } from "../orak/store";
@@ -51,13 +51,13 @@ export default function Connect() {
   return (
     <Table call={{ chip: RENDER, room: [104, big ? 376 : 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
       <div className="desk-in">
-        <AnimatePresence mode="wait" initial={false}>
+        <Turns initial={false}>
           <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>
             {rose ? <><h1 id="fee-h">{feeXlm(rose.xlm)} XLM fee</h1><div className="desk-go"><button type="button" className="btn primary big" onClick={() => rose.answer(true)}>Pay it</button><button type="button" className="btn on-deck big" onClick={() => rose.answer(false)}>Stop</button></div></> : <><h1>{title}</h1>{body}</>}
             {trouble && <p className="note-err" role="alert">{trouble}{opening?.error && <> <button type="button" className="quiet" onClick={() => void open()}>Try again</button></>}</p>}
             {bridge && (key === "off" || key === "bridge") && <Link to="/app" className="on-chain">{bridge.kind === "qemu" ? "A QEMU Orak" : "An Orak"} answers on the bridge {Icons.arrow}</Link>}
           </m.div>
-        </AnimatePresence>
+        </Turns>
       </div>
     </Table>
   );

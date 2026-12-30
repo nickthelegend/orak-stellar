@@ -4,7 +4,7 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CallKeys } from "../call/keys";
-import { AnimatePresence, m } from "../components/motion";
+import { Turns, m } from "../components/motion";
 import { READ_SCREENS } from "../orak/engine";
 import { PRACTICE, switchOn, take, useHand } from "../orak/hand";
 import { useScreen } from "../orak/phone/Phone";
@@ -68,7 +68,7 @@ export default function RingPage() {
       <span className="logo">Orak <small>Stellar</small></span>
       <Table call={call} className={PRACTICE ? "desk practice" : "desk"} bell={!!dev} onPick={lost ? undefined : !dev ? () => void switchOn() : rings ? () => setPicked(true) : undefined}>
         <div className="desk-in">
-          <AnimatePresence mode="wait" initial={false}>
+          <Turns initial={false}>
             {open ? (
               !over && screen !== "signing" && <m.div key="keys" className="beside" {...RISE}>
                 {asks || screen === "words" || screen === "restore" ? <CallKeys dev={dev} lie={lie} hold={screen === "words" ? "I wrote them" : screen === "restore" ? "Use these" : undefined} hang={asks ? undefined : "Cancel"} /> : null}
@@ -80,7 +80,7 @@ export default function RingPage() {
                 {h.error && <p className="note-err" role="alert">{h.error}</p>}
               </m.div>
             )}
-          </AnimatePresence>
+          </Turns>
         </div>
       </Table>
     </main>

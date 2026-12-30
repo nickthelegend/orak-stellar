@@ -12,7 +12,7 @@ import { usePoll, type Status } from "../api";
 import { AppBar, type Signer } from "../app/Bar";
 import { Purse, Sheet, type Vault } from "../app/Home";
 import { Icons } from "../components/kit";
-import { AnimatePresence, EASE_OUT, m } from "../components/motion";
+import { EASE_OUT, Turns, m } from "../components/motion";
 import { STATS } from "../data";
 import { MOVED, SOFT, browserAccount, browserTreasury, readAccount, recordInUse, useLive } from "../live";
 import { DEMO, RENDER, Table, type Call } from "../table/Table";
@@ -86,7 +86,7 @@ export default function AppPage() {
             <Table call={asks ? call : { ...HOME, ...(real || cable ? { chip: RENDER } : {}), room: view === "overview" ? [big ? 330 : 240, 286] : [104, room] }} className="desk" bell={asks && view !== "agent" && view !== "move" && view !== "friends" && !call.past} onPick={asks ? pickUp : undefined}>
               <div className="desk-in">
                 <h1 className="sr">{TITLES[view]}</h1>
-                <AnimatePresence mode="wait" initial={false}>
+                <Turns initial={false}>
                   {view === "overview" ? (
                     <m.div key="home" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE_OUT }}>
                       <Purse key={vault.id} vaults={vaults} vault={vault} onPick={(v) => pick(v.key)} acc={acc} again={again} signs={signs} treasury={!!mine && !team} />
@@ -108,7 +108,7 @@ export default function AppPage() {
                       <div className="desk-go"><Link to="/try" className="btn primary big has-disc">Open one here <span className="btn-disc">{Icons.arrow}</span></Link>{view !== "treasury" && <Link to="/start" className="btn on-deck big">Connect yours</Link>}</div>
                     </m.div>
                   )}
-                </AnimatePresence>
+                </Turns>
               </div>
             </Table>
             {view === "overview" && <Sheet key={vault.id} vault={vault} acc={acc} signs={signs} />}

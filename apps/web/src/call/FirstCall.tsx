@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icons } from "../components/kit";
-import { AnimatePresence, m } from "../components/motion";
+import { AnimatePresence, Turns, m } from "../components/motion";
 import { useReducedMotion } from "motion/react";
 import { useKeys } from "../orak/Keys";
 import { SHORT, useMedia } from "../table/useTall";
@@ -76,7 +76,7 @@ export default function FirstCall() {
   return (
     <Table call={call} className={"first" + (tape ? " taped" : "")} bell onShown={() => setShown(true)} onPick={at === "ringing" ? pick : undefined} onOpen={() => setRead(true)}>
       <div className="wrap first-in">
-        <AnimatePresence mode="wait" initial={false}>
+        <Turns initial={false}>
           {at === "ringing" ? (
             <m.div key="ring" className={"first-type" + (who === "thief" ? "" : " again")} {...RISE}>
               {who === "thief" ? (
@@ -122,7 +122,7 @@ export default function FirstCall() {
               )}
             </m.div>
           )}
-        </AnimatePresence>
+        </Turns>
         <AnimatePresence initial={false}>
           {at !== "open" && (tape ? <m.div key={tape} className="first-tape" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.4, delay: 0.2 }}>{TAPES[tape]()}</m.div> : null)}
         </AnimatePresence>

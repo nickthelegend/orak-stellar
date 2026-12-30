@@ -158,6 +158,45 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     const presses = (slow) => [...["beside the phone", "on the keyboard"].flatMap((how) => [0, 200, 600, 1500].map((ms) => [slow, how, ms])), [slow, "on its glass", 0]];
     const left = [...Array.from({ length: Number(process.env.TIMES ?? 1) }, () => presses(1)).flat(), ...presses(6)]; // TIMES=10: ten of each at full speed
     await Promise.all([0, 1, 2].map(async () => { while (left.length) await soon(...left.shift()); }));
+    // no graphics card: each frame keeps the page busy for most of a second, and the call can be over before its words have come. What
+    // follows is shown all the same. And a # that was down before the request was there signs nothing, however long it is held
+    const heavy = async (key, ms) => {
+      const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), says = `${key === "*" ? "Reject on the keyboard" : "# held down"}, at once after Pick up, ${ms} ms a frame`;
+      await p.addInitScript((ms) => {
+        const raf = window.requestAnimationFrame.bind(window);
+        let last = 0;
+        window.requestAnimationFrame = (f) => raf((t) => {
+          if (window.heavy_ && t !== last) for (const end = performance.now() + ms; performance.now() < end; );
+          last = t;
+          f(t);
+        });
+      }, ms);
+      await p.goto(BASE + "/");
+      await up(p).waitFor({ timeout: 60_000 });
+      const pick = await up(p).boundingBox();
+      await p.waitForTimeout(400);
+      await p.evaluate(() => (window.heavy_ = true));
+      await p.mouse.click(pick.x + pick.width / 2, pick.y + pick.height / 2);
+      await p.keyboard.down(key);
+      try {
+        if (key === "#") {
+          await p.locator('.ck[data-screen="review"]').waitFor({ timeout: 60_000 });
+          await p.waitForTimeout(6000); // five times as long as a hold takes
+          const on = await p.evaluate(() => `${document.querySelector(".table")?.dataset.at} ${document.querySelector(".ck")?.dataset.screen}`);
+          if (on !== "open review") throw new Error(`the phone went on to "${on}"`);
+          await p.keyboard.up(key);
+          await p.keyboard.down("*");
+        }
+        await p.keyboard.up("*");
+        await p.getByRole("heading", { name: "One key is not enough." }).waitFor({ timeout: 60_000 });
+        console.log(`ok    ${says}`);
+      } catch (e) {
+        fail(`${says}: ${e.message.split("\n")[0]} ${JSON.stringify(await p.evaluate(() => ({ at: document.querySelector(".table")?.dataset.at, words: [...document.querySelector(".first-in").children].map((x) => x.className) })))}`);
+      }
+      await p.context().close();
+    };
+    for (const ms of [650, 700, 750, 800, 850, 900]) await heavy("*", ms);
+    await heavy("#", 300);
     // the narrowest moment, every time: the phone's program comes late, and * is pressed once the call is drawn, before its keys listen
     const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(), how = "Reject the instant the call is drawn";
     await p.route(/\.wasm/, async (r) => (await new Promise((ok) => setTimeout(ok, 1500)), r.continue()));
