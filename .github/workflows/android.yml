@@ -79,6 +79,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/avd" && export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
           echo no | "$tools/avdmanager" create avd -n orak-phone -k "$image" -d pixel_6
           printf 'hw.camera.back=virtualscene\nhw.camera.front=none\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/orak-phone.avd/config.ini"
+      - name: Is the relay in reach from here?
+        run: |
+          getent hosts orak-relay.201-18-198-162.sslip.io || echo "no name"
+          curl -sS -m 15 -X POST -H 'content-type: application/json' -d '{}' -w '\n%{http_code} from %{remote_ip}\n' https://orak-relay.201-18-198-162.sslip.io/relay || true
       - name: The round
         env:
           ORAK_AVD_HOME: ${{ runner.temp }}/avd

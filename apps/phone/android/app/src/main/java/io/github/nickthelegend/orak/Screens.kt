@@ -43,6 +43,7 @@ class Screens(private val at: MainActivity) : WebView(at) {
             textZoom = 100 // the page scales its text itself, by the size the person has set
         }
         addJavascriptInterface(Phone(), "Phone")
+        setWebContentsDebuggingEnabled(BuildConfig.DEBUG) // for the tests on older phones; the signed app has no such door
         webChromeClient = object : WebChromeClient() { override fun onConsoleMessage(m: ConsoleMessage) = !BuildConfig.DEBUG } // nothing of it in the phone's log
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true // it is one page

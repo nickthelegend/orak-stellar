@@ -10,8 +10,34 @@ export const APP = process.env.ORAK_APP ?? "io.github.nickthelegend.orak.stellar
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const plain = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
+/** What stands on the page, asked of the page: Android 12's reader sees half of a WebView. The debug build has a door for it, the signed one hasn't. */
+let page;
+async function drawn() {
+  const pid = (await sh(`pidof ${APP}`)).trim();
+  if (page?.pid !== pid || page.ws.readyState !== 1) {
+    page?.ws.close();
+    await adb("forward", "tcp:9333", `localabstract:webview_devtools_remote_${pid}`);
+    const [{ webSocketDebuggerUrl }] = await (await fetch("http://127.0.0.1:9333/json")).json(), ws = new WebSocket(webSocketDebuggerUrl);
+    await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = () => no(new Error("the page's door is shut")))));
+    page = { pid, ws, n: 0 };
+  }
+  const { ws } = page, id = ++page.n, expression = `document.visibilityState === "visible" ? [...document.querySelectorAll(${JSON.stringify("h1, h2, p, button, .soft-chip, [aria-label]")})].filter((e) => { for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.opacity < 0.5 || c.visibility === "hidden" || c.display === "none") return false; } return true; }).map((e) => { const r = e.getBoundingClientRect(), d = devicePixelRatio, w = e.getAttribute("aria-label") || [...e.childNodes].filter((c) => c.nodeType === 3 || (c.getAttribute("aria-hidden") !== "true" && !c.closest?.(".sr"))).map((c) => c.textContent).join(" "); return { text: w.replace(/\\s+/g, " ").trim(), l: r.left * d, t: r.top * d, r: r.right * d, b: r.bottom * d }; }) : []`;
+  const said = await new Promise((ok, no) => {
+    const late = setTimeout(() => no(new Error("the page said nothing")), 5000);
+    ws.onmessage = (m) => { const r = JSON.parse(m.data); if (r.id === id) clearTimeout(late), ok(r.result?.result?.value ?? []); };
+    ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, returnByValue: true } }));
+  });
+  return said.map((n) => ({ text: n.text, cls: "page", app: APP, on: true, x: Math.round((n.l + n.r) / 2), y: Math.round((n.t + n.b) / 2), w: n.r - n.l, h: n.b - n.t })).filter((n) => n.w > 0 && n.h > 0);
+}
+const DOOR = APP.endsWith(".test");
 /** Everything on the screen that has words, with its place. */
 export async function see() {
+  const all = await read();
+  // the page is asked when nothing of Android's lies over it
+  if (!DOOR || !all.some((n) => n.app === APP && /WebView/.test(n.cls)) || all.some((n) => n.app === APP && /TextView/.test(n.cls) && n.press)) return all;
+  return [...all, ...(await drawn().catch(() => []))];
+}
+async function read() {
   const F = "/data/local/tmp/orak.xml", x = (await sh(`rm -f ${F}; uiautomator dump ${F} >/dev/null 2>&1; cat ${F}; rm -f ${F}`).catch(() => "")) || "";
   return [...x.matchAll(/<node ([^>]*)>/g)].map(([, a]) => {
     const at = Object.fromEntries([...a.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, plain(v)])), [l, t, r, b] = at.bounds.match(/-?\d+/g).map(Number);
