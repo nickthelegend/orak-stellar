@@ -2,7 +2,7 @@
 // Everything that must not become a yes, tried in a real browser with the packed extension and a real account on testnet: sites that weren't
 // allowed, frames, mainnet, bytes that say something else, a second ask, a changed ask, windows and pages that close, the relay down, the Orak gone.
 // The relay is one on this computer, so that it can be cut off. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-//   pnpm --filter orak-stellar-extension test:browser        about two minutes; SHOTS=dir saves every state
+//   pnpm --filter orak-stellar-extension test:browser        about three minutes; SHOTS=dir saves every state
 import path from "node:path";
 import { Address, Keypair, Networks, hash, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import { serve } from "../../../packages/relay/src/relay.ts";
@@ -82,6 +82,7 @@ try {
   await w.getByText("Answer on your Orak").waitFor();
   await snap("ask", w);
   await snap("ask-hand", hand);
+  await w.waitForTimeout(40_000); // Chrome ends a worker that nothing was said to for 30 seconds, and with it every open ask
   same(await other.evaluate(() => ask({ t: "address" })), { t: "no", code: -1, message: "Orak is busy with another request. Answer that one, then ask again." }, "a second site has to wait, and the open ask stays");
   same(await site.evaluate((q) => { const old = window.line; return ask(q).then((x) => ((window.line = old), x)); }, ask(pays(90_000_000n))), { t: "no", code: -1 }, "so does the same site");
   if (!(await w.getByText("Answer on your Orak").isVisible()) || !(await w.locator(".sum").textContent()).startsWith("2")) throw new Error("the open ask isn't on the screen any more");
