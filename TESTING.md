@@ -25,6 +25,7 @@
 | Your own phone as the Orak | `pnpm test:browser:phone`, and `… phone local` | PASS (Dec 30): three payments each, [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, two Chromes that share nothing but the code on the laptop's screen, and the real relay on this computer. `local` has the laptop on `pnpm start`'s server. Not a real iPhone or Android phone |
 | An old account moves in, on the page | `pnpm test:browser:move` | PASS (Dec 30): a sample and an account from a wallet, [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome; Freighter is a stand-in that answers its messages |
 | Another app asks for an Orak | `pnpm test:browser:wallet` | PASS (Dec 30): one payment, and an `approve` that came back unsigned, [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome, on an address of its own; the app is the test's, and it uses the module without the kit around it |
+| Trusted friends, on the pages | `pnpm test:browser:friends` | PASS (Dec 30): locked, cancelled, brought back twice, [linked below](#trusted-friends-dec-30-2026) | live testnet, in Chrome, two browsers that share nothing; the friends are test keys, a stand-in for a wallet, and a browser Orak |
 | Long amounts | `pnpm test:browser:amounts` | PASS (Dec 30): 8 window sizes | live testnet, in Chrome: seven decimals beside the open phone, in a payment, a swap, a treasury and a move |
 | What an old account can give away | `packages/sdk/test/move.test.ts` | 12 passed (Dec 30) | made-up ledger entries and transactions, no network: reserves, sponsored entries, XLM on offer, two keys, and a wallet that hands back something else |
 | Old accounts moving in | `pnpm test:move:testnet` | PASS (Dec 24): two moved in, five cases stopped, [linked below](#old-accounts-moving-in-dec-24-2026) | live testnet; the old keys are the script's own, the Orak is the browser build. No browser and no Freighter |
@@ -441,9 +442,21 @@ Three went unnoticed at the start, so the tests were made stricter; now each of 
 **On the Orak**: it shows every friend's address whole, how many must agree, and for a friend with an Orak of their own the new Orak's short code. It refuses a list it can't show
 (`test/device-core.test.ts`, as a native build and as the browser's).
 
-**In Chrome** (`pnpm test:browser:friends`): the same story through the pages, twice. BROWSERRUN
+**In Chrome** (`pnpm test:browser:friends`): the same story through the pages, twice. PASS (Dec 30), on account
+[`CC65IBL5…BTA26C`](https://stellar.expert/explorer/testnet/contract/CC65IBL5OORGM6K67Y7WTDRSHDMCXTKG72XOJWB4FUTYWAVSE5BTA26C), which also waits 60 seconds. The Oraks are the browser build.
 
-**Not tried:** a friend who signs with the Freighter extension, or with an Orak account of their own; a wait of days; and the real phone, for which no image with these screens was built.
+| What happens in the page | Transaction |
+|---|---|
+| The Orak sets three test friends; Mia locks the account | [`8e5811c0…`](https://stellar.expert/explorer/testnet/tx/8e5811c0380eb6fa6867a3f603225c4ba64c442065759d63fb5230e15b9d45d9), [`83b23b9c…`](https://stellar.expert/explorer/testnet/tx/83b23b9c4961a916a2eacc82cbceaf305df4b8c69233d886f11ebfe320651216) |
+| Mia and Sam agree on a new Orak; the old one cancels | [`e8f3dcf3…`](https://stellar.expert/explorer/testnet/tx/e8f3dcf32706aee4131b3d034bda3ea3cb36ea4433a0597583397a10a4608f72), [`436449ce…`](https://stellar.expert/explorer/testnet/tx/436449ce4b67db1f6cd490dca1405611391f6083ffbcf96fa37b1ecdd8b0a5e7), [`7e3ce69b…`](https://stellar.expert/explorer/testnet/tx/7e3ce69bc4479063418f6582f1e9fbf724ee46f2831080836544b66d2b2046ef) |
+| Sam and Mia agree again; after the wait the new Orak is in, and unlocks | [`dfa788e1…`](https://stellar.expert/explorer/testnet/tx/dfa788e11cbdb3474033fbcf5ccae4722cc512204f9c06854b266ab5f85b1ca1), [`4bd75ceb…`](https://stellar.expert/explorer/testnet/tx/4bd75ceb57d362c66948e371cd008914c86cffb9eebf48aff87abf3d1a4ef7e6), [`6bbeff97…`](https://stellar.expert/explorer/testnet/tx/6bbeff976c2d8435b7fc2abdcea9b9cde09ed70044bd0eed9671abfd37f0957c), [`f389be35…`](https://stellar.expert/explorer/testnet/tx/f389be35d0c6ef81c990727311a18446679124adc8e1c5dfe72dcc6a629b7586) |
+| A second browser that never saw the account brings it back once more, with links for two friends, and pays 5 XLM | [`b6ac1c15…`](https://stellar.expert/explorer/testnet/tx/b6ac1c1570df8b0787b84d9593d6624a15f85062b912e4ac5ca4bf023d999814) |
+| The list becomes two friends with keys of their own: a wallet, and another Orak account. Each locks the account | [`e2666cdf…`](https://stellar.expert/explorer/testnet/tx/e2666cdff00451dae2872040d667f7a41dcbd3fb8257f3a8cdfd7d47fe1fcd2e) |
+
+The wallet is a stand-in that answers Freighter's messages and signs with a real testnet key; it is not the extension. Every screen of the story was measured at five window sizes: nothing cut off,
+nothing on top of anything, no sideways scroll, at most 45 words, no letter under 13 px. The run found a real fault in the page, which is mended: nobody could add a friend of their own as the first one.
+
+**Not tried:** a friend who signs with the real Freighter extension; a friend with an Orak of their own who says yes to a new Orak on testnet (that one was only locked with); a wait of days; and the real phone, for which no image with these screens was built.
 
 ## The PIN (Dec 22 2026)
 
