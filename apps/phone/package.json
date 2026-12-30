@@ -9,7 +9,7 @@
     "screens": "vite build",
     "typecheck": "tsc --noEmit",
     "core": "zsh tools/core.sh",
-    "test:app": "pnpm run core && zsh tools/gradle.sh :app:testDebugUnitTest",
+    "test:app": "pnpm run screens && pnpm run core && zsh tools/gradle.sh :app:testDebugUnitTest",
     "test:screens": "node test/screens.mjs",
     "round": "tsx e2e/round.ts",
     "looks": "node e2e/looks.mjs",
