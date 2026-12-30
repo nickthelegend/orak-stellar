@@ -40,7 +40,7 @@ if (!fs.existsSync(path.join(root, "node_modules/.modules.yaml"))) {
 }
 const built = path.join(root, "apps/web/dist/index.html");
 const age = fs.existsSync(built) ? fs.statSync(built).mtimeMs : 0;
-const sources = ["apps/web/src", "apps/web/public", "apps/web/index.html", "apps/web/package.json", "packages/sdk/src", "packages/agent/src", "demos/results"];
+const sources = ["apps/web/src", "apps/web/public", "apps/web/index.html", "apps/web/package.json", "packages/sdk/src", "packages/agent/src", "packages/wallet/src", "demos/results"];
 if (sources.some((s) => newest(path.join(root, s)) > age)) {
   console.log("Building the web app (a few seconds, only when something changed)…");
   if ((await run("pnpm", ["--silent", "--filter", "orak-stellar-web", "build"])) !== 0) stopping ? process.exit(0) : die("The web build failed; the reason is above.");
