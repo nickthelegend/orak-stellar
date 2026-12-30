@@ -49,7 +49,7 @@ class ScanPage(at: ComponentActivity, private val found: (String) -> Boolean, pa
             override fun onDraw(c: Canvas) {
                 val w = width.toFloat()
                 val h = height.toFloat()
-                dark.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(0xe60a1c17.toInt(), 0x300a1c17, 0x000a1c17, 0xe60a1c17.toInt()), floatArrayOf(0f, 0.3f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                dark.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, intArrayOf(0xf00a1c17.toInt(), 0xd00a1c17.toInt(), 0x000a1c17, 0x000a1c17, 0xe60a1c17.toInt()), floatArrayOf(0f, 0.2f, 0.34f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
                 c.drawRect(0f, 0f, w, h, dark)
                 val s = minOf(w * 0.7f, h * 0.42f)
                 val x = (w - s) / 2
