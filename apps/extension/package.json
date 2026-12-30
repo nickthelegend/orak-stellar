@@ -11,6 +11,7 @@
     "pack": "node scripts/pack.mjs",
     "test:browser": "node e2e/refuse.mjs",
     "test:testnet": "node e2e/testnet.mjs",
+    "test:paywall": "node e2e/paywall.mjs",
     "pictures": "node e2e/pictures.mjs"
   },
   "dependencies": {
