@@ -133,8 +133,10 @@ class MainActivity : ComponentActivity() {
             put("quiet", app.bell.quiet)
             put("version", BuildConfig.VERSION_NAME)
         })
-        if (o.ask == null || o.end != null) prompt?.cancel()
+        if (stale()) prompt?.cancel() // the laptop hung up, or it was rejected from the notice
     }
+    /** Android's window is about a request that isn't there any more. */
+    private fun stale() = signs != null && app.orak.let { it.ask == null || it.end != null || it.ask?.optString("id") != signs }
     private val held by lazy { app.vault.heldBy() }
     fun backs(yes: Boolean) { pageBacks = yes; back.isEnabled = yes || page != null }
     /** The page has said it, and the person has seen it. */
@@ -218,6 +220,8 @@ class MainActivity : ComponentActivity() {
 
     // ------------------------------------------------------------------ the finger
     private var prompt: CancellationSignal? = null
+    /** the request that Android's window is about */
+    private var signs: String? = null
     private var after: ((Boolean) -> Unit)? = null
     private val old = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> after?.also { after = null }?.invoke(r.resultCode == Activity.RESULT_OK) }
 
@@ -228,20 +232,21 @@ class MainActivity : ComponentActivity() {
         busy = true
         fault = ""
         show()
-        fun ends(why: String = "") = runOnUiThread { busy = false; prompt = null; fault = why; show() }
+        fun ends(why: String = "") = runOnUiThread { busy = false; prompt = null; signs = null; fault = why; show() }
         fun work(c: () -> Cipher) = thread {
             try {
                 then(c())
                 ends()
-            } catch (_: KeysAreGone) { runOnUiThread { busy = false; lost() }
+            } catch (_: KeysAreGone) { runOnUiThread { busy = false; signs = null; lost() }
             } catch (e: GeneralSecurityException) { ends("The phone didn’t open your keys.")
             } catch (e: ProviderException) { ends("The phone didn’t open your keys.")
             } catch (e: java.io.IOException) { ends("The phone’s storage said no.") }
         }
         thread {
             // from Android 11 on the finger opens this one use of the key; on Android 10 it opens the key for ten seconds
-            val c = try { if (Vault.EACH_TIME) cipher?.invoke() else null } catch (_: KeysAreGone) { runOnUiThread { busy = false; lost() }; return@thread } catch (e: Exception) { ends("This phone can’t lock keys in."); return@thread }
+            val c = try { if (Vault.EACH_TIME) cipher?.invoke() else null } catch (_: KeysAreGone) { runOnUiThread { busy = false; signs = null; lost() }; return@thread } catch (e: Exception) { ends("This phone can’t lock keys in."); return@thread }
             runOnUiThread {
+                if (stale()) return@runOnUiThread ends()
                 if (Build.VERSION.SDK_INT >= 30) {
                     val stop = CancellationSignal().also { prompt = it }
                     val b = BiometricPrompt.Builder(this).setTitle(title).setSubtitle(more).setConfirmationRequired(true)
@@ -271,6 +276,8 @@ class MainActivity : ComponentActivity() {
             "allow" -> "Let an agent pay?" to "Up to ${ask.optString("day")} ${ask.optString("asset")} a day, to $to"
             else -> ask.optString("title") to ask.optString("detail")
         }
+        if (busy) return
+        signs = id
         unlock(title, more.ifEmpty { "On the testnet" }, { app.vault.opening() }) { c ->
             if (!app.orak.approve(id, app.vault.open(c))) runOnUiThread { say("It was not signed.") }
         }
@@ -342,7 +349,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** This phone's WebView can't draw the app. */
-private class OldPage(at: MainActivity) : Page(at, false) {
+private class OldPage(at: ComponentActivity) : Page(at, false) {
     init {
         safe(0, dp(32), 0, dp(24))
         upper.gravity = android.view.Gravity.BOTTOM
