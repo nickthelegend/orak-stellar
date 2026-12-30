@@ -23,7 +23,7 @@ const chain = (hash: string) => <OnChain tx={{ hash, explorer: txUrl(hash) }} />
 function Did({ s }: { s: Step }) {
   const cost = s.price && `${Number(s.price.units) / 1e7} ${s.price.asset}`, host = s.input.url && URL.canParse(s.input.url) ? new URL(s.input.url).host : "a page";
   const [icon, text, how] =
-    s.refused ? [Icons.cross, `${/over the allowance/.test(s.says) ? "Over the limit" : "Not allowed"}. Your account said no.`, "bad"]
+    s.refused ? [Icons.cross, `${/over the allowance/.test(s.says) ? "Over the limit" : /locked it/.test(s.says) ? "Locked by a friend" : "Not allowed"}. Your account said no.`, "bad"]
     : !s.ok ? [Icons.cross, s.says, "bad"]
     : s.tool === "pay_for_page" && s.tx ? [Icons.check, `Paid ${cost}`, "ok"]
     : s.tool === "see_allowance" ? [Icons.cost, "Checked its allowance", ""]

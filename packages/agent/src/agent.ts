@@ -56,7 +56,7 @@ const shown = (p: Page) => {
 const amount = (o: Offer) => `${Number(o.units) / 1e7} ${o.asset}`;
 const price = (o: Offer) => ({ units: String(o.units), asset: o.asset, to: o.to });
 /** The contract's own reasons, in words. */
-const REFUSED: Record<string, string> = { 4: "only the person's Orak can approve that", 6: "this agent may not pay that address", 7: "it is over the allowance", 9: "there is no allowance for this agent" };
+const REFUSED: Record<string, string> = { 4: "only the person's Orak can approve that", 6: "this agent may not pay that address", 7: "it is over the allowance", 9: "there is no allowance for this agent", 17: "a friend of its owner locked it" };
 
 export interface Hands {
   s: rpc.Server;
