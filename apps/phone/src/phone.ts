@@ -64,8 +64,10 @@ export interface Phone {
   answer(yes: boolean): void;
   hangUp(): void;
   seen(): void;
-  pickUp(): void;
-  hold(on: boolean): void;
+  pickUp(id: string): void;
+  fold(id: string): void;
+  lid(id: string, open: boolean): void;
+  hold(id: string, on: boolean): void;
   sign(id: string): void;
   reject(id: string): void;
   dismiss(): void;

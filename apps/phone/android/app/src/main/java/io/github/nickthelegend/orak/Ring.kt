@@ -189,16 +189,21 @@ class Ring(val pass: RingPass, private val relay: Relay, private val on: Listene
 }
 
 /** Lets a laptop talk to the Orak behind `orak`. What it signed or refused goes to the laptop that asked and to no other. */
-class Door(private val orak: (String) -> List<String>) {
+class Door(private val orak: (String) -> List<String>, restoring: Boolean = false) {
+    @Volatile var restoring = restoring
+        private set
+    private var again = false
     private val its = HashSet<String>()
 
     /** What goes back for one line that came in. */
     @Synchronized fun hear(line: String): List<String> {
         val (ok, m) = Lines.letIn(line) ?: return emptyList()
         when (m["t"]) {
-            "again" -> if (its.isEmpty()) return emptyList()
+            // On a restart RingLink.meet says "again" before "hello" only if it has a request to send again.
+            "again" -> { again = true; if (its.isEmpty()) return emptyList() }
+            "hello" -> { if (!again) restoring = false; again = false }
             "new_keys" -> return listOf(Lines.write("t" to "error", "error" to "this Orak has keys already")) // they are made in the app, before anybody can ask
-            "sign" -> its += m["id"] ?: "sign"
+            "sign" -> { restoring = false; its += m["id"] ?: "sign" }
         }
         return says(orak(ok))
     }

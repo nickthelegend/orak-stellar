@@ -33,6 +33,14 @@ class Orak(private val relay: Relay, private val on: Listener, private val waitM
     private var door: Door? = null
     private val lock = Any()
 
+    /** What the page and a tap on it must agree on. */
+    class Review(val ask: JSONObject?, val end: End?, val restoring: Boolean) {
+        val waiting = ask?.optString("id")?.takeIf { end == null }
+    }
+    val review get() = synchronized(lock) {
+        Review(ask, end, ring != null && door?.restoring == true && line != RingState.AWAY && line != RingState.OVER && line != RingState.TAKEN)
+    }
+
     fun begin(keys: PublicKeys?) {
         this.keys = keys
         Core.begin(keys)
@@ -48,26 +56,34 @@ class Orak(private val relay: Relay, private val on: Listener, private val waitM
     private val ears = object : Ring.Listener {
         override fun line(ring: Ring, line: String) {
             var news: JSONObject? = null
+            val restored: Boolean
             synchronized(lock) {
                 if (ring !== this@Orak.ring) return
+                val early = door?.restoring == true
                 val before = ask?.optString("id") to end
                 door?.hear(line)?.forEach(ring::say)
                 look()
+                restored = early && door?.restoring == false
                 if ((ask?.optString("id") to end) != before) news = ask
             }
-            news?.let { on.changed(); if (end == End.REFUSED) on.refused(it) else on.asks(it) }
+            if (restored || news != null) on.changed()
+            news?.let { if (end == End.REFUSED) on.refused(it) else on.asks(it) }
         }
         override fun fresh(ring: Ring) { if (ring === this@Orak.ring) on.keep(ring.pass) }
         override fun state(ring: Ring, state: RingState) {
-            if (ring !== this@Orak.ring) return
-            line = state
-            if (state == RingState.OVER || state == RingState.TAKEN) on.keep(null)
+            val over = state == RingState.OVER || state == RingState.TAKEN
+            synchronized(lock) {
+                if (ring !== this@Orak.ring) return
+                line = state
+                if (over && ask != null && end == null) putDown()
+            }
+            if (over) on.keep(null)
             on.changed()
         }
     }
 
     /** On the line with the laptop that showed this code. The one before is told goodbye. */
-    fun pair(pass: RingPass) {
+    fun pair(pass: RingPass, restoring: Boolean = false) {
         val old: Ring?
         val new = Ring(pass, relay, ears, waitMs)
         synchronized(lock) {
@@ -75,7 +91,7 @@ class Orak(private val relay: Relay, private val on: Listener, private val waitM
             putDown()
             ring = new
             line = RingState.NONE
-            door = Door(Core::hear)
+            door = Door(Core::hear, restoring)
         }
         old?.stop(bye = true)
         on.keep(pass)

@@ -11,8 +11,8 @@ import { onBack, useNow, type Ask, type Now } from "./phone";
 import "./app.css";
 
 const STILL = matchMedia("(prefers-reduced-motion: reduce)");
-/** the lid is up after this; how long the glass grows; how long a yes or a no stays */
-const OPENS = 800, GROWS = 420, SAID = 1900;
+/** how long the glass grows; how long a yes or a no stays */
+const GROWS = 420, SAID = 1900;
 const go = (what: () => void) => () => (window.Phone.heard(), what());
 const Btn = ({ main, children, press, off }: { main?: boolean; children: ReactNode; press: () => void; off?: boolean }) => <button type="button" className={"btn big " + (main ? "primary" : "on-deck")} disabled={off} onClick={go(press)}>{children}</button>;
 const Two = ({ a, b }: { a: string; b: string }) => <>{a} <br />{b}</>;
@@ -34,7 +34,14 @@ function words(s: Now, rings: boolean, nolock: boolean, setNolock: (on: boolean)
   const own = (main: string, make: boolean) => <>{make && <Btn main press={needs(() => Phone.make())}>{main}</Btn>}<Btn main={!make} press={needs(() => Phone.restore())}>I have 24 words</Btn>{!make && <Btn press={needs(() => Phone.make())}>Make new keys</Btn>}</>;
   if (!s.keys && s.gone) return ["gone", <Two a="Your keys" b="are gone." />, "This phone’s lock was removed.", own("", false)];
   if (!s.keys) return ["none", <Two a="Your phone" b="becomes an Orak." />, undefined, own("Make my keys", true)];
-  if (rings) return ["rings", <Two a="A laptop" b="asks." />, undefined, <><Btn main press={() => Phone.pickUp()}>Pick up</Btn><Btn press={() => Phone.reject(s.ask!.id)}>Reject</Btn></>];
+  if (rings) {
+    // A long press needn't send a click. A keyboard or screen reader sends only a click.
+    const id = s.ask!.id, pick = go(() => Phone.pickUp(id));
+    return ["rings", <Two a="A laptop" b="asks." />, undefined, <>
+      <button type="button" className="btn big primary" onPointerDown={(e) => e.isPrimary && e.button === 0 && pick()} onClick={(e) => !e.detail && pick()}>Pick up</button>
+      <Btn press={() => Phone.reject(id)}>Reject</Btn>
+    </>];
+  }
   if (s.wants) return ["wants", <Two a="Answer" b="this laptop?" />, "Say no if it isn’t yours.", <><Btn main press={() => Phone.answer(true)}>Answer it</Btn><Btn press={() => Phone.answer(false)}>No</Btn></>];
   if (s.made) return ["made", s.made];
   if (s.line === "over") return ["over", <Two a="This code" b="is over." />, "Scan a new one.", scan];
@@ -69,20 +76,18 @@ export function App() {
 }
 
 function Orak({ s }: { s: Now }) {
-  const [tall, room] = useTall(s.room.bottom + 30), [nolock, setNolock] = useState(false), [more, setMore] = useState(false), [shut, setShut] = useState("");
-  const asks = !!s.ask && !s.end, over = !!s.ask && !!s.end, open = (asks && s.picked && shut !== s.ask!.id) || over, rings = asks && !open;
+  const [tall, room] = useTall(s.room.bottom + 30), [nolock, setNolock] = useState(false), [more, setMore] = useState(false);
+  const asks = !!s.ask && !s.end, over = !!s.ask && !!s.end, open = (asks && s.picked) || over, rings = asks && !open;
   // the glass: up with the lid, over the whole phone, and back before the lid goes down
-  const [up, setUp] = useState(false), [full, setFull] = useState(false), kept = useRef<Now>(s);
+  const [up, setUp] = useState(false), [opened, setOpened] = useState(false), kept = useRef<Now>(s);
   if (open) kept.current = s;
   useEffect(() => {
     if (open) {
       setUp(true);
       setMore(false);
-      const t = setTimeout(() => setFull(true), STILL.matches || up ? 0 : OPENS);
-      return () => clearTimeout(t);
+      return;
     }
-    setFull(false);
-    const t = setTimeout(() => setUp(false), STILL.matches ? 0 : GROWS);
+    const t = setTimeout(() => (setUp(false), setOpened(false)), STILL.matches ? 0 : GROWS);
     return () => clearTimeout(t);
   }, [open]);
   const lie = open && !!s.ask?.mismatch, bad = lie || s.end === "refused";
@@ -109,17 +114,17 @@ function Orak({ s }: { s: Now }) {
   useEffect(() => void (s.end && play(s.end === "signed" ? "yes" : "no")), [s.end]);
   useEffect(() => void (lie && play("bad")), [lie]);
   useEffect(() => {
-    if (open && asks) return onBack(() => setShut(s.ask!.id)); // back: the lid goes down, and the request waits
+    if (open && asks) return onBack(() => window.Phone.fold(s.ask!.id)); // back: the lid goes down, and the request waits
     if (s.end === "refused") return onBack(() => window.Phone.dismiss());
     if (nolock && !s.lock) return onBack(() => setNolock(false));
-  }, [open, asks, s.end, nolock, s.lock]);
+  }, [open, asks, s.ask?.id, s.end, nolock, s.lock]);
 
   const [key, line, under, keys] = words(s, rings, nolock, setNolock);
-  const press = rings && shut === s.ask!.id ? () => setShut("") : () => window.Phone.pickUp();
+  const full = open && opened;
   const k = kept.current;
   return (
     <main className="orak deck" style={{ "--top": `${s.room.top}px`, "--bottom": `${s.room.bottom}px`, "--text": Math.min(2, Math.max(0.85, s.text)), "--head": Math.min(1.2, Math.max(0.9, s.text)) } as CSSProperties}>
-      <Table call={call} className="desk" onPick={rings ? press : undefined}>
+      <Table call={call} className="desk" onPick={rings ? () => window.Phone.pickUp(s.ask!.id) : undefined} onOpen={up ? () => setOpened(true) : undefined}>
         <header><Name />{s.keys && !up && <button type="button" className="round" aria-label="About this Orak" onClick={() => setMore(true)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14M5 15.5h14" /></svg></button>}</header>
         <div className="desk-in">
           {!up && (
@@ -128,15 +133,15 @@ function Orak({ s }: { s: Now }) {
               <h1>{line}</h1>
               {under && <p>{under}</p>}
               {s.fault && <p className="note-err" role="alert">{s.fault}</p>}
-              {keys && <div className="desk-go" data-n={key} onClickCapture={rings && shut === s.ask!.id ? (e) => { if ((e.target as Element).closest(".primary")) e.stopPropagation(), setShut(""); } : undefined}>{keys}</div>}
+              {keys && <div className="desk-go" data-n={key}>{keys}</div>}
             </div>
           )}
         </div>
         {up && k.ask && (
-          <section className="glass" data-full={full} data-bad={bad} aria-label="What the laptop asks">
+          <section className="glass" aria-hidden={!full} data-full={full} data-bad={bad} aria-label="What the laptop asks">
             <div className="glass-top"><Name /><span className="soft-chip">Software, testnet</span></div>
             <div className="glass-in" key={`${k.ask.id}${k.end}`}>{k.end ? <Ended now={k} ask={k.ask} /> : <Read ask={k.ask} />}</div>
-            {!k.end && <div className="glass-foot">{s.fault && <p className="note-err" role="alert">{s.fault}</p>}<Keys now={k} ask={k.ask} /></div>}
+            {!k.end && <div className="glass-foot">{s.fault && <p className="note-err" role="alert">{s.fault}</p>}<Keys key={k.ask.id} now={k} ask={k.ask} open={full} /></div>}
           </section>
         )}
       </Table>

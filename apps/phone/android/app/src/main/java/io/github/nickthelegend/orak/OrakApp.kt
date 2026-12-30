@@ -25,8 +25,7 @@ class OrakApp : Application(), Orak.Listener {
             ring()
         }
     /** Somebody has seen the request that waits: it doesn't ring any more. */
-    var picked: String? = null
-        private set
+    val pickup = PickUp()
     /** Android wouldn't let it stay on the line without the app: said on the screen */
     @Volatile var onlyOpen = false
 
@@ -37,23 +36,29 @@ class OrakApp : Application(), Orak.Listener {
         Notices(this).channels()
         orak = Orak(Relay(RELAYS), this)
         orak.begin(vault.publicKeys())
-        if (orak.keys != null) vault.pass()?.let(orak::pair)
+        if (orak.keys != null) vault.pass()?.let { orak.pair(it, restoring = true) }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { orak.ring?.wake() }
         })
     }
 
     /** the request nobody has looked at yet */
-    val rings: JSONObject? get() = orak.ask?.takeIf { orak.end == null && it.optString("id") != picked }
-    fun pickUp() {
-        picked = orak.ask?.optString("id")
-        ring()
-        changed()
-    }
+    val rings: JSONObject? get() = orak.review.run { ask?.takeIf { waiting != null && waiting != pickup.seen } }
 
     // ------------------------------------------------------------------ what the Orak says, from any thread
-    override fun changed() { main.post { front?.show(); RingService.tell(this); if (orak.ask == null || orak.end != null) ring() } }
-    override fun asks(ask: JSONObject) { main.post { picked = null; bell.since = System.currentTimeMillis(); ring(); front?.show() } }
+    override fun changed() { main.post {
+        val waiting = orak.review.waiting
+        pickup.changed(waiting)
+        front?.show()
+        RingService.tell(this)
+        if (waiting == null) ring()
+    } }
+    override fun asks(ask: JSONObject) { main.post {
+        if (orak.review.waiting != ask.optString("id")) return@post
+        bell.since = System.currentTimeMillis()
+        ring()
+        front?.show()
+    } }
     override fun refused(ask: JSONObject) { main.post { front?.show() ?: Notices(this).refused(ask) } }
     override fun keep(pass: RingPass?) {
         try { vault.keepPass(pass) } catch (_: Exception) { /* it rings all the same; only a restart of the phone forgets the laptop */ }
@@ -64,7 +69,7 @@ class OrakApp : Application(), Orak.Listener {
     val later = Runnable { ring() }
 
     /** Rings here and now, or in the notices, or not. */
-    private fun ring() {
+    fun ring() {
         val ask = rings
         bell.ring(ask != null && front != null)
         if (ask != null && front == null) Notices(this).ask(ask, loud = bell.fresh) else Notices(this).quiet()

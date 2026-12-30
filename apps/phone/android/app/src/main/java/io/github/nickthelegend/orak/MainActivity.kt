@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private var seed: ByteArray? = null
     /** a laptop's code out of a link: nobody is answered before the person said so */
     private var wants: String? = null
+    private var resumed = false
+    private val key = SignKey()
     private var busy = false
     private var fault = ""
     private var gone = false
@@ -70,8 +72,14 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, back)
         if (Screens.tooOld()) root.addView(OldPage(this), ViewGroup.LayoutParams(-1, -1)) else screensAreGone()
         if (savedInstanceState == null) follow(intent)
+        else savedInstanceState.getString(Notices.PICK_UP)?.let(app.pickup::restore)
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(Notices.PICK_UP, app.pickup.pending)
     }
     fun screensAreGone() {
+        shut()
         screens?.let { root.removeView(it); it.destroy() }
         screens = Screens(this).also { root.addView(it, 0, ViewGroup.LayoutParams(-1, -1)) }
         behind(page != null)
@@ -88,11 +96,21 @@ class MainActivity : ComponentActivity() {
         if (!gone && app.orak.keys != null) thread { if (areGone()) runOnUiThread(::lost) }
         show()
     }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        show()
+    }
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
     override fun onStop() {
         app.front = null
         super.onStop()
     }
     override fun onDestroy() {
+        shut()
         page?.leaves()
         forget()
         screens?.destroy()
@@ -112,7 +130,31 @@ class MainActivity : ComponentActivity() {
         if (!::root.isInitialized) return
         overTheLock()
         val o = app.orak
-        val behind = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        val lock = getSystemService(KeyguardManager::class.java)
+        val behind = lock.isKeyguardLocked
+        val review = o.review
+        val pickup = app.pickup
+        when (pickup.next(review.waiting, review.restoring, resumed && screens?.ready == true, behind)) {
+            PickUp.Next.UNLOCK -> {
+                val id = checkNotNull(pickup.pending)
+                lock.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() { app.front?.show() }
+                    override fun onDismissCancelled() {
+                        if (!isDestroyed && app.orak.review.waiting == id) pickup.cancel(id)
+                    }
+                    override fun onDismissError() {
+                        if (isDestroyed || pickup.pending != id || app.orak.review.waiting != id) return
+                        pickup.cancel(id)
+                        say("The phone didn’t unlock.")
+                    }
+                })
+            }
+            PickUp.Next.OPEN -> { fault = ""; app.ring() }
+            PickUp.Next.GONE -> fault = "That request is gone."
+            PickUp.Next.WAIT -> Unit
+        }
+        val picked = !behind && review.waiting != null && review.waiting == pickup.picked
+        if (!picked) shut()
         val d = resources.displayMetrics.density
         screens?.show(JSONObject().apply {
             put("room", JSONObject().put("top", room[1] / d).put("bottom", room[3] / d))
@@ -121,10 +163,10 @@ class MainActivity : ComponentActivity() {
             o.keys?.let { put("keys", JSONObject().put("address", it.address).put("mark", it.mark).put("held", held)) }
             put("line", o.line?.name?.lowercase() ?: "")
             put("until", o.ring?.pass?.until ?: 0)
-            val ask = o.ask
+            val ask = review.ask
             if (ask != null) put("ask", if (behind) JSONObject().put("id", ask.optString("id")) else ask)
-            put("end", o.end?.name?.lowercase() ?: "")
-            put("picked", ask != null && app.picked == ask.optString("id") && !behind)
+            put("end", review.end?.name?.lowercase() ?: "")
+            put("picked", picked)
             put("busy", busy)
             put("fault", fault)
             put("gone", gone)
@@ -271,10 +313,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun shut() { if (key.lid(null)) app.orak.holding(false) }
+    fun lid(id: String, open: Boolean) {
+        if (!open) return shut()
+        if (app.pickup.picked != id || app.orak.review.waiting != id) return
+        app.pickup.opened(id)
+        key.lid(id)
+    }
+    fun hold(id: String, yes: Boolean) {
+        if (yes && (busy || app.pickup.picked != id || app.orak.review.waiting != id)) return
+        if (key.hold(id, yes)) app.orak.holding(yes)
+    }
+
     /** The key was held to its end. What Android's window says is read out of the Orak here, not taken from the page. */
     fun sign(id: String) {
-        val ask = app.orak.ask ?: return
-        if (app.orak.end != null || ask.optString("id") != id || ask.optBoolean("mismatch") || app.picked != id) return
+        if (!key.take(id)) return
+        app.orak.holding(false)
+        val review = app.orak.review
+        val ask = review.ask ?: return
+        if (!resumed || getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        if (review.waiting != id || ask.optBoolean("mismatch") || app.pickup.picked != id) return
         val to = ask.optString("to").let { if (it.length > 12) "${it.take(4)}…${it.takeLast(4)}" else it }
         val (title, more) = when (ask.optString("does")) {
             "send" -> "Send ${ask.optString("amount")} ${ask.optString("asset")}?" to "To $to"
@@ -288,14 +346,22 @@ class MainActivity : ComponentActivity() {
             if (!app.orak.approve(id, app.vault.open(c))) runOnUiThread { say("It was not signed.") }
         }
     }
-    fun pickUp() {
-        val lock = getSystemService(KeyguardManager::class.java)
-        if (!lock.isKeyguardLocked) return app.pickUp()
-        lock.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = app.pickUp() })
+    fun pickUp(id: String) {
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) app.pickup.fold(id)
+        app.pickup.press(id)
+        show()
+    }
+    fun fold(id: String) {
+        app.pickup.fold(id)
+        show()
     }
 
     // ------------------------------------------------------------------ the laptop
     private fun follow(i: Intent?) {
+        if (i?.action == Notices.PICK_UP) {
+            setIntent(Intent(Intent.ACTION_MAIN))
+            return pickUp(i.data?.schemeSpecificPart ?: return)
+        }
         val text = i?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
         setIntent(Intent(Intent.ACTION_MAIN)) // once
         when (val l = Link.of(text)) {

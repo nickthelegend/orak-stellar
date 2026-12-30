@@ -51,8 +51,11 @@ class Notices(private val app: OrakApp) {
 
     /** `loud`: it rings until somebody answers, and lights the screen of a phone that lies there locked. */
     fun ask(ask: JSONObject, loud: Boolean) {
+        val id = ask.getString("id")
+        val pick = PendingIntent.getActivity(app, 0, Intent(app, MainActivity::class.java).setAction(PICK_UP)
+            .setData(Uri.fromParts("orak", id, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         val n = notice(if (loud) ASKS else STILL, "A laptop asks", "Open Orak to read it.").setCategory(Notification.CATEGORY_CALL).setOngoing(true).setWhen(app.bell.since)
-            .addAction(action("Reject", press(REJECT, ask.optString("id")))).addAction(action("Open", open()))
+            .setContentIntent(pick).addAction(action("Reject", press(REJECT, id))).addAction(action("Pick up", pick))
         if (loud) {
             n.setFullScreenIntent(open(), true)
             app.main.removeCallbacks(app.later)
@@ -73,6 +76,7 @@ class Notices(private val app: OrakApp) {
         const val ON_THE_LINE = 1
         private const val ASK = 2
         private const val NO = 3
+        const val PICK_UP = "pick up"
         const val REJECT = "reject"
         const val HANG_UP = "hang up"
     }

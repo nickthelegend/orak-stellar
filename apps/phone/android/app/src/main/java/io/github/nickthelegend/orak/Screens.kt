@@ -19,7 +19,8 @@ import java.io.IOException
 
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor", "AddJavascriptInterface")
 class Screens(private val at: MainActivity) : WebView(at) {
-    private var ready = false
+    var ready = false
+        private set
     private var last = ""
 
     init {
@@ -82,8 +83,10 @@ class Screens(private val at: MainActivity) : WebView(at) {
         @JavascriptInterface fun answer(yes: Boolean) = on { at.answer(yes) }
         @JavascriptInterface fun hangUp() = on { at.app.orak.hangUp() }
         @JavascriptInterface fun seen() = on { at.app.orak.forgetLine() }
-        @JavascriptInterface fun pickUp() = on(at::pickUp)
-        @JavascriptInterface fun hold(yes: Boolean) { at.app.orak.holding(yes) }
+        @JavascriptInterface fun pickUp(id: String) { at.app.main.post { at.pickUp(id) } }
+        @JavascriptInterface fun fold(id: String) = on { at.fold(id) }
+        @JavascriptInterface fun lid(id: String, open: Boolean) = on { if (isAttachedToWindow) at.lid(id, open) }
+        @JavascriptInterface fun hold(id: String, yes: Boolean) = on { at.hold(id, yes) }
         @JavascriptInterface fun sign(id: String) = on { at.sign(id) }
         @JavascriptInterface fun reject(id: String) = on { at.app.orak.reject(id) }
         @JavascriptInterface fun dismiss() = on { at.app.orak.dismiss() }

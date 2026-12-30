@@ -48,28 +48,28 @@ export function Read({ ask }: { ask: Ask }) {
   );
 }
 
-export function Keys({ now, ask }: { now: Now; ask: Ask }) {
-  const [full, setFull] = useState(0), [below, setBelow] = useState(false), raf = useRef(0), auto = useRef(0), id = ask.id;
+export function Keys({ now, ask, open }: { now: Now; ask: Ask; open: boolean }) {
+  const [full, setFull] = useState(0), [below, setBelow] = useState(false), raf = useRef(0), opened = useRef(Infinity), id = ask.id;
   const fresh = useRef(now.busy);
   const let_go = () => {
     if (!raf.current) return;
     cancelAnimationFrame(raf.current);
     raf.current = 0;
     setFull(0);
-    window.Phone.hold(false);
+    window.Phone.hold(id, false);
   };
-  const press = () => {
-    if (raf.current || now.busy) return;
+  const press = (when: number) => {
+    // A down that waited in the queue while the lid opened doesn't count.
+    if (when < opened.current || raf.current || now.busy || below || ask.mismatch) return;
     const t0 = performance.now();
     window.Phone.heard();
-    window.Phone.hold(true);
+    window.Phone.hold(id, true);
     window.Phone.tick(14);
     const go = () => {
       const v = Math.min(1, (performance.now() - t0) / HOLD_MS);
       setFull(v);
       if (v < 1) return void (raf.current = requestAnimationFrame(go));
       raf.current = 0;
-      window.Phone.hold(false);
       window.Phone.tick(40);
       window.Phone.sign(id);
     };
@@ -84,7 +84,17 @@ export function Keys({ now, ask }: { now: Now; ask: Ask }) {
     const t = !now.busy && full === 1 ? setTimeout(() => setFull(0), 1200) : 0; // it wasn't taken at all
     return () => clearTimeout(t);
   }, [now.busy, full]);
-  useEffect(() => () => (let_go(), clearTimeout(auto.current)), []);
+  useLayoutEffect(() => {
+    if (!open) return;
+    opened.current = performance.now();
+    window.Phone.lid(id, true);
+    return () => {
+      opened.current = Infinity;
+      let_go();
+      window.Phone.lid(id, false);
+    };
+  }, [open, id]);
+  useLayoutEffect(() => { if (now.busy || below || ask.mismatch) let_go(); }, [now.busy, below, ask.mismatch]);
   // nobody signs what is still under the screen's edge: with very large text it has to be read to its end
   useLayoutEffect(() => {
     const el = document.querySelector<HTMLElement>(".glass-in");
@@ -107,8 +117,15 @@ export function Keys({ now, ask }: { now: Now; ask: Ask }) {
       {below ? <button type="button" className="key" onClick={down}><span aria-hidden="true">↓</span><b>Read on</b></button> : (
         <button
           type="button" className="key yes" disabled={now.busy} aria-description="Hold it down for a second. With a screen reader, press once; press again to stop."
-          onPointerDown={(e: PointerEvent) => (e.currentTarget.setPointerCapture(e.pointerId), press())} onPointerUp={let_go} onPointerCancel={let_go} onContextMenu={(e) => e.preventDefault()}
-          onClick={(e) => { if (!e.detail) raf.current ? let_go() : press(); }} // a screen reader's press has no length: it holds for you, and a second one lets go
+          onPointerDown={(e: PointerEvent) => (e.currentTarget.setPointerCapture(e.pointerId), press(e.timeStamp))} onPointerUp={let_go} onPointerCancel={let_go} onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if (e.key !== " " && e.key !== "Enter") return;
+            e.preventDefault();
+            if (!e.repeat) press(e.timeStamp);
+          }}
+          onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") e.preventDefault(), let_go(); }}
+          onBlur={let_go}
+          onClick={(e) => { if (!e.detail) raf.current ? let_go() : press(e.timeStamp); }} // a screen reader's press has no length: it holds for you, and a second one lets go
         >
           <i style={{ clipPath: `inset(${(100 * (1 - full)).toFixed(1)}% 0 0 0)` }} /><span aria-hidden="true">#</span><b>{now.busy ? "Waiting" : "Hold to sign"}</b>
         </button>

@@ -39,10 +39,10 @@ const notices = async () => {
   const all = (await sh("dumpsys notification --noredact")).split("\n"), at = all.findIndex((l) => /^ {2}Notification List:/.test(l)), end = all.findIndex((l, i) => i > at && !/^( {4}|\s*$)/.test(l));
   return at < 0 ? [] : all.slice(at, end < 0 ? undefined : end).join("\n").split("NotificationRecord").filter((n) => n.includes(`pkg=${APP} `)).map((n) => /android\.title=String \(([^)]*)\)/.exec(n)?.[1] ?? "").filter(Boolean);
 };
-/** Android's reader finds nothing in the shade while a clock runs in it, so "Open" is pressed where it stands. */
+/** Android's reader finds nothing in the shade while a clock runs in it, so "Pick up" is pressed where it stands. */
 const fromTheNotice = async () => {
   await sh("cmd statusbar expand-notifications"), await wait(1500), await shot("notices");
-  await tap(/^open$/i, 5000).catch(async () => sh(`input tap ${(await sh("getprop ro.build.version.sdk")).trim() === "29" ? "796 813" : "511 834"}`)); // the shade can't always be read; "Open" is there
+  await tap(/^pick up$/i, 5000).catch(async () => sh(`input tap ${(await sh("getprop ro.build.version.sdk")).trim() === "29" ? "796 813" : "511 834"}`)); // the shade can't always be read; "Pick up" is there
 };
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
@@ -137,16 +137,9 @@ try {
     const on: any = await fetch(`${TESTNET.horizon}/transactions/${tx.hash}`).then((r) => r.json());
     must(on.successful === true, `${what}: ${tx.hash}`);
   };
-  /** Picks up. On a slow computer a tap can turn into a long press, which is no click: then once more, and it says so. */
   const pickUp = async (what: string | RegExp = "Hold to sign", ms?: number) => {
-    for (let i = 0; ; i++) {
-      await tap("Pick up", ms);
-      try { return await find(what, 10_000); } catch (e) {
-        if (i === 2) throw e;
-        if (!(await see()).some((n) => n.text === "Pick up")) return await find(what, 30_000); // it did open, only slowly
-        await evidence("pressed"), say("     pressed again: Pick up");
-      }
-    }
+    await tap("Pick up", ms);
+    return find(what, 30_000);
   };
   const approve = async () => {
     await find("Hold to sign");
@@ -206,7 +199,7 @@ try {
   await wait(900), await shot("notice");
   must(true, "it rings with the app closed");
   await fromTheNotice();
-  await pickUp(), await approve();
+  await approve();
   await landed("a payment approved after the app was closed", x);
 
   // ---- the phone is locked and dark
@@ -253,7 +246,7 @@ try {
   x = pay(1);
   await until("the notice", async () => (await notices()).some((t) => /A laptop asks/.test(t)), 60_000);
   await fromTheNotice();
-  await pickUp(), await approve();
+  await approve();
   await landed("a payment approved after the restart, with the same keys", x);
 
   // ---- what is left behind
