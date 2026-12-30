@@ -12,6 +12,7 @@
     "test:app": "pnpm run screens && pnpm run core && zsh tools/gradle.sh :app:testDebugUnitTest",
     "test:screens": "node test/screens.mjs",
     "round": "tsx e2e/round.ts",
+    "page": "tsx e2e/page.ts",
     "looks": "node e2e/looks.mjs",
     "debug": "pnpm run screens && zsh tools/gradle.sh :app:assembleDebug",
     "release": "pnpm run screens && zsh tools/gradle.sh :app:lintRelease :app:assembleRelease"
