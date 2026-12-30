@@ -35,6 +35,6 @@ const draw = async (html, file) => {
 };
 for (const [i, html] of SHOTS.entries()) await draw(html, path.join(out, "shots", `${i + 1}.png`));
 await p.setViewportSize({ width: 440, height: 280 });
-await draw(`<style>body{width:440px;height:280px}</style><img src="${table("tall-ring")}" style="position:absolute;width:390px;left:112px;top:-128px"><h1 style="left:30px;top:26px;font-size:46px;font-weight:500;letter-spacing:-.03em">Orak</h1><h1 style="left:30px;bottom:28px;font-size:23px;line-height:1.12;letter-spacing:-.02em">A site asks.<br>Your Orak answers.</h1>`, path.join(out, "tile-440x280.png"));
+await draw(`<style>body{width:440px;height:280px}</style><img src="${table("tall-ring")}" style="position:absolute;width:390px;left:128px;top:-128px"><h1 style="left:30px;top:26px;font-size:46px;font-weight:500;letter-spacing:-.03em">Orak</h1><h1 style="left:30px;bottom:28px;font-size:23px;line-height:1.12;letter-spacing:-.02em">A site asks.<br>Your Orak answers.</h1>`, path.join(out, "tile-440x280.png"));
 await b.close();
 execFileSync("cwebp", ["-quiet", "-q", "88", path.join(from, "ask.png"), "-o", path.join(web, "extension-ask.webp")]);

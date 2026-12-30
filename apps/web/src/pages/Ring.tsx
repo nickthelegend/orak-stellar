@@ -66,7 +66,7 @@ export default function RingPage() {
   return (
     <main className="hand deck">
       <span className="logo">Orak <small>Stellar</small></span>
-      <Table call={call} className="desk" bell={!!dev} onPick={lost ? undefined : !dev ? () => void switchOn() : rings ? () => setPicked(true) : undefined}>
+      <Table call={call} className={PRACTICE ? "desk practice" : "desk"} bell={!!dev} onPick={lost ? undefined : !dev ? () => void switchOn() : rings ? () => setPicked(true) : undefined}>
         <div className="desk-in">
           <AnimatePresence mode="wait" initial={false}>
             {open ? (
