@@ -73,12 +73,15 @@ export async function unlock() {
 }
 /** The phone itself was locked. */
 export async function wake() {
-  const locked = async () => /(isKeyguardShowing|mShowingLockscreen|KeyguardShowing)=true/.test(await sh("dumpsys window | grep -E 'isKeyguardShowing|mShowingLockscreen'; dumpsys activity activities | grep KeyguardShowing; true"));
   await sh("input keyevent KEYCODE_WAKEUP");
   await wait(600);
-  // a slow computer draws the PIN's page later than it takes the digits: again, until it opens
+  await sh("wm dismiss-keyguard");
+  await letIn();
+}
+const locked = async () => /(isKeyguardShowing|mShowingLockscreen|KeyguardShowing)=true/.test(await sh("dumpsys window | grep -E 'isKeyguardShowing|mShowingLockscreen'; dumpsys activity activities | grep KeyguardShowing; true"));
+/** Types the phone's PIN where it was asked for. A slow computer draws that page later than it takes the digits: again, until it opens. */
+export async function letIn() {
   for (let i = 0; i < 8; i++) {
-    await sh("wm dismiss-keyguard");
     await wait(900 + 700 * i);
     if (!(await locked())) return;
     await sh(`input keyevent 67 67 67 67; input text ${PIN}; input keyevent 66`);

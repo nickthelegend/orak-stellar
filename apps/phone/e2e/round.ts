@@ -14,14 +14,14 @@ import { Ring, RingLink, newCode, newPass } from "../../../packages/sdk/src/ring
 import { SEP5_24, independentKeys } from "../../../packages/sdk/test/backup-words.ts";
 import { bytes } from "../test/bytes.ts";
 import { adb, sh, start, up } from "./emulator.mjs";
-import { APP, PIN, codePicture, find, holdOn, lookAt, picture, see, tap, unlock, wait, wake, words } from "./hand.mjs";
+import { APP, PIN, codePicture, find, holdOn, letIn, lookAt, picture, see, tap, unlock, wait, wake, words } from "./hand.mjs";
 
 const RELAY = "https://orak-relay.201-18-198-162.sslip.io/relay", XLM = 10_000_000n, apk = process.argv[2], shots = process.argv[3], T0 = Date.now(), did: string[] = [];
 if (!apk) throw new Error("which APK?");
 const say = (m: string) => console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ${m}`);
 /** What Android says about itself when something didn't go as it should, beside the picture. The keys here are made for the round and hold test money. */
 const evidence = async (name: string) => {
-  const said = await sh("dumpsys window | grep -iE 'keyguard|lockscreen|mCurrentFocus|mFocusedApp'; dumpsys power | grep -E 'mWakefulness=|mStayOn='; dumpsys activity activities | grep -E 'topResumed|ResumedActivity|KeyguardShowing'; dumpsys webviewupdate | head -20; logcat -d -t 250 *:I; true").catch((e) => String(e));
+  const said = await sh("dumpsys window | grep -iE 'keyguard|lockscreen|mCurrentFocus|mFocusedApp'; dumpsys power | grep -E 'mWakefulness=|mStayOn='; dumpsys notification | grep -E 'Notification List|NotificationRecord|Archive' | head -20; dumpsys activity activities | grep -E 'topResumed|ResumedActivity|KeyguardShowing'; dumpsys webviewupdate | head -20; logcat -d -t 250 *:I; true").catch((e) => String(e));
   if (shots) fs.writeFileSync(path.join(shots, `${name}.txt`), said);
 };
 const must = (ok: unknown, what: string) => {
@@ -34,7 +34,11 @@ const until = async (what: string, ok: () => unknown, ms = 40_000) => {
   for (const t0 = Date.now(); !(await ok()); await wait(200)) if (Date.now() - t0 > ms) throw new Error(`it never happened: ${what}`);
 };
 const open = () => sh(`am start -n ${APP}/io.github.nickthelegend.orak.MainActivity`);
-const notices = async () => (await sh("dumpsys notification --noredact")).split("NotificationRecord").filter((n) => n.includes(`pkg=${APP} `)).map((n) => /android\.title=String \(([^)]*)\)/.exec(n)?.[1] ?? "").filter(Boolean);
+/** The titles of the app's notices that are there now. Older Androids list the ones that are gone as well, further down. */
+const notices = async () => {
+  const all = (await sh("dumpsys notification --noredact")).split("\n"), at = all.findIndex((l) => /^ {2}Notification List:/.test(l)), end = all.findIndex((l, i) => i > at && !/^( {4}|\s*$)/.test(l));
+  return at < 0 ? [] : all.slice(at, end < 0 ? undefined : end).join("\n").split("NotificationRecord").filter((n) => n.includes(`pkg=${APP} `)).map((n) => /android\.title=String \(([^)]*)\)/.exec(n)?.[1] ?? "").filter(Boolean);
+};
 /** Android's reader finds nothing in the shade while a clock runs in it, so "Open" is pressed where it stands. */
 const fromTheNotice = async () => {
   await sh("cmd statusbar expand-notifications"), await wait(1500), await shot("notices");
@@ -209,8 +213,7 @@ try {
   await find("Pick up");
   must(!(await see()).some((n) => /Corner shop|XLM/.test(n.text ?? "")), "locked and asleep it lights up, and doesn't say what is asked");
   await shot("locked");
-  await tap("Pick up"), await wait(1200);
-  await sh(`input text ${PIN}`), await sh("input keyevent 66");
+  await tap("Pick up"), await letIn();
   await approve();
   await landed("a payment approved from the lock screen, out of deep sleep", x);
   await sh("dumpsys deviceidle unforce; dumpsys battery reset");

@@ -96,8 +96,11 @@ jobs:
           echo "ORAK_WEBVIEW=$RUNNER_TEMP/webview" >> "$GITHUB_ENV"
       - name: Is the relay in reach from here?
         run: |
-          getent hosts orak-relay.201-18-198-162.sslip.io || echo "no name"
-          curl -sS -m 15 -X POST -H 'content-type: application/json' -d '{}' -w '\n%{http_code} from %{remote_ip}\n' https://orak-relay.201-18-198-162.sslip.io/relay || true
+          for i in 1 2 3 4 5 6 7 8; do
+            curl -sS -m 15 -o /dev/null -X POST -H 'content-type: application/json' -d '{}' -w '%{http_code} from %{remote_ip}\n' https://orak-relay.201-18-198-162.sslip.io/relay && exit 0
+            sleep 15
+          done
+          echo "::error::This machine can't reach the relay, so the round can't run. That says nothing about the app."; exit 1
       - name: The round
         env:
           ORAK_AVD_HOME: ${{ runner.temp }}/avd
