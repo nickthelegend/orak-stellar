@@ -190,7 +190,7 @@ What the project has on testnet is paid until June 20, 2027 or later ([`pnpm ext
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 50 contract tests
-pnpm test:firmware           # 119 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices, 4 of a busy server, 5 of the daily limit
+pnpm test:firmware           # 161 tests of the firmware logic, 16 of the friends' codes, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices, 4 of a busy server, 5 of the daily limit
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 236 checks. `pnpm start` has to be running
