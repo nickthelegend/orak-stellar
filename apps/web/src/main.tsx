@@ -8,13 +8,16 @@ import AppPage from "./pages/AppPage";
 import Costs from "./pages/Costs";
 import Device from "./pages/Device";
 import Docs from "./pages/Docs";
+import Extension from "./pages/Extension";
 import Landing from "./pages/Landing";
 import NotFound from "./pages/NotFound";
+import Privacy from "./pages/Privacy";
 import Start from "./pages/Start";
 // The browser Orak and the Stellar SDK load only on the pages that sign or read the chain.
 const Try = lazy(() => import("./pages/Try"));
 const Ring = lazy(() => import("./pages/Ring"));
 const Sign = lazy(() => import("./pages/Sign"));
+const Shop = lazy(() => import("./pages/Shop"));
 import { MotionRoot, RouteFade } from "./components/motion";
 import { Stopped } from "./components/Stopped";
 
@@ -29,7 +32,10 @@ function AppRoutes() {
           <Route path="/try/*" element={<Suspense fallback={<div className="stage-wait" />}><Try /></Suspense>} />
           <Route path="/ring" element={<Suspense fallback={<div className="stage-wait" />}><Ring /></Suspense>} />
           <Route path="/sign" element={<Suspense fallback={<div className="stage-wait" />}><Sign /></Suspense>} />
+          <Route path="/shop" element={<Suspense fallback={<div className="stage-wait" />}><Shop /></Suspense>} />
           <Route path="/start" element={<Start />} />
+          <Route path="/extension" element={<Extension />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/app/*" element={<AppPage />} />
           <Route path="/costs" element={<Costs />} />
           <Route path="/device" element={<Device />} />
