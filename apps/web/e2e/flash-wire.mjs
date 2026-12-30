@@ -37,9 +37,11 @@ export function wire(before, fault, receive) {
   let q, reset = false, boot = false, sent = 0, starts = 0;
   async function stop() {
     if (q && q.exitCode === null && q.signalCode === null) {
-      const ended = once(q, "exit");
-      q.kill();
-      await ended;
+      // The emulated UART can stall during shutdown. Bound cleanup to this child.
+      const child = q, ended = once(child, "exit");
+      const timeout = setTimeout(() => child.kill("SIGKILL"), 2500);
+      child.kill();
+      try { await ended; } finally { clearTimeout(timeout); }
     }
     q = null;
   }
@@ -74,10 +76,10 @@ export function wire(before, fault, receive) {
         await stop();
         throw new Error("Cable disconnected.");
       }
-      // Bound each burst to the emulated UART FIFO, as the real line does.
-      for (let at = 0; at < b.length; at += 96) {
-        q.stdin.write(b.subarray(at, at + 96));
-        if (at + 96 < b.length) await new Promise(r => setTimeout(r, 3));
+      // 115200 baud, 8N1: at most 34 bytes in 3 ms. Larger bursts can overrun QEMU.
+      for (let at = 0; at < b.length; at += 32) {
+        q.stdin.write(b.subarray(at, at + 32));
+        if (at + 32 < b.length) await new Promise(r => setTimeout(r, 3));
       }
     },
   };
@@ -94,11 +96,11 @@ export async function wallet() {
     await w.signals({ requestToSend: true });
     await w.signals({ requestToSend: false });
     const link = new OrakLink(await usb.open());
-    await link.getHello();
-    const words = link.wait(m => m.t === "at" && m.screen === "words", 30000, "words");
+    await link.getHello(60000);
+    const words = link.wait(m => m.t === "at" && m.screen === "words", 60000, "words");
     link.send({ t: "new_keys" });
     await words;
-    const saved = link.wait(m => m.t === "new_keys", 30000, "new wallet");
+    const saved = link.wait(m => m.t === "new_keys", 60000, "new wallet");
     await link.touch(PANEL.hold.x, PANEL.hold.y, PANEL.holdMs);
     await saved;
     if (!(await link.getHello()).has_keys) throw new Error("The simulator did not save the wallet.");
