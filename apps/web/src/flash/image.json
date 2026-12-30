@@ -3,5 +3,5 @@
   "board": "HW-951 ESP32-WROOM-32",
   "fw": "orak-stellar 0.1.0",
   "signer": "device",
-  "sha256": "549f3283177be430100a92d4e008836bb9e65c75cf5e591dd2d64d3c48474c19"
+  "sha256": "732a5b278a1db52cf2ad3b8edd26cefc4ce1c09a28d8c33528bb453f71e2aab7"
 }
