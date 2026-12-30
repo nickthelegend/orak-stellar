@@ -5,7 +5,7 @@
 //
 // The shop's address is made new here and only receives, so its key is thrown away. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Asset, BASE_FEE, Horizon, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
@@ -28,6 +28,9 @@ cpSync(path.join(here, "../../packages/wallet/src"), path.join(wallet, "src"), {
 writeFileSync(path.join(wallet, "package.json"), JSON.stringify({ name: own.name, version: own.version, private: true, license: own.license, type: own.type, exports: own.exports, peerDependencies: own.peerDependencies }, null, 2));
 
 run("pnpm", ["install", "--no-frozen-lockfile"]);
+// an approval made with one copy of Stellar's library can't be read by another copy
+const [a, b] = ["packages/paywall", "packages/orak-wallet"].map((p) => realpathSync(path.join(app, p, "node_modules/@stellar/stellar-sdk")));
+if (a !== b) throw new Error(`the page and the module have two copies of @stellar/stellar-sdk:\n${a}\n${b}\nGo back to its own pnpm-lock.yaml and run this again.`);
 run("pnpm", ["--filter", "@x402-stellar/shared", "build"]);
 run("pnpm", ["--filter", "@x402-stellar/paywall", "codegen"], app, process.env.ORAK_URL ? { ORAK_URL: process.env.ORAK_URL } : {});
 run("pnpm", ["--filter", "@x402-stellar/paywall", "build"]);

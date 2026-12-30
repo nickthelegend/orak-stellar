@@ -26,6 +26,9 @@ await tx.signAuthEntries({ address, signAuthEntry: (e, o) => StellarWalletsKit.s
 `authorizeContract` is there because Stellar's SDK puts only plain ed25519 signatures into an entry by itself. x402's Stellar client takes it too, as
 `authorizeEntry` in its signer (from 2.34).
 
+Your page needs one copy of `@stellar/stellar-sdk`, 17.4 or later: an approval made with one copy can't be read by another. `pnpm why @stellar/stellar-sdk`
+shows how many there are.
+
 ## With the extension, or without
 
 The module looks for the [Orak extension](../../apps/extension) each time. When it is there, the browser carries the question to it and no window of
