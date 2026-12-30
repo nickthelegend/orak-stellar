@@ -242,7 +242,7 @@ try {
     await other.p.getByLabel("Name").fill(name);
     if (!i) {
       await other.p.getByLabel("Address").fill(account);
-      await other.p.getByRole("alert").waitFor();
+      await other.p.getByRole("alert").filter({ hasText: "That’s this account itself." }).waitFor();
       say("ok       the account can't be its own friend");
     }
     await other.p.getByLabel("Address").fill(address);

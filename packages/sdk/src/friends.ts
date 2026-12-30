@@ -23,12 +23,20 @@ export const friendLock = (account: string, friend: string): Call => ({ contract
 export const bringBack = (account: string, friend: string, round: number, slot: number, next: OrakKeys): Call =>
   ({ contract: account, fn: "bring_back", args: [addr(friend), u32(round), u32(slot), orak(next)] });
 
+/** Why this address can't join the others already picked, in words; undefined when it can. */
+export function wrongFriend(account: string, others: string[], address: string): string | undefined {
+  if (!StrKey.isValidEd25519PublicKey(address) && !StrKey.isValidContract(address)) return "Each friend needs a G or C address.";
+  if (address === account) return "That’s this account itself.";
+  if (others.includes(address)) return "The same address is there twice.";
+}
+
 /** What is wrong with a list, in words for the person, or nothing. The contract refuses the same ones. */
 export function wrongFriends(account: string, who: string[], need: number): string | undefined {
   if (!who.length) return undefined;
-  if (who.some((a) => !StrKey.isValidEd25519PublicKey(a) && !StrKey.isValidContract(a))) return "Each friend needs a G or C address.";
-  if (who.includes(account)) return "That’s this account itself.";
-  if (new Set(who).size !== who.length) return "The same address is there twice.";
+  for (const [i, a] of who.entries()) {
+    const no = wrongFriend(account, who.slice(0, i), a);
+    if (no) return no;
+  }
   if (who.length < MIN_FRIENDS || who.length > MAX_FRIENDS) return `Pick ${MIN_FRIENDS} to ${MAX_FRIENDS} friends.`;
   if (!Number.isInteger(need) || need < MIN_FRIENDS || need > who.length) return `At least ${MIN_FRIENDS} must agree.`;
 }

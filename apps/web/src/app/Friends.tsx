@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { MAX_FRIENDS, MIN_FRIENDS, codeOf, fromHex, orakCode, orakHash, toHex, wrongFriends, type Vote } from "orak-stellar-sdk/browser";
+import { MAX_FRIENDS, MIN_FRIENDS, codeOf, fromHex, orakCode, orakHash, toHex, wrongFriend, type Vote } from "orak-stellar-sdk/browser";
 import { Icons } from "../components/kit";
 import { shortAddr } from "../data";
 import { knownFriends, linkFor, nameOf, type Friend } from "../orak/friends";
@@ -58,7 +58,7 @@ function Row({ account, f, said, next }: { account: string; f: Friend; said?: st
 /** The list, before the Orak is asked for it. */
 function Pick({ account, old, wait, onDone, act, busy, wrong }: { account: string; old: Friend[]; /** seconds in which the old Orak can cancel */ wait: number; onDone?: () => void; act: (f: () => unknown) => void; busy: boolean; wrong: ReactNode }) {
   const [who, setWho] = useState<Friend[]>(old), [need, setNeed] = useState(2), [name, setName] = useState(""), [address, setAddress] = useState(""), [typing, setTyping] = useState(false), [making, setMaking] = useState(false);
-  const says = address && wrongFriends(account, [...who.map((f) => f.address), address].concat(who.length ? [] : ["G".padEnd(56, "A")]), MIN_FRIENDS);
+  const says = address && wrongFriend(account, who.map((f) => f.address), address);
   const add = (e: FormEvent) => {
     e.preventDefault();
     setWho([...who, { name: name.trim(), address }]);

@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { VOTE_LASTS, codeOf, orakCode, orakHash, readFriends, setFriends, toHex, wrongFriends } from "../src/index.js";
+import { VOTE_LASTS, codeOf, orakCode, orakHash, readFriends, setFriends, toHex, wrongFriend, wrongFriends } from "../src/index.js";
 
 const G = (n: number) => StrKey.encodeEd25519PublicKey(Buffer.alloc(32, n)), C = (n: number) => StrKey.encodeContract(Buffer.alloc(32, n)), MINE = C(9);
 const keys = { ed: new Uint8Array(32).fill(1), pq: new Uint8Array(1952).map((_, i) => i % 251) };
@@ -17,6 +17,13 @@ describe("a list of friends", () => {
     ["one", [G(1)], 1, /2 to 5/], ["six", [1, 2, 3, 4, 5, 6].map(G), 3, /2 to 5/], ["the same one twice", [G(1), G(1)], 2, /twice/], ["this account", [G(1), MINE], 2, /itself/],
     ["no address", [G(1), "Mia"], 2, /G or C/], ["one who is enough", [G(1), G(2)], 1, /At least 2/], ["more than there are", [G(1), G(2)], 3, /At least 2/], ["half a friend", [G(1), G(2), G(3)], 2.5, /At least 2/],
   ])("%s isn't", (_, who, need, why) => expect(wrongFriends(MINE, who, need)).toMatch(why));
+  it("each one is judged as it's typed, the first one too", () => {
+    expect(wrongFriend(MINE, [], G(1))).toBeUndefined();
+    expect(wrongFriend(MINE, [G(1)], C(2))).toBeUndefined();
+    expect(wrongFriend(MINE, [], "G" + "A".repeat(55))).toMatch(/G or C/); // the right length, the wrong checksum
+    expect(wrongFriend(MINE, [], MINE)).toMatch(/itself/);
+    expect(wrongFriend(MINE, [G(1)], G(1))).toMatch(/twice/);
+  });
   it("nobody is sent as nobody, whatever the number said", () => {
     const [who, need] = setFriends(MINE, [], 2).args;
     expect((who as any).value).toEqual([]);
