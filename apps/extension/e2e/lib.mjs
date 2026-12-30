@@ -134,8 +134,15 @@ export const asWindow = (p) => p.setViewportSize({ width: 400, height: 612 });
 export const head = (p, name, ms = 60_000) => p.getByRole("heading", { name }).first().waitFor({ timeout: ms });
 export const button = (p, name) => p.getByRole("button", { name });
 
-/** A finger on "Switch it on". On a small screen the Orak lies over that button and takes the press for it; both do the same. */
-export const switchOn = (hand) => button(hand, "Switch it on").click({ force: true });
+/** A finger on "Switch it on". On a small screen the Orak lies over that button and takes the press for it; both do the same. The button slides
+ *  in, so the finger waits until it has come to rest: a press beside it does nothing. */
+export async function switchOn(hand) {
+  const it = button(hand, "Switch it on");
+  await it.waitFor();
+  for (let was = "", at; (at = JSON.stringify(await it.boundingBox())) !== was; was = at) await hand.waitForTimeout(150);
+  await it.click({ force: true });
+  await it.waitFor({ state: "hidden" });
+}
 
 /** The practice Orak's window that opens because of `f`. */
 export async function handOf(b, f) {
