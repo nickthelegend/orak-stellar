@@ -9,7 +9,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { OrakLink, PANEL, REPO, TESTNET, ed25519FromEntropy, readKeys, verifyOrak, agentPolicy, orak as orakScVal } from "../src/index.js";
+import { OrakLink, PANEL, REPO, TESTNET, addr, bringBack, ed25519FromEntropy, friendLock, orakCode, readKeys, setFriends, u32, unlock, vec, verifyOrak, agentPolicy, orak as orakScVal, type Call } from "../src/index.js";
 import { USDC, swapCall, tokenId } from "../src/swap.js";
 import { payTo, parsePay } from "../src/sep7.js";
 import { ABANDON, ACCOUNT, WASM, XLM, blank, deviceOf, enc, links, preimage, transferInvocation, wasmOrak, type Hands } from "./hands.js";
@@ -345,6 +345,69 @@ describe("signing a Soroban authorization", () => {
     ])("refuses what it can't show in full: %s", async (_, o, why) => {
       const { link } = await device();
       await expect(link.request(allow(o))).rejects.toThrow(why);
+    });
+  });
+
+  describe("trusted friends", () => {
+    const C1 = StrKey.encodeContract(Buffer.alloc(32, 21)), five = [A_TO, C1, ...[1, 2, 3].map((i) => StrKey.encodeEd25519PublicKey(Buffer.alloc(32, i)))];
+    const call = (c: Call, more = false) => preimage(new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: new Address(c.contract).toScAddress(), functionName: c.fn, args: c.args })),
+      subInvocations: more ? [transferInvocation(ACCOUNT, A_TO, 1n)] : [],
+    }));
+    const list = (who: string[], need: number): Call => ({ contract: ACCOUNT, fn: "set_friends", args: [vec(who.map(addr)), u32(need)] });
+    it.each<[string[], number, string]>([[five.slice(0, 2), 2, "All 2 friends"], [five.slice(0, 3), 2, "Any 2 of 3 friends"], [five, 3, "Any 3 of 5 friends"]])
+    ("a new list shows how many must agree, and every address of it whole: %#", async (who, need, title) => {
+      const { link } = await device();
+      expect((await link.request(call(setFriends(ACCOUNT, who, need)))).review).toMatchObject({ title, friends: who, to: "", amount: "", mismatch: false });
+    });
+    it("no more friends, and unlocking, are said as what they are", async () => {
+      const a = await device(), b = await device(), none = (await a.link.request(call(setFriends(ACCOUNT, [], 0)))).review;
+      expect(none.title).toBe("Remove all friends");
+      expect(none.friends).toBeUndefined();
+      expect((await b.link.request(call(unlock(ACCOUNT)))).review.title).toBe("Unlock the account");
+    });
+    const six = [...five, StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 7))];
+    it.each<[string, Call, RegExp, boolean?]>([
+      ["six friends", list(six, 3), /a list of 6 friends, the screen shows 5/],
+      ["one friend who is enough", list(five.slice(0, 1), 1), /a list of friends it can't read/],
+      ["one of two is enough", list(five.slice(0, 2), 1), /a list of friends it can't read/],
+      ["more must agree than there are", list(five.slice(0, 2), 3), /a list of friends it can't read/],
+      ["an empty list with a number", list([], 2), /a list of friends it can't read/],
+      ["a friend that is no address", { contract: ACCOUNT, fn: "set_friends", args: [vec([addr(A_TO), u32(1)]), u32(2)] }, /a list of friends it can't read/],
+      ["friends of another account", setFriends(C1, five, 3), /a change on another account/],
+      ["unlocking another account", unlock(C1), /a change on another account/],
+      ["a payment hidden in the list", setFriends(ACCOUNT, five, 3), /something else in it/, true],
+      ["a payment hidden in the unlocking", unlock(ACCOUNT), /something else in it/, true],
+    ])("doesn't sign %s", async (_, c, why, more) => {
+      const { link } = await device();
+      await expect(link.request(call(c, more))).rejects.toThrow(why);
+    });
+
+    describe("somebody else's account, with this Orak as the friend", () => {
+      const THEIRS = C1, k = independentKeys(SEP5_24), next = { ed: Uint8Array.from(StrKey.decodeEd25519PublicKey(k.address)), pq: k.pq.publicKey };
+      it("locking names it as that, and is never called a payment", async () => {
+        const a = await device(), b = await device(), c = call(friendLock(THEIRS, ACCOUNT));
+        expect((await a.link.request(c)).review).toMatchObject({ title: "Lock a friend's account", mismatch: false });
+        expect((await b.link.request(c, { to: THEIRS, amount: "1" })).review.mismatch).toBe(true);
+      });
+      it("bringing it back shows the new Orak's code, the one the pages work out", async () => {
+        for (const slot of [0, 2]) {
+          const { link } = await device();
+          expect((await link.request(call(bringBack(THEIRS, ACCOUNT, 4, slot, next)))).review).toMatchObject({ title: "Bring a friend's account back", code: orakCode(slot, next) });
+        }
+        expect(orakCode(0, next)).toMatch(/^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$/);
+        expect(orakCode(0, next)).not.toBe(orakCode(2, next));
+      });
+      it.each<[string, Call, RegExp, boolean?]>([
+        ["in another friend's name", friendLock(THEIRS, A_TO), /help in somebody else's name/],
+        ["on its own account", friendLock(ACCOUNT, ACCOUNT), /help for no other account/],
+        ["with a payment hidden in it", bringBack(THEIRS, ACCOUNT, 4, 0, next), /something else in it/, true],
+        ["with half a key", { ...bringBack(THEIRS, ACCOUNT, 4, 0, next), args: [addr(ACCOUNT), u32(4), u32(0), xdr.ScVal.scvMap([])] }, /a new key it can't read/],
+        ["with an argument too many", { ...friendLock(THEIRS, ACCOUNT), args: [addr(ACCOUNT), u32(1)] }, /it calls friend_lock/],
+      ])("doesn't sign help %s", async (_, c, why, more) => {
+        const { link } = await device();
+        await expect(link.request(call(c, more))).rejects.toThrow(why);
+      });
     });
   });
 

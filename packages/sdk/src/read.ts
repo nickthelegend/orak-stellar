@@ -5,6 +5,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { Address, StrKey, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { toB64, toHex } from "./bytes.js";
 import { viewAs } from "./chain.js";
+import { NO_FRIENDS, orakHash, readFriends, type FriendsInfo, type LockInfo } from "./friends.js";
 import { TESTNET, contractUrl, txUrl } from "./network.js";
 import { addr } from "./scval.js";
 
@@ -21,7 +22,10 @@ export interface AccountInfo {
   timelockSecs: number;
   spentToday: { day: number; passkeyXlm: number; /** in the allowance's own token */ agent: number };
   agent: null | { key: string; recipients: string[]; asset: string; perPayment: number; perDay: number };
-  rotation: null | { slot: number; eta: number; address: string; pqFingerprint: string };
+  rotation: null | { slot: number; eta: number; address: string; pqFingerprint: string; /** the new Orak's hash, as in friends.ts */ orak: string; byFriends: boolean };
+  /** null: this account is from before friends, and its contract doesn't change */
+  friends: null | FriendsInfo;
+  locked: null | LockInfo;
   readAt: string;
 }
 
@@ -32,14 +36,30 @@ export async function balanceXlm(s: rpc.Server, id: string): Promise<number> {
   return Number(await viewAs(s, TESTNET.xlmSac, "balance", [addr(id)])) / XLM;
 }
 
+/** Accounts that said once that they have no such function. */
+const old = new Set<string>();
+/** Its friends and its lock, or null from an account that was opened before there were any. */
+async function trusted(s: rpc.Server, id: string): Promise<null | { friends: FriendsInfo; locked: null | LockInfo }> {
+  if (old.has(id)) return null;
+  try {
+    const [f, l] = await Promise.all([viewAs(s, id, "friends"), viewAs(s, id, "locked")]);
+    return { friends: readFriends(f), locked: l ? { by: l.by, at: Number(l.at) } : null };
+  } catch (e) {
+    if (!NO_FRIENDS.test((e as Error).message)) throw e;
+    old.add(id);
+    return null;
+  }
+}
+
 export async function accountInfo(s: rpc.Server, id: string): Promise<AccountInfo> {
-  const [cfg, spent, agent, rotation, balance] = (await Promise.all([
+  const [cfg, spent, agent, rotation, balance, more] = (await Promise.all([
     viewAs(s, id, "config"),
     viewAs(s, id, "spent_today"),
     viewAs(s, id, "agent"),
     viewAs(s, id, "rotation"),
     balanceXlm(s, id),
-  ])) as [any, any, any, any, number];
+    trusted(s, id),
+  ])) as [any, any, any, any, number, Awaited<ReturnType<typeof trusted>>];
   return {
     id,
     explorer: contractUrl(id),
@@ -53,7 +73,9 @@ export async function accountInfo(s: rpc.Server, id: string): Promise<AccountInf
     agent: agent
       ? { key: toHex(agent.key), recipients: agent.recipients, asset: agent.token === TESTNET.xlmSac ? "XLM" : agent.token === TESTNET.usdcSac ? "USDC" : "tokens", perPayment: Number(agent.per_payment) / XLM, perDay: Number(agent.per_day) / XLM }
       : null,
-    rotation: rotation ? { slot: rotation.slot, eta: Number(rotation.eta), address: gAddress(rotation.new.ed), pqFingerprint: pqFingerprint(rotation.new.pq) } : null,
+    rotation: rotation ? { slot: rotation.slot, eta: Number(rotation.eta), address: gAddress(rotation.new.ed), pqFingerprint: pqFingerprint(rotation.new.pq), orak: toHex(orakHash(rotation.slot, rotation.new)), byFriends: !!rotation.by_friends } : null,
+    friends: more?.friends ?? null,
+    locked: more?.locked ?? null,
     readAt: new Date().toISOString(),
   };
 }

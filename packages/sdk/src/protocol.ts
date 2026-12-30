@@ -104,6 +104,10 @@ export interface Review {
   /** an allowance: `amount` is the most for one payment, this the most for a day, `agent` the fingerprint of the key that may */
   day?: string;
   agent?: string;
+  /** an account's new friends, all of their addresses; the title says how many must agree */
+  friends?: string[];
+  /** bringing a friend's account back: the new Orak's code (see friends.ts) */
+  code?: string;
   network: string;
   mismatch: boolean;
   payload: string;

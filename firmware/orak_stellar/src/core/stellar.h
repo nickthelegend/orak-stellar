@@ -79,7 +79,8 @@ const char *sx_network_name(const uint8_t id[32]); /* "Testnet", "Mainnet" or "U
 const char *sx_known_asset(const uint8_t network_id[32], const uint8_t contract[32]);
 
 /* ---- the review: what the screen shows */
-enum { SX_ACT_SEND = 0, SX_ACT_SETTING = 1, SX_ACT_ROTATE = 2, SX_ACT_SWAP = 5, SX_ACT_ALLOW = 6 };
+enum { SX_ACT_SEND = 0, SX_ACT_SETTING = 1, SX_ACT_ROTATE = 2, SX_ACT_SWAP = 5, SX_ACT_ALLOW = 6, SX_ACT_FRIENDS = 7, SX_ACT_HELP = 8 };
+#define SX_MAX_FRIENDS 5
 typedef struct {
   int action;
   char title[40];        /* "Send 12.5 XLM", "Replace Orak key 0" */
@@ -92,6 +93,9 @@ typedef struct {
   char get_asset[16];    /* ...of this */
   char day[40];          /* an allowance: `amount` is the most for one payment, this is the most for a day, `to` is the only one it may pay */
   char agent[12];        /* and the fingerprint of the key that may */
+  int nfriends;          /* the account's friends: all of their addresses, and `title` says how many must agree */
+  char friends[SX_MAX_FRIENDS][SX_STRKEY_LEN + 1];
+  char code[16];         /* what a friend says yes to: the new Orak's code, the same one that both pages show. `contract` is whose account */
   char wont[72];         /* something this screen can't show in full, so it isn't offered for signing: why */
   char from[70];         /* the account the call moves money from, or whose settings it changes */
   char account[70];      /* the authorizing account, when the preimage binds it (type 10), else empty */

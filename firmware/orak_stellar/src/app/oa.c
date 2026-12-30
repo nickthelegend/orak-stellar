@@ -389,8 +389,15 @@ static bool busy(void) {
 static void send_review(void) {
   snprintf(OUT, sizeof OUT,
            "{\"t\":\"review\",\"id\":\"%s\",\"title\":\"%s\",\"to\":\"%s\",\"amount\":\"%s\",\"asset\":\"%s\","
-           "\"memo\":\"%s\",\"day\":\"%s\",\"agent\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,\"payload\":\"",
+           "\"memo\":\"%s\",\"day\":\"%s\",\"agent\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,",
            REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.day, REVIEW.agent, REVIEW.network, MISMATCH ? "true" : "false");
+  if (REVIEW.code[0]) snprintf(OUT + strlen(OUT), 32, "\"code\":\"%s\",", REVIEW.code);
+  if (REVIEW.nfriends) {
+    strcat(OUT, "\"friends\":[");
+    for (int i = 0; i < REVIEW.nfriends; i++) snprintf(OUT + strlen(OUT), SX_STRKEY_LEN + 8, "%s\"%s\"", i ? "," : "", REVIEW.friends[i]);
+    strcat(OUT, "],");
+  }
+  strcat(OUT, "\"payload\":\"");
   size_t o = strlen(OUT);
   hex(PAYLOAD, 32, OUT + o);
   strcat(OUT, "\"}");

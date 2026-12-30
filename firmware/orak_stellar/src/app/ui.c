@@ -258,6 +258,30 @@ static void draw_review(void) {
     y += 84;
     ou_fact(y, "Swapped by", "Soroswap", C_TEXT);
     y += 28;
+  } else if (r->action == SX_ACT_FRIENDS) { /* up to five whole addresses, each on two lines */
+    ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, r->title, 16, y - 2);
+    ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, r->detail, 16, y + 26), 288);
+    y += 70;
+    for (int i = 0; i < r->nfriends; i++, y += 38) {
+      char n[4], line[SX_STRKEY_LEN / 2 + 1];
+      snprintf(n, sizeof n, "%d", i + 1);
+      ou_text_at(OU_ROOT, &gk_mono_14, C_GOLD, n, 16, y + 6);
+      for (int k = 0; k < 2; k++) {
+        snprintf(line, sizeof line, "%s", r->friends[i] + k * (SX_STRKEY_LEN / 2));
+        lv_obj_set_style_text_letter_space(ou_text_at(OU_ROOT, &gk_mono_12, C_TEXT, line, 40, y + k * 16), 1, 0);
+      }
+    }
+    y += 2;
+  } else if (r->action == SX_ACT_HELP) {
+    ou_eyebrow(OU_ROOT, "FOR A FRIEND", 16, y);
+    ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, r->title, 16, y + 16);
+    if (r->code[0]) {
+      ou_eyebrow(OU_ROOT, "ITS NEW ORAK'S CODE", 16, y + 52);
+      ou_text_at(OU_ROOT, &gk_sans_28, C_GOLD, r->code, 16, y + 68);
+    } else ou_wrap(ou_text_at(OU_ROOT, &gk_sans_14, C_MUTED, r->detail, 16, y + 52), 288);
+    ou_eyebrow(OU_ROOT, "THE ACCOUNT", 16, y + 116);
+    address_block(ou_card(OU_ROOT, 16, y + 134, 288, 92), r->contract, 16, 8, C_TEXT);
+    y += 236;
   } else {
     ou_eyebrow(OU_ROOT, "ACCOUNT CHANGE", 16, y);
     ou_wrap(ou_text_at(OU_ROOT, &gk_sans_20, C_TEXT, r->title, 16, y + 18), 288);
@@ -280,7 +304,7 @@ static void draw_review(void) {
   if (r->from[0]) {
     char from[16];
     snprintf(from, sizeof from, "%.4s...%.4s", r->from, r->from + strlen(r->from) - 4);
-    ou_fact(y, r->action == SX_ACT_SETTING || r->action == SX_ACT_ROTATE ? "Account" : "From", from, C_TEXT);
+    ou_fact(y, r->action == SX_ACT_SETTING || r->action == SX_ACT_ROTATE || r->action == SX_ACT_FRIENDS ? "Account" : r->action == SX_ACT_HELP ? "You" : "From", from, C_TEXT);
     y += 28;
   }
   /* a caller that gives a name and nothing to compare: a name is only what it says of itself */
