@@ -15,6 +15,7 @@ import Start from "./pages/Start";
 const Try = lazy(() => import("./pages/Try"));
 const Ring = lazy(() => import("./pages/Ring"));
 const Sign = lazy(() => import("./pages/Sign"));
+const Friend = lazy(() => import("./pages/Friend"));
 import { MotionRoot, RouteFade } from "./components/motion";
 import { Stopped } from "./components/Stopped";
 
@@ -29,6 +30,7 @@ function AppRoutes() {
           <Route path="/try/*" element={<Suspense fallback={<div className="stage-wait" />}><Try /></Suspense>} />
           <Route path="/ring" element={<Suspense fallback={<div className="stage-wait" />}><Ring /></Suspense>} />
           <Route path="/sign" element={<Suspense fallback={<div className="stage-wait" />}><Sign /></Suspense>} />
+          <Route path="/friend" element={<Suspense fallback={<div className="stage-wait" />}><Friend /></Suspense>} />
           <Route path="/start" element={<Start />} />
           <Route path="/app/*" element={<AppPage />} />
           <Route path="/costs" element={<Costs />} />

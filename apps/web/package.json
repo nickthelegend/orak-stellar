@@ -16,7 +16,8 @@
     "test:phone": "node e2e/ring.mjs",
     "test:pass": "tsx e2e/pass.mjs",
     "test:amounts": "node e2e/amounts.mjs",
-    "test:move": "node e2e/move.mjs"
+    "test:move": "node e2e/move.mjs",
+    "test:friends": "tsx e2e/friends.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fustat": "^5.3.1",

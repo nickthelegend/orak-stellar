@@ -35,7 +35,7 @@ export const ALL_STEPS = RUNS.flatMap((r) => r.steps.map((s) => ({ ...s, run: r 
 export const TXS = ALL_STEPS.filter((s) => s.tx);
 export const isOrak = (s: Step) => /QEMU|WebAssembly|physical Orak/.test(s.signer);
 export const signerKind = (s: Step) =>
-  /QEMU/.test(s.signer) ? "Espressif QEMU" : /in a browser/.test(s.signer) ? "Orak in a browser" : /WebAssembly/.test(s.signer) ? "Software Orak" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
+  /QEMU/.test(s.signer) ? "Espressif QEMU" : /in a browser/.test(s.signer) ? "Orak in a browser" : /WebAssembly/.test(s.signer) ? "Software Orak" : /physical Orak/.test(s.signer) ? "Orak device" : /passkey/i.test(s.signer) ? "Passkey" : /agent/i.test(s.signer) ? "Agent key" : /friend/i.test(s.signer) ? "A friend" : /attacker/i.test(s.signer) ? "Attacker" : "Fee payer";
 
 /** The runs in a few words each, for lists. Anything new shows in full until it is named here. */
 const NAMES: Record<string, [string, string[]]> = {
@@ -90,7 +90,7 @@ export const ALICE_ADDRESS = (RUNS.find((r) => r.id.startsWith("2-"))?.steps[1]?
 export function proofOf(s: Step) {
   if (/passkey/i.test(s.signer)) return /propos|key swap/i.test(s.what) ? "Passkey asks for a swap" : "Passkey";
   if (/agent/i.test(s.signer)) return "AI agent";
-  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap/i.test(s.what)) return "Orak, new settings";
+  if (/WebAssembly|QEMU/.test(s.signer) && /allowance|passkey|rotation|key swap|friends|unlocks|cancels/i.test(s.what)) return "Orak, new settings";
   if (/WebAssembly|QEMU/.test(s.signer)) return /T1 and T3|two virtual/.test(s.what) ? "Two Oraks" : "Orak";
   return "other";
 }

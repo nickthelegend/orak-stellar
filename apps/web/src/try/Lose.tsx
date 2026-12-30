@@ -45,7 +45,8 @@ export default function Lose({ onCall }: { onCall: OnCall }) {
   let head: string, body: ReactNode;
   if (step === 0) {
     head = "Add a way back.";
-    body = <>{passkeysWork() ? <Main onClick={() => act(addPasskey)}>Add a passkey</Main> : <p className="note-err" role="alert">Passkeys need https or localhost.</p>}<Main second onClick={() => setSkip(true)}>Skip</Main></>;
+    const pals = o.info?.friends && <Link to="/app/friends" className="btn big primary">Pick friends</Link>; // an account from before them has none
+    body = <>{pals}{passkeysWork() ? <Main second={!!pals} onClick={() => act(addPasskey)}>Add a passkey</Main> : !pals && <p className="note-err" role="alert">Passkeys need https or localhost.</p>}<Main second onClick={() => setSkip(true)}>Skip</Main></>;
   } else if (step === 1) {
     head = "Unbox a new Orak.";
     body = <Main onClick={() => act(newOrak)}>Start the new Orak</Main>;

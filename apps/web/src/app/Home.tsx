@@ -66,7 +66,10 @@ function Keys({ a, signs }: { a: AccountInfo; signs: boolean }) {
       <Key name="Orak" says={a.oraks.length > 1 ? `${a.threshold} of ${a.oraks.length} sign` : "Any amount"} tone="all" />
       {a.agent ? <Key name="AI agent" says={fmtLeft(agent!)} unit={`${a.agent.asset} ${agent! < a.agent.perDay ? "left today" : "a day, unused"}`} part={1 - agent! / a.agent.perDay} spent={used(a.agent.perDay, agent!, a.agent.asset)} to={allow} /> : <Key name="AI agent" says="No allowance" to={allow} />}
       {a.passkey ? <Key name="Passkey" says={fmtLeft(pass)} unit={pass < a.dailyLimitXlm ? "XLM left today" : "XLM a day, unused"} part={1 - pass / a.dailyLimitXlm} spent={used(a.dailyLimitXlm, pass, "XLM")} /> : <Key name="Passkey" says="Not set" />}
-      {a.rotation ? <Key name="New Orak" says={wait ? `In ${wait} min` : "Ready"} part={1 - Math.min(1, (wait * 60) / a.timelockSecs)} to={signs ? "/try/rotate" : undefined} /> : <Key name="Lost your Orak?" says={`${Math.round(a.timelockSecs / 60)} min`} unit="to a new one" to={signs ? "/try/rotate" : undefined} />}
+      {a.rotation ? <Key name="New Orak" says={wait ? `In ${wait} min` : "Ready"} part={1 - Math.min(1, (wait * 60) / a.timelockSecs)} to={signs ? (a.rotation.byFriends ? "/app/friends" : "/try/rotate") : undefined} />
+      : a.friends?.who.length ? <Key name="Friends" says={a.locked ? "Locked" : `${a.friends.need} of ${a.friends.who.length}`} unit={a.locked ? undefined : "bring it back"} to={signs ? "/app/friends" : undefined} />
+      : a.friends && signs && a.oraks.length === 1 ? <Key name="Lost your Orak?" says="Pick friends" to="/app/friends" />
+      : <Key name="Lost your Orak?" says={`${Math.round(a.timelockSecs / 60)} min`} unit="to a new one" to={signs ? "/try/rotate" : undefined} />}
     </ul>
   );
 }
@@ -75,12 +78,14 @@ function Keys({ a, signs }: { a: AccountInfo; signs: boolean }) {
 function Waiting({ a, signs }: { a: AccountInfo | null; signs: boolean }) {
   const p = usePoll<Pending | null>("/api/pending", 3000), d = p.state === "ok" ? p.data : null;
   const asks = d && (d.stage === "asking" || d.stage === "review");
-  if (!asks && !(a?.rotation && signs)) return null;
+  if (!asks && !((a?.rotation || a?.locked || a?.friends?.votes.length) && signs)) return null;
   return (
     <section className="waits">
       <h2>Waiting for you</h2>
       {asks && <Link to="/app/approvals"><b>{d.review?.amount ? `${d.review.amount} ${d.review.asset} to ${nameFor(d.review.to)}` : "A request"}</b><span>On the Orak’s screen {Icons.arrow}</span></Link>}
-      {a?.rotation && signs && <Link to="/try/rotate"><b>A new Orak wants in</b><span>Cancel or finish {Icons.arrow}</span></Link>}
+      {a?.rotation && signs && <Link to={a.rotation.byFriends ? "/app/friends" : "/try/rotate"}><b>A new Orak wants in</b><span>Cancel or finish {Icons.arrow}</span></Link>}
+      {!a?.rotation && !!a?.friends?.votes.length && signs && <Link to="/app/friends"><b>A friend wants a new Orak in</b><span>Have a look {Icons.arrow}</span></Link>}
+      {a?.locked && signs && <Link to="/app/friends"><b>A friend locked it</b><span>Unlock it {Icons.arrow}</span></Link>}
     </section>
   );
 }
