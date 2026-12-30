@@ -140,6 +140,25 @@ export async function handOf(b, f) {
   return hand;
 }
 
+/** Waits for the account. Testnet's faucet has bad minutes; whoever sits there presses the button again, so this does too. */
+export async function opened(home) {
+  for (let i = 0; ; i++) {
+    const at = await Promise.race([home.getByRole("heading", { name: "Last asks" }).waitFor({ timeout: 240_000 }).then(() => "open"), home.locator('[role="alert"]').waitFor({ timeout: 240_000 }).then(() => "failed", () => "open")]);
+    if (at === "open") break;
+    const said = await home.locator('[role="alert"]').textContent();
+    if (i === 2) throw new Error(`the account didn't open: ${said}`);
+    console.log(`        it said "${said}", so it is asked again`);
+    await button(home, "Open its account").click();
+    await home.locator('[role="alert"]').waitFor({ state: "detached" });
+  }
+}
+
+/** The popup at its own height, as Chrome opens it: as high as what is in it, 600 at most. */
+export async function popup(b) {
+  const p = await b.open("popup.html", 380, 600);
+  return Object.assign(p, { fit: async () => p.setViewportSize({ width: 380, height: Math.min(600, await p.evaluate(() => document.querySelector("main").offsetHeight)) }) });
+}
+
 /** From nothing to an account on testnet, with the practice Orak. */
 export async function practiceOrak(b, snap = async () => {}) {
   const { home } = b;
@@ -160,15 +179,7 @@ export async function practiceOrak(b, snap = async () => {}) {
   await button(home, "Open its account").click();
   await head(home, /Opening/);
   await snap("opening", home);
-  for (let i = 0; ; i++) {
-    const at = await Promise.race([home.getByRole("heading", { name: "Last asks" }).waitFor({ timeout: 240_000 }).then(() => "open"), home.locator('[role="alert"]').waitFor({ timeout: 240_000 }).then(() => "failed", () => "open")]);
-    if (at === "open") break;
-    const said = await home.locator('[role="alert"]').textContent();
-    if (i === 2) throw new Error(`the account didn't open: ${said}`);
-    console.log(`        it said "${said}", so it is asked again`);
-    await button(home, "Open its account").click();
-    await home.locator('[role="alert"]').waitFor({ state: "detached" });
-  }
+  await opened(home);
   const account = await home.locator(".copy").getAttribute("title");
   return { home, hand, account };
 }

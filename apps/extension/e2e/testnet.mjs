@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import jsQR from "jsqr";
 import { chromium } from "playwright-core";
-import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, picture, practiceOrak, shooter, switchOn } from "./lib.mjs";
+import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, opened, picture, popup, practiceOrak, shooter, switchOn } from "./lib.mjs";
 
 const PHONE = process.argv.includes("phone"), T0 = Date.now(), done = [], paid = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
 const must = (ok, what) => { if (!ok) throw new Error(what); say(what); };
@@ -17,7 +17,14 @@ const snap = shooter(PHONE ? "phone-" : "");
 let failed, second;
 try {
   let home, hand, account;
-  if (!PHONE) ({ home, hand, account } = await practiceOrak(b, snap));
+  if (!PHONE) {
+    const pop = await popup(b);
+    await head(pop, /Connect/);
+    await pop.fit();
+    await snap("popup-new", pop);
+    await pop.close();
+    ({ home, hand, account } = await practiceOrak(b, snap));
+  }
   else {
     second = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: b.ours.args });
     const ctx = await second.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -38,7 +45,7 @@ try {
     await hand.waitForFunction(() => document.querySelector(".table")?.dataset.at === "open" && document.querySelector(".ck")?.dataset.screen === "words");
     await finger(hand).hold();
     await button(home, "Open its account").click();
-    await home.getByRole("heading", { name: "Last asks" }).waitFor({ timeout: 120_000 });
+    await opened(home);
     account = await home.locator(".copy").getAttribute("title");
   }
   say(`${PHONE ? "a phone" : "the practice Orak"} is connected, and its account is open: ${account}`);
@@ -83,9 +90,10 @@ try {
   must(paid.every((h) => found.includes(h)), "the extension found both on the ledger by itself");
   await home.waitForTimeout(16_000);
   await snap("home", home);
-  const pop = await b.open("popup.html", 380, 600);
+  const pop = await popup(b);
   await pop.locator(".rows a").first().waitFor();
   await pop.locator(".have h1:not(.old) small").waitFor({ timeout: 90_000 }); // testnet can be slow; until it answers, the last balance is there, dimmed
+  await pop.fit();
   await snap("popup", pop);
   if (b.errors.length) throw new Error(`errors in the pages:\n${b.errors.join("\n")}`);
 } catch (e) {

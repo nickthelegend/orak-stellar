@@ -96,6 +96,8 @@ svg { display: block; flex: none; }
 /* what the account holds, and what went through */
 .pop { position: relative; width: 380px; min-height: 520px; display: flex; flex-direction: column; overflow: clip; }
 .pop .phone { inset: -34px -96px auto 40px; }
+/* the balance lies over the phone here, so the phone comes out of the dark beside it */
+.pop:not(.ask) .phone { mask-image: linear-gradient(transparent, #000 16%, #000 62%, transparent), linear-gradient(100deg, transparent 24%, #000 72%); }
 .have { position: relative; z-index: 1; display: grid; gap: 6px; padding: 104px 20px 22px; }
 .have h1 { font-size: calc(58px * var(--fit, 1)); font-weight: 460; letter-spacing: -0.045em; line-height: 0.96; white-space: nowrap; }
 .have h1 small { font-size: 0.42em; letter-spacing: -0.02em; margin-left: 0.18em; color: var(--on-deck-2); }
