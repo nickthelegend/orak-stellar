@@ -205,7 +205,7 @@ pnpm test:contract           # 50 contract tests
 pnpm test:firmware           # 372 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 18 pages at 6 widths in Chrome, then their special states: 266 checks. `pnpm start` has to be running
+pnpm test:browser            # 20 pages at 6 widths in Chrome, then their special states: 286 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
 pnpm test:browser:friends    # friends lock an account and bring it back, twice, the second time from a browser that never saw it. After `pnpm web:build`
