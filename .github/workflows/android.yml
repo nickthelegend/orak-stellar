@@ -59,6 +59,7 @@ jobs:
         include:
           - { is: 16, api: 36 }
           - { is: 12, api: 31 }
+          - { is: 10, api: 29, webview: 31 } # with the WebView of Android 12: the image has the one from 2019
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -74,11 +75,25 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          image="system-images;android-${{ matrix.api }};google_apis;x86_64" tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           mkdir -p "$RUNNER_TEMP/avd" && export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
-          echo no | "$tools/avdmanager" create avd -n orak-phone -k "$image" -d pixel_6
-          printf 'hw.camera.back=virtualscene\nhw.camera.front=none\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/orak-phone.avd/config.ini"
+          for each in orak-phone:${{ matrix.api }} ${{ matrix.webview && format('orak-newer:{0}', matrix.webview) }}; do
+            name=${each%:*} image="system-images;android-${each#*:};google_apis;x86_64"
+            yes | "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+            echo no | "$tools/avdmanager" create avd -n "$name" -k "$image" -d pixel_6
+            printf 'hw.camera.back=virtualscene\nhw.camera.front=none\nhw.ramSize=3072\n' >> "$ANDROID_AVD_HOME/$name.avd/config.ini"
+          done
+      - name: A WebView that isn't from 2019
+        if: matrix.webview
+        env:
+          ORAK_AVD_HOME: ${{ runner.temp }}/avd
+          ORAK_AVD: orak-newer
+          ORAK_GPU: swiftshader_indirect
+        run: |
+          node apps/phone/e2e/webview.mjs "$RUNNER_TEMP/webview"
+          gunzip "$RUNNER_TEMP"/webview/*.gz 2>/dev/null || true
+          ls -l "$RUNNER_TEMP/webview"
+          echo "ORAK_WEBVIEW=$RUNNER_TEMP/webview" >> "$GITHUB_ENV"
       - name: Is the relay in reach from here?
         run: |
           getent hosts orak-relay.201-18-198-162.sslip.io || echo "no name"

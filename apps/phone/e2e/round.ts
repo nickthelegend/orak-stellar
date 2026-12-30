@@ -43,6 +43,10 @@ let ring: Ring | undefined, failed: Error | undefined;
 try {
   const api = Number(await sh("getprop ro.build.version.sdk"));
   say(`Android ${(await sh("getprop ro.build.version.release")).trim()}, ${(await sh("wm size")).trim()}, ${path.basename(apk)}`);
+  if (process.env.ORAK_WEBVIEW) {
+    for (const f of fs.readdirSync(process.env.ORAK_WEBVIEW).filter((f) => f.endsWith(".apk")).sort()) await adb("install", "-r", path.join(process.env.ORAK_WEBVIEW, f));
+    say(`     ${/Current WebView package.*/.exec(await sh("dumpsys webviewupdate"))?.[0]}`);
+  }
   await adb("uninstall", APP).catch(() => {});
   await sh("logcat -c; cmd statusbar collapse");
   await adb("install", apk);
