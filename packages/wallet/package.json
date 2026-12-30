@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./authorize": "./src/authorize.ts"
+    "./authorize": "./src/authorize.ts",
+    "./extension": "./src/extension.ts"
   },
   "scripts": {
     "test": "vitest run",
