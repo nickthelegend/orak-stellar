@@ -125,10 +125,10 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
         val fit = fit()
         upper.put(at.title("Word ${n + 1}.", 44f))
         upper.put(at.text(if (typed.isEmpty()) words[n]?.let { "It was $it." } ?: "Type its first letters." else typed, if (typed.isEmpty()) 17f else 30f, if (typed.isEmpty()) Look.SOFT else Look.TITLE, if (typed.isEmpty()) Look.sans(at) else Look.display(at), 1.3f), 12)
-        if (fit.size in 1..6) for (pair in fit.chunked(2)) upper.put(row().apply {
+        if (fit.size in 1..6) for ((r, pair) in fit.chunked(2).withIndex()) upper.put(row().apply {
             pair.forEachIndexed { i, w -> share(at.text(w, 19f, Color.WHITE, Look.sans(at, 600), 1.2f).apply { gravity = Gravity.CENTER; minHeight = dp(52); maxLines = 1; background = Look.plate(context, Look.COPPER); pressed { take(w) } }, if (i == 0) 0 else 8, -2) }
             if (pair.size == 1 && fit.size > 1) share(android.view.View(at), 8)
-        }, if (pair === fit.take(2)) 16 else 8)
+        }, if (r == 0) 16 else 8)
         val can = list.filter { it.startsWith(typed) }.mapNotNull { it.getOrNull(typed.length)?.toString() }.toSet()
         if (!board) letters()
         for ((k, v) in letters) light(v, k == BACK || k in can)
@@ -136,10 +136,10 @@ class RestorePage(at: ComponentActivity, private val done: (ShortArray) -> Boole
     private fun letters() {
         board = true
         foot.removeAllViews()
-        for (line in ('a'..'z').map { it.toString() }.plus(BACK).chunked(7)) foot.put(row().apply {
+        for (line in ('a'..'z').map { it.toString() }.plus(BACK).chunked(6)) foot.put(row().apply {
             line.forEachIndexed { i, k -> share(letters.getOrPut(k) { letter(k) }.also { (it.parent as? android.view.ViewGroup)?.removeView(it) }, if (i == 0) 0 else 4) }
-            repeat(7 - line.size) { share(android.view.View(at), 4) }
-        }, 4, dp(54))
+            repeat(6 - line.size) { share(android.view.View(at), 4) }
+        }, 4, dp(50))
     }
     private fun letter(k: String) = at.text(k, 21f, Look.TITLE, Look.sans(at, 600), 1.2f).apply {
         gravity = Gravity.CENTER
