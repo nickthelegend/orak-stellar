@@ -30,7 +30,7 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
   differs, the screen turns red and only Reject is offered (demo 2).
 - **What it can't show in full, it won't sign.** It knows a payment in XLM or USDC, a swap on Soroswap, and the account's own settings. For anything
   else, such as a token's `approve`, a new contract or a second call hidden inside a payment, it says why, shows the contract's whole address and
-  offers no button to sign (tested). Until December 24, 2026 it did offer to sign a call that it could only name.
+  offers no button to sign (tested). Until December 30, 2026 the released version did offer to sign a call that it could only name.
 - **Domain separation.** Orak ed25519 signs `"orak-stellar/v1" || payload`, ML-DSA-65 signs the payload with the FIPS 204
   context `"orak-stellar/v1"`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
   another (tested). Soroban's nonce and expiry stop replays (tested).
@@ -255,7 +255,7 @@ firmware, so nobody was affected.
   paid and says that nobody signed it. The Orak doesn't see the name or any of these checks, because they happen on the laptop: its
   screen shows the address, the amount and the shop's memo as they are in the bytes it signs. Whoever controls a shop's domain can make links in its name.
 - **A payment in USDC** can take a swap first, on Soroswap's testnet contracts, which aren't ours. The Orak has that router's address built in and reads
-  only its exact swap for this account: how much XLM goes, and the least USDC that comes back. Anything else is shown as a plain call.
+  only its exact swap for this account: how much XLM goes, and the least USDC that comes back. Anything else is refused.
 - **An Orak on the page's own port (Web Serial, in Chrome and Edge).** The browser asks you which port, names the site that wants it, and gives the page
   that one and no other. The Orak trusts this page as little as it trusts the bridge: it reads the bytes itself, signs after a hold, and never sends a key.
   Every line has a checksum, so a byte lost in the cable costs a repeat and not a wrong signature. **What a page with the port could do is write other

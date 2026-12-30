@@ -12,8 +12,8 @@
 .to-did svg { width: 18px; height: 18px; transform: rotate(90deg); }
 [data-call] .to-did { opacity: 0; visibility: hidden; }
 
-/* the code for your phone, on the same paper as a payment */
-.slip.code { width: min(100%, 400px); padding: 14px 14px 34px; justify-items: center; gap: 6px; text-align: center; }
+/* the code for your phone: dark on paper, or no camera reads it */
+.desk .slip.code { --ink: #0e1512; width: min(100%, 400px); padding: 14px 14px 34px; border-radius: 22px; background: var(--surface); justify-items: center; gap: 6px; text-align: center; }
 .slip.code h1 { font-size: 34px; line-height: 1.04; letter-spacing: -0.03em; color: var(--ink); }
 .qr { width: 100%; height: auto; display: block; }
 
