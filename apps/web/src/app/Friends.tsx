@@ -176,7 +176,7 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
     const said = (a: string) => (votes.some((v: Vote) => v.friend === a) ? "Said yes" : undefined), strange = votes[0];
     return (
       <div className="losing friends">
-        <h1 className="small">{info.locked ? `${name(info.locked.by)} locked it.` : strange ? `${name(strange.friend)} wants a new Orak in.` : `Any ${f.need} of ${f.who.length} can bring it back.`}</h1>
+        <h1 className="small">{info.locked ? `${name(info.locked.by)} locked it.` : strange ? `${name(strange.friend)} wants a new Orak in.` : f.need === f.who.length ? `All ${f.need} together can bring it back.` : `Any ${f.need} of ${f.who.length} can bring it back.`}</h1>
         {strange && <p className="code"><span>New Orak</span> <b>{strange.code}</b></p>}
         {list(said)}
         {wrong}

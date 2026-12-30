@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Trusted friends, on Stellar testnet in a real Chrome: an account picks three friends, one of them locks it, two bring it back with a new
 // Orak, the old Orak cancels, they do it again, and after the wait the new Orak has it. Then the same for a browser that never saw the
-// account: it knows its address and nothing else.
+// account: it knows its address and nothing else. At the end two friends who aren't test friends: one with a wallet, one with an Orak
+// account of their own.
 //   pnpm web:build && pnpm test:browser:friends     the built site as vercel.json has it; about eight minutes
 //   ORAK_WEB=https://… pnpm test:browser:friends    a copy that is hosted elsewhere
-// The friends are the page's own test friends, whose keys it makes; Freighter is not here. The account waits 60 seconds, as every one that is
+// Three friends are the page's own test friends, whose keys it makes. The wallet is not the real Freighter: this script plays its side of the
+// window, with a key it made, and what it signs is real. The account waits 60 seconds, as every one that is
 // opened in a browser. SHOTS=dir saves each step. Every transaction is checked on Horizon, and what became of the account is read from
 // the account. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import path from "node:path";
-import { rpc } from "@stellar/stellar-sdk";
+import { Keypair, Networks, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
 import { accountInfo } from "orak-stellar-sdk/browser";
 import { chrome, cutOff, finger, hostedCopy, onTop, picked, picture } from "./lib.mjs";
 
@@ -211,6 +213,83 @@ try {
   await other.hold();
   await other.head("Landed.");
   await landed(other, "pay");
+
+  // two friends with keys of their own: a wallet, and the Orak account of somebody else
+  const pal = await person("a friend with an Orak"), ann = Keypair.random();
+  if (!(await fetch(`https://friendbot.stellar.org?addr=${ann.publicKey()}`)).ok) throw new Error("friendbot gave nothing");
+  await pal.p.goto(BASE + "/try");
+  await pal.button("Make my keys").click({ timeout: 60_000 });
+  await picked(pal.p, "24 new backup words", "words", 60_000);
+  await pal.hold();
+  await pal.head(/^Send$/);
+  await pal.button("Ask the Orak").waitFor({ timeout: 90_000 });
+  const theirs = (await pal.saved()).account;
+  await other.p.goto(BASE + "/app/friends");
+  await other.button("Change").click({ timeout: 90_000 });
+  for (let i = 0; i < 3; i++) await other.p.getByRole("button", { name: /^Remove / }).first().click();
+  for (const [i, [name, address]] of [["Ann", ann.publicKey()], ["Bo", theirs]].entries()) {
+    await other.button(i ? "Add" : "Add your own").click();
+    await other.p.getByLabel("Name").fill(name);
+    if (!i) {
+      await other.p.getByLabel("Address").fill(account);
+      await other.p.getByRole("alert").waitFor();
+      say("ok       the account can't be its own friend");
+    }
+    await other.p.getByLabel("Address").fill(address);
+    await other.p.locator("form .btn.primary").click();
+  }
+  await look(other, "own", [[1440, 900], [390, 844]]);
+  await other.button("Approve on your Orak").click();
+  await picked(other.p, "All 2 friends");
+  await other.hold();
+  await other.head("All 2 together can bring it back.");
+  await landed(other, "friends");
+  must((await read()).friends.who.join() === [ann.publicKey(), theirs].join(), "the account has the wallet and the other Orak account as its friends");
+  const invite = async (i) => {
+    await other.p.getByRole("button", { name: "Copy link" }).nth(i).click();
+    await other.p.getByText("Copied").waitFor();
+    const l = await other.p.evaluate(() => navigator.clipboard.readText());
+    await other.p.waitForTimeout(1800);
+    return l;
+  };
+  const [toAnn, toBo] = [await invite(0), await invite(1)];
+  await pal.p.goto("about:blank");
+  await pal.p.goto(toBo);
+  await pal.head("Something wrong? Lock it.");
+  await look(pal, "bo", [[1440, 900], [390, 844]]);
+  await pal.button("Lock the account").click();
+  await picked(pal.p, "Lock a friend");
+  await look(pal, "bo-orak", [[1440, 900], [390, 844]]);
+  await pal.hold();
+  await pal.head("Locked.");
+  must((await read()).locked?.by === theirs, "locked by the friend's own Orak, with both of its signatures");
+  await other.head("Bo locked it.");
+  await other.button("Unlock with your Orak").click();
+  await picked(other.p, "Unlock the account");
+  await other.hold();
+  await other.head("All 2 together can bring it back.");
+  // Freighter's side of the window, as in move.mjs
+  await me.p.exposeFunction("freighterSigns", (tx, net) => {
+    const t = TransactionBuilder.fromXdr(tx, net);
+    t.sign(ann);
+    return t.toXdr();
+  });
+  await p.goto("about:blank");
+  await p.goto(toAnn);
+  await me.button("Lock the account").click();
+  await p.getByRole("alert").filter({ hasText: "Freighter isn’t in this browser." }).waitFor({ timeout: 30_000 });
+  await look(me, "ann-no-wallet", [[1440, 900], [390, 844]]);
+  await p.evaluate(([publicKey, networkPassphrase]) => addEventListener("message", async ({ data: q }) => {
+    if (q?.source !== "FREIGHTER_EXTERNAL_MSG_REQUEST") return;
+    const answer = (x) => postMessage({ source: "FREIGHTER_EXTERNAL_MSG_RESPONSE", messagedId: q.messageId, ...x }, location.origin);
+    if (q.type === "REQUEST_CONNECTION_STATUS") answer({ isConnected: true });
+    if (q.type === "REQUEST_ACCESS") answer({ publicKey });
+    if (q.type === "REQUEST_NETWORK_DETAILS") answer({ networkDetails: { network: "", networkUrl: "", networkPassphrase } });
+    if (q.type === "SUBMIT_TRANSACTION") answer({ signedTransaction: await window.freighterSigns(q.transactionXdr, q.networkPassphrase), signerAddress: publicKey });
+  }), [ann.publicKey(), Networks.TESTNET]);
+  await me.button("Lock the account").click();
+  await me.head("Locked.");
+  must((await read()).locked?.by === ann.publicKey(), "locked by the friend with a wallet");
   if (bad.length) throw new Error(`looks wrong: ${bad.join("; ")}`);
   if (errors.length) throw new Error(`console errors: ${errors.join(" | ")}`);
 } catch (e) {

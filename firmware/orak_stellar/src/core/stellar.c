@@ -538,7 +538,7 @@ static bool read_help(const sx_auth *a, sx_review *r) {
   sx_strkey(&A[0].addr, r->from);
   if (lock) {
     strcpy(r->title, "Lock a friend's account");
-    strcpy(r->detail, "Its passkey and its agent stop. Only its own Orak unlocks it.");
+    strcpy(r->detail, "Its passkey and its agent stop, until its own Orak unlocks it.");
   } else {
     sx_val ed, pq;
     if (A[1].type != SX_U32 || A[2].type != SX_U32 || !map_find(&A[3], "ed", &ed) || ed.type != SX_BYTES || ed.len != 32 ||

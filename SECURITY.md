@@ -73,7 +73,7 @@ all know each other. The wait, the public notice and the old Orak's Cancel are t
 - **A lock also holds back a swap that the friends didn't start**, for 30 days. Without that, somebody with a stolen passkey could ask for a swap and get the whole
   account after the normal wait, locked or not. Friends don't have to wait for it: their bring-back takes its place, and the passkey can't ask again until theirs is over.
 - **Why 30 days and not for ever:** if the Orak is lost and the one friend who locked refuses to help, the owner's passkey still leads back. A second lock
-  doesn't make the first one longer. When the Orak unlocks, a swap that was held back starts its whole wait again.
+  doesn't make that any longer. When the Orak unlocks, a swap that was held back starts its whole wait again.
 - **One dishonest friend** can lock the account, again after every unlock, and can cast one vote that nothing comes of. The owner sees who it was, sets a list without
   them, and unlocks. If the Orak is lost too, that friend can delay the passkey's way back by 30 days. If all friends must agree, one who refuses stops a bring-back for
   good: "2 of 3" is the better choice.
@@ -81,11 +81,11 @@ all know each other. The wait, the public notice and the old Orak's Cancel are t
   once and wait again, so the owner changes the list right after.
 - **An owner who is asleep** for the whole wait loses the account to them. The wait is the account's own, set when it opens, and the same one a passkey's swap has. An
   account with none takes no friends. **Our test accounts wait 60 seconds,** so that the story can be tried. A real one should take days.
-- **Votes count in one place only.** A vote names the account, the slot and both keys of the new Orak (as a hash), and the round it is given in. Every new list, every
+- **A vote can't be carried over.** It names the account, the slot and both keys of the new Orak (as a hash), and the round it is given in. Every new list, every
   cancelled or finished swap and every bring-back that starts begins a new round, and throws the old votes away. A signed vote that somebody held back is refused in the next one (`OldRound`). The host
   takes each signature once, and binds it to this account, this network and an expiry. Votes for different Oraks never add up, not even if they share one of the two keys. A friend has one vote: a
   second one for the same Orak is refused, one for another Orak moves it. A vote alone ends after 7 days.
-- **The list can't change while a bring-back waits.** It has to be cancelled first, by name, so that nobody takes a new list for the end of it.
+- **The list can't change while a bring-back waits.** It has to be cancelled before that, by name, so that nobody takes a new list for the end of it.
 - **Storage.** The list, the votes, the lock and a pending swap lie in the account's own instance, and live exactly as long as it does. Every approval and every
   call by a friend keeps it for at least 60 more days. If nobody touches it for that long, Stellar archives it and doesn't delete it: whoever pays for it brings all of it
   back as it was, and until then nobody can use the account, friends included. A wait goes on meanwhile.
