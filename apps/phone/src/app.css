@@ -1,0 +1,103 @@
+/* The app on a phone, 360 to 430 dp wide. It stands on the website's styles.css and its table. --top and --bottom are what the phone's own
+   bars take; --text is how large its owner has set the text, --head the same for headings, which grow less.
+   Copyright (c) 2026 Nivesh Gajengi. MIT License. */
+html, body, #root { height: 100%; overflow: hidden; }
+body, body:has(.table-gl, .table-flat) { background: #0a1c17; color: var(--on-deck); -webkit-tap-highlight-color: transparent; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.orak { position: relative; height: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.orak h1, .orak h2, .orak p, .orak dl, .orak ul { margin: 0; padding: 0; }
+.orak .desk { height: 100%; min-height: 0; }
+.orak .desk-in { position: absolute; inset: 0; padding: 0 20px calc(var(--bottom) + 22px); display: grid; align-items: end; pointer-events: none; }
+.orak .desk-in > * { pointer-events: auto; }
+.orak header { position: absolute; z-index: 1; left: 20px; right: 12px; top: calc(var(--top) + 8px); height: 48px; display: flex; align-items: center; justify-content: space-between; }
+.name { height: 23px; width: auto; color: #f1f6f2; display: block; }
+.round { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--on-deck); }
+.round:active { background: rgba(227, 236, 230, 0.1); }
+.round svg, .more nav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* a line on the table, and what to press */
+.orak .desk-type { display: grid; justify-items: start; gap: 12px; width: 100%; animation: rise 0.35s var(--ease) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+.orak .soft-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 11px; border-radius: 999px; font: 500 calc(14px * var(--head))/1.2 var(--sans); color: var(--on-deck-2); background: rgba(8, 20, 17, 0.5); box-shadow: inset 0 0 0 1px var(--deck-line); white-space: nowrap; }
+.orak .desk-type h1 { font-size: calc(min(13.2vw, 7.6vh) * var(--head)); line-height: 0.98; letter-spacing: -0.045em; color: #f1f6f2; }
+.orak .desk-type p { font-size: calc(18px * min(var(--text), 1.5)); line-height: 1.35; color: var(--on-deck-2); text-wrap: balance; }
+.orak .note-err { font-size: calc(17px * min(var(--text), 1.4)) !important; line-height: 1.3; color: #ff9b93 !important; }
+.orak .desk-go { display: grid; gap: 10px; width: 100%; margin-top: 10px; }
+.orak .desk-go .btn { width: 100%; }
+.orak .btn.big { min-height: 58px; padding: 10px 24px; font-size: calc(18px * min(var(--text), 1.35)); }
+.orak .btn.on-deck { background: rgba(8, 20, 17, 0.55); }
+.orak .btn:active { transform: scale(0.985); }
+
+/* the Orak's own screen, grown to the size of yours */
+.glass { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; background: #060d0b; color: var(--on-deck); --hot: #f1f6f2; clip-path: inset(var(--lid-t) calc(100% - var(--lid-r)) calc(100% - var(--lid-b)) var(--lid-l) round 5px); opacity: 0; transition: clip-path 0.4s var(--ease), opacity 0.16s; pointer-events: none; }
+.glass[data-full="true"] { clip-path: inset(0 0 0 0 round 0px); opacity: 1; pointer-events: auto; }
+.glass > * { opacity: 0; transition: opacity 0.22s 0.16s; }
+.glass[data-full="true"] > * { opacity: 1; }
+.glass[data-bad="true"] { --hot: #ff8f85; }
+.glass-top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 48px; margin: calc(var(--top) + 8px) 20px 0; }
+.glass-in { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: min(3.4vh, 30px) 20px 14px; display: flex; flex-direction: column; }
+.glass-in::-webkit-scrollbar { display: none; }
+.glass-in > * { flex: none; }
+.glass h1, .glass h2 { font: 500 calc(17px * min(var(--text), 1.5))/1.25 var(--sans); letter-spacing: 0; color: var(--on-deck-2); }
+.glass h2 { margin-top: min(3.4vh, 28px); }
+.glass h2 b { font-weight: 600; color: #f1f6f2; }
+.much { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.14em; font: 460 min(92px, calc((100vw - 40px) / (var(--n) * 0.6)))/1 var(--display); letter-spacing: -0.045em; color: var(--hot); margin-top: 6px !important; }
+.much b { font-weight: inherit; }
+.much span { font-size: max(0.4em, 22px); letter-spacing: -0.01em; color: var(--copper-on-deck); }
+.much.small { font-size: min(56px, calc((100vw - 40px) / (var(--n) * 0.6))); }
+.glass .big { font: 460 calc(36px * var(--head))/1.06 var(--display); letter-spacing: -0.03em; color: #f1f6f2; margin-top: 10px; overflow-wrap: anywhere; }
+.glass .detail { margin-top: 14px; font-size: calc(17px * min(var(--text), 1.6)); line-height: 1.4; overflow-wrap: anywhere; }
+.fourteen { display: grid; margin-top: 8px !important; font: 500 min(calc(21px * var(--text)), calc((100vw - 44px) / 14 / 0.86))/1.34 var(--sans); color: var(--hot); }
+.fourteen i { display: inline-block; width: 0.86em; text-align: center; font-style: normal; }
+.fourteen span:not(.sr) { white-space: nowrap; margin-left: -0.1em; }
+.glass dl { margin-top: auto; padding-top: min(3.4vh, 26px) !important; }
+.glass dl div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 14px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--deck-line); font-size: calc(16px * min(var(--text), 1.7)); line-height: 1.25; }
+.glass dt { color: var(--on-deck-2); }
+.glass dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.glass .bad :is(dt, dd) { color: #ff8f85; }
+.lie { margin-top: min(3.4vh, 26px) !important; font-size: calc(18px * min(var(--text), 1.5)); line-height: 1.35; color: #ff8f85; }
+.glass-foot { flex: none; display: grid; gap: 12px; padding: 10px 20px calc(var(--bottom) + 16px); }
+
+/* its two keys, under the thumb: the same size, and no is as near as yes */
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.keys.one { grid-template-columns: 1fr; }
+.key { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 72px; padding: 8px 10px; border: 0; border-radius: 20px; background: #15201c; box-shadow: inset 0 0 0 1px rgba(227, 236, 230, 0.18); color: #f1f6f2; font: 600 calc(17px * min(var(--text), 1.3))/1.1 var(--sans); touch-action: none; }
+.key span { font: 500 26px/1 var(--display); }
+.key.no span { padding-top: 9px; }
+.key b { font-weight: 600; }
+.key i { position: absolute; inset: 0; z-index: -1; background: var(--copper); }
+.key.no:active { background: #26332e; }
+.key[disabled] { color: var(--on-deck-2); }
+.glass[data-bad="true"] .key.no { background: var(--down); box-shadow: none; }
+.key.wide { width: 100%; }
+.key.wide i { clip-path: inset(100% 0 0 0); background: var(--down); transition: clip-path 0.15s; }
+.key.wide[data-on="true"] i { clip-path: inset(0); transition: clip-path 1.2s linear; }
+
+/* how it ended */
+.ended { margin: auto 0; display: grid; justify-items: start; gap: 14px; animation: rise 0.3s var(--ease) both; }
+.ended h1 { font: 460 calc(min(15vw, 8.4vh) * var(--head))/0.98 var(--display); letter-spacing: -0.045em; color: #f1f6f2; }
+.ended p { font-size: calc(19px * min(var(--text), 1.5)); line-height: 1.4; color: var(--on-deck-2); overflow-wrap: anywhere; }
+.ended .why { font-size: calc(16px * min(var(--text), 1.5)); color: #ff8f85; }
+.ended .desk-go { margin-top: 14px; }
+.tick { width: 92px; height: 92px; margin-bottom: 8px; fill: none; stroke: var(--copper-on-deck); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.tick circle { stroke-opacity: 0.35; }
+.tick path { stroke-dasharray: 100; animation: draw 0.5s 0.1s var(--ease) both; }
+@keyframes draw { from { stroke-dashoffset: 100; } }
+.no .tick { stroke: #ff8f85; }
+
+/* what else there is to know */
+.more { position: absolute; z-index: 5; inset: 0; overflow-y: auto; display: grid; grid-template-rows: auto 1fr; padding: calc(var(--top) + 8px) 20px calc(var(--bottom) + 22px); background: #0a1c17; animation: in 0.2s both; }
+@keyframes in { from { opacity: 0; } }
+.more > .round { justify-self: end; margin-right: -8px; }
+.more-in { align-self: end; display: grid; gap: 16px; animation: rise 0.3s var(--ease) both; }
+.more h1 { font-size: calc(min(12.4vw, 7.4vh) * var(--head)); line-height: 0.99; letter-spacing: -0.045em; color: #f1f6f2; overflow-wrap: anywhere; }
+.more p, .more li { font-size: calc(18px * min(var(--text), 1.6)); line-height: 1.4; color: var(--on-deck-2); }
+.more .quiet { font-size: calc(16px * min(var(--text), 1.6)); }
+.more ul { list-style: none; display: grid; gap: 4px; }
+.more li { position: relative; padding: 9px 0 9px 32px; }
+.more li::before { content: ""; position: absolute; left: 3px; top: calc(9px + 0.7em - 6px); width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--on-deck-2); }
+.more li.yes::before { background: var(--copper-on-deck); box-shadow: none; }
+.more nav { display: grid; margin-top: 10px; }
+.more nav button { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 0; border: 0; border-top: 1px solid var(--deck-line); background: none; color: var(--on-deck); text-align: left; font: 500 calc(21px * min(var(--text), 1.4))/1.2 var(--sans); }
+.more nav svg { width: 22px; height: 22px; color: var(--on-deck-2); }
+@media (prefers-reduced-motion: reduce) { .orak *, .glass, .glass > * { animation: none !important; transition: none !important; } }
