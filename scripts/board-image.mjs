@@ -4,6 +4,10 @@ import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = "firmware/build/device", read = (name) => readFileSync(join(root, name));
+const options = JSON.parse(read("build.options.json"));
+if (options["compiler.optimization_flags"] !== "-Os" || !options.customBuildProperties.includes("-DORAK_QEMU=0 ") ||
+    options.fqbn !== "esp32:esp32:esp32:PartitionScheme=huge_app,FlashMode=qio")
+  throw new Error("Use the optimized device build from firmware/tools/build.sh.");
 const prefix = "orak_stellar.ino", image = read(prefix + ".merged.bin");
 const expected = Buffer.alloc(0x400000, 0xff);
 const parts = [
