@@ -1,0 +1,42 @@
+name: Android app
+# The app on a clean Linux machine: its C core and a laptop through the real relay as unit tests, then the debug build with every
+# processor's library in it. The signed build needs the owner's key and isn't made here. No emulator, and nothing is sent to testnet.
+on:
+  push:
+    branches: [main, phone-app, "side/**"]
+    paths: ["apps/phone/**", "apps/web/src/**", "firmware/orak_stellar/**", "packages/sdk/src/**", "packages/relay/src/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Tests and debug build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android's own tools, the versions the build names
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+          sudo apt-get install -y zsh > /dev/null
+      - run: pnpm install --frozen-lockfile
+      - run: firmware/tools/sync-mldsa.sh
+      - run: pnpm --filter orak-stellar-phone typecheck
+      - run: pnpm --filter orak-stellar-phone test:app
+      - run: pnpm --filter orak-stellar-phone debug
+      - run: ls -l apps/phone/android/app/build/outputs/apk/debug
