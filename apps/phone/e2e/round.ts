@@ -141,7 +141,11 @@ try {
   const pickUp = async (what: string | RegExp = "Hold to sign", ms?: number) => {
     for (let i = 0; ; i++) {
       await tap("Pick up", ms);
-      try { return await find(what, 10_000); } catch (e) { if (i === 2) throw e; await evidence("pressed"), say("     pressed again: Pick up"); }
+      try { return await find(what, 10_000); } catch (e) {
+        if (i === 2) throw e;
+        if (!(await see()).some((n) => n.text === "Pick up")) return await find(what, 30_000); // it did open, only slowly
+        await evidence("pressed"), say("     pressed again: Pick up");
+      }
     }
   };
   const approve = async () => {
