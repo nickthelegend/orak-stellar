@@ -19,6 +19,7 @@
     "test:move": "node e2e/move.mjs"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
     "@fontsource-variable/fustat": "^5.3.1",
     "@fontsource-variable/tektur": "^5.3.1",
     "@fontsource/nova-mono": "^5.3.1",
