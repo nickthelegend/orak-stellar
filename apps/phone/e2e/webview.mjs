@@ -10,10 +10,12 @@ const out = process.argv[2];
 mkdirSync(out, { recursive: true });
 const phone = await start();
 try {
-  const lib = (await sh("find /product /system -iname '*trichromelibrary*' 2>/dev/null")).split(/\s+/).filter((f) => /\.apk(\.gz)?$/.test(f)), web = (await sh("pm path com.google.android.webview")).split(/\s+/).filter(Boolean).map((l) => l.replace("package:", ""));
-  console.log([...lib, ...web].join("\n"));
-  for (const [i, f] of lib.entries()) await adb("pull", f, path.join(out, `1-library-${i}${f.endsWith(".gz") ? ".apk.gz" : ".apk"}`));
-  for (const [i, f] of web.entries()) await adb("pull", f, path.join(out, `2-webview-${i}.apk`));
+  // packed (.apk.gz) beside a "-Stub" that stands in for it, or plain
+  const files = (await sh("find /product/app /system/app /system/product/app -name '*.apk*' 2>/dev/null; true")).split(/\s+/).filter((f) => /(trichromelibrary|webviewgoogle)[^/]*\.apk(\.gz)?$/i.test(f) && !/-Stub\.apk$/i.test(f));
+  const names = new Map(files.map((f) => [`${/library/i.test(f) ? "1-library" : "2-webview"}.apk${f.endsWith(".gz") ? ".gz" : ""}`, f]));
+  console.log([...names.values()].join("\n"));
+  if (names.size < 2) throw new Error(`no WebView with its library in this image: ${files.join(", ") || "nothing"}`);
+  for (const [name, f] of names) await adb("pull", f, path.join(out, name));
 } finally {
   await phone.stop();
 }
