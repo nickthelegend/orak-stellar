@@ -59,13 +59,17 @@ export const holdOn = async (what, ms = 1500) => {
   const n = await find(what);
   await sh(`input swipe ${n.x} ${n.y} ${n.x} ${n.y} ${ms}`);
 };
-/** Android's own window: the phone's lock. */
+/** Android's own window: the phone's lock. On a slow computer it is there before it takes digits, so they are typed again if it stays. */
 export async function unlock() {
-  for (const t0 = Date.now(); !/BiometricPrompt|ConfirmDevice|ConfirmLock|AuthContainer/.test(await sh("dumpsys window windows | grep -E 'Window #|mCurrentFocus'")); await wait(200)) if (Date.now() - t0 > 12_000) throw new Error("Android’s window never came");
-  await wait(900);
-  await sh(`input text ${PIN}`);
-  await sh("input keyevent 66");
-  await wait(700);
+  const there = async () => /BiometricPrompt|ConfirmDevice|ConfirmLock|AuthContainer/.test(await sh("dumpsys window windows | grep -E 'Window #|mCurrentFocus'"));
+  const until = async (is, ms) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await wait(200)) if ((await there()) === is) return true; return false; };
+  if (!(await until(true, 25_000))) throw new Error("Android’s window never came");
+  for (let i = 0; i < 4; i++) {
+    await wait(900);
+    await sh(`input keyevent 67 67 67 67; input text ${PIN}; input keyevent 66`);
+    if (await until(false, 6000)) return void (await wait(500));
+  }
+  throw new Error("Android’s window never went");
 }
 /** The phone itself was locked. */
 export async function wake() {
