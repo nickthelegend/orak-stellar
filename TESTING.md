@@ -654,7 +654,8 @@ transaction on chain rather than only a simulation.
 Known limits of the recorded runs:
 
 - **Espressif QEMU or a browser, not the device,** except one payment that the real phone signed on December 30, held by hand: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), 351 ms.
-  Stack, heap and a series of timings on the device are not measured yet ([`pnpm phone`](docs/PHONE-DAY.md)).
+  The ML-DSA-65 signature alone, 500 times on that chip on December 30, with a test key and our timing image: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst, each one
+  checked, 14,160 bytes of stack ([log](demos/results/phone-sign-500.txt)). Stack and heap of the wallet itself are not measured there yet.
 - In those runs QEMU did not keep what the ESP32 had stored across restarts (its flash reads were off by a byte, [above](#the-pin-dec-22-2026)).
   Virtual Oraks were restored from their backup cards (gitignored) on each boot, and the runner stops if a known Orak comes back with different
   keys. The first treasury (`CDQ4K7XH…OOTJY`) was retired for this reason.

@@ -40,7 +40,7 @@ function Checks() {
         <dl>
           <div><dt>fee for a payment</dt><dd>{fmtXlm(+FEE.toFixed(4))} <small>XLM</small></dd></div>
           <div title={`${PQ_CHECK.toLocaleString("en-US")} of ${LIMIT.toLocaleString("en-US")} instructions`}><dt>of a transaction’s limit, for ML-DSA-65</dt><dd>{((PQ_CHECK / LIMIT) * 100).toFixed(1)}%</dd></div>
-          {PHONE.sign ? <div><dt>to sign, on the phone</dt><dd>{Math.round(PHONE.sign.p50)} <small>ms</small></dd></div> : <div><dt>the ML-DSA-65 public key your account stores</dt><dd>1,952 <small>bytes</small></dd></div>}
+          {PHONE.pay ? <div><dt><a className="on-chain" href={PHONE.pay.paid.explorer} target="_blank" rel="noreferrer">to sign, on the real phone {Icons.ext}</a></dt><dd>{PHONE.pay.signMs} <small>ms</small></dd></div> : <div><dt>the ML-DSA-65 public key your account stores</dt><dd>1,952 <small>bytes</small></dd></div>}
         </dl>
       </div>
     </section>

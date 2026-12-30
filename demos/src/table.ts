@@ -1,6 +1,6 @@
 // Demo 8: the cost table, built only from the recorded testnet transactions (demos/results/*.json) plus the gate's
 // measured QEMU numbers. Writes demos/results/8-cost.json and demos/results/COSTS.md. On-device timing comes from phone.json
-// (`pnpm phone`): a series, or one payment's time until there is one; before both it is BLOCKED and the table says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+// (`pnpm phone`): one whole payment, and the ML-DSA-65 signature alone 500 times; before both it is BLOCKED and the table says so. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import path from "node:path";
 import { RESULTS, type DemoResult, type Step } from "./lib.js";
@@ -45,8 +45,8 @@ const QEMU_SIGN = (() => {
 
 const PHONE = path.join(RESULTS, "phone.json");
 const phone = fs.existsSync(PHONE) ? JSON.parse(fs.readFileSync(PHONE, "utf8")) : {};
-const measured = phone.sign && `p50 ${phone.sign.p50} ms, p99 ${phone.sign.p99} ms, max ${phone.sign.max} ms (${phone.sign.runs} signatures); ${phone.sign.stackUsed} bytes of stack; heap never under ${phone.sign.heapLowest} bytes`;
-const once = phone.pay && `${phone.pay.signMs} ms for both signatures of one payment ([${phone.pay.paid.hash.slice(0, 8)}…](${phone.pay.paid.explorer})). A series, stack and heap are not measured yet`;
+const measured = phone.sign && `ML-DSA-65 alone, with a test key: p50 ${phone.sign.p50} ms, p99 ${phone.sign.p99} ms, max ${phone.sign.max} ms (${phone.sign.runs} signatures); ${phone.sign.stackUsed} bytes of stack`;
+const once = phone.pay && `${phone.pay.signMs} ms for both signatures of one payment ([${phone.pay.paid.hash.slice(0, 8)}…](${phone.pay.paid.explorer}))`;
 
 const accepted = rows.filter((r) => r.status === "SUCCESS" && !/^(Plain|Friendbot)/.test(r.proof));
 const byProof = new Map<string, typeof rows>();
@@ -74,7 +74,7 @@ const out = {
     stackHighWaterBytes: 14_156,
   },
   qemuSignMsInDemos: QEMU_SIGN,
-  device: phone.sign ?? once ?? "BLOCKED: board not plugged in. On-device sign time, stack and heap are measured by pnpm phone",
+  device: [once, measured].filter(Boolean).join(". ") || "BLOCKED: board not plugged in. On-device sign time, stack and heap are measured by pnpm phone",
   rows,
 };
 fs.writeFileSync(path.join(RESULTS, "8-cost.json"), JSON.stringify(out, null, 2) + "\n");
@@ -96,7 +96,7 @@ const md = [
   `| Orak __check_auth (ed25519 + ML-DSA-65), native test host | 3,396,915 instructions | contract test \`cost\` |`,
   `| ML-DSA-65 sign on the ESP32 core, Espressif QEMU guest instructions (p50 / max of 50) | 14.7 M / 121 M | spikes/GATE.md |`,
   `| QEMU wall-clock sign time in these demos (ms, not device time) | ${QEMU_SIGN.length ? `${QEMU_SIGN[0]} - ${QEMU_SIGN[QEMU_SIGN.length - 1]}` : "-"} | demos/results |`,
-  `| Sign time, stack and heap on the physical Orak | ${measured ?? once ?? "**BLOCKED: board not plugged in**"} | \`pnpm phone\` |`,
+  `| Sign time on the physical Orak | ${[once, measured].filter(Boolean).join(". ") || "**BLOCKED: board not plugged in**"} | \`pnpm phone\` |`,
   "",
   "## Every transaction",
   "",

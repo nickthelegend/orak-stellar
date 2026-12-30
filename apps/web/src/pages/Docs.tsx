@@ -157,7 +157,7 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
           </ul>
 
           <h2 id="blocked">The real phone</h2>
-          <p>A real Orak signed <a href="https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09" target="_blank" rel="noreferrer">one payment</a> on December 30, held by hand. Both signatures took 351 ms. A series of timings, its stack and its heap are not measured yet. Every other Orak signature came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
+          <p>A real Orak signed <a href="https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09" target="_blank" rel="noreferrer">one payment</a> on December 30, held by hand. Both signatures took 351 ms. The ML-DSA-65 signature alone, 500 times on that chip with a test key: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst. Every other Orak signature came from the same firmware in Espressif QEMU or in a browser, and is labelled that way in the records, on the Orak’s screen and on this site.</p>
 
           <h2 id="questions">Questions</h2>
           {QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}

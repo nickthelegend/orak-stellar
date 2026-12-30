@@ -42,6 +42,6 @@ Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar
 
 ## Honest status
 
-The real phone has signed one payment, held by hand, in 351 ms. A series of timings is not measured yet. The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
+The real phone has signed one payment, held by hand, in 351 ms. Its chip also made 500 ML-DSA-65 signatures with a test key: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst. The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
 came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. The Orak itself talks over USB only; "Use your phone" runs the same firmware as software in a phone's browser.
 The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.

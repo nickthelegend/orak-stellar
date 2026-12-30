@@ -4,7 +4,7 @@ import phoneJson from "./data/phone.json";
 import runsJson from "./data/runs.json";
 
 /** Measured on the real phone by `pnpm phone`. Empty until it has been plugged in. */
-export const PHONE: { sign?: { runs: number; p50: number; p99: number; max: number }; pay?: { signMs: number; paid: { explorer: string } } } = phoneJson;
+export const PHONE: { pay?: { signMs: number; paid: { explorer: string } } } = phoneJson;
 
 export interface Tx {
   hash: string;

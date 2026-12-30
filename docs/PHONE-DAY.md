@@ -77,7 +77,7 @@ Then run this. It puts the numbers in the cost table and on the site:
 pnpm phone:results
 ```
 
-Done so far, on December 30: one payment, signed on the phone and held by hand, both signatures in 351 ms ([record](../demos/results/phone.json)). The series of 500 is not measured yet.
+Done so far, on December 30: one payment, signed on the phone and held by hand, both signatures in 351 ms ([record](../demos/results/phone.json)). And the ML-DSA-65 signature alone, 500 times: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst ([log](../demos/results/phone-sign-500.txt)). Left: `pnpm phone check`.
 
 ## 4. Go back to the old firmware
 
