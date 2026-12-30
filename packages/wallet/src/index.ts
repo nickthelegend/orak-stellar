@@ -137,7 +137,7 @@ export class OrakModule {
    * the fee worked out anew. Whoever sends it signs it after that.
    */
   async signTransaction(xdr: string, o: Opts = {}): Promise<{ signedTxXdr: string; signerAddress?: string }> {
-    if (o.networkPassphrase && o.networkPassphrase !== TESTNET) throw new OrakWalletError(-3, "Orak won't sign: it works on Stellar's testnet only.");
+    if (o.networkPassphrase && o.networkPassphrase !== TESTNET) throw new OrakWalletError(-3, "Orak won't sign: it works on Stellar's testnet.");
     const ext = canAsk() && (await this.extension());
     if (ext) {
       const kept = localStorage.getItem(KEPT) ?? "", address = o.address && CONTRACT.test(o.address) ? o.address : kept;

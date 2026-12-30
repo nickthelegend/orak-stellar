@@ -95,19 +95,19 @@ describe("connecting", () => {
     expect(opened).toEqual([]);
   });
   it("a quiet question opens nothing", async () => {
-    expect((await asks({ t: "address", quiet: true }, "https://new.example")).said).toEqual([SAYS.first]);
+    expect((await asks({ t: "address", quiet: true }, "https://new.example")).said).toEqual([SAYS.stranger]);
     expect(opened).toEqual([]);
   });
   it("a site that was allowed for another account has to ask again", async () => {
     account = OTHER;
-    expect((await asks({ t: "address", quiet: true })).said).toEqual([SAYS.first]);
-    expect((await asks({ ...ENTRY, address: OTHER })).said).toEqual([SAYS.first]);
+    expect((await asks({ t: "address", quiet: true })).said).toEqual([SAYS.stranger]);
+    expect((await asks({ ...ENTRY, address: OTHER })).said).toEqual([SAYS.stranger]);
   });
   it("with no Orak yet, a yes without an account gives nothing", async () => {
     account = undefined;
     const l = await asks({ t: "address" }), w = windowFor(opened[0]);
     await w.says({ t: "yes" });
-    expect([l.said, sites.length]).toEqual([[SAYS.first], 1]);
+    expect([l.said, sites.length]).toEqual([[SAYS.stranger], 1]);
   });
   it("leaving takes a site off the list", async () => {
     expect((await asks({ t: "leave" })).said).toEqual([{ t: "done" }]);
@@ -122,7 +122,7 @@ describe("connecting", () => {
 
 describe("signing", () => {
   it("needs a site that was allowed, and the account in use", async () => {
-    expect((await asks(ENTRY, "https://new.example")).said).toEqual([SAYS.first]);
+    expect((await asks(ENTRY, "https://new.example")).said).toEqual([SAYS.stranger]);
     expect((await asks({ ...ENTRY, address: OTHER })).said).toEqual([SAYS.other]);
     expect(opened).toEqual([]);
   });
