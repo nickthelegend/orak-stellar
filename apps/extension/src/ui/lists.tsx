@@ -3,21 +3,30 @@ import { useEffect, useState } from "react";
 import { txUrl } from "orak-stellar-sdk/browser";
 import { chain, holds, type Holds } from "../account";
 import { SITE } from "../config";
-import { change, get, type Asked, type Orak, type Site } from "../db";
+import { change, get, put, type Asked, type Orak, type Site } from "../db";
 import { lookFor } from "../landed";
 import { Copy, Icons, fit, grouped, host, money, useKept } from "./parts";
 
 export const useOrak = () => useKept(async () => (await get("orak")) ?? null);
-/** What it holds now, read again while the page is open. Null: testnet doesn't answer. */
-export function useHolds(account?: string): Holds | null | undefined {
-  const [h, set] = useState<Holds | null>();
+const SLOW = 10_000;
+/** What it holds now, read again while the page is open. `old`: what it held the last time, until testnet has answered. Null: it doesn't answer. */
+export function useHolds(account?: string): (Holds & { old?: true }) | null | undefined {
+  const [h, set] = useState<(Holds & { old?: true }) | null>();
   useEffect(() => {
-    if (!account) return;
-    let on = true;
-    const look = () => void holds(account).then((x) => on && set(x), () => on && set((was) => was ?? null));
-    look();
-    const t = setInterval(look, 15_000);
-    return () => ((on = false), clearInterval(t));
+    if (!account) return set(undefined);
+    let on = true, t: ReturnType<typeof setTimeout>;
+    void get("held").then((x) => on && x?.account === account && set((was) => (was && !was.old ? was : { xlm: x.xlm, usdc: x.usdc, old: true })));
+    const look = async () => {
+      const late = setTimeout(() => on && set((was) => was ?? null), SLOW), x = await holds(account).catch(() => null);
+      clearTimeout(late);
+      if (!on) return;
+      set((was) => x ?? (was ? { ...was, old: true } : null));
+      const was = x && (await get("held"));
+      if (x && (was?.account !== account || was.xlm !== x.xlm || was.usdc !== x.usdc)) await put("held", { account, ...x });
+      if (on) t = setTimeout(look, 15_000);
+    };
+    void look();
+    return () => ((on = false), clearTimeout(t));
   }, [account]);
   return h;
 }
@@ -31,11 +40,11 @@ export function useLanded() {
   }, []);
 }
 
-export function Have({ orak, h }: { orak: Orak; h: Holds | null | undefined }) {
+export function Have({ orak, h }: { orak: Orak; h: ReturnType<typeof useHolds> }) {
   const x = h ? money(h.xlm) : "";
   return (
     <>
-      {h === null ? <h1 className="off" style={{ whiteSpace: "normal", fontSize: 30, letterSpacing: "-0.02em" }}>Testnet doesn’t answer.</h1> : <h1 style={fit(x, 7)}>{x || "\u2007"}{x && <small>XLM</small>}</h1>}
+      {h === null ? <h1 className="off" style={{ whiteSpace: "normal", fontSize: 30, letterSpacing: "-0.02em" }}>Testnet doesn’t answer.</h1> : <h1 className={h?.old ? "old" : ""} title={h?.old ? "What it held before" : undefined} style={fit(x, 7)}>{x || "\u2007"}{x && <small>XLM</small>}</h1>}
       {!!h?.usdc && <p className="who">{money(h.usdc)} USDC</p>}
       <Copy of={orak.account!} />
     </>

@@ -6,7 +6,7 @@ import "./privacy.css";
 const PARTS: [string, [string, string][]][] = [
   ["The extension keeps", [
     ["Your Orak’s public keys", "On this computer. They can’t spend."],
-    ["Your account’s address", "On this computer."],
+    ["Your account’s address", "On this computer, with its last balance."],
     ["Sites you allowed", "Until you remove them."],
     ["Your last 30 asks", "Site, amount, receiver, result."],
     ["The link to your phone", "For one hour at most."],

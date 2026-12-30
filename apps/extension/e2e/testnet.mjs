@@ -85,7 +85,7 @@ try {
   await snap("home", home);
   const pop = await b.open("popup.html", 380, 600);
   await pop.locator(".rows a").first().waitFor();
-  await pop.locator(".have h1 small").waitFor();
+  await pop.locator(".have h1:not(.old) small").waitFor({ timeout: 90_000 }); // testnet can be slow; until it answers, the last balance is there, dimmed
   await snap("popup", pop);
   if (b.errors.length) throw new Error(`errors in the pages:\n${b.errors.join("\n")}`);
 } catch (e) {

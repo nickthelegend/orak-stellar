@@ -1,4 +1,4 @@
-// What the extension keeps, on this computer, in its own IndexedDB: public keys, addresses, the sites that were allowed, the last asks, and for
+// What the extension keeps, on this computer, in its own IndexedDB: public keys, addresses, the last balance, the sites that were allowed, the last asks, and for
 // an hour the pairing, as keys that no script can read out. No key in here can spend anything. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import type { RingPass } from "orak-stellar-sdk/browser";
 
@@ -20,6 +20,8 @@ export interface Kept {
   accounts: Record<string, string>;
   /** accounts that Orak's own site says it opened in this browser: tried when an Orak has none here yet */
   offered: string[];
+  /** what the account held when testnet last said so */
+  held: { account: string; xlm: number; usdc: number };
   /** the tab that has the practice Orak */
   tab: number;
 }
@@ -89,4 +91,4 @@ export async function keptPass(): Promise<RingPass | undefined> {
   if (x) await drop("pass");
 }
 /** Another Orak, or none: every site has to be allowed anew, because it would see another account. */
-export const forget = () => drop("orak", "pass", "sites", "asks", "tab");
+export const forget = () => drop("orak", "pass", "sites", "asks", "held", "tab");
