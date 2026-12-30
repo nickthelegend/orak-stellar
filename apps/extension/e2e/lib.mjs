@@ -160,7 +160,15 @@ export async function practiceOrak(b, snap = async () => {}) {
   await button(home, "Open its account").click();
   await head(home, /Opening/);
   await snap("opening", home);
-  await home.getByRole("heading", { name: "Last asks" }).waitFor({ timeout: 120_000 });
+  for (let i = 0; ; i++) {
+    const at = await Promise.race([home.getByRole("heading", { name: "Last asks" }).waitFor({ timeout: 240_000 }).then(() => "open"), home.locator('[role="alert"]').waitFor({ timeout: 240_000 }).then(() => "failed", () => "open")]);
+    if (at === "open") break;
+    const said = await home.locator('[role="alert"]').textContent();
+    if (i === 2) throw new Error(`the account didn't open: ${said}`);
+    console.log(`        it said "${said}", so it is asked again`);
+    await button(home, "Open its account").click();
+    await home.locator('[role="alert"]').waitFor({ state: "detached" });
+  }
   const account = await home.locator(".copy").getAttribute("title");
   return { home, hand, account };
 }

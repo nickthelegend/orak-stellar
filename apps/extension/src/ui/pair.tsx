@@ -58,7 +58,7 @@ export function Pair({ wanted, done, who }: { wanted?: Orak; done: (far: Far, or
 
   const over = far?.at === "over" || far?.at === "moved", its = kind === "practice";
   const [at, title, body]: [string, ReactNode, ReactNode?] =
-    err && (!far || over || wanted) ? ["err", err, <button type="button" className="btn main" onClick={again}>Try again</button>]
+    err && (!far || over || wanted) ? ["err", err.replace(/ Try again\.$/, ""), <button type="button" className="btn main" onClick={again}>Try again</button>]
     : !far || far.at === "finding" ? ["wait", "One moment."]
     : over ? ["over", "This code is over.", <button type="button" className="btn main" onClick={again}>New code</button>]
     : far.at === "code" ? ["code", <>Scan it with <br />your phone.</>, <button type="button" className="quiet edge" onClick={() => (setKind("practice"), void practice(far.code))}>No phone? Practice.</button>]

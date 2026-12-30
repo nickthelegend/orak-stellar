@@ -8,7 +8,7 @@ import type { Orak } from "./db";
 export const chain = server();
 export const readable = (e: unknown) => {
   const m = (e as Error)?.message ?? String(e);
-  return /Failed to fetch|NetworkError|Load failed/i.test(m) ? "Testnet doesn’t answer. Try again." : isBusy(m) ? "Testnet is busy. Try again." : m;
+  return /Failed to fetch|NetworkError|Load failed|^friendbot:/i.test(m) ? "Testnet doesn’t answer. Try again." : isBusy(m) ? "Testnet is busy. Try again." : m;
 };
 
 const DAILY_LIMIT = 50n, TIMELOCK = 60;
