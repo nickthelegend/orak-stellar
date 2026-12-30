@@ -1,0 +1,16 @@
+.flash { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(32px, 6vw, 90px); align-items: center; max-width: 1160px; padding-block: 64px; min-height: 74svh; }
+.flash h1 { max-width: 12ch; margin-top: 18px; text-wrap: balance; }
+.flash-panel { display: grid; gap: 16px; padding: clamp(20px, 3.2vw, 44px); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: var(--r-card); min-width: 0; }
+.flash-panel label { font-weight: 650; }
+.flash-panel :is(select, input) { min-width: 0; width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: inherit; }
+.flash-panel option:disabled { color: var(--ink-3); }
+.flash-panel strong, .flash-panel [role=alert] { color: var(--copper-ink); }
+.flash-panel progress { width: 100%; accent-color: var(--up); }
+.flash-file { max-width: 1160px; padding-bottom: 48px; overflow-wrap: anywhere; }
+.flash-file summary { min-height: 44px; padding-block: 10px; cursor: pointer; color: var(--ink-2); }
+.flash-file a { display: inline-block; padding-block: 12px; }
+@media (max-width: 840px) {
+  .flash { grid-template-columns: minmax(0, 1fr); align-content: center; padding-block: 42px; max-width: 560px; }
+  .flash-file { max-width: 560px; }
+  .flash-panel select { font-size: 16px; }
+}

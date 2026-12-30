@@ -1,0 +1,7 @@
+{
+  "file": "/orak/orak-hw-951.bin",
+  "board": "HW-951 ESP32-WROOM-32",
+  "fw": "orak-stellar 0.1.0",
+  "signer": "device",
+  "sha256": "549f3283177be430100a92d4e008836bb9e65c75cf5e591dd2d64d3c48474c19"
+}

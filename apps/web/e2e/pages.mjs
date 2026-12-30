@@ -12,6 +12,7 @@
 //   pnpm test:browser call hosted   only those parts. All of them: pages call race holds hosted flat approvals offline vault words pin link; `states` is the last five
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
@@ -40,7 +41,7 @@ const seesWarning = async (p) => {
   });
   if (bad) throw new Error(`the warning about real words: ${bad}`);
 };
-const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/app/friends", "/friend", "/costs", "/device", "/docs", "/ring", "/sign", "/shop", "/extension", "/privacy", "/no-such-page"];
+const ROUTES = ["/", "/try", "/try/attack", "/try/rotate", "/start", "/flash", "/app", "/app/send", "/app/approvals", "/app/allowance", "/app/agent", "/app/treasury", "/app/move", "/app/friends", "/friend", "/costs", "/device", "/docs", "/ring", "/sign", "/shop", "/extension", "/privacy", "/no-such-page"];
 let bad = 0;
 const fail = (m) => {
   bad++;
@@ -368,6 +369,12 @@ if (["call", "race", "holds", "hosted", "flat"].some(does)) {
     }
     const dead = [];
     for (const l of links) {
+      if (l.endsWith(".bin")) {
+        const note = JSON.parse(fs.readFileSync(new URL("../src/flash/image.json", import.meta.url), "utf8"));
+        const r = await fetch(l);
+        if (!r.ok || createHash("sha256").update(new Uint8Array(await r.arrayBuffer())).digest("hex") !== note.sha256) dead.push(l);
+        continue;
+      }
       if (l.endsWith(".zip")) { // a file to download, not a page: it has to be there, and be one
         const r = await fetch(l), two = Buffer.from(await r.arrayBuffer()).subarray(0, 2).toString();
         if (!r.ok || two !== "PK") dead.push(l);
