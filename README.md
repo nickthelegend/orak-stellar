@@ -132,7 +132,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | Claude choosing what the agent does | **Real**, run live on Dec 23 with Claude Haiku 5.5: asked to read the paid page three times, it paid twice, and the contract refused the third ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-and-24-2026)). It needs `ANTHROPIC_API_KEY`; without it the page says "Setup required" and offers the same tools as a script, labelled as one |
 | An allowance for an agent, in the app | **Real**: the Orak shows the amounts and the address and holds once; after that the agent's key pays alone, and the contract refuses what is over the limits. Its key is in the browser. The screen takes one address; the contract could take more |
 | A treasury, in the app | **A real account on testnet that needs two of three Oraks.** All three run in the one browser, so it shows the rule and not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)) |
-| Calls the Orak doesn't know | **It still offers to sign them.** Of a token's `approve`, for example, it shows only the name and says it can't read it. The fix, which refuses them, waits on the branch `orak-v5` for its browser checks ([SECURITY.md](SECURITY.md#what-the-design-protects)) |
+| Calls the Orak doesn't know | **Refused**, with the reason and the contract's whole address on its screen: a token's `approve`, a new contract, a token it doesn't know, or a second call hidden in a payment ([SECURITY.md](SECURITY.md#what-the-design-protects)) |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
 | Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
@@ -179,7 +179,7 @@ What the project has on testnet is paid until June 20, 2027 ([`pnpm extend:stora
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 26 contract tests
-pnpm test:firmware           # 87 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices
+pnpm test:firmware           # 119 tests of the firmware logic, 24 of its PIN, 16 of holds, 7 of keys that can't be read, 32 of payment links, 18 of typing the words, 20 of the keypad, 8 of installing, 14 of the page's USB connection, 20 of fees and prices
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
 pnpm test:browser            # 15 pages at 6 widths in Chrome, then their special states: 236 checks. `pnpm start` has to be running

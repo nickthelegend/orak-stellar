@@ -19,7 +19,7 @@
  * Orak -> laptop: {"t":"hello",...} {"t":"keys",...} {"t":"signed",...} {"t":"rejected",...} {"t":"refused",...}
  *   {"t":"restored",...} {"t":"error","error":"..."} {"t":"screen","screen":"review"}
  *   unasked: {"t":"at","screen":"review"} when another screen comes up, {"t":"hold","on":true} while somebody holds to sign
- *   {"t":"pin","pin":true} {"t":"locked"} {"t":"unlocked",...} {"t":"wiped"}.
+ *   {"t":"pin","pin":true} {"t":"locked"} {"t":"unlocked",...} {"t":"wiped"}, and {"t":"wires","joined":"P2-P5"} in the keypad setup only.
  * The PIN is typed on the Orak only: it never crosses this link, and no request gets around it.
  * The backup words never leave the device: no command returns them, and the board takes none from the laptop. Only the
  * QEMU and test builds do ({"t":"restore","words":"w1 ... w24"}), for test keys.
@@ -96,6 +96,7 @@ const oa_claim *oa_claim_now(void);
 bool oa_mismatch(void);               /* the laptop's claim disagrees with the bytes */
 const char *oa_mismatch_why(void);
 const char *oa_refusal(void);
+const char *oa_refused_contract(void); /* what it would have called, or nothing */
 uint32_t oa_last_sign_ms(void);
 int oa_last_attempts(void);
 const char *oa_words(int i);          /* only while the words screen is up */

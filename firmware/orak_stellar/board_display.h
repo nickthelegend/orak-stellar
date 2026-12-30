@@ -17,7 +17,7 @@
 #define PIN_TOUCH_CS 33
 #define GORAK_TOUCH 1
 #define GORAK_TOUCH_DEBUG 0
-#define ORAK_ROTATION 0
+#define ORAK_ROTATION 2 /* the panel sits upside down in the flip phone; the touch turns with it, and its saved calibration stays right */
 
 #if GORAK_TOUCH == 1
 // The XPT2046 driver with a gentler idea of "pressed" (the same as Orak's, measured on the HW-951 on Nov 25 2026).

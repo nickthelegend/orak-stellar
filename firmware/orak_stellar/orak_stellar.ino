@@ -143,6 +143,21 @@ static void touch_read(lv_indev_t *i, lv_indev_data_t *data) {
   data->point.y = ly;
   data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
+/* While the keypad is being set up, and only then: which wires a pressed key joins, for finding a loose one. {"t":"wires","joined":"P2-P5"}
+ * Outside the setup no key is ever told to the laptop: some of them are a PIN. */
+static void tell_wires(uint64_t links) {
+  static uint64_t told;
+  if (!pad_learning() || links == told) return;
+  told = links;
+  Serial.print("{\"t\":\"wires\",\"joined\":\"");
+  bool more = false;
+  for (int p = 0; p < 64; p++) {
+    if (!(links >> p & 1)) continue;
+    Serial.printf("%sP%d-P%d", more ? " " : "", p >> 3, p & 7);
+    more = true;
+  }
+  Serial.print("\"}\n");
+}
 static void touch_setup(void) {
   uint16_t cal[8];
   if (prefs.isKey("tcal") && prefs.getBytes("tcal", cal, sizeof cal) == sizeof cal) {
@@ -279,7 +294,13 @@ void loop() {
     }
   }
   oa_poll();
-  if (pad.there() && pad_due(millis())) pad_scan(pad.links(), millis());
+  if (pad.there() && pad_due(millis())) {
+    uint64_t links = pad.links();
+#if !ORAK_QEMU
+    tell_wires(links);
+#endif
+    pad_scan(links, millis());
+  }
   ui_tick();
   lv_timer_handler();
   static uint32_t last_hwm;

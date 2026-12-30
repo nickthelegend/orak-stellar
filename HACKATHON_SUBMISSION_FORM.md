@@ -37,7 +37,7 @@ on testnet, signs a real payment while you hold its button, lets you attack that
 ## How it was built
 
 soroban-sdk 30 contract (26 contract tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 208 tests of the device's logic and the SDK); 11 tests of the agent; local bridge; React web app (236 checks of the pages in Chrome).
+Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 240 tests of the device's logic and the SDK); 11 tests of the agent; local bridge; React web app (236 checks of the pages in Chrome).
 
 ## Honest status
 
