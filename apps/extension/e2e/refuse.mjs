@@ -15,7 +15,7 @@ const same = (got, want, what) => {
 };
 const relay = serve(), sites = await strangers();
 await new Promise((r) => relay.listen(0, "127.0.0.1", r));
-const b = await browser({ relay: `http://127.0.0.1:${relay.address().port}/relay` });
+const b = await browser({ relay: `http://127.0.0.1:${relay.address().port}/relay`, scale: Number(process.env.DSF ?? 1) });
 const snap = async (name, p) => process.env.SHOTS && (await p.waitForTimeout(450), await picture(p, { path: path.join(process.env.SHOTS, `${name}.png`) }));
 const TESTNET = "Test SDF Network ; September 2015", XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", s = new rpc.Server("https://soroban-testnet.stellar.org");
 let failed;
