@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.Settings
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
     fun screensAreGone() {
         screens?.let { root.removeView(it); it.destroy() }
         screens = Screens(this).also { root.addView(it, 0, ViewGroup.LayoutParams(-1, -1)) }
+        behind(page != null)
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -144,7 +146,10 @@ class MainActivity : ComponentActivity() {
     private fun say(what: String) { fault = what; show() }
 
     // ------------------------------------------------------------------ Android's own pages
+    /** A screen reader reads what is in front, and nothing of what lies under it. */
+    private fun behind(yes: Boolean) { screens?.importantForAccessibility = if (yes) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO }
     private fun open(p: Page) {
+        behind(true)
         page?.let { it.leaves(); root.removeView(it) }
         page = p
         if (p.secret) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -157,6 +162,7 @@ class MainActivity : ComponentActivity() {
     private fun leave() {
         val p = page ?: return
         page = null
+        behind(false)
         p.leaves()
         back.isEnabled = pageBacks
         p.animate().alpha(0f).setDuration(160).withEndAction {
