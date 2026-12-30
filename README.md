@@ -146,6 +146,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 | An Orak in other apps | A [module for Stellar Wallets Kit](packages/wallet). **Real**, on testnet: it [paid Stellar's x402 demo](https://stellar.expert/explorer/testnet/tx/c5209bf706514b544f9e98564533aad57acbfe439ac7baae310c7a4142e066ce). It signs payments and swaps in XLM and USDC, no other call and no change to the account. Not on npm |
 | Moving an old account in | **Real**, on testnet, for XLM only: the old key approves one transfer, and the page says first what moves and what stays ([`ef6af312…`](https://stellar.expert/explorer/testnet/tx/ef6af312b62ea924c237f3023e6478fb044f18fc79c04e77326b593cf88cf449)). What stays, and every other asset, is still under the old key alone. The way through Freighter was tried against a stand-in that answers Freighter's messages, not yet with the extension itself |
 | Post-quantum coverage | The account's approvals only. The transaction envelope and the account that pays the fee are still ed25519, like all of Stellar |
+| The Chrome extension | [`apps/extension`](apps/extension). **Real**, on testnet: a shop was paid through it, with an approval and with a whole transaction ([TESTING.md](TESTING.md#the-chrome-extension-dec-30-2026)). A download to load by hand; it isn’t in the Chrome Web Store. It holds no key that can spend: the Orak on your phone or the practice one signs. Sites need our module to find it |
 | Docker files | **Tested on December 29**, by GitHub's runners: `docker compose up --build`, then every page opened in Chrome from the container; not built again since. It serves the site and the browser Orak. Never deployed, and not tried with a USB Orak, which a container can't reach |
 | Audit, mainnet | None |
 
@@ -170,6 +171,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak restor
 | `packages/agent` | The agent: its tools, the loop around Claude, and x402 payments from an Orak account |
 | `packages/bridge` | The local server: the web app, and an Orak on USB when you ask it to look |
 | `apps/web` | The web app, and its browser tests in `e2e` |
+| `apps/extension` | The extension for Chrome: it carries a site's question to your Orak and the answer back |
 | `demos` | The testnet demos, their recorded results and the Orak's screens |
 | `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)) |
 
