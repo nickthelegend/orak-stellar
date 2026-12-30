@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 26 passed | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 240 passed (Dec 24) | 119 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain) |
+| Firmware logic + SDK | `pnpm test:firmware` | 313 passed (Dec 30) | 119 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 21 on what another app may ask, 12 on an old account moving in, 5 on the daily limit and 4 on a busy server. One more, ten minutes in real time, only runs when asked |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 309,940 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
@@ -14,14 +14,19 @@
 | Reading and writing through a bad cable | `pnpm test:cable:qemu` | 4 checks passed (Dec 24) | the same boot loader, and a cable that loses a byte in every 170,000 |
 | The web page's own USB connection | `pnpm test:serial:qemu` | 12 checks passed (Dec 24) | the page's Web Serial code against the ESP32 firmware in Espressif QEMU, not the phone: a whole approval with both signatures verified, a lying laptop, a byte lost each way, the cable pulled in the middle of a question, and plugged in again |
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 44 checks passed | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
-| Every page in Chrome | `pnpm test:browser` | 236 passed: 90 page checks, 25 for the first call, 27 for presses that come early, late or in between, 36 as a copy hosted elsewhere, 10 without WebGL, 32 with testnet cut off or a page that can't be loaded, 8 for dear testnets and the shared vault, 2 for the recorded approvals, 2 for the 24 words, 2 for the PIN, 2 for payment links | the built app from `pnpm start`: 15 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
+| Every page in Chrome | `pnpm test:browser` | 266 passed (Dec 30): 108 page checks, 25 for the first call, 27 for presses that come early, late or in between, 42 as a copy hosted elsewhere, 10 without WebGL, 38 with testnet cut off or a page that can't be loaded, 8 for dear testnets and the shared vault, 2 for the recorded approvals, 2 for the 24 words, 2 for the PIN, 2 for payment links | the built app from `pnpm start`: 18 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test`, and `packages/sdk/test/asked.test.ts` | 10 and 21 passed | a window that plays the browser: whom the module listens to, whom it tells, the Orak's reasons word for word; Stellar's SDK taking a contract account's answer; and that no app can ask for a change to the account, or for money from another one |
 | The same module paying | `pnpm test:wallet:testnet` | PASS (Dec 24): Stellar's x402 demo paid in USDC, a tip in XLM through the public facilitator, and a payment out of somebody else's account refused, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the facilitator at x402.org, the browser Orak. The window is played by the script |
-| The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 31 passed (Dec 24) | the real relay in between, and the browser Orak behind it: a second laptop, reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
-| The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 24) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
-| What an old account can give away | `packages/sdk/test/move.test.ts` | 12 passed (Dec 24) | made-up ledger entries and transactions, no network: reserves, sponsored entries, XLM on offer, two keys, and a wallet that hands back something else |
+| The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 31 passed (Dec 30) | the real relay in between, and the browser Orak behind it: a second laptop, reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
+| The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 30) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
+| A small payment with a passkey | `pnpm test:browser:pass` | PASS (Dec 30), [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome with its virtual authenticator; not a real finger |
+| Your own phone as the Orak | `pnpm test:browser:phone`, and `… phone local` | not run to its end on this version yet | live testnet, two Chromes that share nothing but the code on the laptop's screen, and the real relay on this computer. `local` has the laptop on `pnpm start`'s server. Not a real iPhone or Android phone |
+| An old account moves in, on the page | `pnpm test:browser:move` | not run to its end on this version yet | live testnet, in Chrome; Freighter is a stand-in that answers its messages |
+| Another app asks for an Orak | `pnpm test:browser:wallet` | not run to its end on this version yet | live testnet, in Chrome, on an address of its own; the app is the test's, and it uses the module without the kit around it |
+| Long amounts | `pnpm test:browser:amounts` | PASS (Dec 30): 8 window sizes | live testnet, in Chrome: seven decimals beside the open phone, in a payment, a swap, a treasury and a move |
+| What an old account can give away | `packages/sdk/test/move.test.ts` | 12 passed (Dec 30) | made-up ledger entries and transactions, no network: reserves, sponsored entries, XLM on offer, two keys, and a wallet that hands back something else |
 | Old accounts moving in | `pnpm test:move:testnet` | PASS (Dec 24): two moved in, five cases stopped, [linked below](#old-accounts-moving-in-dec-24-2026) | live testnet; the old keys are the script's own, the Orak is the browser build. No browser and no Freighter |
 | The relay on its server | `pnpm test:relay:public` | PASS (Dec 24) | from outside, with the page's own channel: two find each other, a third is turned away, then 50 rooms at once with a message each (129 ms on average). 33 MB of memory in use, of 128 |
 | The same tools, as a script | `pnpm test:agent:testnet --script` | PASS (Dec 22) | the same, through the tools Claude gets |
@@ -32,7 +37,7 @@
 | The same on a phone page | `pnpm test:browser:testnet --phone` | PASS: 50 steps and sizes, and nothing on top of anything; first payment 52 s after the page opened | the whole story at 390 x 844: every step of Send, Attack it and Lose it. Each step that waits for a person is also looked at in 360 x 740 and in 390 x 664, a phone with the browser's own bar. No words or buttons may lie on the Orak, on its label or on each other, and the clock's Cancel button and the old/new switch must be in view without scrolling |
 | Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS (Dec 17), 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
 | Recorded runs vs Horizon | `pnpm verify` | 45 of 45 match | Horizon testnet, no keys |
-| Every server starts, answers and stops | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, 13 of its 14 routes asked once, and the web app's dev server; no key, no Orak, nothing sent |
+| Every server starts, answers and stops | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, 14 of its 15 routes asked once, and the web app's dev server; no key, no Orak, nothing sent |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
 
 **Which code the numbers are from.** A result without a date is from the night of December 23 to 24 2026, each on a clean clone from GitHub. The contract, the firmware's
@@ -211,7 +216,7 @@ says, four of them refused on chain as they should be, and two attacks were stop
 
 The page checks break the network in the browser, on purpose, in three ways:
 
-- **Cut off:** every request to stellar.org fails. All 15 routes still open at both widths, and `/try` shows the recorded transactions.
+- **Cut off:** every request to stellar.org fails. All 18 routes still open at both widths, and `/try` shows the recorded transactions.
 - **Writes blocked:** testnet's own answers, but friendbot and sending fail, and the opening fee in the reply is set to 40 XLM so the check doesn't depend on the day. Making keys works, opening an account fails, and `/try` shows the
   shared demo vault with its balance read live.
 - **Too dear:** testnet's own answers, with the opening fee in the simulation's reply raised to 60,001 XLM, more than the faucet can
@@ -304,8 +309,20 @@ account paid the fee, 0.0006311 XLM each time.
 | An account with two keys, one that isn't there, one with nothing left, an amount that is gone | refused before anybody signs |
 
 The way through Freighter was tried against a stand-in that answers Freighter's messages, not yet with the extension itself: its library
-and our code, run once from Node, with a yes, a no, the wrong network and a wrong signature. The page in a browser isn't tested yet either:
-`pnpm test:browser:move` is written and hasn't run.
+and our code, run once from Node, with a yes, a no, the wrong network and a wrong signature, and since December 30 on the page in Chrome (next section).
+
+## Passkey, phone, old account, other apps: in Chrome (Dec 30 2026)
+
+Each on the built site and on new testnet accounts, each transaction checked on Horizon. After each step the words are looked at in several window sizes: nothing cut off,
+nothing on the phone or on each other, nothing sideways.
+
+| | Transaction |
+|---|---|
+| **A passkey**, added with one hold on the Orak | [`7a1935fa…`](https://stellar.expert/explorer/testnet/tx/7a1935faefda8d854a905352edb64da773f41794c3f23aad22691b4c3a95836e) |
+| 5 XLM, by the passkey alone | [`6dcf7980…`](https://stellar.expert/explorer/testnet/tx/6dcf7980c230f52c209c7037a0b9e9545e81f2b663f061844a52a8ab4fb8b909) |
+| 46 more, over the 50 a day: **refused** | [`a68733b7…`](https://stellar.expert/explorer/testnet/tx/a68733b769dfed9458ef6ab010f17fdf612a9a96f75b8ee72e1e1d263216a318) |
+| The same 46, by the Orak | [`4e1aca28…`](https://stellar.expert/explorer/testnet/tx/4e1aca28c8ff6c9bb08b74bb4d49d396f5ed81322b1b1c487d225954e3541ff4) |
+A passkey prompt that was closed sent nothing. An old account whose wallet said no, or signed with another key, still had all of its XLM.
 
 ## An agent that pays over x402 (Dec 22 2026)
 

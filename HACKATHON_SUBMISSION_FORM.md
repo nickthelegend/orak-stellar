@@ -1,13 +1,13 @@
 # Submission form draft: Stellar Hacks: Full Orbit
 
-Deadline: Dec 29 2026 20:00 UTC.
+Deadline: Jan 1 2027 17:00 UTC.
 
 | Field | Answer |
 |---|---|
 | Project name | Orak Stellar |
 | One-liner | The post-quantum hardware wallet for Stellar: every large payment is signed twice on the phone, with ed25519 and ML-DSA-65 (FIPS 204), and Stellar checks both. |
 | Repository | https://github.com/nickthelegend/orak-stellar |
-| Demo video | Not recorded yet |
+| Demo video | https://orak-stellar-film.vercel.app (5 min) |
 | Live testnet contracts | Vault `CDJF7OEFJEEGAOO5GI4VXJAJYSRYR7WAHVK57TFTUGTOQBH6HWODEPBG`, treasury `CBSKEKYREASNBQ4XDEZTVNPQTWQX6S4EIHSRCSEVE7VDYCVYPPRXS7EN` |
 
 ## Description
@@ -27,7 +27,8 @@ it shows WON'T SIGN.
 The same account carries the rules people need day to day, all enforced on chain. They are our own, in our own contract, not Stellar's: a
 passkey daily limit for small payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
 and a timelocked key swap the old Orak can cancel. It also pays a shop's SEP-7 payment link: opened, pasted or scanned, checked against the shop's own
-domain, and paid in USDC through Soroswap when that is what the shop wants. An agent with an allowance buys pages from Stellar's own x402 demo
+domain, and paid in USDC through Soroswap when that is what the shop wants. A passkey alone pays small amounts up to the daily limit, your own phone can
+ring as the Orak (software, through a relay that can't read what it passes on), and an old account's XLM moves in behind both keys. An agent with an allowance buys pages from Stellar's own x402 demo
 service, which isn't ours, until the contract refuses the third: its code has no limit. Claude chooses its calls (Haiku 5.5, live on December 23); without an API key a script does, and says so. Seven demos with the firmware in the emulator and one in the browser made 45 Horizon-checked transactions,
 including 12 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
@@ -37,10 +38,10 @@ on testnet, signs a real payment while you hold its button, lets you attack that
 ## How it was built
 
 soroban-sdk 30 contract (26 contract tests); ESP32 firmware (arduino-cli, ESP32 core 3.3.10, mldsa-native FIPS 204, LVGL
-Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 240 tests of the device's logic and the SDK); 11 tests of the agent; local bridge; React web app (236 checks of the pages in Chrome).
+Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar/stellar-sdk 17.5, noble; 313 tests of the device's logic and the SDK); 11 tests of the agent; local bridge; React web app (266 checks of the pages in Chrome).
 
 ## Honest status
 
 Our firmware is not on the real phone yet, so on-device timing and a physical hold are BLOCKED (`pnpm phone` does them all when it is). The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
-came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. This edition talks over USB only.
+came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. The Orak itself talks over USB only; "Use your phone" runs the same firmware as software in a phone's browser.
 The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.
