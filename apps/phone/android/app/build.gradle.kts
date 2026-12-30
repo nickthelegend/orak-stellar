@@ -22,7 +22,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
-        externalNativeBuild { cmake { arguments += "-DANDROID_STL=none" } }
+        externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     sourceSets["main"].assets.directories += screens.path
@@ -38,6 +38,7 @@ android {
         }
     }
     buildTypes {
+        debug { applicationIdSuffix = ".test" }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -52,7 +53,7 @@ android {
     buildFeatures { buildConfig = true }
     androidResources { noCompress += listOf("webp", "woff2") }
     packaging { resources.excludes += listOf("META-INF/*.version", "META-INF/**/LICENSE*", "kotlin/**", "DebugProbesKt.bin") }
-    lint { abortOnError = true; warningsAsErrors = false; checkDependencies = false; disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable") }
+    lint { abortOnError = true; warningsAsErrors = false; checkDependencies = false; disable += listOf("UseKtx", "GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable") }
     testOptions.unitTests.all {
         // The unit tests run the real C core, compiled for this computer, and a real laptop's side in Node.
         it.systemProperty("orak.core", phone.resolve("build/host/${System.mapLibraryName("orak")}").path)
