@@ -9,7 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-const SDK = process.env.ANDROID_HOME ?? path.join(homedir(), "Library/Android/sdk"), ADB = path.join(SDK, "platform-tools/adb");
+export const SDK = process.env.ANDROID_HOME ?? path.join(homedir(), "Library/Android/sdk");
+const ADB = path.join(SDK, "platform-tools/adb");
 export const PORT = 5580, SERIAL = `emulator-${PORT}`;
 const env = { ...process.env, ANDROID_ADB_SERVER_PORT: "5099", ANDROID_AVD_HOME: process.env.ORAK_AVD_HOME ?? path.join(homedir(), ".android/avd") };
 export const HOME = env.ANDROID_AVD_HOME;

@@ -4,6 +4,7 @@
 //   ORAK_AVD_HOME=dir pnpm --filter orak-stellar-phone round <app.apk> [dir for the pictures]
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { REPO, TESTNET, addr, deployContract, friendbot, i128, invokeAuthorized, none, orak as orakVal, orakSigner, submitSimple, u32, u64, uploadWasm, vec, type Claim, type OrakLink } from "../../../packages/sdk/src/index.ts";
@@ -13,7 +14,7 @@ import { Ring, RingLink, newCode, newPass } from "../../../packages/sdk/src/ring
 import { SEP5_24, independentKeys } from "../../../packages/sdk/test/backup-words.ts";
 import { bytes } from "../test/bytes.ts";
 import { adb, sh, start, up } from "./emulator.mjs";
-import { APP, PIN, find, holdOn, picture, see, tap, unlock, wait, wake, words } from "./hand.mjs";
+import { APP, PIN, codePicture, find, holdOn, lookAt, picture, see, tap, unlock, wait, wake, words } from "./hand.mjs";
 
 const RELAY = "https://orak-relay.201-18-198-162.sslip.io/relay", XLM = 10_000_000n, apk = process.argv[2], shots = process.argv[3], T0 = Date.now(), did: string[] = [];
 if (!apk) throw new Error("which APK?");
@@ -29,6 +30,11 @@ const until = async (what: string, ok: () => unknown, ms = 40_000) => {
 };
 const open = () => sh(`am start -n ${APP}/io.github.nickthelegend.orak.MainActivity`);
 const notices = async () => (await sh("dumpsys notification --noredact")).split("NotificationRecord").filter((n) => n.includes(`pkg=${APP} `)).map((n) => /android\.title=String \(([^)]*)\)/.exec(n)?.[1] ?? "").filter(Boolean);
+/** Android's reader finds nothing in the shade while a clock runs in it, so "Open" is pressed where it stands. */
+const fromTheNotice = async () => {
+  await sh("cmd statusbar expand-notifications"), await wait(1500), await shot("notices");
+  await sh("input tap 511 834");
+};
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
 const s = new PatientServer(TESTNET.rpc), payer = Keypair.random(), shop = Keypair.random();
@@ -37,7 +43,7 @@ let ring: Ring | undefined, failed: Error | undefined;
 try {
   say(`Android ${(await sh("getprop ro.build.version.release")).trim()}, ${(await sh("wm size")).trim()}`);
   await adb("uninstall", APP).catch(() => {});
-  await sh("logcat -c");
+  await sh("logcat -c; cmd statusbar collapse");
   await adb("install", apk);
   if (!/true/.test(await sh("locksettings get-disabled 2>/dev/null; dumpsys lock_settings | grep -c 'CredentialType: PIN' | sed s/1/true/"))) await sh(`locksettings set-pin ${PIN}`).catch(() => {});
   await wake();
@@ -61,7 +67,6 @@ try {
     await tap(w[n - 1]);
     await wait(500);
   }
-  await find("Lock them in.");
   await unlock();
   await find(/Connect/);
   must(true, "the keys are made, and locked in with the phone's lock");
@@ -76,9 +81,15 @@ try {
   await find(/Answer/);
   await wait(700), await shot("answer");
   must((ring as Ring).state === "none", "a link alone answers nobody");
-  await tap("Answer it");
-  await tap("Allow", 15_000).catch(() => say("     no question about notices"));
+  await tap("No"), await find(/Connect/);
+  await tap("Scan the code"), await tap("While using the app"), await find(/^Scan the code/);
+  const png = path.join(os.tmpdir(), `orak-code-${process.pid}.png`);
+  codePicture(`https://orak-stellar.vercel.app/ring#${code}`, png);
+  await lookAt(png), await wait(5000), await shot("scan");
+  await tap("Allow", 40_000); // notices
   await until("the two meet", () => ring!.sealed.ready);
+  fs.rmSync(png);
+  must(true, "the code is read by the phone's camera, off a wall");
   const hello = await link.getHello(), keys = await link.keys();
   must(hello.signer === "software" && hello.has_keys, `on the line with ${hello.board}, ${keys.pqFingerprint}`);
   await find("It’s on.");
@@ -114,16 +125,18 @@ try {
   await tap("Pick up");
   await find("Hold to sign"), await wait(700), await shot("ask");
   await holdOn("Hold to sign", 500), await wait(500);
-  must((await see()).some((n) => n.text === "Hold to sign"), "half a hold signs nothing");
+  must((await see()).some((n) => /Hold to sign$/.test(n.text ?? "")), "half a hold signs nothing");
   await holdOn("Hold to sign");
-  await wait(1300), await shot("finger");
+  await find("Send 10 XLM?");
+  must((await see()).some((n) => n.text === `To ${shop.publicKey().slice(0, 4)}…${shop.publicKey().slice(-4)}`), "Android's own window says the amount and the address too");
   await unlock();
-  await find("Signed.", 8000).then(() => shot("signed"), () => say("     the yes was gone before it was seen"));
+  await shot("signed");
   await landed("a payment approved in the app", x);
 
+  if (!process.env.ORAK_SHORT) { // the next ones are left out while the script itself is being repaired
   x = pay(5);
   await tap("Pick up"), await find("Hold to sign"), await tap("Reject");
-  await find("Rejected.", 8000).then(() => shot("rejected"), () => {});
+  await wait(500), await shot("rejected");
   must(await x.then(() => false, (e) => /reject/i.test(e.message)), "a rejected one never leaves the laptop");
 
   const ask = (pre: Uint8Array) => (link as OrakLink).request(pre).then(() => "asked", (e: Error) => e.message);
@@ -136,8 +149,9 @@ try {
   await tap("OK");
   x = pay(3, { to: shop.publicKey(), amount: "1", label: "Corner shop" });
   await tap("Pick up"), await find(/something else/), await wait(700), await shot("lie");
-  must(!(await see()).some((n) => n.text === "Hold to sign"), "a laptop that names another amount gets no key to hold");
+  must(!(await see()).some((n) => /Hold to sign$/.test(n.text ?? "")), "a laptop that names another amount gets no key to hold");
   await tap("Reject"), await x.catch(() => {});
+  }
   await find("It’s on.");
 
   // ---- the app isn't open
@@ -151,8 +165,7 @@ try {
   await until("the notice", async () => (await notices()).some((t) => /A laptop asks/.test(t)));
   await wait(900), await shot("notice");
   must(true, "it rings with the app closed");
-  await sh("cmd statusbar expand-notifications"), await wait(1200), await shot("notices");
-  await tap("Open");
+  await fromTheNotice();
   await tap("Pick up"), await approve();
   await landed("a payment approved after the app was closed", x);
 
@@ -200,7 +213,7 @@ try {
   must(!(await sh("dumpsys activity activities")).includes(`topResumedActivity=ActivityRecord{` + APP), "the phone was restarted and unlocked: it is on the line, and nobody opened the app");
   x = pay(1);
   await until("the notice", async () => (await notices()).some((t) => /A laptop asks/.test(t)), 60_000);
-  await sh("cmd statusbar expand-notifications"), await wait(1200), await tap("Open");
+  await fromTheNotice();
   await tap("Pick up"), await approve();
   await landed("a payment approved after the restart, with the same keys", x);
 
@@ -231,7 +244,7 @@ try {
   must(true, "a wrong word is noticed");
   const all = await see(), last = all.find((n) => n.desc?.startsWith("24, "));
   await sh(`input tap ${last!.x} ${last!.y}`), await find("Word 24."), await type(paper[23]);
-  await tap("Use these"), await find("Lock them in."), await unlock(), await find(/Connect/, 15_000);
+  await tap("Use these"), await unlock(), await find(/Connect/, 15_000);
   await tap("About this Orak"), await tap("Its key"), await wait(500);
   must((await see()).some((n) => n.text === known), `the same keys as from another program: ${known}`);
 } catch (e) {

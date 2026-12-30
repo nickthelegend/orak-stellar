@@ -1,7 +1,10 @@
 // A person's hand and eye on the virtual phone: it reads the screen as a screen reader does and presses where the words are. It never prints
 // what stands on a secret screen. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { writeFileSync } from "node:fs";
-import { adb, sh } from "./emulator.mjs";
+import path from "node:path";
+import { crc32, deflateSync } from "node:zlib";
+import qrcode from "qrcode-generator";
+import { SDK, adb, sh } from "./emulator.mjs";
 
 export const APP = "io.github.nickthelegend.orak.stellar", PIN = "1357";
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,7 +18,7 @@ export async function see() {
     return { text: at.text || at["content-desc"], desc: at["content-desc"], cls: at.class, app: at.package, on: at.enabled === "true", press: at.clickable === "true", x: (l + r) >> 1, y: (t + b) >> 1, w: r - l, h: b - t };
   }).filter((n) => n.w > 0 && n.h > 0);
 }
-const fits = (n, what) => (what instanceof RegExp ? what.test(n.text) : n.text === what);
+const fits = (n, what) => (what instanceof RegExp ? what.test(n.text) : n.text.replace(/^[*#] /, "") === what);
 export async function find(what, ms = 20_000) {
   for (const t0 = Date.now(); ; await wait(250)) {
     const all = await see(), n = all.findLast((x) => x.text && fits(x, what));
@@ -49,3 +52,29 @@ export async function wake() {
 export const picture = async (file) => writeFileSync(file, await adb("exec-out", "screencap", "-p"));
 /** The 24 words of a throwaway Orak, for the check that follows. They stay in this process. */
 export const words = async () => (await see()).map((n) => /^(\d+), ([a-z]+)$/.exec(n.desc ?? "")).filter(Boolean).sort((a, b) => a[1] - b[1]).map((m) => m[2]);
+
+/** A picture of a code, as a laptop's page draws it: black on white, with a white edge. */
+export function codePicture(text, file) {
+  const q = qrcode(0, "M");
+  q.addData(text), q.make();
+  const n = q.getModuleCount(), px = 12, w = (n + 8) * px, rows = Buffer.alloc(w * (w + 1), 255);
+  for (let y = 0; y < w; y++) {
+    rows[y * (w + 1)] = 0;
+    for (let x = 0; x < w; x++) {
+      const r = Math.floor(y / px) - 4, c = Math.floor(x / px) - 4;
+      if (r >= 0 && c >= 0 && r < n && c < n && q.isDark(r, c)) rows[y * (w + 1) + 1 + x] = 0;
+    }
+  }
+  const part = (type, data) => {
+    const b = Buffer.concat([Buffer.from(type), data]), len = Buffer.alloc(4), crc = Buffer.alloc(4);
+    return len.writeUInt32BE(data.length), crc.writeUInt32BE(crc32(b)), Buffer.concat([len, b, crc]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0), head.writeUInt32BE(w, 4), head.set([8, 0, 0, 0, 0], 8);
+  writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part("IHDR", head), part("IDAT", deflateSync(rows)), part("IEND", Buffer.alloc(0))]));
+}
+/** Hangs a picture on the wall of the virtual camera's room, and walks there. Twelve seconds. */
+export async function lookAt(file) {
+  await adb("emu", "virtualscene-image", "wall", file);
+  await adb("emu", "automation", "play", path.join(SDK, "emulator/resources/macros/Walk_to_image_room"));
+}

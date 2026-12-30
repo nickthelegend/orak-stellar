@@ -59,6 +59,9 @@ importers:
       playwright-core:
         specifier: ^1.66.1
         version: 1.66.1
+      qrcode-generator:
+        specifier: ^2.0.4
+        version: 2.0.4
       tsx:
         specifier: ^4.21.0
         version: 4.23.16
