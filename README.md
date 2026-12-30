@@ -9,6 +9,19 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 
 ![A payment of 10 XLM landed on testnet, with its two signatures drawn byte by byte: 64 bytes of ed25519 and 3,309 of ML-DSA-65](docs/media/try-landed.jpg)
 
+## Get it
+
+Stellar testnet, test money, no audit. The board installer is in this checkout. No GitHub release has been published from this work.
+
+| What | Where | Status |
+|---|---|---|
+| Put Orak on your board | Run `pnpm start` below and open [the installer](http://localhost:7457/flash) in desktop Chrome or Edge | HW-951 with 4 MB flash. **Erases everything**, including wallets from other editions. [Parts, wiring and setup](docs/BOARD.md). Tested against Espressif QEMU in Node. Chrome and hardware checks pending |
+| Chrome extension | [Download the ZIP](apps/web/public/orak/orak-extension.zip) · [Load unpacked](https://orak-stellar.vercel.app/extension) | Manual install, outside the Chrome Web Store |
+| Firmware | [Merged HW-951 image](apps/web/public/orak/orak-hw-951.bin) · [SHA-256](apps/web/src/flash/image.json) | Device build for an ESP32-WROOM-32 with 3.5″ resistive touch. No physical test here |
+| Browser Orak | [Try it online](https://orak-stellar.vercel.app/try) · [Wasm](apps/web/public/orak/orak.wasm) | Software. Its keys are in your browser |
+
+The [release workflow](.github/workflows/release.yml) builds twice and compares the downloads. Manual runs upload artifacts. A `v*` tag push also publishes the kit with [notes](docs/RELEASE-NOTES.md) and SHA-256 checksums.
+
 ## A quantum computer that has your key
 
 A large enough quantum computer could work out the private key behind an ed25519 signature, the kind Stellar accounts use today. So we played one: our own test, on testnet, with
@@ -136,7 +149,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap, friends | **Real**, on testnet, 50 contract tests |
 | A payment with a passkey, under the daily limit | **Real**, on testnet: 5 XLM [landed](https://stellar.expert/explorer/testnet/tx/5f51d3b323a767203d7f519836c51e695ddfb42e494537be6f0a209edcd7d23f), 46 more were [refused](https://stellar.expert/explorer/testnet/tx/5c2c03f4359e8cf77e24879403eefd95f31a3dc6444a534982489a656ed7846f). A real WebAuthn passkey, tried in Chrome with its virtual authenticator, not yet with a real finger or phone; in the recorded demos it is a software P-256 key. It isn't post-quantum, and it can start the replacement of an Orak; the old Orak can cancel that during the wait |
-| Trusted friends | **Real**, on testnet, since December 30 ([demo 10](demos/results/10-friends.json)). On that account and on yours the wait is **60 seconds, to try it**; a real one should take days. The friends were test keys that the page or a script made. A friend's page also takes an Orak account of their own, which locked an account on testnet, and Freighter, tried with a stand-in and not with the extension. **No released phone image knows friends**: a physical Orak refuses these calls as unknown ([firmware/README.md](firmware/README.md)). Names stay in your browser; the chain has the addresses, for everybody to see. **Accounts opened before December 30 can't get friends:** their contract can't be changed. They work as before |
+| Trusted friends | **Real**, on testnet, since December 30 ([demo 10](demos/results/10-friends.json)). On that account and on yours the wait is **60 seconds, to try it**; a real one should take days. The friends were test keys that the page or a script made. A friend's page also takes an Orak account of their own, which locked an account on testnet, and Freighter, tried with a stand-in and not with the extension. **Earlier phone images refuse friends calls.** This checkout’s HW-951 image includes the screens, still untried on hardware ([firmware/README.md](firmware/README.md)). Names stay in your browser; the chain has the addresses, for everybody to see. **Accounts opened before December 30 can't get friends:** their contract can't be changed. They work as before |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
 | The Orak on your own phone | **Software, not hardware**: the same firmware logic in that phone's browser, with its keys in the browser's storage. What laptop and phone say to each other is sealed; the relay between them can delay or drop it, not read or change it ([SECURITY.md](SECURITY.md#the-orak-on-your-own-phone)). Tested with two Chromes on one computer, not yet with a real iPhone or Android phone |
 | The flip phone on the site | A **render**: "Software demo" stands beside it while this browser is the Orak, "Render" while a real one in your hand signs. Its case is a 3D model of the real Orak, made from photos ([model/build.py](model/build.py)); the table it lies on is drawn from that model with Blender ([model/scene.py](model/scene.py)). What its screen shows is live: the firmware's own picture, and a finger on it goes straight to the firmware, as do `#` (hold) and `*` (back or reject). The device page turns the same model and shows a photo of the real one. The Stellar firmware has not run on the real phone |
@@ -205,9 +218,11 @@ What the project has on testnet is paid until June 20, 2027 or later ([`pnpm ext
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 50 contract tests
 pnpm test:firmware           # 377 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
+pnpm test:flash:qemu         # the web installer against the ESP32 ROM and firmware
+pnpm test:browser:flash      # the same through /flash in Chrome, plus unsupported browsers
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 23 pages at 6 widths in Chrome, then their special states: 327 checks. `pnpm start` has to be running
+pnpm test:browser            # 24 routes at 6 widths in Chrome, then their special states. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
 pnpm test:browser:friends    # friends lock an account and bring it back, twice, the second time from a browser that never saw it. After `pnpm web:build`
@@ -228,10 +243,10 @@ pnpm test:agent:testnet      # the same with Claude choosing: needs ANTHROPIC_AP
 | `pnpm verify` | nothing: Node and the internet |
 | `pnpm test:contract`, `pnpm build:contract` | [Rust](https://rustup.rs) with `wasm32v1-none` (1.94.0 on macOS arm64 gives the deployed Wasm's exact hash); [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 30 for the build |
 | `pnpm test:firmware` | a C/C++ compiler with ASan, and `git submodule update --init --depth 1` for mldsa-native |
-| `pnpm test:browser` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
+| `pnpm test:browser`, `pnpm test:browser:flash` | Google Chrome, or `PLAYWRIGHT_CHROME=/path` |
 | `pnpm build:wasm` | clang and wasm-ld (LLVM 20 on macOS, or Ubuntu's `clang lld`) |
 | `pnpm build:firmware` | `arduino-cli`, then `arduino-cli core install esp32:esp32@3.3.10` and `arduino-cli lib install lvgl@9.2.2 LovyanGFX@1.3.0` |
-| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu`, `pnpm test:pin:qemu` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 (`brew install pixman libgcrypt sdl2-compat`) and Linux x86-64; and the image: `pnpm build:firmware`, or the `esp32-images` file of a "Firmware images" run on GitHub ([firmware/README.md](firmware/README.md)) |
+| `pnpm demo:setup`, `pnpm demo`, `pnpm bridge:qemu`, `pnpm test:words:qemu`, `pnpm test:pin:qemu`, `pnpm test:flash:qemu`, `pnpm test:browser:flash` | Espressif QEMU: `firmware/tools/get-qemu.sh`, pinned for macOS arm64 (`brew install pixman libgcrypt sdl2-compat`) and Linux x86-64; and the image: `pnpm build:firmware`, or the `esp32-images` file of a "Firmware images" run on GitHub ([firmware/README.md](firmware/README.md)) |
 
 `pnpm phone` puts the firmware on the real board, checks it and opens its account ([docs/PHONE-DAY.md](docs/PHONE-DAY.md)); `pnpm bridge` then serves the app for it over USB. The demos' keys live in the gitignored `.demo/`.
 

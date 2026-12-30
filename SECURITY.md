@@ -110,8 +110,17 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
 - The page is served with a Content-Security-Policy: its own scripts only. It may open connections to any https site, because a payment link
   is checked against a file on the shop's own domain, and that can be any domain. Before payment links it could reach only Stellar's testnet
   servers. So if somebody got a script to run on the page, the policy would no longer stop it from sending what it reads elsewhere. That costs
-  the browser Orak, whose keys are test keys, and nothing on a real Orak, whose keys never reach the page. "Start over" deletes the keys.
+  the browser Orak, whose keys are test keys. "Start over" deletes the keys. The normal signing protocol keeps device keys off the page. Granting serial access also exposes the board’s bootloader, as described below.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
+
+## The board installer
+
+`/flash` is a **factory install**. It destroys all wallets, settings and files. Check your recovery words offline before proceeding. For a board with data you need to keep, cancel and disconnect. There is no backup or undo.
+
+- The page checks for an original ESP32 and 4 MB flash. Check the HW-951 marking and the panel yourself. USB cannot establish the screen type. The installer refuses secure boot and a nonzero flash encryption count. It reads eFuse status and never programs eFuses.
+- The ROM reads all 4 MB for a checksum. The installer gets a digest without copying wallet bytes. Any nonblank data could be a wallet, even with an unknown or damaged partition table. Every install requires typing `ERASE`, including on an apparently blank chip. A second read must match before writing.
+- SHA-256 checks the download against the digest compiled into the page. The ROM's MD5 checks transfer integrity. Neither protects against someone replacing both the page and its image. With serial permission, a malicious page could read or replace flash. Use a trusted build on a computer you control. Revoke site access when finished.
+- A failed write can already have destroyed data. Repeat the full install on the same board. Success requires a matching firmware, board and signer in a fresh hello with no wallet present. See [BOARD.md](docs/BOARD.md) for calibration.
 
 ## The Orak on your own phone
 
