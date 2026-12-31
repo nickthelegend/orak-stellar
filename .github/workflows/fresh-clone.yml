@@ -1,5 +1,5 @@
-# What a judge does: clone main from GitHub on a clean machine and follow only the README. Nothing is cached and nothing is
-# there but what the README asks for: Node 22 and git. No phone, no keys. By hand, or on a clone/ branch. It sends no
+# What a judge does: clone the repository from GitHub on a clean machine and follow only the README. Nothing is cached and nothing is
+# there but what the README asks for: Node 22 and git. No phone, no keys. By hand, or on a clone/ branch, which it then clones instead of main. It sends no
 # transactions. The times are in the run's summary.
 name: fresh clone
 
@@ -44,7 +44,7 @@ jobs:
         run: timed "npm install -g pnpm@10" npm install -g pnpm@10
       - name: git clone
         run: |
-          timed "git clone" git clone https://github.com/nickthelegend/orak-stellar
+          timed "git clone" git clone --branch "$GITHUB_REF_NAME" https://github.com/nickthelegend/orak-stellar
           git -C orak-stellar log -1 --oneline
       - name: pnpm start, until the app answers
         working-directory: orak-stellar
@@ -88,7 +88,7 @@ jobs:
         run: |
           git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
           npm install -g pnpm@10
-          git clone https://github.com/nickthelegend/orak-stellar && cd orak-stellar
+          git clone --branch "$GITHUB_REF_NAME" https://github.com/nickthelegend/orak-stellar && cd orak-stellar
           pnpm start > ../start.log 2>&1 &
           for i in $(seq 1 300); do curl -sf localhost:7457/ > /dev/null && exit 0; sleep 1; done
           cat ../start.log; exit 1
