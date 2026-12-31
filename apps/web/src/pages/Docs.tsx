@@ -7,6 +7,7 @@ import "./docs.css";
 const TOC: [string, string][] = [
   ["run", "Run it"],
   ["verify", "Verify it yourself"],
+  ["sdk", "In your own code"],
   ["account", "The account contract"],
   ["rules", "Five rules, on testnet"],
   ["compare", "What each setup stops"],
@@ -98,6 +99,16 @@ pnpm bridge:qemu              # or with the firmware in Espressif QEMU, labelled
           <h2 id="verify">Verify it yourself</h2>
           <Cmds>{`pnpm verify`}</Cmds>
           <p>One command: it reads every recorded transaction in <code>demos/results</code> ({STATS.txs} of them), fetches each from Horizon and checks that the ones that should have landed did and the refusals failed on chain. It needs no keys.</p>
+
+          <h2 id="sdk">In your own code</h2>
+          <Cmds>{`npm install orak-sdk @stellar/stellar-sdk`}</Cmds>
+          <p>Save this as <code>read.mjs</code> and run <code>node read.mjs</code>. It needs no Orak and no key.</p>
+          <Cmds>{`import { accountInfo, server } from "orak-sdk";
+
+// the account of the first real Orak
+const account = await accountInfo(server(), "CCTN4GW6A76MZNE4JRX3PREOOZN3ALARKHEX4SJ4YYLBOKPX2TULS3BA");
+console.log(account.balanceXlm, "XLM");`}</Cmds>
+          <p>It also asks an Orak over USB, checks both signatures and sends the payment, on testnet only. The rest is on <a href="https://www.npmjs.com/package/orak-sdk" target="_blank" rel="noreferrer">its npm page</a>.</p>
 
           <h2 id="account">The account contract</h2>
           <p><code>contracts/orak-account</code> is a custom account (soroban-sdk 30). Its <code>__check_auth</code> takes a list of signatures over the authorization payload and accepts one of:</p>

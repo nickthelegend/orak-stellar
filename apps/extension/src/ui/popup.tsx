@@ -19,7 +19,7 @@ function Popup() {
   return (
     <main className="pop">
       <Phone />
-      <Head practice={orak.kind === "practice"}><button type="button" className="round" aria-label="Open in a tab" onClick={whole}>{Icons.tab}</button></Head>
+      <Head kind={orak.kind}><button type="button" className="round" aria-label="Open in a tab" onClick={whole}>{Icons.tab}</button></Head>
       <section className="have"><Have orak={orak} h={h} /></section>
       <section className="sheet">
         <h2>Last asks</h2>

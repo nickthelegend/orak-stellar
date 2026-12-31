@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { forget, keptPass } from "../db";
 import { Asks, Have, Sites, useHolds, useLanded, useOrak } from "./lists";
 import { Pair } from "./pair";
-import { Head, Phone, practice, useKept } from "./parts";
+import { Head, Phone, cabled, practice, useKept } from "./parts";
 
 function Home() {
   const orak = useOrak(), h = useHolds(orak?.account), paired = useKept(async () => !!(await keptPass())), [code, setCode] = useState(false);
@@ -16,14 +16,14 @@ function Home() {
   return (
     <main className="home">
       <section className="left">
-        <Head practice={its} />
+        <Head kind={orak.kind} />
         {code ? <Pair wanted={orak} done={(far) => (far.stop(), setCode(false))} /> : (
           <>
             <Phone />
             <div className="have">
               <Have orak={orak} h={h} />
               <div className="do">
-                {paired === false ? <button type="button" className="btn main" onClick={() => setCode(true)}>Find your Orak</button> : its ? <button type="button" className="btn" onClick={() => void practice()}>Show the Orak</button> : <span className="chip">Your phone answers</span>}
+                {cabled(orak.kind) ? <span className="chip">Answers on its cable</span> : paired === false ? <button type="button" className="btn main" onClick={() => setCode(true)}>Find your Orak</button> : its ? <button type="button" className="btn" onClick={() => void practice()}>Show the Orak</button> : <span className="chip">Your phone answers</span>}
                 <button type="button" className="quiet" onClick={() => void forget()}>Use another</button>
               </div>
             </div>

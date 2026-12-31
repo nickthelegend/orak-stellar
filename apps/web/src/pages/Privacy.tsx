@@ -13,7 +13,7 @@ const PARTS: [string, [string, string][]][] = [
   ]],
   ["It sends", [
     ["To a site you allow", "Your address, and approvals you give."],
-    ["To your phone, sealed", "The ask, and the site’s name."],
+    ["To your Orak", "The ask, and the site’s name."],
     ["To Stellar’s test network", "Your address, to read your balance."],
     ["To our relay", "Sealed messages. It can’t open them."],
   ]],
@@ -38,7 +38,7 @@ export default function Privacy() {
   return (
     <Page cta={false}>
       <article className="wrap privacy">
-        <header><h1>Privacy</h1><p>December 30, 2026</p></header>
+        <header><h1>Privacy</h1><p>December 31, 2026</p></header>
         {PARTS.map(([h, rows]) => (
           <section key={h}><h2>{h}</h2><dl>{rows.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></section>
         ))}

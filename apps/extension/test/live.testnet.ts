@@ -18,7 +18,7 @@ vi.mock("../src/db", () => {
   const get = async (k: string) => kept.get(k), put = async (k: string, v: unknown) => void kept.set(k, structuredClone(v));
   return { get, put, drop: async (...ks: string[]) => ks.forEach((k) => kept.delete(k)), change: async (k: string, f: (x: unknown[]) => unknown) => put(k, f((kept.get(k) as unknown[]) ?? [])), note: async (a: Asked) => put("asks", [a, ...((kept.get("asks") as Asked[]) ?? []).filter((x) => x.id !== a.id)]) };
 });
-const { Far, asOrak } = await import("../src/far"), { answer, keep, ready } = await import("../src/answer"), { chain, holds, notIts, openAccount } = await import("../src/account"), { lookFor } = await import("../src/landed");
+const { Far } = await import("../src/far"), { asOrak } = await import("../src/line"), { answer, keep, ready } = await import("../src/answer"), { chain, holds, notIts, openAccount } = await import("../src/account"), { lookFor } = await import("../src/landed");
 const real = globalThis.fetch;
 // Two things a browser does by itself: it serves the package's own file, and it lets a request to the relay wait while others go past it. Node's
 // fetch keeps those in a line behind each other.

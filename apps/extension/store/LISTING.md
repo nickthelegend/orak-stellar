@@ -33,6 +33,9 @@ WHAT IT SIGNS
 • Payments in XLM and test USDC.
 • Swaps between the two on Soroswap.
 
+ON A CABLE
+• An Orak you built yourself can sit on a USB cable instead. Pick it in Chrome's own list.
+
 NO PHONE AT HAND?
 Use the practice Orak in a window beside your browser. It is marked "Practice", and its keys stay in your browser.
 

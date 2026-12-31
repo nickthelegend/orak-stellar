@@ -2,8 +2,8 @@
 // an hour the pairing, as keys that no script can read out. No key in here can spend anything. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import type { RingPass } from "orak-stellar-sdk/browser";
 
-/** The Orak that answers. `practice`: the one in a tab of this browser. */
-export interface Orak { kind: "phone" | "practice"; address: string; ed: string; pq: string; fingerprint: string; account?: string }
+/** The Orak that answers. `practice`: the one in a tab of this browser. `usb`: a real one on a cable. `emulator`: the ESP32 in QEMU, on a cable. */
+export interface Orak { kind: "phone" | "practice" | "usb" | "emulator"; address: string; ed: string; pq: string; fingerprint: string; account?: string }
 /** A site that may see the account, and may ask. It may never do more than ask. */
 export interface Site { origin: string; account: string; at: number }
 /** One ask, and what became of it. `signed`: the site has the approval and sends it, or not. `landed`: it is on the ledger, `hash` says where. */

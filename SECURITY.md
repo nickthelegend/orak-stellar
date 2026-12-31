@@ -207,6 +207,8 @@ The same Orak as in your phone's browser, on the same channel, with the keys in 
   must say the same, or nothing is handed on.
 - **It refuses before the Orak hears of it**: any other network, a call it can't read in full, a payment out of another account, an approval that
   stays good for more than a day.
+- **On a cable it needs no permission in the manifest.** You pick the Orak in Chrome's own list, with a click, and the extension sees no other port. One of its pages has the
+  port at a time and lets it go when it is done. Nothing goes over our relay. It never presses the button, not for an emulator either.
 - **Chrome gives it one address**, our relay. No script runs in your pages, and none comes from outside.
 
 What it doesn't do: a browser that somebody else controls can draw anything in that window. The Orak's own screen is what counts. The practice Orak

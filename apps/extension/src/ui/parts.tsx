@@ -1,8 +1,8 @@
 // What the extension's pages are made of. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import qrcode from "qrcode-generator";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Far } from "../far";
-import { onNews } from "../db";
+import type { Line } from "../line";
+import { onNews, type Orak } from "../db";
 import "./look.css";
 
 const icon = (d: ReactNode, size = 18, box = 20) => <svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -17,11 +17,14 @@ export const Icons = {
   tab: icon(<path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5V12M11.5 4H16v4.5M16 4l-6.5 6.5" />),
 };
 
-export function Head({ practice, children }: { practice?: boolean; children?: ReactNode }) {
+const NOT_REAL: Partial<Record<Orak["kind"], string>> = { practice: "Practice", emulator: "Emulator" };
+/** On a cable, or not. */
+export const cabled = (kind?: Orak["kind"]) => kind === "usb" || kind === "emulator";
+export function Head({ kind, children }: { kind?: Orak["kind"]; children?: ReactNode }) {
   return (
     <header className="head">
       <span className="logo">Orak</span>
-      {practice ? <span className="chip">Practice</span> : null}
+      {kind && NOT_REAL[kind] ? <span className="chip">{NOT_REAL[kind]}</span> : null}
       <span className="chip plain">Testnet</span>
       {children}
     </header>
@@ -83,11 +86,11 @@ export function useKept<T>(read: () => Promise<T>, deps: unknown[] = []): T | un
   }, [look]);
   return x;
 }
-/** Draws again whenever something about the far Orak changes. */
-export function useFar(far: Far | null) {
+/** Draws again whenever something about the Orak on the line changes. */
+export function useLine(line: Line | null) {
   const [seen] = useState({ n: 0 });
   useSyncExternalStore(
-    useCallback((f) => far?.subscribe(() => (seen.n++, f())) ?? (() => {}), [far]),
+    useCallback((f) => line?.subscribe(() => (seen.n++, f())) ?? (() => {}), [line]),
     () => seen.n,
   );
 }

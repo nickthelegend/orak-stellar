@@ -1,6 +1,6 @@
 # Testing
 
-The [653 tests](README.md#tests) count the contract, SDK, word entry, keypad, agent, relay, wallet, extension, installer and Android unit suites once each. Rows below also include subsets, historical runs, integration scenarios and individual stress checks. Do not add those again.
+The [664 tests](README.md#tests) count the contract, SDK, word entry, keypad, agent, relay, wallet, extension, installer and Android unit suites once each. Rows below also include subsets, historical runs, integration scenarios and individual stress checks. Do not add those again.
 
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
@@ -26,9 +26,10 @@ The [653 tests](README.md#tests) count the contract, SDK, word entry, keypad, ag
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
 | An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test`, and `packages/sdk/test/asked.test.ts` | 18 wallet tests ([10 page](packages/wallet/test/wallet.test.ts) and [8 extension](packages/wallet/test/extension.test.ts)), plus 25 SDK cases already counted above | a window that plays the browser: whom the module listens to, whom it tells, the Orak's reasons word for word; Stellar's SDK taking a contract account's answer; and that no app can ask for a change to the account, or for money from another one |
 | The same module paying | `pnpm test:wallet:testnet` | PASS (Dec 24): Stellar's x402 demo paid in USDC, a tip in XLM through the public facilitator, and a payment out of somebody else's account refused, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the facilitator at x402.org, the browser Orak. The window is played by the script |
-| The Chrome extension, without a browser | `pnpm --filter orak-stellar-extension test` | 91 passed (Dec 30) | who may ask and how each ask ends, what it reads and refuses, compared with the firmware's own reading; its line over the real relay to the browser Orak; the manifest |
+| The Chrome extension, without a browser | `pnpm --filter orak-stellar-extension test` | 102 passed (Dec 31) | who may ask and how each ask ends, what it reads and refuses, compared with the firmware's own reading; its line over the real relay, and over a stand-in for the browser's serial port, to the browser Orak; the manifest |
 | Everything it must refuse | `pnpm --filter orak-stellar-extension test:browser` | 31 checks passed (Dec 30) | the packed extension in Chrome for Testing, an account on testnet, a relay on this computer that gets cut off |
 | A shop paid through it | `pnpm --filter orak-stellar-extension test:testnet`, and again with `phone` | PASS (Dec 30): four payments, [linked below](#the-chrome-extension-dec-30-2026) | the same package, live testnet, the relay on its server; the site's built copy; a second browser stands in for the phone |
+| The extension with an Orak on a cable | `pnpm --filter orak-stellar-extension test:cable` | 10 checks passed (Dec 31) | the packed extension in Chrome for Testing, the ESP32 firmware in Espressif QEMU (not the phone), live testnet: [two payments](#an-orak-on-a-cable-dec-31-2026), a pulled cable, a Reject |
 | The Orak on your own phone: the channel | `packages/sdk/test/ring.test.ts` (part of `pnpm test:firmware`) | 31 passed (Dec 30) | the real relay in between, and the browser Orak behind it: a second laptop, reloads on either side, old messages played back, changed and swapped ones, a second phone, a phone that goes away |
 | The relay | `pnpm --filter orak-stellar-relay test` | 10 passed (Dec 30) | the relay as it runs on the server, on this computer: its sizes, times and what it does when it is full |
 | A small payment with a passkey | `pnpm test:browser:pass` | PASS (Dec 30), [linked below](#passkey-phone-old-account-other-apps-in-chrome-dec-30-2026) | live testnet, in Chrome with its virtual authenticator; not a real finger |
@@ -362,6 +363,21 @@ Horizon. The extension found the shop's four again on the ledger by itself.
 | Stellar's own [x402 paywall](demos/paywall), 1 XLM, the facilitator pays the fee | the practice Orak | [`bdb91e03…`](https://stellar.expert/explorer/testnet/tx/bdb91e033c1738a3e5faf12a6acb74908673b24320bf772fb01edde02884611e) |
 
 A second browser that shares nothing with the first but the code it scans stands in for the phone. No real phone and no physical Orak took part.
+
+### An Orak on a cable (Dec 31 2026)
+
+`pnpm --filter orak-stellar-extension test:cable` puts the ESP32 firmware, in Espressif QEMU, on the other end of the extension's serial port. It passed
+10 checks, three times in a row: the port is picked with a click, the chip makes its keys, its account opens, and the shop is paid. Then the cable is
+pulled and the port has to be picked once more, a Reject on the Orak is a no, and a cable that goes in the middle of an ask signs nothing.
+
+| | Who signs | Transaction |
+|---|---|---|
+| Our shop, an approval | the ESP32 firmware in QEMU, on the cable | [`7c5da520…`](https://stellar.expert/explorer/testnet/tx/7c5da5202db0d7ae78caae98d72476f4cffcf0ace2f07d83df9b4cadd840c6d7) |
+| Our shop, a whole transaction | the same, after its cable was pulled and plugged in again | [`34f392bf…`](https://stellar.expert/explorer/testnet/tx/34f392bf2a4fd1c61ad9fa8ba2da2dab849c1e7c9d132fe902c30faab4e567b0) |
+
+The chip's serial port stands behind the browser's `SerialPort` object, byte for byte. **Not tried:** Chrome's own port list and driver, and the real phone.
+The finger is injected over the wire, which only QEMU's firmware takes. The first runs showed that the SDK's helper for demos pressed for the emulator by
+itself; the extension has that switched off now, and the test counts every line that would press. A real Orak ignores such a line.
 
 ## Old accounts moving in (Dec 24 2026)
 

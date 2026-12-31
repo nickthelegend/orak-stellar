@@ -15,7 +15,7 @@ vi.mock("../src/db", () => ({
   put: async (k: string, v: unknown) => void kept.set(k, structuredClone(v)), drop: async (...ks: string[]) => ks.forEach((k) => kept.delete(k)), note: async (a: unknown) => void kept.set("note", a),
   get: async (k: string) => kept.get(k),
 }));
-const { Far, asOrak } = await import("../src/far"), { answer, No } = await import("../src/answer"), { readEntry } = await import("../src/read");
+const { Far } = await import("../src/far"), { asOrak } = await import("../src/line"), { answer, No } = await import("../src/answer"), { readEntry } = await import("../src/read");
 
 const relay = serve(), ends: (() => void)[] = [];
 beforeAll(async () => {

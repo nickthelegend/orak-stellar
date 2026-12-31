@@ -5,7 +5,7 @@ Copy each block. The labels are Google's; if one has changed, go by its meaning.
 ## Single purpose description
 
 ```
-Orak carries a website's request for a payment approval on Stellar's test network to the user's own Orak wallet on their phone, shows it in plain words, and returns the answer.
+Orak carries a website's request for a payment approval on Stellar's test network to the user's own Orak wallet, on their phone or on a USB cable, shows it in plain words, and returns the answer.
 ```
 
 ## Why each permission is needed
@@ -15,8 +15,10 @@ The manifest has no `permissions` entry. It has one host permission.
 **Host permission justification** (`https://orak-relay.201-18-198-162.sslip.io/*`)
 
 ```
-This is our own relay, the one connection between the browser and the user's phone. The extension posts end-to-end encrypted messages to it and waits there for the phone's answer. The relay can't read them. The extension needs the host permission because the relay sends no CORS headers. It has no access to any website.
+This is our own relay, the one connection between the browser and the user's phone when no cable is used. The extension posts end-to-end encrypted messages to it and waits there for the phone's answer. The relay can't read them. The extension needs the host permission because the relay sends no CORS headers. It has no access to any website.
 ```
+
+An Orak on a USB cable needs no permission. The extension's own tab uses Chrome's Web Serial, so Chrome shows its list of ports after a click, and the extension gets only the port that the user picks.
 
 Two more entries that a reviewer may ask about:
 

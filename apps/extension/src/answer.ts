@@ -4,7 +4,7 @@ import { OrakError, fromB64, isBusy, toB64 } from "orak-stellar-sdk/browser";
 import { chain } from "./account";
 import { note, type Asked, type Orak } from "./db";
 import type { OpenAsk } from "./desk";
-import type { Far } from "./far";
+import type { Line } from "./line";
 import { Wont, agrees, checkNetwork, readEntry, readTransaction, type Reading, type Whole } from "./read";
 import { asked as shownBytes, complete } from "./whole";
 
@@ -41,15 +41,15 @@ export async function ready(ask: SignAsk, account: string): Promise<Ready> {
 }
 
 /** Asks the Orak and hands back what the site gets, in base64 XDR. Throws No. */
-export async function answer(ask: SignAsk, r: Ready, orak: Orak, far: Far): Promise<string> {
-  if (far.keys?.address !== orak.address || toB64(far.keys.pq) !== orak.pq) throw new No(-1, "Another Orak answered. Nothing was signed.", "That’s another Orak.");
+export async function answer(ask: SignAsk, r: Ready, orak: Orak, line: Line): Promise<string> {
+  if (line.keys?.address !== orak.address || toB64(line.keys.pq) !== orak.pq) throw new No(-1, "Another Orak answered. Nothing was signed.", "That’s another Orak.");
   try {
-    const signature = await far.approve(orak, fromB64(r.entry), new URL(ask.origin).host, (review) => {
+    const signature = await line.approve(orak, fromB64(r.entry), new URL(ask.origin).host, (review) => {
       if (!agrees(r.reading, review)) throw new No(-1, "The Orak read something else. Nothing was signed.", "Your Orak read something else.", "wont");
     });
     return r.whole ? await complete(chain, r.whole, r.reading.until, signature) : toB64(signature.toXdr());
   } catch (e) {
-    far.forget();
+    line.forget();
     if (e instanceof No) throw e;
     if (e instanceof OrakError && e.kind === "rejected") throw new No(-4, "Rejected on the Orak.", "Rejected.");
     if (e instanceof OrakError && e.kind === "refused") throw new No(-3, e.message, `Your Orak won’t sign this.`, "wont");

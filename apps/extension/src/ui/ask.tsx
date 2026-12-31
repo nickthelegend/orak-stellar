@@ -5,9 +5,12 @@ import { createRoot } from "react-dom/client";
 import { No, answer, keep, ready, type Ready, type SignAsk } from "../answer";
 import { get, keptPass, type Orak } from "../db";
 import type { OpenAsk, WindowHears, WindowSays } from "../desk";
+import { askForPort } from "orak-stellar-sdk/browser";
+import { Cable, plugged } from "../cable";
 import { Far } from "../far";
+import { Line } from "../line";
 import { Pair } from "./pair";
-import { Head, Phone, fit, grouped, host, practice, short, useFar } from "./parts";
+import { Head, Phone, cabled, fit, grouped, host, practice, short, useLine } from "./parts";
 
 type End = { title: string; tone?: "bad" | "good"; closes?: boolean };
 const id = location.hash.slice(1), port = chrome.runtime.connect({ name: id });
@@ -38,12 +41,12 @@ function Window() {
     };
     early.splice(0).forEach(hears);
   }, []);
-  const site = ask && host(ask.origin), signs = ask && ask.q.t !== "address", kind = orak?.kind === "practice";
+  const site = ask && host(ask.origin), signs = ask && ask.q.t !== "address";
   if (!ask || orak === undefined) return <main className="ask"><Head /><Phone />{end && <Over end={end} />}</main>;
   const who = <p className="who"><b>{site}</b> {signs ? "asks you" : "wants to connect"}</p>;
   return (
     <main className="ask">
-      <Head practice={kind} />
+      <Head kind={orak?.kind} />
       {end ? <><Phone at={end.tone === "bad" ? "bad" : "shut"} /><Over end={end.title ? end : { ...end, title: signs ? "Signed." : "Connected." }} who={site!} /></>
         : signs ? <Sign ask={ask as SignAsk} orak={orak!} over={over} onGiven={(f) => (last.current = f)} />
         : !orak?.account ? <Pair who={who} done={(far, o) => (far.stop(), setOrak(o))} />
@@ -86,9 +89,9 @@ function Allow({ ask, orak }: { ask: OpenAsk; orak: Orak }) {
 }
 
 function Sign({ ask, orak, over, onGiven }: { ask: SignAsk; orak: Orak; over: (e: End) => void; onGiven: (f: () => void) => void }) {
-  const [r, setR] = useState<Ready | null>(null), [far, setFar] = useState<Far | null | "code">(null), account = orak.account!, went = useRef(false), at = useRef<Ready>(undefined);
-  const line = far instanceof Far ? far : null;
-  useFar(line);
+  const [r, setR] = useState<Ready | null>(null), [far, setFar] = useState<Line | null | "code" | "plug">(null), account = orak.account!, went = useRef(false), at = useRef<Ready>(undefined);
+  const line = far instanceof Line ? far : null;
+  useLine(line);
   const no = (e: No) => {
     void keep(ask, account, at.current, e.end, e.line);
     say({ t: "no", code: e.code, message: e.message });
@@ -102,6 +105,7 @@ function Sign({ ask, orak, over, onGiven }: { ask: SignAsk; orak: Orak; over: (e
       setR(x);
       await keep(ask, account, x, "no", "Not answered");
       onGiven(() => void keep(ask, account, x, "signed"));
+      if (cabled(orak.kind)) return setFar((await plugged(orak)) ?? "plug");
       const pass = await keptPass();
       setFar(pass ? await Far.start(pass) : "code");
     })().catch(fail);
@@ -116,6 +120,7 @@ function Sign({ ask, orak, over, onGiven }: { ask: SignAsk; orak: Orak; over: (e
       say({ t: "yes", answer: { signed: await answer(ask, r, orak, line) } });
     }).catch((e) => {
       if (!mine) return;
+      if (line.at === "unplugged" && !line.asked) return (went.current = false), setFar("plug");
       if (line.at === "over" && !line.done) return (went.current = false), setFar("code"); // its hour was up
       if (line.at === "moved") return fail(new No(-1, "Another window of Orak took over. Nothing was signed.", "Another window took over."));
       fail(e);
@@ -126,6 +131,7 @@ function Sign({ ask, orak, over, onGiven }: { ask: SignAsk; orak: Orak; over: (e
   if (!r) return <><Phone /><div className="words" data-at="reading"><p className="who"><b>{host(ask.origin)}</b> asks you</p><h1>One moment.</h1></div></>;
   const x = r.reading, who = <p className="who"><b>{host(ask.origin)}</b> asks you to {x.kind === "pay" ? "pay" : "swap"}</p>;
   if (far === "code") return <Pair wanted={orak} who={<p className="who"><b>{host(ask.origin)}</b> asks for {grouped(x.amount)} {x.asset}</p>} done={(f) => setFar(f)} />;
+  if (far === "plug") return <Plug who={<p className="who"><b>{host(ask.origin)}</b> asks for {grouped(x.amount)} {x.asset}</p>} done={setFar} />;
   const its = orak.kind === "practice", on = line?.at === "on";
   const [now, act]: [string, ReactNode?] =
     !line || line.at === "finding" || line.at === "tap" ? ["Looking for your Orak"]
@@ -148,6 +154,29 @@ function Sign({ ask, orak, over, onGiven }: { ask: SignAsk; orak: Orak; over: (e
           {x.memo && <div><dt>No.</dt><dd>{x.memo}</dd></div>}
         </dl>
         <div className="now" role="status"><span><i />{now}</span>{act ?? <button type="button" className="quiet" onClick={() => (void keep(ask, account, r, "no", "Rejected"), say({ t: "no", code: -4, message: "The person said no." }), line?.forget(), window.close())}>Reject</button>}</div>
+      </div>
+    </>
+  );
+}
+/** It isn't plugged in, or Chrome forgot its port when it was pulled out: only a click may bring up Chrome's list again. */
+function Plug({ who, done }: { who: ReactNode; done: (c: Cable) => void }) {
+  const [listens, setListens] = useState(false), [err, setErr] = useState<string>();
+  const find = () => {
+    setErr(undefined);
+    void askForPort().then(async (port) => {
+      if (!port) return;
+      setListens(true);
+      done(await Cable.start(port));
+    }).catch((e) => (setListens(false), setErr((e as Error).message)));
+  };
+  return (
+    <>
+      <Phone />
+      <div className="words rise" data-at={listens ? "listening" : "plug"} role="status">
+        {who}
+        <h1>{listens ? "Listening." : <>Plug in <br />your Orak.</>}</h1>
+        {!listens && <div className="do"><button type="button" className="btn main" onClick={find}>Find it</button></div>}
+        {err && <p className="bad" role="alert">{err}</p>}
       </div>
     </>
   );
