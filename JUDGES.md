@@ -45,7 +45,7 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
    [SECURITY.md](SECURITY.md#the-orak-on-your-own-phone) says what that relay can still learn (`pnpm test:browser:phone`).
 9. **An old account moves in:** **Bring your old account** on `/app`, with a sample if you have none (`packages/sdk/src/move.ts`, `pnpm test:browser:move`).
 10. **Friends who bring a lost account back:** `contracts/orak-account/src/friends.rs`, and `demos/results/10-friends.json` for the whole story on testnet. On the page: `/app/friends`,
-   **Use test friends**, then be Mia and Sam yourself. The wait is 60 seconds there, to try it. What dishonest friends can do is in [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
+   **Use test friends**, then be Mia and Sam yourself. The wait is 60 seconds if you left the first choice on `/try`, to try it; a day and three days are beside it. What dishonest friends can do is in [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
 
 ## What is not done
 

@@ -7,10 +7,15 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { rpc } from "@stellar/stellar-sdk";
+import { Account, Keypair, Networks, Operation, TransactionBuilder, rpc, scValToNative } from "@stellar/stellar-sdk";
 import jsQR from "jsqr";
 import { chromium } from "playwright-core";
 import { ASK, CHROMIUM, SITE, asWindow, browser, button, finger, head, opened, picture, popup, practiceOrak, shooter, switchOn } from "./lib.mjs";
+/** Seconds a new Orak has to wait in this account, from the contract on testnet. */
+const waitOf = async (contract) => {
+  const ask = new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), { fee: "100", networkPassphrase: Networks.TESTNET }).addOperation(Operation.invokeContractFunction({ contract, function: "config", args: [] })).setTimeout(30).build();
+  return Number(scValToNative((await new rpc.Server("https://soroban-testnet.stellar.org").simulateTransaction(ask)).result.retval).timelock);
+};
 
 const PHONE = process.argv.includes("phone"), T0 = Date.now(), done = [], paid = [], say = (m) => (done.push(m), console.log(`${((Date.now() - T0) / 1000).toFixed(1).padStart(6)}s  ok  ${m}`));
 const must = (ok, what) => { if (!ok) throw new Error(what); say(what); };
@@ -53,6 +58,7 @@ try {
   say(`${PHONE ? "a phone" : "the practice Orak"} is connected, and its account is open: ${account}`);
   const sum = (x) => createHash("sha256").update(x).digest("hex"), site = sum(fs.readFileSync(new URL("../../web/public/orak/orak_account_v2.wasm", import.meta.url)));
   must(sum(await new rpc.Server("https://soroban-testnet.stellar.org").getContractWasmByContractId(account)) === site, "its contract on testnet is the site's, the one with friends");
+  must((await waitOf(account)) === 86_400, "a new Orak would wait a day there: nobody picked anything else");
   await home.locator(".have h1 small").waitFor({ timeout: 30_000 });
   await snap("home-empty", home);
 

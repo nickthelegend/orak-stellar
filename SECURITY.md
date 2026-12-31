@@ -80,7 +80,9 @@ all know each other. The wait, the public notice and the old Orak's Cancel are t
 - **Enough dishonest friends** get a new Orak of theirs in after the wait, and with it the money. During the wait the old Orak cancels with one approval. They could start again at
   once and wait again, so the owner changes the list right after.
 - **An owner who is asleep** for the whole wait loses the account to them. The wait is the account's own, set when it opens, and the same one a passkey's swap has. An
-  account with none takes no friends. **Our test accounts wait 60 seconds,** so that the story can be tried. A real one should take days.
+  account with none takes no friends. You pick it from a day, three days and **60 seconds, which is only for trying the story**: whoever
+  has enough friends, or the passkey, and one minute without you, has the account. A day is picked for you where an account is opened to keep (`/start`, the extension), 60 seconds
+  on `/try`, and the pages say so on the clock. It can't be changed later: the contract has no call for that.
 - **A vote can't be carried over.** It names the account, the slot and both keys of the new Orak (as a hash), and the round it is given in. Every new list, every
   cancelled or finished swap and every bring-back that starts begins a new round, and throws the old votes away. A signed vote that somebody held back is refused in the next one (`OldRound`). The host
   takes each signature once, and binds it to this account, this network and an expiry. Votes for different Oraks never add up, not even if they share one of the two keys. A friend has one vote: a
@@ -318,7 +320,8 @@ firmware, so nobody was affected.
 - **Testnet CPU limits.** One ML-DSA-65 verify costs about 2.77 M of the 100 M per-transaction instruction budget; a
   2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
 - **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can
-  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot. [Friends](#friends-who-can-bring-it-back) are the
+  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot, which is why an account to keep
+  should wait a day or more. [Friends](#friends-who-can-bring-it-back) are the
   other way back.
 - **Payment links (SEP-7).** A link is a request from somebody else, so nothing in it is trusted. A shop's name is shown only when the link's
   signature fits the key in `stellar.toml` on that shop's domain, asked for each time; a changed link, a name without proof, or a shop without a

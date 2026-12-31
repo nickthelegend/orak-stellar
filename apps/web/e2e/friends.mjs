@@ -228,12 +228,16 @@ try {
   const pal = await person("a friend with an Orak"), ann = Keypair.random();
   if (!(await fetch(`https://friendbot.stellar.org?addr=${ann.publicKey()}`)).ok) throw new Error("friendbot gave nothing");
   await pal.p.goto(BASE + "/try");
+  await pal.p.getByRole("radio", { name: "1 day" }).click({ timeout: 60_000 }); // an account to keep
   await pal.button("Make my keys").click({ timeout: 60_000 });
   await picked(pal.p, "24 new backup words", "words", 60_000);
   await pal.hold();
   await pal.head(/^Send$/);
   await pal.button("Ask the Orak").waitFor({ timeout: 90_000 });
   const theirs = (await pal.saved()).account;
+  const waits = [(await read()).timelockSecs, (await accountInfo(s, theirs)).timelockSecs];
+  if (waits.join() !== "60,86400") throw new Error(`the accounts wait ${waits.join(" and ")} seconds on testnet, not 60 and 86400`);
+  say("on testnet the first account waits 60 seconds, and the friend's own waits the day that was picked");
   await other.p.goto(BASE + "/app/friends");
   await other.button("Change").click({ timeout: 90_000 });
   await other.p.getByText("Any").first().waitFor();

@@ -55,12 +55,12 @@ If npm answers `EACCES`, the folder for global packages belongs to the system, a
    testnet, about 30 seconds after you opened the page.
 3. **Attack it**: steal today's key, forge the quantum-safe one, reuse an approval, swap the address, or lie to the Orak. Each one runs for
    real. Three end as failed transactions on testnet, with a link; the other two are never signed.
-4. **Lose it**: replace the Orak from a passkey, behind a one-minute clock the old Orak can stop.
+4. **Lose it**: replace the Orak from a passkey, behind a clock the old Orak can stop: a minute on an account to try it, a day or three days if you picked that when you opened it.
 5. **Pick friends** there, and **Use test friends**. Then be Mia: lock the account, or say yes to a new Orak. You play all of them, alone, on testnet.
 
 **Lose your Orak? The people you trust bring your account back.** You pick two to five people, and how many must agree. Any one of them can lock your passkey and your agent at once.
 Enough of them together can bring in a new Orak, after a wait in which the old one can cancel. They never can spend, or change a setting. **But enough of them together can take the
-account if you don't look during the wait.** The rules, and what a dishonest friend can do: [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
+account if you don't look during the wait.** You pick that wait when you open the account: a day, three days, or 60 seconds, which is only for trying it. The rules, and what a dishonest friend can do: [SECURITY.md](SECURITY.md#friends-who-can-bring-it-back).
 
 Then three things for daily life:
 
@@ -80,7 +80,7 @@ raised the target and it fell to 0.20. It can come back when testnet fills up ag
 live, and payments and attacks it really saw, each with its explorer link. The vault's keys aren't public, so nobody can sign for it there.
 
 That Orak is the same firmware compiled to WebAssembly. It is **software, for trying it**: its keys sit in your browser, with
-no hardware protecting them. The real phone has not signed yet (see [what's real](#whats-real-and-whats-not)).
+no hardware protecting them. The real phone has signed one payment so far (see [what's real](#whats-real-and-whats-not)).
 
 ## Proof
 
@@ -149,7 +149,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The first co
 |---|---|
 | Account contract: two signatures, passkey limit, agent allowance, 2 of 3, timed key swap, friends | **Real**, on testnet, 50 contract tests |
 | A payment with a passkey, under the daily limit | **Real**, on testnet: 5 XLM [landed](https://stellar.expert/explorer/testnet/tx/5f51d3b323a767203d7f519836c51e695ddfb42e494537be6f0a209edcd7d23f), 46 more were [refused](https://stellar.expert/explorer/testnet/tx/5c2c03f4359e8cf77e24879403eefd95f31a3dc6444a534982489a656ed7846f). A real WebAuthn passkey, tried in Chrome with its virtual authenticator, not yet with a real finger or phone; in the recorded demos it is a software P-256 key. It isn't post-quantum, and it can start the replacement of an Orak; the old Orak can cancel that during the wait |
-| Trusted friends | **Real**, on testnet, since December 30 ([demo 10](demos/results/10-friends.json)). On that account and on yours the wait is **60 seconds, to try it**; a real one should take days. The friends were test keys that the page or a script made. A friend's page also takes an Orak account of their own, which locked an account on testnet, and Freighter, tried with a stand-in and not with the extension. **Earlier phone images refuse friends calls.** This checkout’s HW-951 image includes the screens, still untried on hardware ([firmware/README.md](firmware/README.md)). Names stay in your browser; the chain has the addresses, for everybody to see. **Accounts opened before December 30 can't get friends:** their contract can't be changed. They work as before |
+| Trusted friends | **Real**, on testnet, since December 30 ([demo 10](demos/results/10-friends.json)). That account waits **60 seconds, to try it**. You pick yours when you open it, and it stays: on `/try` 60 seconds comes first, with a day and three days beside it; on `/start` and in the extension, where people open an account to keep, a day comes first. The friends were test keys that the page or a script made. A friend's page also takes an Orak account of their own, which locked an account on testnet, and Freighter, tried with a stand-in and not with the extension. **Earlier phone images refuse friends calls.** This checkout’s HW-951 image includes the screens, still untried on hardware ([firmware/README.md](firmware/README.md)). Names stay in your browser; the chain has the addresses, for everybody to see. **Accounts opened before December 30 can't get friends:** their contract can't be changed. They work as before |
 | The Orak in your browser | **Real firmware logic, not hardware.** The device code compiled to WebAssembly ([firmware/web](firmware/web)), byte for byte reproducible with the same compiler. Its keys are in the browser's storage, so any script on the page could read them. The "steal the key" attack does exactly that. Test money only |
 | The Orak on your own phone | **Software, not hardware**: the same firmware logic in that phone's browser, with its keys in the browser's storage. What laptop and phone say to each other is sealed; the relay between them can delay or drop it, not read or change it ([SECURITY.md](SECURITY.md#the-orak-on-your-own-phone)). Tested with two Chromes on one computer, not yet with a real iPhone or Android phone |
 | The Orak app for Android | **Software, on your phone,** not a hardware wallet. The firmware's own C code in an app: keys sealed by Android's Keystore, your finger or the phone's lock for each signature, and it rings while closed, without Google's push service. A signed build ran the whole round on a virtual phone with Android 15, on testnet; it hasn't been on a real one ([download](https://github.com/nickthelegend/orak-stellar/releases/tag/app-v0.1.1), [apps/phone](apps/phone), [SECURITY.md](SECURITY.md#the-orak-app-for-android)) |
@@ -219,12 +219,12 @@ What the project has on testnet is paid until June 20, 2027 or later ([`pnpm ext
 ```sh
 pnpm verify                  # every server starts and answers; every recorded transaction against Horizon
 pnpm test:contract           # 50 contract tests
-pnpm test:firmware           # 377 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
+pnpm test:firmware           # 388 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
 pnpm test:flash:qemu         # the web installer against the ESP32 ROM and firmware
 pnpm test:browser:flash      # the same through /flash in Chrome, plus unsupported browsers
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU
 pnpm test:pin:qemu set locked crash ten   # its PIN there: power cuts, and a crash whose flash is searched for the keys
-pnpm test:browser            # 24 routes at 6 widths in Chrome, then their special states: 337 checks. `pnpm start` has to be running
+pnpm test:browser            # 24 routes at 6 widths in Chrome, then their special states: 346 checks. `pnpm start` has to be running
 pnpm test:browser:testnet    # the whole browser story on testnet, 4 to 5 minutes
 pnpm test:browser:pass       # a passkey pays alone, up to the daily limit, and is refused over it. After `pnpm web:build`
 pnpm test:browser:friends    # friends lock an account and bring it back, twice, the second time from a browser that never saw it. After `pnpm web:build`

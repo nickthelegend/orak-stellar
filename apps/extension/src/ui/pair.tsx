@@ -1,6 +1,7 @@
 // Getting an Orak: a code, a phone that scans it (or the practice one in a window), its keys, its account. The extension sees public keys only.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type ReactNode } from "react";
+import { DAY, WAITS, spoken } from "orak-stellar-sdk/browser";
 import { isAccount, notIts, openAccount, readable, type Step } from "../account";
 import { forget, get, put, type Orak } from "../db";
 import { Far, asOrak } from "../far";
@@ -9,7 +10,7 @@ import { Phone, Qr, practice, useFar } from "./parts";
 type Doing = { t: "keys" } | { t: "opening"; at: Step } | { t: "paste"; busy?: boolean };
 /** `wanted`: only this Orak will do, because an account is in use. `done`: it is on, and everything about it is kept. */
 export function Pair({ wanted, done, who }: { wanted?: Orak; done: (far: Far, orak: Orak) => void; who?: ReactNode }) {
-  const [far, setFar] = useState<Far | null>(null), [err, setErr] = useState<string>(), [doing, setDoing] = useState<Doing | null>(null), [kind, setKind] = useState<Orak["kind"]>("phone"), [id, setId] = useState(""), [turn, setTurn] = useState(0);
+  const [far, setFar] = useState<Far | null>(null), [err, setErr] = useState<string>(), [doing, setDoing] = useState<Doing | null>(null), [kind, setKind] = useState<Orak["kind"]>("phone"), [id, setId] = useState(""), [wait, setWait] = useState(DAY), [turn, setTurn] = useState(0);
   useFar(far);
   useEffect(() => {
     let on = true, mine: Far | undefined;
@@ -46,7 +47,7 @@ export function Pair({ wanted, done, who }: { wanted?: Orak; done: (far: Far, or
   const attempt = (f: () => Promise<void>) => (setErr(undefined), void f().catch((e) => (setErr(readable(e)), setDoing(null))));
   const open = () => attempt(async () => {
     setDoing({ t: "opening", at: 0 });
-    await settle(await openAccount(asOrak(keys!, kind), (at) => setDoing({ t: "opening", at })));
+    await settle(await openAccount(asOrak(keys!, kind), wait, (at) => setDoing({ t: "opening", at })));
   });
   const make = () => attempt(async () => (setDoing({ t: "keys" }), await far!.makeKeys(), setDoing(null)));
   const paste = () => attempt(async () => {
@@ -69,7 +70,7 @@ export function Pair({ wanted, done, who }: { wanted?: Orak; done: (far: Far, or
     : !keys ? doing ? ["words", <>Write down <br />its 24 words.</>] : ["make", <>It needs <br />its own keys.</>, <button type="button" className="btn main" onClick={make}>Make them on it</button>]
     : doing?.t === "opening" ? ["opening", "Opening your account.", <ol className="steps">{["Test money", "Account", "Its balance"].map((s, i) => <li key={s} className={i < doing.at ? "did" : i === doing.at ? "at" : ""}><i />{s}</li>)}</ol>]
     : doing?.t === "paste" ? ["paste", <>Which account <br />is yours?</>, <><input className="field" autoFocus placeholder="C…" aria-label="Your account’s address" spellCheck={false} value={id} onChange={(e) => (setId(e.target.value), setErr(undefined))} onKeyDown={(e) => e.key === "Enter" && paste()} /><button type="button" className="btn main" disabled={!id.trim() || doing.busy} onClick={paste}>Use it</button></>]
-    : ["open", <>It’s connected.</>, <div className="do"><button type="button" className="btn main" onClick={open}>Open its account</button><button type="button" className="quiet" onClick={() => setDoing({ t: "paste" })}>I have one</button></div>];
+    : ["open", <>It’s connected.</>, <><div className="waits" role="radiogroup" aria-labelledby="waits-h"><span id="waits-h">Time to stop a new Orak</span>{[...WAITS].sort((a, b) => Number(a < DAY) - Number(b < DAY)).map((w) => <button key={w} type="button" role="radio" aria-checked={w === wait} onClick={() => setWait(w)}>{spoken(w).join(" ")}{w < DAY && <small>to try</small>}</button>)}</div><div className="do"><button type="button" className="btn main" onClick={open}>Open its account</button><button type="button" className="quiet" onClick={() => setDoing({ t: "paste" })}>I have one</button></div></>];
   return (
     <>
       {at !== "code" && <Phone at={["tap", "words", "make"].includes(at) ? "rings" : at === "err" ? "bad" : "shut"} />}

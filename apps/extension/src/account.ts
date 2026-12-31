@@ -11,7 +11,7 @@ export const readable = (e: unknown) => {
   return /Failed to fetch|NetworkError|Load failed|^friendbot:/i.test(m) ? "Testnet doesn’t answer. Try again." : isBusy(m) ? "Testnet is busy. Try again." : m;
 };
 
-const DAILY_LIMIT = 50n, TIMELOCK = 60;
+const DAILY_LIMIT = 50n;
 export const isAccount = (s: string) => /^C[A-Z2-7]{55}$/.test(s);
 
 /** Does this account answer to this Orak alone? Both its keys are compared with what testnet has. Null: yes. */
@@ -27,7 +27,8 @@ export async function notIts(id: string, o: Orak): Promise<string | null> {
 
 /** Money for the fee, the account, money in it. */
 export type Step = 0 | 1 | 2;
-export async function openAccount(o: Orak, on: (step: Step) => void): Promise<string> {
+/** `wait`: seconds a new Orak waits before it is in, and the old one can cancel. */
+export async function openAccount(o: Orak, wait: number, on: (step: Step) => void): Promise<string> {
   on(0);
   const wasm = new Uint8Array(await (await fetch("account-contract.wasm")).arrayBuffer()), payer = Keypair.random();
   await friendbot(payer.publicKey());
@@ -36,7 +37,7 @@ export async function openAccount(o: Orak, on: (step: Step) => void): Promise<st
   const money = friendbot(id); // a contract's address can hold XLM before its code is there
   money.catch(() => {});
   const { wasmHash } = await uploadWasm(chain, payer, wasm);
-  const rules = [vec([orakVal({ ed: fromB64(o.ed), pq: fromB64(o.pq) })]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(TIMELOCK)];
+  const rules = [vec([orakVal({ ed: fromB64(o.ed), pq: fromB64(o.pq) })]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(wait)];
   const d = await deployContract(chain, payer, wasmHash, rules, salt, { show: () => {}, ask: async () => true }); // faucet money, whatever it costs
   if (d.contractId !== id) throw new Error(`The account landed at ${d.contractId}, not ${id}.`);
   on(2);

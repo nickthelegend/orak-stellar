@@ -38,7 +38,7 @@ it("an account, a whole transaction, an approval, and what the ledger says", asy
   const made = far.makeKeys();
   await far.until(() => far.screen === "words");
   hold();
-  const orak = asOrak(await made, "phone"), account = (orak.account = await openAccount(orak, () => {}));
+  const orak = asOrak(await made, "phone"), account = (orak.account = await openAccount(orak, 60, () => {}));
   console.log("account", account, await holds(account));
   expect(await notIts(account, orak)).toBeNull();
 

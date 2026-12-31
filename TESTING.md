@@ -3,7 +3,7 @@
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 50 passed (Dec 30), 24 of them on [friends](#trusted-friends-dec-30-2026) | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 377 passed (Dec 30) | 161 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 42 of them on what [friends](#trusted-friends-dec-30-2026) ask of an Orak; 17 on the new Orak's code and the friends' own transactions; 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 25 on what another app may ask, 12 on an old account moving in, 5 on the daily limit and 5 on a busy server. One more, ten minutes in real time, only runs when asked |
+| Firmware logic + SDK | `pnpm test:firmware` | 388 passed (Dec 31) | 161 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 42 of them on what [friends](#trusted-friends-dec-30-2026) ask of an Orak; 17 on the new Orak's code and the friends' own transactions; 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 25 on what another app may ask, 12 on an old account moving in, 5 on the daily limit, 5 on a busy server and 11 on the waits a new account can have. One more, ten minutes in real time, only runs when asked |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 309,940 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
@@ -615,6 +615,16 @@ a try that was being checked stays counted, and only the right PIN clears the co
 
 How long the PIN holds against a copy of the flash: `python3 firmware/test/guess.py <flash>` finds it, on all cores. Measured for a minute each on an Apple M4 with ten
 cores: 128,280 tries at 10,000 rounds, the least the firmware ever uses (2,138 a second, all million in 8 minutes), and 103,550 at 15,000 (1,723 a second, 10 minutes).
+
+## The wait before a new Orak is in (Dec 31, 2026)
+
+Every account the pages opened waited 60 seconds: long enough to watch, and far too short for an owner who sleeps. The contract always took any wait, so only the pages changed:
+the wait is picked before an account opens, and 60 seconds is marked "to try".
+
+- `pnpm test:browser wait`: nine checks, at 1440, 390 and 360 px. `/try` has 60 seconds picked and keeps another choice over a reload. `/start` has a day picked, for an Orak without
+  keys and for one that has them, and a day is what the account is then opened with. The Orak on the cable is a stand-in that answers with a public key and signs nothing.
+- `pnpm test:browser:friends` picks a day for one account and leaves the first choice for another, then reads both from testnet: 86,400 and 60 seconds.
+- `pnpm --filter orak-stellar-extension test:testnet` opens an account without picking anything, and reads a day from testnet.
 
 ## The script for the real phone (Dec 22 2026)
 

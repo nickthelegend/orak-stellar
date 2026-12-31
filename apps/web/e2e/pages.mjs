@@ -6,10 +6,11 @@
 // Then the same pages as a copy hosted elsewhere, without a bridge: nothing asks for one, and every link leads somewhere.
 // Then Approvals: every recorded step, and the screen the phone showed for it.
 // Then the app with testnet out of reach, or taking no writes: it opens, and /try shows the shared demo vault.
+// Then the wait a new account gets: a minute first where people try it, a day first where they open one to keep.
 // Then what is typed on the Orak (24 words, a PIN), and a shop's payment link: opened, pasted, and held up to a camera.
 //   pnpm start          (in one terminal)
 //   pnpm test:browser   (in another). No keys and no payments: see test:browser:testnet for those.
-//   pnpm test:browser call hosted   only those parts. All of them: pages call race holds hosted flat approvals offline vault words pin link; `states` is the last five
+//   pnpm test:browser call hosted   only those parts. All of them: pages call race holds hosted flat approvals offline vault wait words pin link; `states` is the last six
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -18,10 +19,10 @@ import path from "node:path";
 import { Keypair, Networks, TransactionBuilder } from "@stellar/stellar-sdk";
 import { BASE, camera, chrome, cutOff, finger, hostedCopy, onTop, picked, reachable } from "./lib.mjs";
 
-const PARTS = ["pages", "call", "race", "holds", "hosted", "flat", "approvals", "offline", "vault", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(-5) : [x]));
+const PARTS = ["pages", "call", "race", "holds", "hosted", "flat", "approvals", "offline", "vault", "wait", "words", "pin", "link"], asked = process.argv.slice(2).flatMap((x) => (x === "states" ? PARTS.slice(-6) : [x]));
 const odd = asked.find((x) => !PARTS.includes(x)), does = (x) => !asked.length || asked.includes(x);
 if (odd) {
-  console.error(`There is no part called ${odd}. There are: ${PARTS.join(", ")}, and states for the last five`);
+  console.error(`There is no part called ${odd}. There are: ${PARTS.join(", ")}, and states for the last six`);
   process.exit(1);
 }
 await reachable();
@@ -623,6 +624,68 @@ await vault("writes blocked", noWrites(400_000_000), /Can’t reach testnet/, {
     await finger(p).hold();
   },
 });
+}
+// How long a new Orak waits is picked before an account opens. /start is for an Orak on a cable: here a stand-in for one answers on the browser's
+// port, with a public key and no signature. That the contract gets what was picked is read from testnet in friends.mjs and testnet.mjs.
+const cable = (keys) => {
+  let out;
+  const says = (m) => out.enqueue(new TextEncoder().encode(JSON.stringify(m) + "\n")), hello = { t: "hello", fw: "stand-in", signer: "device", board: "none", has_keys: !!keys, address: keys?.address ?? "", pq_fp: keys?.pq_fp ?? "", context: "" };
+  const port = {
+    readable: new ReadableStream({ start: (c) => void (out = c) }),
+    writable: new WritableStream({ write: (b) => { for (const l of new TextDecoder().decode(b).split("\n")) { const t = l.trim() && JSON.parse(l).t; if (t === "hello") says(hello); if (t === "screen") says({ t, screen: keys ? "home" : "no_keys" }); if (t === "keys") says({ t, ...keys }); } } }),
+    open: async () => {}, close: async () => {}, setSignals: async () => {}, getInfo: () => ({}),
+  };
+  Object.defineProperty(navigator, "serial", { configurable: true, value: { requestPort: async () => port, getPorts: async () => [], addEventListener() {} } });
+};
+if (does("wait")) for (const [width, height] of [[1440, 900], [390, 844], [360, 640]]) {
+  const ed = Keypair.random(), pq = Buffer.alloc(1952, 7), keys = { address: ed.publicKey(), ed: Buffer.from(ed.rawPublicKey()).toString("hex"), pq: pq.toString("base64"), pq_fp: "0000-0000" };
+  const TRY = ["60 secondsto try", "1 day", "3 days"], KEEP = ["1 day", "3 days", "60 secondsto try"];
+  const seen = async (p, says, want, on) => {
+    const all = p.getByRole("radiogroup", { name: "Time to stop a new Orak" }).getByRole("radio");
+    await all.first().waitFor({ timeout: 25_000 });
+    await p.waitForTimeout(700);
+    const got = await all.evaluateAll((x) => x.map((e) => [e.textContent, e.getAttribute("aria-checked") === "true", e.getBoundingClientRect().height]));
+    if (JSON.stringify(got.map(([t]) => t)) !== JSON.stringify(want)) throw new Error(`${says} offers ${got.map(([t]) => t).join(", ")}`);
+    if (got.filter(([, is]) => is).map(([t]) => t).join() !== on) throw new Error(`${says} has ${got.filter(([, is]) => is).map(([t]) => t)} picked, not ${on}`);
+    if (got.some(([, , h]) => h < 44)) throw new Error(`${says} has a choice under 44 px`);
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/wait-${says.replace(/\W+/g, "-")}-${width}.png` });
+    const wrong = [...(await p.evaluate(cutOff)), ...(await p.evaluate(onTop))], wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (wrong.length || wide > 0) throw new Error(`${says}: ${wrong.join(", ")}${wide > 0 ? ` scrolls sideways by ${wide}px` : ""}`);
+    return all;
+  };
+  const run = async (name, init, f) => {
+    const ctx = await t.newContext({ viewport: { width, height } }), at = `${width} ${name}`;
+    await noWrites(400_000_000)(ctx);
+    if (init) await ctx.addInitScript(cable, init.keys);
+    try {
+      await f(await ctx.newPage());
+      console.log(`ok    ${at}`);
+    } catch (e) {
+      fail(`${at}: ${e.message.split("\n")[0]}`);
+    }
+    await ctx.unrouteAll({ behavior: "ignoreErrors" });
+    await ctx.close();
+  };
+  await Promise.all([
+    run("the wait on /try: a minute first, and a reload keeps what was picked", null, async (p) => {
+      await p.goto(BASE + "/try");
+      await (await seen(p, "try", TRY, TRY[0])).nth(2).click();
+      await p.reload();
+      await seen(p, "try again", TRY, "3 days");
+    }),
+    run("the wait of an Orak without keys, on /start: a day first", {}, async (p) => {
+      await p.goto(BASE + "/start");
+      await p.getByRole("button", { name: "Connect", exact: true }).click();
+      await seen(p, "start no keys", KEEP, "1 day");
+    }),
+    run("the wait of an Orak with keys, on /start: a day first, and that is what its account is opened with", { keys }, async (p) => {
+      await p.goto(BASE + "/start");
+      await p.getByRole("button", { name: "Connect", exact: true }).click();
+      await seen(p, "start", KEEP, "1 day");
+      await p.getByRole("button", { name: "Open its account" }).click();
+      await p.waitForFunction(() => Object.values(localStorage).some((v) => v.startsWith("{") && JSON.parse(v).wait === 86_400), null, { timeout: 5000 });
+    }),
+  ]);
 }
 // 24 words typed on the Orak: SEP-0005's published test phrase, as digits on its keys (packages/sdk/test/backup-words.ts works them out)
 const PHRASE = "2360#48700#5800#3450#2840#94700#74250#32200#46780#77700#3900#7587#8480#28840#2272#228#3378000#7542#33700#72820#2626#2336#3769#2388#", STANDS_FOR = "FQ3546sQ8/jxQo1yOmU5Zi4YHsh4E1U5bOxfws4I12A=";

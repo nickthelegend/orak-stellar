@@ -78,6 +78,7 @@ import {
   type TxRecord,
   type TxSigner,
   type WebSerialPort,
+  DAY, TRY_WAIT, WAITS,
 } from "orak-stellar-sdk/browser";
 import { LOCAL } from "../api";
 import { RUNS } from "../data";
@@ -90,7 +91,6 @@ import { PhoneDevice } from "./phone-device";
 import { UsbDevice } from "./usb";
 import { createPasskey, passkeySigner, type SavedPasskey } from "./passkey";
 
-export const TIMELOCK = 60; // seconds; the demo vault uses 120, a real account would use days
 const DAILY_LIMIT = 50n;
 const swap = RUNS.find((r) => r.id.startsWith("2-"));
 /** Two real testnet accounts from the recorded demos: the friend you mean to pay, and the attacker. */
@@ -142,6 +142,8 @@ interface Saved {
   lost?: string;
   /** that one is on a phone */
   phone?: boolean;
+  /** seconds a new Orak waits in the account that is being opened */
+  wait?: number;
   /** which Orak holds slot 0 ("usb": the one outside this page, else the name of a software one), and which one it replaced */
   current: string;
   previous?: string;
@@ -407,7 +409,10 @@ async function plugged(d: UsbDevice | PhoneDevice) {
   // keys made or typed on it just now belong to the account that is being opened; otherwise it brings its own
   if (key || localStorage.getItem(k)) {
     await enter(k);
-    if (phone && !saved?.account) void open(); // its keys are older than this laptop's record of them
+    if (phone && !saved?.account) {
+      if (saved && chosen) save({ wait: chosen }); // /try showed it
+      void open();
+    } // its keys are older than this laptop's record of them
     return;
   }
   key = k;
@@ -449,28 +454,57 @@ const begin = () => {
 /** Keys typed on the Orak as 24 words, instead of made there. An account of theirs that this browser knows stays as it is. */
 const restored = () => (saved?.account || saved?.lost ? undefined : open());
 
+/** The wait that the place on screen shows. It is written into this Orak's record at once, so that a second try or a reload opens with the same one. */
+let chosen: number | undefined;
+const pick = (first: number) => "orak.wait." + first;
+/** /start is about the Orak outside this page: it leaves the record of the one in here alone. */
+const settable = (first: number) => !!saved && !saved.account && (first === TRY_WAIT || key !== SOFT);
+export function shownWait(first: number) {
+  const known = [settable(first) ? saved!.wait : undefined, picked(first)].find((w) => w && WAITS.includes(w));
+  return known ?? first;
+}
+/** What was picked here before a reload. */
+const picked = (first: number, is?: number) => {
+  try {
+    if (is) sessionStorage.setItem(pick(first), String(is));
+    return Number(sessionStorage.getItem(pick(first)));
+  } catch {
+    return 0; // a browser that keeps nothing
+  }
+};
+export function chooseWait(secs: number, first: number) {
+  chosen = secs;
+  picked(first, secs);
+  if (settable(first)) save({ wait: secs });
+}
+const keepWait = () => {
+  if (!saved!.wait) save({ wait: chosen ?? (key === SOFT ? TRY_WAIT : DAY) });
+  return saved!.wait!;
+};
+
 /** Step one: the Orak makes its keys (you hold "I wrote them") while friendbot funds this page's fee payer. */
 export async function makeKeys() {
   begin();
+  keepWait();
   funding = friendbot(payer().publicKey());
   funding.catch(() => {}); // reported when open() awaits it
   await state.device!.makeKeys();
   await open();
 }
 
-/** The account contract's code, with friends (orak_account.wasm beside it is what older accounts have), and what its constructor gets: this Orak, one signature, 50 XLM a day, a 60 s timelock. */
+/** The account contract's code, with friends (orak_account.wasm beside it is what older accounts have), and what its constructor gets: this Orak, one signature, 50 XLM a day, and the wait that was picked. */
 const code = () =>
   fetch("/orak/orak_account_v2.wasm").then(async (r) => {
     if (!r.ok) throw new Error(`the account contract's code did not load (HTTP ${r.status})`);
     return new Uint8Array(await r.arrayBuffer());
   });
-const rules = (keys: { ed: Uint8Array; pq: Uint8Array }) => [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(TIMELOCK)];
+const rules = (keys: { ed: Uint8Array; pq: Uint8Array }, wait: number) => [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(wait)];
 
 /** Asks the network what an account costs before anyone makes one: keys of the right size are all it needs. */
 export async function priceOpening() {
   try {
     const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error("testnet took too long")), 15_000));
-    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code()), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) }))]), tooDear: undefined });
+    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code()), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) }, TRY_WAIT))]), tooDear: undefined });
   } catch (e) {
     set({ openCost: null, tooDear: e instanceof FeeTooHighError ? e.message : undefined }); // anything else: opening says it
   }
@@ -481,6 +515,7 @@ export async function open() {
   const keys = state.device?.keys;
   if (!keys) return;
   begin();
+  const wait = keepWait();
   const txs: Opening["txs"] = { ...saved!.opened };
   const at = (step: Opening["step"], error?: string) => set({ opening: { step, txs: { ...txs }, error } });
   let step: OpenStep = "payer";
@@ -495,7 +530,7 @@ export async function open() {
     const fund = friendbot(id); // a contract address can hold XLM before its code is deployed
     fund.catch(() => {});
     const { wasmHash } = await uploadWasm(s, payer(), await code()); // already on testnet: uploads only if it has expired
-    const d = await deployContract(s, payer(), wasmHash, rules(keys), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee, topUp });
+    const d = await deployContract(s, payer(), wasmHash, rules(keys, wait), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee, topUp });
     if (d.contractId !== id) throw new Error(`the account landed at ${d.contractId}, not ${id}`);
     txs.deploy = ref(d.tx);
     at((step = "fund"));
@@ -739,7 +774,7 @@ export const oraks = (): (Device | null)[] => {
   const first = !saved?.first || saved.first === saved.current ? state.device : saved.first === saved.previous ? state.other : null;
   return [first, ...state.crew];
 };
-const teamRules = (keys: { ed: Uint8Array; pq: Uint8Array }[]) => [vec(keys.map(orakVal)), u32(2), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(TIMELOCK)];
+const teamRules = (keys: { ed: Uint8Array; pq: Uint8Array }[]) => [vec(keys.map(orakVal)), u32(2), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(DAY)];
 
 /** Asked before anybody makes a key: three keys of the right size are all it needs. */
 export async function priceTreasury() {

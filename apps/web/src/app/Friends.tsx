@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { MAX_FRIENDS, MIN_FRIENDS, codeOf, fromHex, orakCode, orakHash, toHex, wrongFriend, type Vote } from "orak-stellar-sdk/browser";
+import { MAX_FRIENDS, MIN_FRIENDS, codeOf, fromHex, orakCode, orakHash, toHex, wrongFriend, type Vote, DAY, spoken } from "orak-stellar-sdk/browser";
 import { Icons } from "../components/kit";
 import { shortAddr } from "../data";
 import { knownFriends, linkFor, nameOf, type Friend } from "../orak/friends";
@@ -27,14 +27,14 @@ export function useNow(on: boolean) {
   }, [on]);
   return now;
 }
-/** A wait in the unit somebody would say it in. */
-export function spoken(secs: number): [n: number, unit: string] {
-  const [n, unit] = secs < 100 ? [Math.ceil(secs), "second"] : secs < 5400 ? [Math.ceil(secs / 60), "minute"] : secs < 172_800 ? [Math.ceil(secs / 3600), "hour"] : [Math.ceil(secs / 86_400), "day"];
-  return [n, n === 1 ? unit : unit + "s"];
-}
 export function Count({ eta, now, whole }: { eta: number; now: number; whole: number }) {
   const left = Math.max(0, eta - now), [n, unit] = spoken(left);
-  return <div className="count" role="timer" aria-label={`${n} ${unit} left`}><strong>{n}</strong><b>{unit}</b><i style={{ transform: `scaleX(${Math.max(0, 1 - left / Math.max(1, whole))})` }} /></div>;
+  return (
+    <>
+      <div className="count" role="timer" aria-label={`${n} ${unit} left`}><strong>{n}</strong><b>{unit}</b><i style={{ transform: `scaleX(${Math.max(0, 1 - left / Math.max(1, whole))})` }} /></div>
+      {whole < DAY && <p className="trace">This short wait is only for trying.</p>}
+    </>
+  );
 }
 
 /** One friend: their name, and one thing to do or what they did. */
@@ -109,7 +109,7 @@ function Pick({ account, old, had, wait, onDone, act, busy, wrong }: { account: 
           {who.length >= MIN_FRIENDS && (
             <dl className="slip-facts first risk">
               <div><dt>If you don’t look</dt><dd>{n} together can take it</dd></div>
-              <div><dt>Time to cancel</dt><dd>{spoken(wait).join(" ")}</dd></div>
+              <div><dt>Time to cancel</dt><dd>{spoken(wait).join(" ")}{wait < DAY && ", to try"}</dd></div>
             </dl>
           )}
           {wrong}

@@ -7,18 +7,10 @@ import { Icons } from "../components/kit";
 import { passkeysWork } from "../orak/passkey";
 import { useScreen } from "../orak/phone/Phone";
 import { Cost, OnChain } from "../orak/Stage";
-import { ALICE, TIMELOCK, addPasskey, cancelSwap, clearRun, finishSwap, newOrak, pay, priceSwap, proposeSwap, tryOldOrak, useOrak } from "../orak/store";
+import { Count, useNow } from "../app/Friends";
+import { ALICE, addPasskey, cancelSwap, clearRun, finishSwap, newOrak, pay, priceSwap, proposeSwap, tryOldOrak, useOrak } from "../orak/store";
 import { EDGE, Wrong, useAct, working } from "./parts";
 
-function useNow(on: boolean) {
-  const [now, set] = useState(() => Date.now() / 1000);
-  useEffect(() => {
-    if (!on) return;
-    const t = setInterval(() => set(Date.now() / 1000), 500);
-    return () => clearInterval(t);
-  }, [on]);
-  return now;
-}
 const DONE: Record<string, string> = { passkey: "Passkey added.", propose: "The wait has begun.", cancel: "Swap cancelled." };
 const Main = ({ onClick, children, second, disabled }: { onClick: () => void; children: ReactNode; second?: boolean; disabled?: boolean }) => <button type="button" className={"btn big " + (second ? "on-deck" : "primary")} disabled={disabled} onClick={onClick}>{children}</button>;
 
@@ -89,7 +81,7 @@ export default function Lose({ onCall }: { onCall: OnCall }) {
         <div className="losing">
           <ol className="swaps" aria-label={`Step ${step + 1} of 5`}>{Array.from({ length: 5 }, (_, i) => <li key={i} className={i < step ? "done" : i === step ? "now" : ""} />)}</ol>
           <h1 className={step === 3 ? "small" : ""} aria-live="polite">{head}</h1>
-          {step === 3 && <div className="count" role="timer" aria-label={`${left} seconds left`}><strong>{left}</strong><b>seconds</b><i style={{ transform: `scaleX(${Math.max(0, 1 - left / Math.max(1, o.info?.timelockSecs ?? TIMELOCK))})` }} /></div>}
+          {step === 3 && rot && <Count eta={rot.eta} now={now} whole={o.info!.timelockSecs} />}
           <Wrong o={o} err={err} />
           <div className="desk-go">{body}</div>
           {r?.tx && r.phase === "landed" && step < 4 && <p className="trace">{said}{r.tx.fee !== undefined && <Cost paid={r.tx.fee} />}<OnChain tx={r.tx} /></p>}

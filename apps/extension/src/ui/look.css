@@ -64,6 +64,12 @@ svg { display: block; flex: none; }
 .words .sum { font-family: var(--display); font-size: calc(76px * var(--fit, 1)); font-weight: 460; line-height: 0.95; letter-spacing: -0.045em; white-space: nowrap; }
 .words .sum small { font-size: 0.42em; letter-spacing: -0.02em; color: var(--on-deck-2); margin-left: 0.18em; }
 .words .bad { color: var(--bad-on-deck); }
+.waits { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.waits > span { flex: 0 0 100%; margin-bottom: 4px; font-size: 16px; color: var(--on-deck-2); }
+.waits button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--on-deck-2); cursor: pointer; font: 600 16px/1 var(--sans); white-space: nowrap; }
+.waits button:hover { color: #fff; }
+.waits button[aria-checked="true"] { background: rgba(227, 236, 230, 0.12); color: #f1f6f2; }
+.waits small { font: 500 14px/1 var(--sans); }
 .do { display: grid; gap: 4px; margin-top: 6px; }
 .do.two { grid-template-columns: 1fr auto; align-items: center; }
 .home .words .do { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

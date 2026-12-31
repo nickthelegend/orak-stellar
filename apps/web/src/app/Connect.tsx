@@ -2,12 +2,13 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { hasWebSerial } from "orak-stellar-sdk/browser";
+import { DAY, hasWebSerial } from "orak-stellar-sdk/browser";
 import { LOCAL, api, usePoll, type Status } from "../api";
 import { feeXlm, Icons } from "../components/kit";
 import { Turns, m } from "../components/motion";
 import { shortAddr } from "../data";
 import { OnChain } from "../orak/Stage";
+import { Waits } from "../orak/Waits";
 import { boot, connect, makeKeys, open, useOrak, type OpenStep } from "../orak/store";
 import { useMedia } from "../table/useTall";
 import { RENDER, Table } from "../table/Table";
@@ -42,14 +43,14 @@ export default function Connect() {
     : usb.state === "opening" ? ["opening", <>Listening.</>, <p>Keep it plugged in.</p>]
     : usb.state === "pin" ? ["pin", <>Type your PIN <br />on it.</>, null]
     : words ? ["words", <>Write down its <br />24 words.</>, <p>Then hold # on it.</p>]
-    : usb.state === "empty" ? ["empty", <>It has no <br />keys yet.</>, <div className="desk-go"><button type="button" className="btn primary big" onClick={() => void keys()}>Make its keys</button></div>]
+    : usb.state === "empty" ? ["empty", <>It has no <br />keys yet.</>, <><Waits first={DAY} /><div className="desk-go"><button type="button" className="btn primary big" onClick={() => void keys()}>Make its keys</button></div></>]
     : mine && opening ? ["open", <>Opening its <br />account.</>, <ol className="opens" aria-live="polite">{STEPS.map(([s, says], i) => { const at = STEPS.findIndex(([x]) => x === opening.step); return <li key={s} className={i < at ? "done" : i === at ? "now" : ""}><i>{i < at && Icons.check}</i>{says}{opening.txs[s] && <OnChain tx={opening.txs[s]!} />}</li>; })}</ol>]
     : mine && o.account ? ["on", <>It’s here.</>, <><p title={o.device?.keys?.address}>{o.device?.keys && shortAddr(o.device.keys.address)}</p><div className="desk-go"><Go to="/app">Open the account</Go></div></>]
-    : mine ? ["new", <>It’s here.</>, <><p title={o.device?.keys?.address}>{o.device?.keys && shortAddr(o.device.keys.address)}</p><div className="desk-go"><button type="button" className="btn primary big" disabled={!!o.tooDear} onClick={() => void open()}>Open its account</button></div>{typeof o.openCost === "number" && <small>Costs {feeXlm(o.openCost)} test XLM, from the faucet</small>}</>]
+    : mine ? ["new", <>It’s here.</>, <><p title={o.device?.keys?.address}>{o.device?.keys && shortAddr(o.device.keys.address)}</p><Waits first={DAY} /><div className="desk-go"><button type="button" className="btn primary big" disabled={!!o.tooDear} onClick={() => void open()}>Open its account</button></div>{typeof o.openCost === "number" && <small>Costs {feeXlm(o.openCost)} test XLM, from the faucet</small>}</>]
     : ["off", <>Plug in <br />your Orak.</>, <><div className="desk-go"><button type="button" className="btn primary big" onClick={() => void connect()}>Connect</button><Link to="/try" className="btn on-deck big">I don’t have one</Link></div></>];
   const rose = o.feeAsk, trouble = err ?? usb.error ?? (mine ? opening?.error ?? o.tooDear : undefined);
   return (
-    <Table call={{ chip: RENDER, room: [104, big ? 376 : 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
+    <Table call={{ chip: RENDER, room: [104, big ? 376 : key === "new" ? 400 : 296], at: ["opening", "pin", "empty", "words"].includes(key) ? "ringing" : "still", lamp: ["off", "cannot"].includes(key) || (key === "bridge" && !waits) ? "off" : "ask" }} className="desk plug" bell>
       <div className="desk-in">
         <Turns initial={false}>
           <m.div key={rose ? "fee" : key} className="desk-type" {...(rose && { role: "alertdialog", "aria-labelledby": "fee-h" })} {...RISE}>

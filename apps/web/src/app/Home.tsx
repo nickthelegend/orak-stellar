@@ -1,5 +1,6 @@
 // The account's home. On the table: what it holds, and the phone, asleep. On the sheet over it: what each key may still spend
 // today, what waits for you, and what moved. Copyright (c) 2026 Nivesh Gajengi. MIT License.
+import { spoken } from "orak-stellar-sdk/browser";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { usePoll, type Pending } from "../api";
@@ -60,16 +61,16 @@ function Keys({ a, signs }: { a: AccountInfo; signs: boolean }) {
   const left = (cap: number, spent: number) => Math.max(0, cap - spent), allow = signs ? "/app/allowance" : undefined;
   const pass = left(a.dailyLimitXlm, a.spentToday.passkeyXlm), agent = a.agent && left(a.agent.perDay, a.spentToday.agent);
   const used = (cap: number, l: number, asset: string) => `${fmtXlm(cap - l)} of ${fmtXlm(cap)} ${asset} spent today`;
-  const wait = a.rotation ? Math.max(0, Math.ceil((a.rotation.eta - Date.now() / 1000) / 60)) : 0;
+  const wait = a.rotation ? Math.max(0, a.rotation.eta - Date.now() / 1000) : 0;
   return (
     <ul className="keys" aria-label="What each key may spend">
       <Key name="Orak" says={a.oraks.length > 1 ? `${a.threshold} of ${a.oraks.length} sign` : "Any amount"} tone="all" />
       {a.agent ? <Key name="AI agent" says={fmtLeft(agent!)} unit={`${a.agent.asset} ${agent! < a.agent.perDay ? "left today" : "a day, unused"}`} part={1 - agent! / a.agent.perDay} spent={used(a.agent.perDay, agent!, a.agent.asset)} to={allow} /> : <Key name="AI agent" says="No allowance" to={allow} />}
       {a.passkey ? <Key name="Passkey" says={fmtLeft(pass)} unit={pass < a.dailyLimitXlm ? "XLM left today" : "XLM a day, unused"} part={1 - pass / a.dailyLimitXlm} spent={used(a.dailyLimitXlm, pass, "XLM")} /> : <Key name="Passkey" says="Not set" />}
-      {a.rotation ? <Key name="New Orak" says={wait ? `In ${wait} min` : "Ready"} part={1 - Math.min(1, (wait * 60) / a.timelockSecs)} to={signs ? (a.rotation.byFriends ? "/app/friends" : "/try/rotate") : undefined} />
+      {a.rotation ? <Key name="New Orak" says={wait ? `In ${spoken(wait).join(" ")}` : "Ready"} part={1 - Math.min(1, wait / a.timelockSecs)} to={signs ? (a.rotation.byFriends ? "/app/friends" : "/try/rotate") : undefined} />
       : a.friends?.who.length ? <Key name="Friends" says={a.locked ? "Locked" : `${a.friends.need} of ${a.friends.who.length}`} unit={a.locked ? undefined : "bring it back"} to={signs ? "/app/friends" : undefined} />
       : a.friends && signs && a.oraks.length === 1 ? <Key name="Lost your Orak?" says="Pick friends" to="/app/friends" />
-      : <Key name="Lost your Orak?" says={`${Math.round(a.timelockSecs / 60)} min`} unit="to a new one" to={signs ? "/try/rotate" : undefined} />}
+      : <Key name="Lost your Orak?" says={spoken(a.timelockSecs).join(" ")} unit="to a new one" to={signs ? "/try/rotate" : undefined} />}
     </ul>
   );
 }

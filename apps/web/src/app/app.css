@@ -259,3 +259,23 @@
   .more a { display: flex; align-items: center; min-height: 60px; border-bottom: 1px solid var(--line); color: var(--ink); font: 480 23px/1 var(--display); letter-spacing: -0.02em; }
   .more a:last-child { border: 0; }
 }
+
+/* how long a new Orak waits, picked before the account opens */
+.how-long { display: flex; flex-wrap: wrap; gap: 6px; }
+.how-long > span { flex: 0 0 100%; margin-bottom: 4px; font-size: 17px; color: var(--on-deck-2); }
+.how-long button { min-height: 48px; display: inline-flex; align-items: center; gap: 7px; padding: 0 18px; border: 0; border-radius: 14px; background: none; color: var(--on-deck-2); cursor: pointer; font: 600 17px/1 var(--sans); white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
+.how-long button:first-of-type { margin-left: -2px; }
+.how-long button:hover { color: #fff; }
+.how-long button[aria-checked="true"] { background: rgba(227, 236, 230, 0.12); color: #f1f6f2; }
+.how-long small { font: 500 15px/1 var(--sans); color: var(--on-deck-2); }
+@media (max-width: 1023px), (max-aspect-ratio: 112/100) {
+  .how-long button { padding: 0 14px; font-size: 16px; }
+  .desk-type:has(.how-long) .desk-go { margin-top: 0; }
+  @media (max-height: 760px) { /* a phone with its browser's bars: the two other ways in share a line */
+    .desk-type:has(.how-long) { gap: 12px; }
+    .desk-type:has(.how-long) h1 { font-size: clamp(36px, 11vw, 60px); }
+    .desk-type:has(.how-long) .desk-go .btn:not(.primary) { flex: 1 1 40%; min-width: 0; padding: 0 10px; font-size: 16px; }
+    .how-long > span { margin-bottom: 0; }
+  }
+}
+@media (max-width: 379px) { .how-long button { padding: 0 11px; } .how-long { gap: 2px; } }

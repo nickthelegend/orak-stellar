@@ -21,3 +21,4 @@ export * from "./swap.js";
 export * from "./allowance.js";
 export * from "./move.js";
 export * from "./friends.js";
+export * from "./wait.js";
