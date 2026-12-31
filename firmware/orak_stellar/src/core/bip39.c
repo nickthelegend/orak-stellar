@@ -47,7 +47,7 @@ static void block(uint64_t h[8], const uint8_t *p) {
     k = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
   }
   h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
-  memset(w, 0, sizeof w);
+  orak_gone(w, sizeof w);
 }
 
 void gk_sha512_init(gk_sha512 *c) {
@@ -79,7 +79,7 @@ void gk_sha512_final(gk_sha512 *c, uint8_t out[64]) {
   gk_sha512_update(c, L, 16);
   for (int i = 0; i < 8; i++)
     for (int j = 0; j < 8; j++) out[i * 8 + j] = (uint8_t)(c->h[i] >> (56 - 8 * j));
-  memset(c, 0, sizeof *c);
+  orak_gone(c, sizeof *c);
 }
 void gk_sha512_once(const uint8_t *d, size_t n, uint8_t out[64]) {
   gk_sha512 c;
@@ -100,8 +100,8 @@ static void hmac_setup(hmac_key *k, const uint8_t *key, size_t klen) {
   for (int i = 0; i < 128; i++) pad[i] = kb[i] ^ 0x5c;
   gk_sha512_init(&k->out);
   gk_sha512_update(&k->out, pad, 128);
-  memset(kb, 0, sizeof kb);
-  memset(pad, 0, sizeof pad);
+  orak_gone(kb, sizeof kb);
+  orak_gone(pad, sizeof pad);
 }
 static void hmac_run(const hmac_key *k, const uint8_t *a, size_t an, const uint8_t *b, size_t bn, uint8_t out[64]) {
   gk_sha512 c = k->in;
@@ -112,13 +112,13 @@ static void hmac_run(const hmac_key *k, const uint8_t *a, size_t an, const uint8
   c = k->out;
   gk_sha512_update(&c, ih, 64);
   gk_sha512_final(&c, out);
-  memset(ih, 0, sizeof ih);
+  orak_gone(ih, sizeof ih);
 }
 void gk_hmac_sha512(const uint8_t *key, size_t klen, const uint8_t *msg, size_t mlen, uint8_t out[64]) {
   hmac_key k;
   hmac_setup(&k, key, klen);
   hmac_run(&k, msg, mlen, NULL, 0, out);
-  memset(&k, 0, sizeof k);
+  orak_gone(&k, sizeof k);
 }
 void gk_pbkdf2_sha512(const uint8_t *pw, size_t pwlen, const uint8_t *salt, size_t slen, uint32_t iter, uint8_t *out, size_t outlen) {
   hmac_key k;
@@ -132,9 +132,9 @@ void gk_pbkdf2_sha512(const uint8_t *pw, size_t pwlen, const uint8_t *salt, size
     for (int j = 0; j < 64; j++) t[j] ^= u[j];
   }
   memcpy(out, t, outlen > 64 ? 64 : outlen);
-  memset(&k, 0, sizeof k);
-  memset(u, 0, sizeof u);
-  memset(t, 0, sizeof t);
+  orak_gone(&k, sizeof k);
+  orak_gone(u, sizeof u);
+  orak_gone(t, sizeof t);
 }
 
 /* ------------------------------------------------------------------ BIP39 */
@@ -172,8 +172,8 @@ int bip39_from_entropy(const uint8_t *ent, size_t n, uint16_t *idx) {
     for (int b = 0; b < 11; b++) v = v << 1 | bit(buf, w * 11 + b);
     idx[w] = (uint16_t)v;
   }
-  memset(buf, 0, sizeof buf);
-  memset(h, 0, sizeof h);
+  orak_gone(buf, sizeof buf);
+  orak_gone(h, sizeof h);
   return words;
 }
 size_t bip39_to_entropy(const uint16_t *idx, int nwords, uint8_t *ent) {
@@ -189,8 +189,8 @@ size_t bip39_to_entropy(const uint16_t *idx, int nwords, uint8_t *ent) {
   orak_sha256_once(buf, n, h);
   bool ok = (h[0] >> (8 - cs)) == (buf[n] >> (8 - cs));
   if (ok) memcpy(ent, buf, n);
-  memset(buf, 0, sizeof buf);
-  memset(h, 0, sizeof h);
+  orak_gone(buf, sizeof buf);
+  orak_gone(h, sizeof h);
   return ok ? n : 0;
 }
 void bip39_seed(const uint16_t *idx, int nwords, const char *passphrase, uint8_t seed[64]) {
@@ -209,8 +209,8 @@ void bip39_seed(const uint16_t *idx, int nwords, const char *passphrase, uint8_t
   memcpy(salt, "mnemonic", 8);
   if (pl) memcpy(salt + 8, passphrase, pl);
   gk_pbkdf2_sha512((const uint8_t *)m, o, (const uint8_t *)salt, 8 + pl, 2048, seed, 64);
-  memset(m, 0, sizeof m);
-  memset(salt, 0, sizeof salt);
+  orak_gone(m, sizeof m);
+  orak_gone(salt, sizeof salt);
 }
 
 /* ------------------------------------------------------------------ SLIP-0010 ed25519 */
@@ -226,14 +226,14 @@ bool slip10_ed25519(const uint8_t *seed, size_t n, const uint32_t *path, int dep
     gk_hmac_sha512(I + 32, 32, d, 37, I);
   }
   if (ok) { memcpy(key, I, 32); memcpy(chain, I + 32, 32); }
-  memset(I, 0, sizeof I);
-  memset(d, 0, sizeof d);
+  orak_gone(I, sizeof I);
+  orak_gone(d, sizeof d);
   return ok;
 }
 void bip39_solana_key_n(const uint8_t seed[64], uint32_t account, uint8_t key[32]) {
   const uint32_t P[4] = {44 | BIP32_H, 501 | BIP32_H, account | BIP32_H, 0 | BIP32_H};
   uint8_t chain[32];
   slip10_ed25519(seed, 64, P, 4, key, chain);
-  memset(chain, 0, sizeof chain);
+  orak_gone(chain, sizeof chain);
 }
 void bip39_solana_key(const uint8_t seed[64], uint8_t key[32]) { bip39_solana_key_n(seed, 0, key); }

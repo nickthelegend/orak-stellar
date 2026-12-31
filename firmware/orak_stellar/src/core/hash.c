@@ -29,6 +29,7 @@ static void sha_block(orak_sha256 *c, const uint8_t *p) {
     h = g; g = f; f = e; e = d + t1; d = cc; cc = b; b = a; a = t1 + t2;
   }
   c->h[0] += a; c->h[1] += b; c->h[2] += cc; c->h[3] += d; c->h[4] += e; c->h[5] += f; c->h[6] += g; c->h[7] += h;
+  orak_gone(w, sizeof w);
 }
 void orak_sha256_init(orak_sha256 *c) {
   static const uint32_t H0[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
@@ -49,6 +50,7 @@ void orak_sha256_final(orak_sha256 *c, uint8_t out[32]) {
   for (int i = 0; i < 8; i++) { c->buf[c->n++] = L[i]; }
   sha_block(c, c->buf);
   for (int i = 0; i < 8; i++) { out[4 * i] = c->h[i] >> 24; out[4 * i + 1] = c->h[i] >> 16; out[4 * i + 2] = c->h[i] >> 8; out[4 * i + 3] = c->h[i]; }
+  orak_gone(c, sizeof *c); /* the 32 bytes behind the words come through here */
 }
 void orak_sha256_once(const uint8_t *data, size_t len, uint8_t out[32]) {
   orak_sha256 c;

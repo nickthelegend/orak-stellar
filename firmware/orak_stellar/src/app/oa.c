@@ -245,7 +245,7 @@ static void job_keygen(uint8_t *pk_out, const uint8_t xi[32]) {
     return;
   }
   JOB_RC = orak_mldsa_keypair_internal(pk_out, sk, xi);
-  memset(sk, 0, OA_MLDSA_SK);
+  kv_zero(sk, OA_MLDSA_SK);
   free(sk);
 }
 
@@ -280,7 +280,7 @@ static void job_sign(void) {
   }
 out:
   if (sk) {
-    memset(sk, 0, OA_MLDSA_SK);
+    kv_zero(sk, OA_MLDSA_SK);
     free(sk);
   }
   free(pk);
@@ -494,8 +494,8 @@ static bool words_to_entropy(const char *s, uint8_t ent[32]) {
     s += n;
   }
   bool ok = nw == 24 && bip39_to_entropy(idx, 24, ent) == 32;
-  memset(idx, 0, sizeof idx);
-  memset(w, 0, sizeof w);
+  kv_zero(idx, sizeof idx);
+  kv_zero(w, sizeof w);
   return ok;
 }
 
@@ -616,7 +616,7 @@ static void handle_restore(const char *line) {
     return;
   }
   bool ok = jget(line, "words", words, 400) && words_to_entropy(words, C_ENT);
-  memset(words, 0, 400);
+  kv_zero(words, 400);
   free(words);
   if (!ok) {
     send_error("", "those aren't 24 valid backup words (word list or checksum)");

@@ -163,7 +163,7 @@ The same Orak as in your phone's browser, on the same channel, with the keys in 
   on that key opens for one use at a time, after a finger, a face or the phone's own lock. Android 10 has no such key for the phone's lock: there it opens for ten
   seconds. The app asks for a security chip of its own (StrongBox), and without one for the processor's secure side, and its page "What it is" says what
   the phone answered. Take the phone's lock away and Android throws the key out: then the 24 words are the way back.
-- **For the moment of a signature the seed is in the app's memory,** in the C code, and is wiped after it. Somebody who controls the phone's system, or who has root on it,
+- **For the moment of a signature the seed is in the app's memory,** in the C code, and is wiped after it (the app 0.1.1 [left some of it behind](#secrets-that-stayed-in-memory-dec-31-2026)). Somebody who controls the phone's system, or who has root on it,
   can take it there. A hardware wallet is made for that case, and this isn't one.
 - **The page that you look at never has a secret.** It is inside the APK, the network is closed to it, and all it can do is name a request. Android's window says the
   amount and the address again, as the C code read them, before your finger opens the keys.
@@ -273,6 +273,22 @@ firmware, so nobody was affected.
   that nothing was changed. *Guarded by* the part `table` of `pin.qemu.ts`. That is QEMU only, and the other editions' tables in it are ours with the entry moved.
 - **Del during a hold.** *In Orak Solana* it removed the button that was being held, and the phone crashed when the hold ended. *Here* it didn't: a hold ends
   with its button. *Guarded by* `holds.test.ts`: Del, a digit, `*`, `#`, a request from the laptop and letting go, during every hold there is.
+
+## Secrets that stayed in memory (Dec 31 2026)
+
+GitHub's code scanner asked about two lines that clear a secret: a compiler may drop such a line when nobody reads that memory again. We looked at what the
+compilers had really made of our code, and wrote a test that runs each job and then searches the memory it used. Nothing went over the network or into a file,
+and we know of nobody who was affected.
+
+- **The Android app, 0.1.1 and older.** *What was wrong:* Android's compiler had dropped our clearing lines. After a signature the whole ML-DSA secret key stayed in memory
+  that the app had given back, and after the keys were worked out, pieces of the 24 words did. They lay there until the app used that place again or was closed.
+  Android keeps other apps out of it. Somebody with root on the phone could have read it, and not only in the moment of a signature, as we said.
+- **Every build, the Orak's firmware v0.1.1 too.** *What was wrong:* our SHA-256 never cleared its own working memory, and the 32 bytes behind the 24 words go
+  through it when words are shown or typed. They stayed until something else used the place. Reading an ESP32's memory while it runs takes the open board and a debugger.
+  The firmware's other clearing lines are all there: Espressif's settings forbid the compiler to drop them, and we looked at what it makes of v0.1.1.
+- *Now:* secrets are cleared in a way that a compiler has to keep (`orak_gone` in [hash.h](firmware/orak_stellar/src/core/hash.h), `kv_zero`), SHA-256 included. *Guarded by*
+  [`firmware/test/test_leftovers.c`](firmware/test/test_leftovers.c): five jobs, from the 24 words to a whole signature, with the app's compiler settings. On the old code four of them fail.
+- **What you can download still has it.** The app 0.1.1 and the firmware v0.1.1 were built before this. The source and the browser Orak on the web page have the fix.
 
 ## Limits and honest caveats
 
