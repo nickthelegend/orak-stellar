@@ -163,7 +163,7 @@ The same Orak as in your phone's browser, on the same channel, with the keys in 
   on that key opens for one use at a time, after a finger, a face or the phone's own lock. Android 10 has no such key for the phone's lock: there it opens for ten
   seconds. The app asks for a security chip of its own (StrongBox), and without one for the processor's secure side, and its page "What it is" says what
   the phone answered. Take the phone's lock away and Android throws the key out: then the 24 words are the way back.
-- **For the moment of a signature the seed is in the app's memory,** in the C code, and is wiped after it (the app 0.1.1 [left some of it behind](#secrets-that-stayed-in-memory-dec-31-2026)). Somebody who controls the phone's system, or who has root on it,
+- **For the moment of a signature the seed is in the app's memory,** in the C code, and is wiped after it (the app 0.1.1 and older [left some of it behind](#secrets-that-stayed-in-memory-dec-31-2026)). Somebody who controls the phone's system, or who has root on it,
   can take it there. A hardware wallet is made for that case, and this isn't one.
 - **The page that you look at never has a secret.** It is inside the APK, the network is closed to it, and all it can do is name a request. Android's window says the
   amount and the address again, as the C code read them, before your finger opens the keys.
@@ -288,7 +288,8 @@ and we know of nobody who was affected.
   The firmware's other clearing lines are all there: Espressif's settings forbid the compiler to drop them, and we looked at what it makes of v0.1.1.
 - *Now:* secrets are cleared in a way that a compiler has to keep (`orak_gone` in [hash.h](firmware/orak_stellar/src/core/hash.h), `kv_zero`), SHA-256 included. *Guarded by*
   [`firmware/test/test_leftovers.c`](firmware/test/test_leftovers.c): five jobs, from the 24 words to a whole signature, with the app's compiler settings. On the old code four of them fail.
-- **What you can download still has it.** The app 0.1.1 and the firmware v0.1.1 were built before this. The source and the browser Orak on the web page have the fix.
+- **Which downloads have the fix.** The Android app from 0.1.2 on, the browser Orak on the web page, and the source. If you have the app 0.1.1 or older, install
+  [0.1.2](https://github.com/nickthelegend/orak-stellar/releases/tag/app-v0.1.2) over it; your keys stay. **The firmware v0.1.1 still has the smaller fault,** the one in SHA-256.
 
 ## Limits and honest caveats
 

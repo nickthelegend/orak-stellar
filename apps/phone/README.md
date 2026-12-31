@@ -38,6 +38,7 @@ pnpm --filter orak-stellar-phone test:app       # the C code, the sealed channel
 pnpm --filter orak-stellar-phone test:screens   # each screen at 360, 393 and 430 dp and three sizes of text, in Chrome
 ORAK_AVD_HOME=… pnpm --filter orak-stellar-phone round <signed.apk> [pictures]   # the whole round on a virtual phone, on testnet
 ORAK_AVD_HOME=… pnpm --filter orak-stellar-phone page <signed.apk> [pictures]    # the website itself in Chrome asks, after `pnpm web:build`
+ORAK_AVD_HOME=… pnpm --filter orak-stellar-phone over <old.apk> <new.apk>        # a newer app over an older one: the same keys, and they sign
 ```
 
 ## Put it online
