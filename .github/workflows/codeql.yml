@@ -1,0 +1,54 @@
+name: Security scan
+
+# GitHub's own code scanner (CodeQL). It looks for known kinds of mistakes in the code. It isn't an audit.
+# A serious finding fails the run until somebody has read it and written down why it is fine (.github/scan/reviewed.json).
+on:
+  push:
+    branches: [main, "scan/**"]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python, rust, c-cpp]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          # test files hold fixed keys and commands on purpose; the rest is code of others, or a copy of the shell all our Oraks share
+          config: |
+            paths-ignore:
+              - "**/test/**"
+              - "**/test.rs"
+              - "**/e2e/**"
+              - "third_party/**"
+              - "firmware/orak_stellar/src/ed25519/**"
+              - "firmware/orak_stellar/src/ui/**"
+              - "firmware/orak_stellar/src/fonts/**"
+      - uses: github/codeql-action/analyze@v4
+        with:
+          output: scan-result
+          category: /language:${{ matrix.language }}
+      - name: Every serious finding has been read
+        run: python3 .github/scan/check.py scan-result
