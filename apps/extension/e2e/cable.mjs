@@ -169,6 +169,15 @@ try {
   await head(w, /unplugged/);
   await snap("pulled", w);
   say("the cable is pulled while it asks: nothing is signed, and the window says why");
+  await w.close();
+
+  await home.bringToFront();
+  await button(home, "Use another").click();
+  await head(home, /Scan it/);
+  wire.plugged = true;
+  await button(home, "It’s on a cable.").click();
+  await opened(home);
+  must((await home.locator(".copy").getAttribute("title")) === account, "taken off and connected again, it has the same account without a question");
   must(!wire.pressed, "the extension never pressed anything itself");
   if (b.errors.length) throw new Error(`errors in the pages:\n${b.errors.join("\n")}`);
 } catch (e) {
