@@ -11,7 +11,7 @@ export interface Partition { type: number; sub: number; at: number; size: number
 export function partitions(table: Uint8Array): Partition[] {
   const v = new DataView(table.buffer, table.byteOffset), out: Partition[] = [];
   for (let i = 0; i + 32 <= table.length && v.getUint16(i, true) === 0x50aa; i += 32)
-    out.push({ type: table[i + 2], sub: table[i + 3], at: v.getUint32(i + 4, true), size: v.getUint32(i + 8, true), name: new TextDecoder().decode(table.subarray(i + 12, i + 28)).replace(/\0.*$/, "") });
+    out.push({ type: table[i + 2], sub: table[i + 3], at: v.getUint32(i + 4, true), size: v.getUint32(i + 8, true), name: new TextDecoder().decode(table.subarray(i + 12, i + 28)).split("\0")[0] });
   return out;
 }
 

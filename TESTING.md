@@ -12,6 +12,7 @@ The [653 tests](README.md#tests) count the contract, SDK, word entry, keypad, ag
 | The phone's keypad | `make -C firmware/test keypad` (part of `pnpm test:firmware`) | 20 passed | the board's own scan, map and debounce code, on an electrical model of the 3x4 matrix behind its PCF8574; not the real keypad |
 | Typing the 24 words | `make -C firmware/test words` (part of `pnpm test:firmware`) | 18 passed | the word entry alone, in C with ASan/UBSan: which words fit which keys, taking back, the 24th word, the list of words that don't add up, wiping |
 | The same on the ESP32 firmware | `pnpm test:words:qemu` | 7 checks passed (Dec 30) | the real firmware image in Espressif QEMU, each press as the two wires a keypad key joins; not the phone |
+| What stays in memory | `make -C firmware/test leftovers` (part of `pnpm test:firmware`) | 5 of 5 jobs leave nothing (Dec 31) | the Android app's C core with its compiler settings, on this computer: each job runs on a stack of its own, and then that stack and the memory it gave back are searched for 8 bytes in a row of the words, the seed or the keys. On the code before the fix 4 of the 5 fail ([why](SECURITY.md#secrets-that-stayed-in-memory-dec-31-2026)). Not the ESP32's own memory |
 | A phone that runs Orak for X Layer, there and back | `pnpm test:phone:qemu` | 10 checks passed (Dec 24) | `pnpm phone save`, `flash` and `back` as typed, with the real esptool, on a made-up phone in the ESP32's boot loader in Espressif QEMU, through a cable that loses bytes; not the phone |
 | Reading and writing through a bad cable | `pnpm test:cable:qemu` | 4 checks passed (Dec 24) | the same boot loader, and a cable that loses a byte in every 170,000 |
 | Installer and device download | `pnpm --filter orak-stellar-web test` | 5 passed (Dec 30) | The pinned production binary, its storage, checksum and size, and the read gate |
@@ -78,6 +79,9 @@ Two more are started by hand, and on December 31 both [failed](https://github.co
 - **[The browser story on testnet](https://github.com/nickthelegend/orak-stellar/actions/workflows/testnet.yml)** found words standing on the phone while its lid opened. They wait for the lid now.
 
 Both have passed since, [the first](https://github.com/nickthelegend/orak-stellar/actions/runs/52905020077) and [the second](https://github.com/nickthelegend/orak-stellar/actions/runs/52907245915), on `c59853e`. Results below with a date are from that day.
+
+A [security scan](https://github.com/nickthelegend/orak-stellar/actions/workflows/codeql.yml) (GitHub's CodeQL) runs on every push to main and once a week. Its first run had 10 serious findings in 8 places. Four led to changes:
+two lines that clear a secret, a pattern that reads the phone's partition table, and a temporary file of a drawing tool. The other six are [written down with their reason](.github/scan/reviewed.json).
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
 phone itself is only tested on a computer that can draw it.

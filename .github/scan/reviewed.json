@@ -1,1 +1,32 @@
-[]
+[
+  {
+    "rule": "js/file-system-race",
+    "file": "demos/paywall/setup.mjs",
+    "count": 1,
+    "why": "Its own file: it looks whether the file is there and then reads or writes it. The path is fixed, no visitor chooses it, and only the person who runs the tool writes in that folder. Nothing secret goes in: a port, a public address and a public service."
+  },
+  {
+    "rule": "js/file-system-race",
+    "file": "demos/src/lib.ts",
+    "count": 1,
+    "why": "Its own file: it looks whether the file is there and then reads or writes it. The path is fixed, no visitor chooses it, and only the person who runs the tool writes in that folder. It holds the words of a made-up testnet Orak, for its owner's eyes only (mode 600)."
+  },
+  {
+    "rule": "js/file-system-race",
+    "file": "demos/src/phone.ts",
+    "count": 2,
+    "why": "The tool for the phone on our own cable. Its own file: it looks whether the file is there and then reads or writes it. The path is fixed, no visitor chooses it, and only the person who runs the tool writes in that folder."
+  },
+  {
+    "rule": "js/regex/missing-regexp-anchor",
+    "file": "demos/src/phone.ts",
+    "count": 1,
+    "why": "It isn't a check of an address. It looks for the end of a test in what the phone prints, and a crash message may stand anywhere in a line."
+  },
+  {
+    "rule": "cpp/world-writable-file-creation",
+    "file": "spikes/host/gen_vectors.c",
+    "count": 1,
+    "why": "It writes test vectors, which are public: they are in this repository (spikes/vectors). It is started by hand and is part of no build."
+  }
+]

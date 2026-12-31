@@ -11,6 +11,7 @@ import { chromium } from "playwright-core";
 
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), "../public/orak");
 const base = process.env.ORAK_WEB ?? "http://localhost:5173";
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "orak-stills-")); // a folder of its own: nobody else can have put a file there
 const b = await chromium.launch({ channel: "chrome" });
 const p = await b.newPage({ viewport: { width: 1500, height: 1500 } });
 const KEYS = ["ring", "lattice"].flatMap((k) => ["wait", "ok", "bad"].map((s) => `key-${k}-${s}`)).concat("key-hung-wait", "key-hung-ok");
@@ -22,7 +23,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ["open", "s
     await p.screenshot({ path: path.join(out, "../art/og.jpg"), type: "jpeg", quality: 88, clip: { x: 0, y: 0, width, height } });
     continue;
   }
-  const png = path.join(os.tmpdir(), `orak-${name}.png`);
+  const png = path.join(tmp, `orak-${name}.png`);
   fs.writeFileSync(png, await p.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width, height } }));
   const to = path.join(out, `${name.startsWith("key-") ? "" : "phone-"}${name}.webp`);
   execFileSync("cwebp", ["-quiet", "-q", "84", "-alpha_q", "90", png, "-o", to]);
@@ -30,3 +31,4 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ["open", "s
   console.log(path.basename(to), fs.statSync(to).size);
 }
 await b.close();
+fs.rmSync(tmp, { recursive: true });
