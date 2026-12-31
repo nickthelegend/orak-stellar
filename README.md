@@ -18,11 +18,20 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 | Working tests | [653 tests](#tests) cover the contract, firmware, SDK, apps, agent and relay. Run `pnpm test:contract && make -C firmware/test && pnpm test && pnpm --filter orak-stellar-phone test:app` with the listed tools ([CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml), [TESTING.md](TESTING.md)). |
 | Proof | [Compare payments and refusals](#proof). Run `pnpm verify` to check every transaction in the numbered demo records against Horizon. |
 | Innovation | A second, post-quantum signature that the [account itself](contracts/orak-account/src/lib.rs#L381-L405) asks for, made over bytes that the [phone reads on its own](firmware/orak_stellar/src/app/oa.c), and a phone that rings when money wants to leave. |
-| Who needs it | Anybody with more on Stellar than they would leave on a laptop: [small payments go by passkey](#how-it-works), and the large ones ring on a device of their own. |
+| Who needs it | [Anybody with more on Stellar than they would leave on a laptop](#who-needs-it): small payments go by passkey, and the large ones ring on a device of their own. |
 | Not real yet | [Testnet only, no audit](#whats-real-and-whats-not). The browser Orak holds test keys, and the real phone has signed one payment so far. |
 | Built since December 14 | Every commit here is from [December 17, 2026](https://github.com/nickthelegend/orak-stellar/commit/d6698ea) or later. [Reused work](#built-during-the-hackathon) is listed: the board, case, drivers, shell and key libraries. |
 
 ![A payment of 10 XLM landed on testnet, with its two signatures drawn byte by byte: 64 bytes of ed25519 and 3,309 of ML-DSA-65](docs/media/try-landed.jpg)
+
+## Who needs it
+
+- **The date is set.** Stellar's foundation [expects](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan) every account to be able to add a quantum-safe signer by the end of 2027, and wallets to
+  start in 2026, with contract accounts. Orak is such an account today, on testnet, and it answers the next question too: where that second key lives.
+- **Who.** People and small teams who keep more on Stellar than one laptop should control. And people who give an AI agent a small budget, and want the large payments to ring on something they hold.
+- **What they do today.** A browser wallet keeps the key on the same computer that opens every web page.
+- **How it could earn.** By selling the finished device. The code is open, so anybody can also put it on a common ESP32 board of their own ([parts and wiring](docs/BOARD.md)). We haven't priced one yet.
+- **Where it stands.** One device and one payment of ours on testnet, no audit, no secure chip. We know of nobody outside who uses it yet.
 
 ## Get it
 
