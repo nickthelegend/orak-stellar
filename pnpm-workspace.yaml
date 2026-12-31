@@ -2,8 +2,9 @@ packages:
   - packages/*
   - apps/*
   - demos
-# both work without their install scripts: pnpm needn't warn about it
+# all three work without their install scripts: pnpm needn't warn about it
 ignoredBuiltDependencies:
+  - "@espressif/esptool-js"
   - "@serialport/bindings-cpp"
   - esbuild
 # Stellar Wallets Kit (the page /shop) brings every wallet's own packages along. This site uses the kit's core and one module, so they stay out

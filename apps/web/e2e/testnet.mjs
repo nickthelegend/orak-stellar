@@ -17,7 +17,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Asset, Keypair, Networks, Operation, TransactionBuilder, rpc } from "@stellar/stellar-sdk";
-import { BASE, FLAT, budget, chrome, finger, onTop, picked, picture, reachable, screen } from "./lib.mjs";
+import { BASE, FLAT, budget, chrome, finger, early, onTop, picked, picture, reachable, screen } from "./lib.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const record = process.argv.includes("--record"), phone = process.argv.includes("--phone"), SIZE = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 };
@@ -79,7 +79,9 @@ const expect = async (kind, result, why) => {
 // what lies on top of something else, at every step the page shows while the Orak stands still
 const crowded = new Set(), walked = new Set();
 const look = async () => {
-  const now = await p.evaluate(`({ at: [document.querySelector(".table")?.dataset.at, document.querySelector(".table")?.dataset.rest].join(), says: document.querySelector(".desk-in :is(h1, h2)")?.innerText, w: innerWidth, h: innerHeight, bad: (${onTop})() })`).catch(() => null);
+  const now = await p.evaluate(`({ at: [document.querySelector(".table")?.dataset.at, document.querySelector(".table")?.dataset.rest].join(), says: document.querySelector(".desk-in :is(h1, h2)")?.innerText, w: innerWidth, h: innerHeight, bad: (${onTop})(), early: (${early})() })`).catch(() => null);
+  const soon = `${now?.w} x ${now?.h}, "${now?.says}": words beside the phone before it stands open`;
+  if (now?.early && !crowded.has(soon)) crowded.add(soon), say(`crowded  ${soon}`);
   if (now?.at && now.says && now.at === look.was?.at && now.says === look.was.says && now.w === look.was.w && now.h === look.was.h) {
     walked.add(`${now.w} ${now.says}`);
     for (const x of now.bad) if (!crowded.has(`${now.w} x ${now.h}, "${now.says}": ${x}`)) crowded.add(`${now.w} x ${now.h}, "${now.says}": ${x}`), say(`crowded  ${[...crowded].at(-1)}`);

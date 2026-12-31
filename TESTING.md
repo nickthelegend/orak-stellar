@@ -262,6 +262,10 @@ Now and then Reject beside the phone did nothing. Four moments in which a press 
   and nothing was signed, but the words for the open phone had come in the moment their turn was over, and never left. With frames of 60 to 900 ms it happened in 10 of 60
   tries before the change, and in none of 140 with frames of 300 to 900 ms after it. All places that change their words this way share one switch now.
 
+**Words on the phone while it opened** (found and fixed Dec 31). On the app's own pages the keys and "Hold to sign" stood beside the open phone's place at once, so for a second they lay on the phone
+that was still opening. Now they come when its lid stands open, which is also when a hold counts. The browser story looks for this five times a second: the page before the fix failed that look, at 1440 and
+at 390 wide, and the fixed one passes it.
+
 **A yes that came too early did count** (found Dec 30, and older than that). The request is on the phone's screen within milliseconds of "Pick up", but the lid takes a second to
 open. A `#` that went down in between and stayed down signed what nobody had read: 4 of 4 tries. On the page it isn't taken any more until the lid stands open, however long it is
 held, and a finger on the glass neither: 50 of 50 tries signed nothing. The firmware did this already for whatever was down before the request came.

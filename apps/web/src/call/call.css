@@ -54,6 +54,8 @@
 .answer { transition: opacity 0.3s; }
 .answer[data-said] { opacity: 0; pointer-events: none; }
 .beside { justify-self: end; width: calc(100vw - var(--lid-r) - 104px - max(0px, calc(50vw - 656px))); }
+.beside > * { transition: opacity 0.3s; }
+.table[data-at="open"][data-lid="shut"] .beside:not(.shut) > * { opacity: 0; } /* the lid sweeps through this place while it opens, and no hold counts before it stands open */
 .beside.shut { align-self: end; margin-bottom: 40px; } /* the Orak in your hand: here its picture stays shut, and this goes under it */
 
 .ck { display: grid; gap: 14px; justify-items: start; }

@@ -146,6 +146,9 @@ export function onTop() {
   }
   return [...out];
 }
+/** Runs in the page: the words beside the phone show while its lid still sweeps through their place. */
+export const early = () =>
+  [...document.querySelectorAll('.table[data-at="open"][data-lid="shut"] .beside:not(.shut) > *')].some((e) => getComputedStyle(e).opacity * getComputedStyle(e.parentElement).opacity > 0.05);
 /** The Orak's own frame buffer, as a PNG. On the table that is a canvas of its own only in a Chrome without WebGL: chrome(FLAT). */
 export const FLAT = ["--disable-3d-apis"];
 export const screen = (page) =>

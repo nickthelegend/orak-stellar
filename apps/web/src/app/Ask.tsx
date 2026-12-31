@@ -10,7 +10,7 @@ import { Tape } from "../call/Tape";
 import { useCall } from "../call/useCall";
 import { Big } from "../components/Big";
 import { feeXlm } from "../components/kit";
-import { Turns, m } from "../components/motion";
+import { Later, Turns, m } from "../components/motion";
 import { drawn, type Device } from "../orak/device";
 import { useKeys } from "../orak/Keys";
 import { OnChain } from "../orak/Stage";
@@ -127,12 +127,14 @@ export function Ask({ onCall, front, locked, chip, own, slip, sum: [big, line, a
         )}
       </Turns>
       {(open || (!soft && r?.phase === "review")) && (
-        <m.div className={"beside" + (mine ? "" : " shut")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: r?.phase === "review" || own ? 0.6 : 0, duration: 0.3 }}>
-          {locked ? <CallTyping dev={front ?? null}>Type your PIN on the phone.</CallTyping>
-          : own?.typed ? <CallTyping dev={front ?? null}>{own.typed}</CallTyping>
-          : own ? <CallKeys dev={front ?? null} hold={own.hold ?? "I wrote them"} hang={own.hang ?? "Cancel"} />
-          : <>{pair && <Pair looks={looks} />}<div className="answer" data-said={r && r.phase !== "review" ? "" : undefined}><CallKeys dev={front ?? null} lie={lie} /></div></>}
-        </m.div>
+        <Later>
+          <m.div className={"beside" + (mine ? "" : " shut")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: r?.phase === "review" || own ? 0.6 : 0, duration: 0.3 }}>
+            {locked ? <CallTyping dev={front ?? null}>Type your PIN on the phone.</CallTyping>
+            : own?.typed ? <CallTyping dev={front ?? null}>{own.typed}</CallTyping>
+            : own ? <CallKeys dev={front ?? null} hold={own.hold ?? "I wrote them"} hang={own.hang ?? "Cancel"} />
+            : <>{pair && <Pair looks={looks} />}<div className="answer" data-said={r && r.phase !== "review" ? "" : undefined}><CallKeys dev={front ?? null} lie={lie} /></div></>}
+          </m.div>
+        </Later>
       )}
     </>
   );

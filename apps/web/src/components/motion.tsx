@@ -40,6 +40,9 @@ function Turn({ children }: { children: ReactNode }) {
   return came.current ? children : null;
 }
 
+/** What comes later has its own entrance. Under a `Turns initial={false}` it would have none for as long as that page stays, and stand there at once. */
+export const Later = ({ children }: { children: ReactNode }) => <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
+
 /** Route change: fade with a 6 px rise in, a quick fade out. */
 export function RouteFade({ id, children }: { id: string; children: ReactNode }) {
   const still = useReducedMotion();

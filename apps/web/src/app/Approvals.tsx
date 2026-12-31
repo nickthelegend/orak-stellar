@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { BRIDGE, api, usePoll, type Pending, type Status } from "../api";
 import { Big } from "../components/Big";
 import { HoldButton, Icons, feeXlm } from "../components/kit";
-import { Pill, Turns, m } from "../components/motion";
+import { Later, Pill, Turns, m } from "../components/motion";
 import { RUNS, ended, isOrak, nameOf, reason, shotUrl, signerKind, stepName } from "../data";
 import { readRecord } from "../live";
 import type { LogRow } from "../orak/store";
@@ -57,10 +57,12 @@ function Now({ d, qemu, seen, onClose }: { d: Pending; qemu: boolean; seen: (el:
         {err && <p className="note-err">{err}</p>}
       </m.div>
       {d.stage === "review" && qemu && (
-        <m.div key="answer" className="beside ap-answer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.3 }}>
-          {!r?.mismatch && <HoldButton label="Hold to sign" onDone={() => go("/api/qemu/hold")} />}
-          <button className="btn big on-deck" onClick={() => go("/api/reject")}>Reject</button>
-        </m.div>
+        <Later key="answer">
+          <m.div className="beside ap-answer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.3 }}>
+            {!r?.mismatch && <HoldButton label="Hold to sign" onDone={() => go("/api/qemu/hold")} />}
+            <button className="btn big on-deck" onClick={() => go("/api/reject")}>Reject</button>
+          </m.div>
+        </Later>
       )}
     </>
   );
@@ -153,7 +155,7 @@ export default function Approvals({ onCall }: { onCall: OnCall }) {
   return (
     <div className="ap" style={{ "--rows": stories.length } as CSSProperties}>
       <m.div className="ap-left" {...RISE}>{seg}{names()}</m.div>
-      <m.div className={"beside" + (open.items.length > stories.length ? " many" : "")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.3 }}>{what}</m.div>
+      <Later><m.div className={"beside" + (open.items.length > stories.length ? " many" : "")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5, duration: 0.3 }}>{what}</m.div></Later>
     </div>
   );
 }
