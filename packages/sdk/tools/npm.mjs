@@ -48,10 +48,8 @@ fs.copyFileSync(path.join(sdk, "npm/README.md"), path.join(pkg, "README.md"));
 fs.copyFileSync(path.join(repo, "LICENSE"), path.join(pkg, "LICENSE"));
 
 // nothing of this computer, and nothing secret
-for (const f of fs.readdirSync(pkg, { recursive: true }).map(String)) {
-  const p = path.join(pkg, f);
-  if (!fs.statSync(p).isFile()) continue;
-  const s = fs.readFileSync(p, "utf8");
+for (const e of fs.readdirSync(pkg, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())) {
+  const f = path.join(path.relative(pkg, e.parentPath), e.name), s = fs.readFileSync(path.join(e.parentPath, e.name), "utf8");
   if (/\.(map|wasm|bin)$/.test(f) || /\/Users\/|\/Volumes\/|\/home\/|PRIVATE KEY|sk-ant-|\bS[A-Z2-7]{55}\b|workspace:|sourceMappingURL/.test(s) || s.includes(tmp)) throw new Error(`${f} must not go out`);
 }
 fs.mkdirSync(out, { recursive: true });
