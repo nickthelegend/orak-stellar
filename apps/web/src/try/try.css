@@ -122,6 +122,7 @@
   .count strong { font-size: 104px; }
   .count b { font-size: 24px; }
   .losing .trace { justify-content: center; width: 100%; font-size: 16px; }
+  .losing .trace.short { justify-content: start; }
   .desk-type.recorded { gap: 12px; }
   .desk-type.recorded h1 { font-size: clamp(32px, 9.4vw, 72px); }
   .recorded .holds strong { font-size: 28px; }

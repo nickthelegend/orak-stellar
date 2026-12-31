@@ -32,7 +32,7 @@ export function Count({ eta, now, whole }: { eta: number; now: number; whole: nu
   return (
     <>
       <div className="count" role="timer" aria-label={`${n} ${unit} left`}><strong>{n}</strong><b>{unit}</b><i style={{ transform: `scaleX(${Math.max(0, 1 - left / Math.max(1, whole))})` }} /></div>
-      {whole < DAY && <p className="trace">This short wait is only for trying.</p>}
+      {whole < DAY && <p className="trace short">This short wait is only for trying.</p>}
     </>
   );
 }
