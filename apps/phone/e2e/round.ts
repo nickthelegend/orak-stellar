@@ -124,11 +124,13 @@ try {
   const acct = (await deployContract(s, payer, up1.wasmHash, [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(50n * XLM), u64(120n)], crypto.getRandomValues(new Uint8Array(32)))).contractId;
   await submitSimple(s, payer, Operation.invokeContractFunction({ contract: TESTNET.xlmSac, function: "transfer", args: [addr(payer.publicKey()), addr(acct), i128(200n * XLM)] }));
   say(`     account ${acct}`);
+  let noAsk: Error | undefined; // why the laptop's last request ended without an answer from the phone
   const pay = (xlm: number, claim: Claim = { to: shop.publicKey(), amount: String(xlm), label: "Corner shop" }) => {
     const ask = () => invokeAuthorized(s, { payer, account: acct, contract: TESTNET.xlmSac, fn: "transfer", args: [addr(acct), addr(shop.publicKey()), i128(BigInt(xlm) * XLM)], sign: orakSigner([{ slot: 0, link, keys, claim, waitMs: 120_000 }]) });
     // the testnet's server doesn't always know yet what the network knows. Nothing was asked of the phone at that point
     const x = (async () => { for (let i = 0; ; i++) try { return await ask(); } catch (e) { if (i === 4 || !/Account not found/.test(String(e))) throw e; say("     the testnet's server didn't know the payer, asked again"), await wait(4000); } })();
-    x.catch(() => {});
+    noAsk = undefined;
+    x.catch((e) => (noAsk = e));
     return x;
   };
   const landed = async (what: string, x: ReturnType<typeof pay>) => {
@@ -137,8 +139,8 @@ try {
     const on: any = await fetch(`${TESTNET.horizon}/transactions/${tx.hash}`).then((r) => r.json());
     must(on.successful === true, `${what}: ${tx.hash}`);
   };
-  const pickUp = async (what: string | RegExp = "Hold to sign", ms?: number) => {
-    await tap("Pick up", ms);
+  const pickUp = async (what: string | RegExp = "Hold to sign", ms = 60_000) => { // the laptop asks the testnet a few things first
+    await tap("Pick up", ms).catch((e) => { throw noAsk ? new Error(`the laptop never asked: ${noAsk.message}`, { cause: e }) : e; });
     return find(what, 30_000);
   };
   const approve = async () => {
