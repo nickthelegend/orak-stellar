@@ -26,10 +26,10 @@ it shows WON'T SIGN.
 
 The same account carries the rules people need day to day, all enforced on chain. They are our own, in our own contract, not Stellar's: a
 passkey daily limit for small payments, an AI-agent allowance (allowlist, per-payment and per-day caps), 2-of-3 treasuries, restore from 24 words
-and a timelocked key swap the old Orak can cancel. Friends you pick can lock the account, and enough of them together bring it back with a new Orak after the same wait; they can never spend. It also pays a shop's SEP-7 payment link: opened, pasted or scanned, checked against the shop's own
+and a timelocked key swap the old Orak can cancel. Friends you pick can lock the account, and enough of them together bring it back with a new Orak after the same wait. They can never spend, but enough of them could take the account if you don't look during that wait, so you pick how long it is. It also pays a shop's SEP-7 payment link: opened, pasted or scanned, checked against the shop's own
 domain, and paid in USDC through Soroswap when that is what the shop wants. A passkey alone pays small amounts up to the daily limit, your own phone can
 ring as the Orak (software, through a relay that can't read what it passes on), and an old account's XLM moves in behind both keys. An agent with an allowance buys pages from Stellar's own x402 demo
-service, which isn't ours, until the contract refuses the third: its code has no limit. Claude chooses its calls (Haiku 5.5, live on December 23); without an API key a script does, and says so. Seven demos with the firmware in the emulator, one in the browser and one with friends made 63 Horizon-checked transactions,
+service, which isn't ours, until the contract refuses the third: its code has no limit. Claude chooses its calls (Haiku 5.5, live on December 23); without an API key a script does, and says so. The setup, seven demos with the firmware in the emulator, one in the browser and one with friends made 63 Horizon-checked transactions,
 including 14 refusals put on chain on purpose. An Orak approval costs about 4.6 M instructions and 0.0018 XLM.
 
 Anyone can try it with `pnpm start`: the same firmware runs in the browser as WebAssembly, opens an account
@@ -42,6 +42,6 @@ Orak v3 look), also compiled to WebAssembly with clang; TypeScript SDK (@stellar
 
 ## Honest status
 
-The real phone has signed one payment, held by hand, in 351 ms. Its chip also made 500 ML-DSA-65 signatures with a test key: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst. The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every Orak signature
-came from the same firmware in Espressif QEMU or in a browser, and the records, screens and site say so. The Orak itself talks over USB only; "Use your phone" runs the same firmware as software in a phone's browser.
+The real phone has signed one payment, held by hand, in 351 ms. Its chip also made 500 ML-DSA-65 signatures with a test key: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst. The page's own USB connection was tested with the ESP32 firmware in Espressif QEMU. Every other Orak signature
+came from the same firmware in Espressif QEMU or as WebAssembly, and the records, screens and site say so. The Orak itself talks over USB only; "Use your phone" runs the same firmware as software in a phone's browser.
 The passkey in the recorded demos 1 to 7 is a software key. The Orak's PIN slows down somebody who holds the phone, not somebody who copies its flash.

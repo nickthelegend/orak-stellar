@@ -14,7 +14,8 @@ Exactly as the firmware does it ([`vault.h`](firmware/orak_stellar/src/core/vaul
   the Orak can't sign and doesn't know its own address. Ten wrong tries in a row erase the keys.
 - **A PIN slows a thief down, and that is all.** The ESP32-WROOM-32 has no secure element, and flash encryption and secure boot are off. Somebody who copies the
   flash can try all million PINs on a laptop in minutes. So replace a lost Orak the same day, with the passkey or another Orak.
-- **What it does stop** is the laptop. It never gets a key, and the Orak reads what it signs by itself.
+- **What it does stop** is the laptop. Over the cable it never gets a key, and the Orak reads what it signs by itself. A computer that starts the chip's boot loader can still read or replace
+  the flash ([the installer](#the-board-installer)).
 - **The PIN was tested in QEMU, not on a real phone.** The one real phone that has run this firmware had no PIN.
 
 The measured numbers and every limit are under [Limits and honest caveats](#limits-and-honest-caveats).
@@ -23,14 +24,14 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
 
 - **A quantum computer with your old key gets nothing.** If ed25519 falls, a forged ed25519 signature is still refused, because the account also wants
   ML-DSA-65 (FIPS 204) for the same payment (demo 1, contract tests).
-- **A compromised laptop can't move funds above the passkey limit.** The account needs an ed25519 *and* an ML-DSA-65
-  signature from an Orak slot for anything but limited passkey and agent payments. The keys never leave the Orak.
+- **A compromised laptop can't move funds above the passkey's limit and the agent's allowance.** Anything else needs an ed25519 *and* an ML-DSA-65
+  signature from an Orak slot, and a real Orak's keys never leave it. (The browser Orak is software: [its keys can be read](#the-browser-orak-is-not-a-safe-place-for-keys).) Replacing an Orak has its own way, behind [the wait](#friends-who-can-bring-it-back).
 - **What you see is what you sign.** The Orak parses the Soroban authorization preimage (network id, nonce, expiry,
-  address, contract, function, arguments) itself and shows destination and amount from the bytes. If the laptop's claim
-  differs, the screen turns red and only Reject is offered (demo 2).
+  address, contract, function, arguments) itself and shows destination and amount from the bytes. If a supplied payment claim
+  differs from the bytes, the screen turns red and only Reject is offered (demo 2).
 - **What it can't show in full, it won't sign.** It knows a payment in XLM or USDC, a swap on Soroswap, and the account's own settings. For anything
   else, such as a token's `approve`, a new contract or a second call hidden inside a payment, it says why, shows the contract's whole address and
-  offers no button to sign (tested). Until December 30, 2026 the released version did offer to sign a call that it could only name.
+  offers no button to sign (tested). Before the December 30 change the firmware did offer to sign a call that it could only name.
 - **Domain separation.** Orak ed25519 signs `"orak-stellar/v1" || payload`, ML-DSA-65 signs the payload with the FIPS 204
   context `"orak-stellar/v1"`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
   another (tested). Soroban's nonce and expiry stop replays (tested).
@@ -103,8 +104,7 @@ all know each other. The wait, the public notice and the old Orak's Cancel are t
 
 The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, for trying the product on testnet.
 
-- Its 24 words, and the key that pays its fees, are kept in the browser's `localStorage`. Any script running on the page could
-  read them. The "Steal the ed25519 key" attack on `/try/attack` really does read the key from there.
+- The browser stores the simulated flash and fee key in `localStorage`. A script on the page can read them. Without a PIN, the flash exposes the seed behind the words. The [attack demo](apps/web/src/orak/store.ts#L843-L856) derives the ed25519 key from that seed.
 - So it shows the account's rules (one stolen key is not enough) and the Orak's review screen. It does **not** show protection
   from a hacked laptop, because it runs on the laptop. Only a separate device gives that.
 - It can take 24 words, for tests. While it does, the page beside it says: "Test words only. Never type a real wallet's words into a
@@ -112,7 +112,7 @@ The Orak on `/try` and in the web app is the firmware's logic as WebAssembly, fo
 - The page is served with a Content-Security-Policy: its own scripts only. It may open connections to any https site, because a payment link
   is checked against a file on the shop's own domain, and that can be any domain. Before payment links it could reach only Stellar's testnet
   servers. So if somebody got a script to run on the page, the policy would no longer stop it from sending what it reads elsewhere. That costs
-  the browser Orak, whose keys are test keys. "Start over" deletes the keys. The normal signing protocol keeps device keys off the page. Granting serial access also exposes the board’s bootloader, as described below.
+  the browser Orak, whose keys are test keys. "Start over" deletes the keys. The normal signing protocol keeps device keys off the page. Granting serial access also exposes the board's bootloader, as described below.
 - Accounts it opens are testnet only. The network id is part of what both keys sign.
 
 ## The board installer
@@ -149,7 +149,7 @@ too, with one difference. The laptop that asks isn't the computer that holds the
   phone says that another one has it, and nothing is lost: that Orak has no money yet.
 - **Scan only a code on your own screen.** Whoever showed it can make your phone ring, and only your hold signs. The phone says "A laptop asks", because it can't
   know whose. What it signed for one laptop it doesn't repeat to another (tested).
-- **The relay keeps nothing.** No disk, no log of addresses or rooms, no key. An hour a room at most, ten minutes without a phone, 300 rooms, 12 KB a message, 48 KB
+- **The relay writes nothing down.** Sealed messages wait in its memory. No disk, no log of addresses or rooms, no key. An hour a room at most, ten minutes without a phone, 300 rooms, 12 KB a message, 48 KB
   waiting for one side. It counts requests per address, but only as a brake: whoever calls it directly can write any address into the header. So when it is full, codes that nobody has
   scanned go first, the oldest first, and two that found each other are never thrown out for a newcomer. Somebody who fills all 300 with pairs of their own can keep
   others out for as long as they go on. Then `/try` works as before, with the Orak in the page. A visitor costs about 16 requests a minute (`TESTING.md`).
@@ -216,7 +216,7 @@ runs in the same browser, so there the two aren't apart.
 
 - **It moves XLM, and it doesn't retire the old key.** That key still signs for what stays: the reserve the network asks for, XLM on offer, and every other asset.
   The page shows both before the approval. Whoever gets the old key later gets what is left there, and whatever is sent there afterwards.
-- **The transfer is signed by the old key, so it is only as safe as that key is today.** After it, the money needs both of the Orak's signatures.
+- **The transfer is signed by the old key, so it is only as safe as that key is today.** After it, the money is behind the Orak account's rules: both signatures, but for what you allow a passkey or an agent.
 - **A wallet's answer is checked.** It has to be the very transaction it was given, with the old key's signature, or nothing is sent (tested on testnet). This was
   tried against a stand-in that answers Freighter's messages, not yet with the extension itself.
 - **The amount never changes silently.** If the account has less by the time you press, or the fee rose, it stops and shows the new numbers.
@@ -276,8 +276,8 @@ firmware, so nobody was affected.
 
 ## Limits and honest caveats
 
-- **PQ covers settlement authorization only.** Stellar transaction envelopes and the fee-paying G-account are still
-  ed25519. A quantum attacker could forge the fee payer's envelope, but not authorize the account's transfers.
+- **Post-quantum is what the Orak approves.** Stellar's transaction envelopes and the account that pays the fee are still ed25519. A quantum attacker could forge
+  the fee payer's envelope, but not authorize a transfer of the account's. Passkeys, agent keys and friends with ordinary wallets use today's signatures too, inside their limits.
 - **Side channels.** mldsa-native and the ed25519 code are not hardened against power or EM analysis on the ESP32,
   and the ESP32-WROOM-32 has no secure element. The firmware keeps only the 32-byte ML-DSA seed resident, expands the
   key inside the signing job and wipes it after. Secure boot is not enabled in this build either.
@@ -318,9 +318,9 @@ firmware, so nobody was affected.
 - **The PIN in the browser** keeps the page's own storage from being read, which is what "Steal today's key" does. A script on the page
   could still try the million, or wait until it is unlocked.
 - **Testnet CPU limits.** One ML-DSA-65 verify costs about 2.77 M of the 100 M per-transaction instruction budget; a
-  2-of-3 approval used 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
-- **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and any current Orak can
-  cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot, which is why an account to keep
+  2-of-3 approval declared 8.3 M in total. A transaction that authorizes many accounts at once could hit the limit.
+- **Recovery.** A passkey can propose replacing an Orak; it lands only after the timelock, and the current Orak can
+  (two of three, where two sign) cancel it. A stolen passkey plus an absent owner for the whole timelock would lose the slot, which is why an account to keep
   should wait a day or more. [Friends](#friends-who-can-bring-it-back) are the
   other way back.
 - **Payment links (SEP-7).** A link is a request from somebody else, so nothing in it is trusted. A shop's name is shown only when the link's
@@ -334,9 +334,9 @@ firmware, so nobody was affected.
   that one and no other. The Orak trusts this page as little as it trusts the bridge: it reads the bytes itself, signs after a hold, and never sends a key.
   Every line has a checksum, so a byte lost in the cable costs a repeat and not a wrong signature. **What a page with the port could do is write other
   firmware to the board**, as every program on the laptop could: it can restart the chip into its boot loader, and there is no secure boot to refuse. This
-  site has no code that does it. Another site that asks for the port might, so give it only to the one you mean to use.
+  site includes a [factory installer](#the-board-installer) that writes firmware after confirmation. Grant access only to a site you trust.
 - **The bridge** listens on 127.0.0.1 only (the Docker file publishes it on 127.0.0.1 too) and refuses cross-origin requests from other sites. It holds the fee payer
   key (testnet) but no key that can authorize the account.
 - **Sliding off the button.** Moving the finger off "Hold to sign" used to finish the hold. It now cancels it (`ui.c`), and a
   test covers it.
-- **One signature came from the physical board**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). Everything else ran in Espressif QEMU or a browser.
+- **The physical board signed one recorded payment with both keys**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). The numbered demos use QEMU and WebAssembly. The [separate timing run](demos/results/phone.json) used a test key on the board.

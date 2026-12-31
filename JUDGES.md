@@ -1,6 +1,6 @@
 # For judges
 
-**The post-quantum hardware wallet.** A payment needs two signatures made on the phone, ed25519 and ML-DSA-65 (FIPS 204), and Stellar checks both. The home page
+**The post-quantum hardware wallet.** A large payment needs two signatures made on the phone, ed25519 and ML-DSA-65 (FIPS 204), and Stellar checks both. The home page
 rings with a quantum computer that has your old key. Its signature is genuine and [Stellar refuses it](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5): our own test, with our own key.
 
 ## The product, in three minutes
@@ -10,11 +10,11 @@ pnpm start        # installs, builds, prints http://localhost:7457
 ```
 
 Node 22 and pnpm 10 are enough. Open `/try`: make the Orak's keys, open an account on testnet, and hold to sign a payment. Then
-**Attack it** and **Lose it**, in the tabs at the top. Every result links to its transaction, the failed ones included. The
+**Attack it** and **Lose it**, in the tabs at the top. Everything that reached Stellar links to its transaction, the failed ones included. The
 Orak there is the firmware's own logic compiled to WebAssembly: software, not the hardware, and it says so on its screen. A real Orak signed its first payment on Stellar testnet on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09).
 
 Opening an account cost 0.52 test XLM on the morning of December 23, 2026. It cost over 1,000 for part of the day before, when testnet's storage was full, and that can come back.
-The page shows the price first and the faucet pays it, more than once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its live balance and its real past transactions.
+The page shows the price first and the faucet pays it, more than once if it has to. If that isn't enough, or testnet is down, `/try` shows the shared demo vault instead: its balance, if testnet still answers, and its real past transactions.
 
 ## The chain, in one command
 
@@ -22,7 +22,7 @@ The page shows the price first and the faucet pays it, more than once if it has 
 pnpm verify
 ```
 
-It starts every server of the repo once, asks it for answers and stops it. Then it fetches all 63 recorded testnet transactions (`demos/results/*.json`) from Horizon and checks that the 49 recorded as landed are
+It starts the bridge, in its three ways, and the web server once, asks them for answers and stops them. Then it fetches the 63 testnet transactions of the numbered demos (`demos/results/<number>-*.json`) from Horizon and checks that the 49 recorded as landed are
 `successful: true` and the 14 recorded as refused failed on chain. No keys, about a minute. Expected last line:
 `63 transactions match Horizon, 0 do not.`
 
@@ -49,12 +49,12 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 
 ## What is not done
 
-- **The real phone has signed one payment**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), both signatures in 351 ms. One payment, one phone, one of our own test accounts. Everything else was signed by the same firmware in an emulator or a browser.
+- **The real phone has signed one payment**, on December 30: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), both signatures in 351 ms. One payment, one phone, one of our own test accounts. The numbered demos were signed by the same firmware in an emulator or as WebAssembly.
 - The browser Orak's keys are in the browser's storage. It is for trying the product, not for holding money.
 - The Orak's PIN slows down somebody who holds the phone. It doesn't stop somebody who copies its flash and tries every PIN on a
   computer ([SECURITY.md](SECURITY.md), with the time that takes). The flash itself isn't encrypted.
 - The account's rules (daily limit, allowance, 2 of 3, key swap) are our own, in our own contract. They aren't a Stellar feature.
-- **Friends**: the ones who signed so far were test keys, made by the page or a script, and one browser Orak, which locked an account. Freighter was a stand-in, not the extension. Accounts opened before December 30 can't have friends, and no released phone image knows them.
+- **Friends**: the ones who signed so far were test keys, made by the page or a script, and one browser Orak, which locked an account. Freighter was a stand-in, not the extension. Accounts opened before December 30 can't have friends. Every released phone image has their screens, from v0.1.0 on, but nobody has tried them on the real phone.
 - The Orak itself talks over USB only. The recorded demos' passkey is a software key, and the one in our browser tests is Chrome's virtual one, not a finger.
 - "Use your phone" was tested with two Chromes on one computer, not yet with a real iPhone or Android phone. The Orak on that phone is software.
 - An old account gives its XLM only. Other assets and the old key stay as they are. Freighter was a stand-in in our tests, not the extension.
@@ -62,5 +62,5 @@ It starts every server of the repo once, asks it for answers and stops it. Then 
 - Claude chose the agent's calls in five live runs ([TESTING.md](TESTING.md#claude-choosing-the-calls-dec-23-and-24-2026)). You need your own `ANTHROPIC_API_KEY` for that. Without one, and
   on the online copy, a script uses the same tools, and it says so.
 - The app's treasury runs its three Oraks in one browser. It shows the rule, not the safety of three devices ([SECURITY.md](SECURITY.md#a-treasury-any-two-of-three-oraks)).
-- Testnet only, unaudited. The Docker image was last built and tested by GitHub's runners on December 29, before the last changes, and never deployed. The online copy is the static site alone. It reaches an Orak on USB from
+- Testnet only, unaudited. GitHub's runners build the Docker image and open every page from it on each push; it was never deployed. The online copy is the static site alone. It reaches an Orak on USB from
   Chrome or Edge without anything installed; that was tested against the ESP32 firmware in Espressif QEMU, not with the real phone. When its agent runs, Chrome's console shows stellar.org's "402" in red; that is how x402 names a price.

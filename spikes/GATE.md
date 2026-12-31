@@ -39,7 +39,7 @@ cycles. `firmware-spike/flash.sh` measures all of this on the board in one comma
 | ↳ cost of one rejection-sampling attempt / fixed part (65) | ≈ 4.4 M / ≈ 1.1 M | | per-attempt means in the 65 log |
 | ↳ attempts, mean of 50 (FIPS 204 expects 5.1 / 4.25) | 5.24 (4.98 in a second run) | 3.66 | `GATE attempts` |
 | Keygen / verify, guest instructions | 3.87 M / 3.85 M | 2.26 M / 2.30 M | QEMU |
-| **Sign time on the ESP32 at 240 MHz** | **not measured.** Estimate: p50 ≈ 60–125 ms, about 0.4–1 s at the 1-in-100 tail | not measured | instructions ÷ 240 MHz × CPI 1–2 (CPI not measured) |
+| **Sign time on the ESP32 at 240 MHz** | **Measured on December 30** on the real phone: p50 105 ms, 99th percentile 562 ms, 870 ms at worst ([log](../demos/results/phone-sign-500.txt)). The estimate here was: p50 ≈ 60–125 ms, about 0.4–1 s at the 1-in-100 tail | not measured | instructions ÷ 240 MHz × CPI 1–2 (CPI not measured) |
 
 Tail, from FIPS 204's rejection rate: P(more than k attempts) ≈ (1 − 1/5.1)^k. The 99th percentile is about
 21 attempts (≈ 94 M instructions) and the 99.9th about 32 (≈ 142 M). The hold-to-approve ring already takes 1.2 s.

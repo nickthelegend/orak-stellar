@@ -1,9 +1,11 @@
 # Testing
 
+The [653 tests](README.md#tests) count the contract, SDK, word entry, keypad, agent, relay, wallet, extension, installer and Android unit suites once each. Rows below also include subsets, historical runs, integration scenarios and individual stress checks. Do not add those again.
+
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
 | Account contract | `pnpm test:contract` | 50 passed (Dec 30), 24 of them on [friends](#trusted-friends-dec-30-2026) | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 388 passed (Dec 31) | 161 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 42 of them on what [friends](#trusted-friends-dec-30-2026) ask of an Orak; 17 on the new Orak's code and the friends' own transactions; 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, once as a native build with ASan/UBSan and once as the browser's WebAssembly; 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 25 on what another app may ask, 12 on an old account moving in, 5 on the daily limit, 5 on a busy server and 11 on the waits a new account can have. One more, ten minutes in real time, only runs when asked |
+| Firmware logic + SDK | `pnpm test:firmware` | 388 passed (Dec 31) | 161 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 42 of them on what [friends](#trusted-friends-dec-30-2026) ask of an Orak; 17 on the new Orak's code and the friends' own transactions; 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, as a native build with ASan/UBSan and as the browser's WebAssembly (the holds in the browser's only); 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 25 on what another app may ask, 12 on an old account moving in, 5 on the daily limit, 5 on a busy server and 11 on the waits a new account can have. One more, ten minutes in real time, only runs when asked |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 309,940 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
@@ -14,13 +16,14 @@
 | Reading and writing through a bad cable | `pnpm test:cable:qemu` | 4 checks passed (Dec 24) | the same boot loader, and a cable that loses a byte in every 170,000 |
 | Installer and device download | `pnpm --filter orak-stellar-web test` | 5 passed (Dec 30) | The pinned production binary, its storage, checksum and size, and the read gate |
 | Installer against the ESP32 ROM | `pnpm test:flash:qemu` | 6 passed (Dec 30) | Node with the page's installer and Espressif QEMU. Wrong chip ID, bad SHA-256, wallet, interrupted write, wrong MD5 after writing the HW-951 download, and a successful QEMU install with reboot and hello |
-| Installer in Chrome | `pnpm test:browser:flash` | Pending | A separate site build pins the QEMU image. Same six cases through the UI plus unavailable Web Serial at 390 px |
+| Installer in Chrome | `pnpm test:browser:flash` | [Passed in CI](https://github.com/nickthelegend/orak-stellar/actions/runs/52842943819) | A separate site build pins the QEMU image. Same six cases through the UI plus unavailable Web Serial at 390 px |
 | The web page's own USB connection | `pnpm test:serial:qemu` | 12 checks passed (Dec 30) | the page's Web Serial code against the ESP32 firmware in Espressif QEMU, not the phone: a whole approval with both signatures verified, a lying laptop, a byte lost each way, the cable pulled in the middle of a question, and plugged in again |
 | The PIN on the ESP32 firmware | `pnpm test:pin:qemu` | 44 checks passed; on Dec 30 the 20 of `set locked crash ten` again | the real firmware image in Espressif QEMU, its 4 MB of flash searched after each step; not the phone |
+| Pages in Chrome with `/flash` | `pnpm test:browser` | [Passed in CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml) | [24 routes](apps/web/e2e/pages.mjs#L44) at six widths plus special states. 346 checks: the 327 below, six more of the pages, two hosted, two offline, and nine of [the wait](#the-wait-before-a-new-orak-is-in-dec-31-2026). |
 | Pages in Chrome before adding `/flash` | `pnpm test:browser` | 327 passed (Dec 30): 138 page checks, 25 for the first call, 36 for presses that come early, late or in between, 52 as a copy hosted elsewhere, 10 without WebGL, 50 with testnet cut off or a page that can't be loaded (two of them look at every painted frame of `/app/agent` on a slowed computer: no late line lies on the phone), 8 for dear testnets and the shared vault, 2 for the recorded approvals, 2 for the 24 words, 2 for the PIN, 2 for payment links | the built app from `pnpm start`: 23 routes at 1440, 1280, 1180, 1000, 768 and 390 px; no overflow, console errors or controls under 44 px, one h1 each (the keys drawn on the phone itself can be 38 px high in windows over 820 px wide; the computer's own keys work too). Then the flip phone: a hold on its screen, `#` on its keypad and on the computer's keyboard, `*` to reject, letting go early, folding shut, and the same without WebGL. The hosted copy is the built site served by `vercel.json`: no page asks for the bridge, every link leads somewhere, and nothing on the page asks for 24 words. Then with testnet out of reach or taking no writes (below) |
 | A shop's payment link | `pnpm test:link:testnet` | PASS (Dec 22): a swap and a payment, [both linked below](#a-shops-payment-link-dec-22-2026) | live testnet and Soroswap; the Orak is the browser build; the shop's web site is a stand-in |
 | An agent paying over x402 | `pnpm test:x402:testnet` | PASS (Dec 22): two payments taken, the third refused by the contract, [all linked below](#an-agent-that-pays-over-x402-dec-22-2026) | live testnet and Stellar's own x402 demo service; the Orak is the browser build; no AI |
-| An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test`, and `packages/sdk/test/asked.test.ts` | 10 and 21 passed | a window that plays the browser: whom the module listens to, whom it tells, the Orak's reasons word for word; Stellar's SDK taking a contract account's answer; and that no app can ask for a change to the account, or for money from another one |
+| An Orak behind Stellar Wallets Kit | `pnpm --filter orak-stellar-wallet test`, and `packages/sdk/test/asked.test.ts` | 18 wallet tests ([10 page](packages/wallet/test/wallet.test.ts) and [8 extension](packages/wallet/test/extension.test.ts)), plus 25 SDK cases already counted above | a window that plays the browser: whom the module listens to, whom it tells, the Orak's reasons word for word; Stellar's SDK taking a contract account's answer; and that no app can ask for a change to the account, or for money from another one |
 | The same module paying | `pnpm test:wallet:testnet` | PASS (Dec 24): Stellar's x402 demo paid in USDC, a tip in XLM through the public facilitator, and a payment out of somebody else's account refused, [linked below](#an-orak-behind-stellar-wallets-kit-dec-24-2026) | live testnet, the service of the Stellar Development Foundation, the facilitator at x402.org, the browser Orak. The window is played by the script |
 | The Chrome extension, without a browser | `pnpm --filter orak-stellar-extension test` | 91 passed (Dec 30) | who may ask and how each ask ends, what it reads and refuses, compared with the firmware's own reading; its line over the real relay to the browser Orak; the manifest |
 | Everything it must refuse | `pnpm --filter orak-stellar-extension test:browser` | 31 checks passed (Dec 30) | the packed extension in Chrome for Testing, an account on testnet, a relay on this computer that gets cut off |
@@ -46,32 +49,43 @@
 | An allowance and a treasury in the app | `pnpm test:browser:shared` | PASS (Dec 30): 9 landed, 2 refused on chain, 1 stopped on the Orak. An earlier run, [each transaction linked below](#an-allowance-and-a-treasury-in-the-app-dec-23-2026) | live testnet, in Chrome; the Oraks are the browser build |
 | Browser story on testnet (demo 9) | `pnpm test:browser:testnet` | PASS in two halves: payments and attacks, 8 transactions, 3 of them refused on chain, 2 more attacks stopped on the Orak, first payment 27 s after the page opened; the lost Orak, 9 transactions, 1 of them refused on chain. Recorded run: 14 transactions (Dec 22). On Dec 30: 15 transactions, 4 of them refused. On `da4ad36` (Dec 22): 15 transactions, [each linked below](#the-browser-story-transaction-by-transaction-dec-22-2026) | live testnet from an empty browser; each hash checked on Horizon |
 | The same on a phone page | `pnpm test:browser:testnet --phone` | PASS (Dec 30): 15 transactions, 4 of them refused on chain; 38 steps and sizes, and nothing on top of anything | the whole story at 390 x 844: every step of Send, Attack it and Lose it. Each step that waits for a person is also looked at in 360 x 740 and in 390 x 664, a phone with the browser's own bar. No words or buttons may lie on the Orak, on its label or on each other, and the clock's Cancel button and the old/new switch must be in view without scrolling |
-| Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS (Dec 17), 31 transactions | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
-| Trusted friends on testnet (demo 10) | `pnpm demo:friends` | PASS (Dec 30): 18 transactions, 2 of them refused on chain, 4 more refused before they were sent, [all linked below](#trusted-friends-dec-30-2026) | live testnet; the Oraks are the firmware as WebAssembly, the friends are test keys |
-| Recorded runs vs Horizon | `pnpm verify` | 63 of 63 match | Horizon testnet, no keys |
-| Every server starts, answers and stops | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, 14 of its 15 routes asked once, and the web app's dev server; no key, no Orak, nothing sent |
+| Testnet demos 1-7 | `pnpm demo` | 7 of 7 PASS (Dec 17), 25 transactions plus 6 in demo 0 setup | Stellar testnet RPC + Horizon; Orak signatures from the firmware in Espressif QEMU |
+| Trusted friends on testnet (demo 10) | `pnpm demo:friends` | PASS (Dec 30): 18 transactions, 2 of them refused on chain, 4 more refused before they were sent. [Full record](demos/results/10-friends.json) and [summary](#trusted-friends-dec-30-2026) | live testnet; the Oraks are the firmware as WebAssembly, the friends are test keys |
+| Numbered demos vs Horizon | `pnpm verify` | 63 of 63 match: 49 landed, 14 refused on purpose | [Verification scope](scripts/verify.mjs) excludes the cost summary, phone record and standalone examples. Live history can expire |
+| Bridge modes and web dev server | `pnpm test:servers`, also the first part of `pnpm verify` | 4 of 4 | the bridge as `pnpm start`, `pnpm bridge` and `pnpm bridge --qemu` run it, skipping USB discovery, and the web app's dev server; no key, no Orak, nothing sent |
 | Web app with the QEMU Orak | `pnpm bridge:qemu`, driven by Playwright (Dec 17 and 19) | 3 sends landed, for example `9ea9f6e3…` | testnet, Orak firmware in Espressif QEMU |
 
-**Which code the numbers are from.** A result without a date is from the night of December 23 to 24 2026, each on a clean clone from GitHub. The contract, the firmware's
+**Which code the numbers are from.** The following historical runs used clean clones on December 23 and 24, 2026. The contract, the firmware's
 logic, the SDK, the agent, `pnpm verify` and the build of the ESP32 images ran on `03e8f51`, and the suites in the emulator a few hours earlier on the same firmware (`875998c`); after it only the web app, its tests, its pictures and these documents changed
 (`git diff --stat 03e8f51 92a8caa -- . ':!apps/web' ':!model' ':!*.md' ':!docs/media'` prints nothing). The first pages, the first call,
-a copy hosted elsewhere, no WebGL, the PIN, the approvals and the payment links ran on `92a8caa`, the last commit that changed the app; the other page checks, the allowance and the treasury on
+a copy hosted elsewhere, no WebGL, the PIN, the approvals and the payment links ran on `92a8caa`, the last app change in that comparison; the other page checks, the allowance and the treasury on
 `f7a3b1b`; the payments on `0495b0f`; both stories at phone width and the agent's page on `ff74409`; the lost Orak at 1440 px on `116d7ce`. In between, a label waits for its room, a memo stands
 beside the phone the way the phone shows it, balances have four decimals at most, and the light on the table fades more slowly. A result
 with a date is from that day's code; where it matters, the text names the commit.
 
 **December 30** is the version with the passkey, the phone, the old account and the module, built on this project's own computer: the logic and the SDK, the contract, the relay, every server,
 the page checks, the browser story and the suites in a browser below. The ESP32 images were built from it too, and in Espressif QEMU they typed the 24 words, held a whole approval
-over the page's own USB connection, and passed the PIN's parts `set locked crash ten`. GitHub's runners and the Docker image haven't seen this version yet.
+over the page's own USB connection, and passed the PIN's parts `set locked crash ten`. See the later CI results below.
+
+## On GitHub, December 31, 2026
+
+Every push runs [CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml): the contract, firmware, SDK, agent, relay, wallet and extension tests, the servers, the pages in Chrome, and the Docker image. [Firmware images](https://github.com/nickthelegend/orak-stellar/actions/workflows/firmware.yml) adds the ESP32 build
+and the installer in Chrome against QEMU, [Android](https://github.com/nickthelegend/orak-stellar/actions/workflows/android.yml) the app's tests and a debug build.
+
+Two more are started by hand, and on December 31 both [failed](https://github.com/nickthelegend/orak-stellar/actions/runs/52900331419) [first](https://github.com/nickthelegend/orak-stellar/actions/runs/52900334893):
+
+- **[A clean machine that follows only the README](https://github.com/nickthelegend/orak-stellar/actions/workflows/fresh-clone.yml)** stopped because pnpm printed a warning. The warning is gone. The check also always cloned `main`, whatever branch it ran for; it now clones its own.
+- **[The browser story on testnet](https://github.com/nickthelegend/orak-stellar/actions/workflows/testnet.yml)** found words standing on the phone while its lid opened. They wait for the lid now.
+
+Both have passed since, [the first](https://github.com/nickthelegend/orak-stellar/actions/runs/52905020077) and [the second](https://github.com/nickthelegend/orak-stellar/actions/runs/52907245915), on `c59853e`. Results below with a date are from that day.
 
 CI has no graphics card, so there the page checks run against the still picture of the phone, with the same screen and keys laid over it. The 3D
 phone itself is only tested on a computer that can draw it.
 
-CI passed on December 29 2026, at [`50b4793`](https://github.com/nickthelegend/orak-stellar/commit/50b4793), and so did a fresh clone that follows only the README (`.github/workflows/fresh-clone.yml`); every number above is from this project's own computer. CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
-checks, one start of every server, the web build and the page checks. A last job builds the Docker image with the README's
+CI passed on December 29 2026, at [`50b4793`](https://github.com/nickthelegend/orak-stellar/commit/50b4793), and so did a fresh clone that follows only the README (`.github/workflows/fresh-clone.yml`); the dated local counts above are separate from that run. CI (`.github/workflows/ci.yml`) runs the contract tests and build, the firmware tests on a WebAssembly file it rebuilds from source, type
+checks, bridge and dev server starts, the web build and the page checks. A last job builds the Docker image with the README's
 command, checks that it runs as a normal user on this computer only, and runs the page checks against it. `.github/workflows/firmware.yml` builds the
-ESP32 images and runs the words, the PIN and the phone script's checks on them in Espressif QEMU. The testnet suites are run by hand: they
-depend on friendbot.
+ESP32 images and runs the words, the PIN and the phone script's checks on them in Espressif QEMU. The [testnet story](.github/workflows/testnet.yml) runs manually or on matching side branches. It depends on Friendbot.
 
 The server test exists because of a mistake on a side branch: a commit cut off the end of the bridge's file, and type checks still passed. On that
 same cut the server test fails.
@@ -86,7 +100,7 @@ other chain step goes to testnet.
 ## Contract tests (contracts/orak-account/src/test.rs)
 
 Accepted: the Orak's hybrid approval; an end-to-end Orak transfer; passkey payments under the daily limit; an agent
-paying an allowlisted merchant within caps; a 2-of-3 treasury end to end with two devices; passkey proposes a rotation,
+paying an allowlisted merchant within caps; a 2-of-3 treasury end to end with two simulated signers; passkey proposes a rotation,
 the Orak cancels, the timelock finishes it.
 
 Refused: ed25519 alone (missing PQ); a stolen ed25519 with a forged ML-DSA signature; the wrong ed25519 key; the wrong
@@ -98,9 +112,9 @@ Plus `cost_of_one_orak_approval` (3,396,915 CPU instructions on the native host)
 
 ## Release kit and installer (Dec 30, 2026)
 
-Two local builds matched for the bootloader, partition table, boot_app0, browser Wasm and extension ZIP. The app and merged file differed by 68 bytes each. The differing regions were the embedded ELF SHA-256, the compile time and the trailing checksum and hash. All nine entries in the locally assembled kit passed `sha256sum -c SHA256SUMS`. The [workflow](.github/workflows/release.yml) passed actionlint. Its GitHub jobs have not run here.
+Two local builds matched for the bootloader, partition table, boot_app0, browser Wasm and extension ZIP. The app and merged file differed by 68 bytes each. The differing regions were the embedded ELF SHA-256, the compile time and the trailing checksum and hash. All nine entries in the locally assembled kit passed `sha256sum -c SHA256SUMS`. The [workflow](.github/workflows/release.yml) passed actionlint. The [manual kit build](https://github.com/nickthelegend/orak-stellar/actions/runs/52802853124) passed. The [v0.1.1 release](https://github.com/nickthelegend/orak-stellar/releases/tag/v0.1.1) includes checksums.
 
-Run `firmware/tools/get-qemu.sh` and `pnpm build:firmware` before either installer integration suite. The harness boots the ESP32 on a temporary flash file, makes a wallet with the firmware's own on-screen setup and connects over the emulated UART. It substitutes an S2 identity response for the wrong-chip case, changes a downloaded byte for SHA-256, stops the chip halfway through compressed data for the cable pull, and shortens the chip's final checksum request by one byte for MD5. The successful Node case replaces the wallet after confirmation. Chrome uses a separate build under `firmware/build/flash-test` so the production bundle never accepts the simulator image. The updated general suite adds `/flash` to its route list and checks the binary link. Both Chrome suites await a browser run.
+Run `firmware/tools/get-qemu.sh` and `pnpm build:firmware` before either installer integration suite. The harness boots the ESP32 on a temporary flash file, makes a wallet with the firmware's own on-screen setup and connects over the emulated UART. It substitutes an S2 identity response for the wrong-chip case, changes a downloaded byte for SHA-256, stops the chip halfway through compressed data for the cable pull, and shortens the chip's final checksum request by one byte for MD5. The successful Node case replaces the wallet after confirmation. Chrome uses a separate build under `firmware/build/flash-test` so the production bundle never accepts the simulator image. The updated general suite adds `/flash` to its route list and checks the binary link. Both Chrome suites passed [on GitHub](#on-github-december-31-2026). The web installer still needs a hardware trial.
 
 ## SDK and firmware-on-host tests (packages/sdk/test/device-core.test.ts)
 
@@ -120,12 +134,12 @@ nothing to a request. Most tests run twice, on the native build and on the brows
 ## The price of storage: what happened, and what is paid
 
 Testnet asks more for storage once it holds more than its target. On December 22, 2026 it did: 1 KB for 30 days cost 10 XLM at 10:08 UTC, 123 at
-15:23 and about 190 in the evening. At 18:40:07 UTC, in ledger 6,388,230, the network raised the target from 7 to 9 GB, and the same KB costs 0.20 XLM.
+15:23 and about 190 in the evening. At 18:40:07 UTC, in ledger 6,388,230, the network raised the target from 7 to 9 GB, and the same KB then cost 0.20 XLM.
 **The high price is history, and it can come back** when testnet passes 9 GB. The next three sections are from those hours, and the app still does what they say.
 
-Everything Orak Stellar has on testnet is paid for 180 days, the longest the network allows: the contract's code, the four recorded accounts, and their
-XLM. An account's Oraks, passkey, limits and allowance are all inside its own entry. It runs to ledger 9,498,689, about June 20, 2027 (the contract with friends and demo 10's account: June 28), and an account
-pays for itself again when it is used with under 60 days left. One transaction, 68.474 XLM from a throwaway faucet account:
+[`pnpm extend:storage`](demos/src/extend-storage.ts) checks the code, instances and available XLM and USDC balances of five demo accounts. It excludes the separate physical board account. The earlier four instances run to ledger 9,498,689 (about June 20, 2027), and demo 10 to about June 28. These dates assume five seconds per ledger. The contract extends storage to 120 days when used with under 60 days left. The script can extend storage to the network maximum with `--send`.
+
+One transaction, 68.474 XLM from a throwaway faucet account:
 [`aec36888…`](https://stellar.expert/explorer/testnet/tx/aec368882fd49e31f4b4ec42bd5917b3ba6f7fa3c1b89bd57645c39b93153d43). `pnpm extend:storage` shows what is there and until when.
 
 ## When storage gets dearer (Dec 22 2026)
@@ -238,7 +252,7 @@ says, four of them refused on chain as they should be, and two attacks were stop
 
 The page checks break the network in the browser, on purpose, in three ways:
 
-- **Cut off:** every request to stellar.org fails. All 18 routes still open at both widths, and `/try` shows the recorded transactions.
+- **Cut off:** every request to stellar.org fails. The 18 routes in that run opened at both widths, and `/try` showed the recorded transactions.
 - **Writes blocked:** testnet's own answers, but friendbot and sending fail, and the opening fee in the reply is set to 40 XLM so the check doesn't depend on the day. Making keys works, opening an account fails, and `/try` shows the
   shared demo vault with its balance read live.
 - **Too dear:** testnet's own answers, with the opening fee in the simulation's reply raised to 60,001 XLM, more than the faucet can
@@ -271,8 +285,7 @@ open. A `#` that went down in between and stayed down signed what nobody had rea
 held, and a finger on the glass neither: 50 of 50 tries signed nothing. The firmware did this already for whatever was down before the request came.
 
 The other way round is as bad, so it is tested too: a finger lifted in time never signs, on a page that draws a frame every 1.5 seconds, with `#` let go by Shift first,
-or when the window loses the focus halfway. `TIMES=10 node apps/web/e2e/pages.mjs race` presses Reject 0, 200, 600 and 1,500 ms after "Pick up", beside the phone, on this
-computer's keyboard and on the glass, ten times each, and once each on a computer six times slower: all 99 counted, and so did the press between two frames. `holds` tests the other way round.
+or when the window loses the focus halfway. `TIMES=10 node apps/web/e2e/pages.mjs race` presses Reject 0, 200, 600 and 1,500 ms after "Pick up", beside the phone and on the keyboard, plus an immediate tap on the glass, ten times each, and once each on a computer six times slower: all 99 counted, and so did the press between two frames. `holds` tests the other way round.
 
 ## The 24 words, typed on the Orak (Dec 22 2026)
 
@@ -285,7 +298,7 @@ takes 3.3 presses on average before it can be taken, over the whole list of 2,04
   laptop's requests are answered with "busy" and change nothing on the screen.
 - **A wrong word:** 24 words that don't add up offer nothing. The Orak lists them; the wrong one is picked by its number or with a finger and
   typed again.
-- **Where:** `device-core.test.ts` on both builds, with keys and with a finger; `pnpm test:browser` in Chrome at 1440 and 390, with writes
+- **Where:** `device-core.test.ts` on both builds, with keys on both and touch on the browser build; `pnpm test:browser` in Chrome at 1440 and 390, with writes
   to testnet blocked; `pnpm test:words:qemu` on the ESP32 image: 131 presses, one word typed wrong first. Not on the phone.
 
 ## A shop's payment link (Dec 22 2026)
@@ -502,13 +515,13 @@ The Oraks are the firmware as WebAssembly, the friends and the passkey are test 
 | After 60 seconds anybody finishes it | [`0e68a696…`](https://stellar.expert/explorer/testnet/tx/0e68a696b3779de0d886d6c7e120afbb9ea5e30f56bb6b484037fe7edfa30375) |
 | The old Orak can't pay, the new one unlocks and pays, and so does the passkey | [`d946325f…`](https://stellar.expert/explorer/testnet/tx/d946325f28c6acca5dc22607685398c907a6a7e2b2c415ac79264dc4c8320ce8) failed; [`848bca0d…`](https://stellar.expert/explorer/testnet/tx/848bca0d591f8ff0e45ae99ed646a634b065fd89071c272a54a82fcf879a6b86), [`7d1e37b0…`](https://stellar.expert/explorer/testnet/tx/7d1e37b0b9f4475ea038ae28d5d7bcf38228262781c6e0c8ce43a5e8dd3c697b), [`40703b2d…`](https://stellar.expert/explorer/testnet/tx/40703b2dec0601a2b5f429aa92dd9182f9b1d4df1c9e38ba00356e9cace1b0ac) |
 
-**The contract tests** (`src/test/friends.rs`, 24) have a test for each rule and each refusal: a thief with only the passkey, who can't unlock, change the list or get a swap through a lock; a thief with one friend;
+**The contract tests** ([friends.rs](contracts/orak-account/src/test/friends.rs), 24) have a test for each rule and each refusal: a thief with only the passkey, who can't unlock, change the list or get a swap through a lock; a thief with one friend;
 somebody who isn't on the list, or was taken off it; a second vote; votes for two different Oraks, and for two that share one key; votes held back for another round, another slot, another account; a
 changed list; a change while friends wait; a friend who refuses; a vote that got too old; an account without a wait. Then 32 faults were put into the contract by hand, one at a time.
 Three went unnoticed at the start, so the tests were made stricter; now each of the 32 fails at least one.
 
 **On the Orak**: it shows every friend's address whole, how many must agree, and for a friend with an Orak of their own the new Orak's short code. It refuses a list it can't show
-(`test/device-core.test.ts`, as a native build and as the browser's).
+([device-core.test.ts](packages/sdk/test/device-core.test.ts), in native and browser builds).
 
 **In Chrome** (`pnpm test:browser:friends`): the same story through the pages, twice. PASS (Dec 30), on account
 [`CD2WW5KZ…35AH76`](https://stellar.expert/explorer/testnet/contract/CD2WW5KZZFSALEI5EZXRJUZSN4AUVM6655E6SLUGPKQ7V5LLGM35AH76), which also waits 60 seconds. The Oraks are the browser build.
@@ -628,14 +641,14 @@ the wait is picked before an account opens, and 60 seconds is marked "to try".
 
 ## The script for the real phone (Dec 22 2026)
 
-[`pnpm phone`](docs/PHONE-DAY.md) has not met the phone yet. Its steps were run against stand-ins:
+The December 22 checks used stand-ins. The [December 30 hardware record](demos/results/phone.json) includes the payment and timing run. [`pnpm phone check`](docs/PHONE-DAY.md) remains unconfirmed on hardware.
 
 | Step | Stand-in | Result |
 |---|---|---|
 | `save`, `flash`, `back` | the ESP32's boot loader in Espressif QEMU, with the esptool 5.3.0 that comes with the ESP32 core | see below |
 | `check` | the firmware in Espressif QEMU | 3 signatures right, 1 rejected |
 | `pay` | the same, on live testnet | opened [`02be7f83…`](https://stellar.expert/explorer/testnet/tx/02be7f83c995f513a08740476ecd7a72fb721bf9f1fe3e066b8ddb553be9330d), paid [`5db7ce6a…`](https://stellar.expert/explorer/testnet/tx/5db7ce6aef221d9a7cad49e0036c3826600c7aaa2bb6cdb5726e5b29878d4209) |
-| `time` | the timing image in Espressif QEMU, put on through its boot loader | 500 signatures, the last one checked. Its times are the emulator's, so the script says so and records nothing |
+| `time` | the timing image in Espressif QEMU, put on through its boot loader | 500 signatures. The [timing firmware](firmware-spike) checks each one. Its times are the emulator's, so the script says so and records nothing |
 
 `pnpm test:phone:qemu` (Dec 24) makes up a phone that runs Orak for X Layer: its layout, a wallet with a PIN under the same names, and 300 KB of files where Orak
 Stellar keeps its keys. None of its bytes come from a real phone. Then it types the commands:
@@ -648,7 +661,7 @@ Stellar keeps its keys. None of its bytes come from a real phone. Then it types 
 
 ## Keypad tests (firmware/test/test_keypad.c)
 
-Each key reads as its own pair of wires. Setup on first boot: a key held at boot isn't taken as key 1, the same key twice and two keys at once
+Each key reads as its own pair of wires. With setup requested at boot, a key held at boot isn't taken as key 1, the same key twice and two keys at once
 are asked again, the map is saved once. After that: one scan alone is a bounce; `#` goes down once and stays down; a second key, a ghost made
 by three others, or an expander that stops answering lets go of `#`; a damaged map isn't used.
 
@@ -688,15 +701,13 @@ From a clean `git clone`: `pnpm verify` 31 of 31 match,
 
 ## Testnet demos
 
-Each run writes `demos/results/<id>.json`: every step, the signer that produced it, the transaction, the Horizon check,
-and the simulation error for refusals (the account's own error code, e.g. `Error(Contract, #5) OverDailyLimit`).
-Transactions the account must refuse are submitted on purpose with a hand-built footprint, so the refusal is a FAILED
-transaction on chain rather than only a simulation.
+The [numbered records](demos/results) list steps, signers, transactions with stored Horizon results and simulation errors where available.
+Some refusals are deliberately submitted with a hand-built footprint. Others stop in simulation or during review and have no hash.
 
 Known limits of the recorded runs:
 
-- **Espressif QEMU or a browser, not the device,** except one payment that the real phone signed on December 30, held by hand: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), 351 ms.
-  The ML-DSA-65 signature alone, 500 times on that chip on December 30, with a test key and our timing image: 105 ms half the time, 562 ms or less 99 times in 100, 870 ms at worst, each one
+- **Numbered Orak demos use QEMU or WebAssembly** (including Node for demo 10). Separately, the real phone signed one payment on December 30, held by hand: [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09), 351 ms.
+  The ML-DSA-65 signature alone, 500 times on that chip on December 30, with a test key and our timing image: 105 ms half the time, 562.1 ms at the 99th percentile, 870.1 ms at worst, each one
   checked, 14,160 bytes of stack ([log](demos/results/phone-sign-500.txt)). Stack and heap of the wallet itself are not measured there yet.
 - In those runs QEMU did not keep what the ESP32 had stored across restarts (its flash reads were off by a byte, [above](#the-pin-dec-22-2026)).
   Virtual Oraks were restored from their backup cards (gitignored) on each boot, and the runner stops if a known Orak comes back with different
@@ -704,4 +715,4 @@ Known limits of the recorded runs:
 - Demo 4's review screen capture predates the "QEMU - not the device" label on the review screen (its other screens and
   its records are labelled). The agent caps are per UTC day, so demo 4 is re-run the next day.
 - Refused transactions show the instruction budget the runner declared (about 13.2 M), not what the host used.
-- The records of those demos hold how long the emulator took to sign on a Mac. That is not ESP32 time, so nothing here quotes it.
+- The records of those demos hold how long the emulator took to sign on a Mac. The [cost table](demos/results/COSTS.md) labels that time separately from chip measurements.
