@@ -31,7 +31,7 @@ export function Pair({ looks, big }: { looks: [KeyLook, KeyLook]; big?: boolean 
         return (
           <figure key={k} className={looks[i].state}>
             <KeyGlyph kind={k} look={looks[i]} />
-            <figcaption><b>{big ? NAMES[k].says : NAMES[k].is}</b><span>{big ? `${NAMES[k].is}${says && `: ${says.toLowerCase()}`}` : says}</span></figcaption>
+            <figcaption><b>{big ? NAMES[k].says : looks[i].is ?? NAMES[k].is}</b><span>{big ? `${looks[i].is ?? NAMES[k].is}${says && `: ${says.toLowerCase()}`}` : says}</span></figcaption>
           </figure>
         );
       })}

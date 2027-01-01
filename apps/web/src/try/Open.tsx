@@ -9,7 +9,7 @@ import { PIN_SCREENS } from "../orak/engine";
 import { useScreen } from "../orak/phone/Phone";
 import { OnChain } from "../orak/Stage";
 import { TRY_WAIT } from "orak-stellar-sdk/browser";
-import { Waits } from "../orak/Waits";
+import { Signs, Waits } from "../orak/Waits";
 import { askPhone, boot, makeKeys, open, startOver, useOrak, type OpenStep } from "../orak/store";
 import { EDGE, LAPTOP, useAct } from "./parts";
 
@@ -72,6 +72,7 @@ export default function Open({ onCall }: { onCall: OnCall }) {
             <h1>First, <br />your keys.</h1>
             {!!o.openCost && <p>Free: test money pays the {feeXlm(o.openCost)} XLM fee.</p>}
             <Waits first={TRY_WAIT} />
+            <Signs />
             <div className="desk-go">
               {o.bootError ? <button type="button" className="btn primary big" onClick={() => act(boot)}>Try again</button>
               : <button type="button" className="btn primary big" disabled={!o.device || !!o.tooDear || o.openCost === undefined} onClick={() => act(makeKeys)}>Make my keys</button>}

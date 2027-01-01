@@ -9,8 +9,8 @@ import { HUNG_PICTURE, KEY_PICTURE, type Kind } from "./phone/pose";
 import type { Run } from "./store";
 
 export type KeyState = "wait" | "sign" | "ok" | "bad";
-export interface KeyLook { fill: MotionValue<number>; state: KeyState; says: string }
-type Asked = Pick<Run, "kind" | "phase" | "halves">;
+export interface KeyLook { fill: MotionValue<number>; state: KeyState; says: string; /** when it isn't ML-DSA-65 */ is?: string }
+type Asked = Pick<Run, "kind" | "phase" | "halves" | "pq">;
 export const NAMES: Record<Kind, { says: string; is: string }> = { ring: { says: "Today’s key", is: "ed25519" }, lattice: { says: "Quantum-safe key", is: "ML-DSA-65" } };
 /** Where the board lies in the picture, in percent of its height. */
 const BOARD_AT = { top: (100 * KEY_PICTURE.top) / KEY_PICTURE.h, high: (100 * 246) / KEY_PICTURE.h };
@@ -59,7 +59,7 @@ export function useKeys(dev: Device | null, run: Asked | null): [KeyLook, KeyLoo
     if (dev && phase === "review" && !still) go(v, v);
   });
   const [a, b] = says(run);
-  return [{ fill: ring, state: a[0], says: a[1] }, { fill: lattice, state: b[0], says: b[1] }];
+  return [{ fill: ring, state: a[0], says: a[1] }, { fill: lattice, state: b[0], says: b[1], is: run?.pq === "falcon-512" ? "Falcon-512" : undefined }];
 }
 
 function says(run: Asked | null): [[KeyState, string], [KeyState, string]] {

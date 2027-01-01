@@ -19,6 +19,8 @@ export interface SlipProps {
   pinned?: boolean;
   /** which Oraks sign, for an account that takes more than one */
   signs?: ReactNode;
+  /** which quantum-safe signature, for an account that takes two */
+  pq?: ReactNode;
   /** a shop's payment link: pasted here, scanned, or opened. It fills the slip */
   asked?: Asked | null;
   onLink: (text: string) => void;
@@ -34,7 +36,7 @@ export interface SlipProps {
   /** what became of it, in place of the button */
   outcome?: ReactNode;
 }
-export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, asked, onLink, onForget, onSubmit, busy, ready = true, label, second, error, outcome }: SlipProps) {
+export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, pq, asked, onLink, onForget, onSubmit, busy, ready = true, label, second, error, outcome }: SlipProps) {
   const [scan, setScan] = useState(false);
   const known = !!friend && to === friend.address, locked = busy || !!outcome, unit = asked?.asset ?? "XLM", fixed = locked || !!asked?.req.amount;
   const send = (e: FormEvent) => (e.preventDefault(), onSubmit());
@@ -66,6 +68,7 @@ export function Slip({ to, amount, onTo, onAmount, friend, pinned, signs, asked,
         {!locked && !asked && !pinned && <button type="button" className="slip-scan" onClick={() => setScan(true)} aria-label="Scan a payment code">{Icons.scan}</button>}
       </div>
       {signs}
+      {pq}
       {asked && (
         <dl className="slip-facts">
           {asked.req.memo && <div><dt>Memo</dt><dd>{asked.req.memo.value}</dd></div>}

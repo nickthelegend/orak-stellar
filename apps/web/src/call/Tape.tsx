@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useRef, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
-import { fromB64 } from "orak-stellar-sdk/browser";
+import { FALCON512_SIG, fromB64 } from "orak-stellar-sdk/browser";
 import real from "../data/signatures.json";
 
 export const PAID = { ...real.paid, ed: fromB64(real.paid.ed), pq: fromB64(real.paid.pq) }, REFUSED = { ...real.refused, ed: fromB64(real.refused.ed) };
@@ -54,12 +54,12 @@ export function Tape({ ed, pq, says, first, bad = [false, !pq], className = "" }
   const box = useRef<HTMLDivElement>(null), one = useRef<HTMLCanvasElement>(null), two = useRef<HTMLCanvasElement>(null), still = useReducedMotion();
   useEffect(() => light(box.current!, !!still || !pq, (seen, w, h, px) => {
     put(one.current!, ED, ed, 1, w, h, px);
-    put(two.current!, PQ, pq, seen, w, h, px);
+    put(two.current!, pq?.length ?? PQ, pq, seen, w, h, px);
   }), [ed, pq, still]);
   return (
     <figure className={"tape " + className}>
       <figcaption className={bad[0] ? "none" : ""}><b>64 <small>bytes</small></b><span>{first ?? (pq ? "ed25519" : "ed25519: genuine")}</span></figcaption>
-      <figcaption className={bad[1] ? "none" : ""}><b>3,309 <small>bytes</small></b><span>{says ?? "ML-DSA-65"}</span></figcaption>
+      <figcaption className={bad[1] ? "none" : ""}><b>{(pq?.length ?? PQ).toLocaleString("en-US")} <small>bytes</small></b><span>{says ?? (pq?.length === FALCON512_SIG ? "Falcon-512" : "ML-DSA-65")}</span></figcaption>
       <canvas ref={one} aria-hidden="true" />
       <div ref={box}><canvas ref={two} aria-hidden="true" /></div>
     </figure>

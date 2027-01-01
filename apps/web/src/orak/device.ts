@@ -42,16 +42,21 @@ export abstract class Device {
   protected changed() {
     for (const f of this.subs) f();
   }
+  /** All of its public keys; a Falcon-512 one only from an Orak that has it. */
+  private async all(): Promise<Keys> {
+    const keys = await this.link.keys();
+    return this.link.hello?.falcon ? { ...keys, falcon: await this.link.falconKey() } : keys;
+  }
   /** Its public keys, once it shows them. */
   private async read() {
-    this.keys = await this.link.keys();
+    this.keys = await this.all();
     this.changed();
   }
   /** Who is there: called once, before anything else. */
   protected async meet(ms?: number, greeting = this.link.getHello(ms)) {
     const hello = await greeting;
     this.locked = !!hello.locked;
-    if (hello.has_keys && !this.locked) this.keys = await this.link.keys();
+    if (hello.has_keys && !this.locked) this.keys = await this.all();
   }
 
   /** An Orak that isn't in this page says which screen is up, and when somebody holds. No more than that. */

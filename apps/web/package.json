@@ -19,6 +19,7 @@
     "test:move": "node e2e/move.mjs",
     "test:friends": "tsx e2e/friends.mjs",
     "test:wallet": "tsx e2e/wallet.mjs",
+    "test:falcon": "node e2e/falcon.mjs",
     "test:flash": "tsx e2e/flash.qemu.mjs",
     "test:browser:flash": "tsx e2e/flash.mjs",
     "test": "tsx --test e2e/flash.test.mjs"

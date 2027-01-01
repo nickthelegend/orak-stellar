@@ -18,6 +18,10 @@
 .slip-unit:not([disabled]):hover { color: var(--copper-ink); }
 .slip-unit[disabled] { cursor: default; opacity: 1; }
 .slip-to .slip-n { text-align: right; font: 480 26px/1 var(--display); letter-spacing: -0.02em; }
+.slip-pq { gap: 6px; }
+.slip-pq button { flex: 1; min-height: 46px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--ink-3); font: 600 17px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.slip-pq button:hover { color: var(--ink); }
+.slip-pq button[aria-checked="true"] { border-color: var(--ink); color: var(--ink); }
 .slip-of { font: 480 20px/1 var(--display); color: var(--ink-3); }
 .slip-two { margin-left: auto; display: flex; gap: 8px; }
 .slip-two button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line-2); background: none; color: var(--ink-3); font: 500 18px/1 var(--display); cursor: pointer; }

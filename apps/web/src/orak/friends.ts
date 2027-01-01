@@ -1,7 +1,7 @@
 // The people who can bring an account back, as this browser knows them: a name for each address, and the keys of test friends, which are
 // worth nothing. Names stay on this device: the chain gets addresses only. A friend's link has everything after its #, a part that no
 // browser sends to any server. Copyright (c) 2026 Nivesh Gajengi. MIT License.
-import { MLDSA65_PK, fromB64, toB64Url, type OrakKeys } from "orak-stellar-sdk/browser";
+import { FALCON512_PK, MLDSA65_PK, fromB64, toB64Url, type OrakKeys } from "orak-stellar-sdk/browser";
 import { shortAddr } from "../data";
 
 export interface Friend { name: string; address: string; /** a test friend: its key is in this browser, and is worth nothing */ secret?: string }
@@ -24,7 +24,7 @@ export const testFriend = (account: string, address: string) => knownFriends(acc
 export interface Asked { account: string; friend: string; name: string; next?: OrakKeys }
 export function linkFor(a: Asked): string {
   const q = new URLSearchParams({ a: a.account, f: a.friend, n: a.name });
-  if (a.next) q.set("k", toB64Url(new Uint8Array([...a.next.ed, ...a.next.pq])));
+  if (a.next) q.set("k", toB64Url(new Uint8Array([...a.next.ed, ...a.next.pq, ...(a.next.falcon ?? [])])));
   return `/friend#${q}`;
 }
 /** Null: somebody lost a part of it on the way. */
@@ -35,7 +35,8 @@ export function readLink(hash: string): Asked | null {
   if (!k) return { account, friend, name };
   try {
     const b = fromB64(k.replaceAll("-", "+").replaceAll("_", "/"));
-    return b.length === 32 + MLDSA65_PK ? { account, friend, name, next: { ed: b.slice(0, 32), pq: b.slice(32) } } : null;
+    const at = 32 + MLDSA65_PK, next = { ed: b.slice(0, 32), pq: b.slice(32, at) };
+    return b.length === at ? { account, friend, name, next } : b.length === at + FALCON512_PK ? { account, friend, name, next: { ...next, falcon: b.slice(at) } } : null;
   } catch {
     return null;
   }

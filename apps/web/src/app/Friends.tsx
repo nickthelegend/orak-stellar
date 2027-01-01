@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { MAX_FRIENDS, MIN_FRIENDS, codeOf, fromHex, orakCode, orakHash, toHex, wrongFriend, type Vote, DAY, spoken } from "orak-stellar-sdk/browser";
+import { MAX_FRIENDS, MIN_FRIENDS, codeOf, fromHex, orakCode, orakFor, orakHash, toHex, wrongFriend, type OrakKeys, type Vote, DAY, spoken } from "orak-stellar-sdk/browser";
 import { Icons } from "../components/kit";
 import { shortAddr } from "../data";
 import { knownFriends, linkFor, nameOf, type Friend } from "../orak/friends";
@@ -136,14 +136,14 @@ export default function Friends({ onCall }: { onCall: OnCall }) {
   }, []);
   const id = o.account ?? o.lost, info = o.info, f = info?.friends, rot = info?.rotation ?? null, now = useNow(!!rot), busy = working(o);
   const next = o.lost ? o.device : o.otherIs === "new" ? o.other : null, screen = useScreen(next), old = o.lost ? null : o.device;
-  const mine = next?.keys, code = mine && orakCode(0, mine), hash = mine && toHex(orakHash(0, mine));
+  const mine = next?.keys && info && (!info.falcon || next.keys.falcon) ? orakFor(next.keys, info.falcon) : next?.keys, code = mine && orakCode(0, mine), hash = mine && toHex(orakHash(0, mine));
   const own = !next || !["words", "entry", "restore"].includes(screen) ? null
     : screen === "words" ? { says: "The new Orak shows its 24 new words", name: "New Orak", what: "made its own keys", todo: "Test keys: no need to write them." }
     : { says: "Type 24 words on the new Orak", name: "New Orak", what: "takes your words", todo: "Type your 24 words." };
   const people = (f?.who ?? []).map((address): Friend => ({ ...knownFriends(id).find((k) => k.address === address), address, name: knownFriends(id).find((k) => k.address === address)?.name ?? "" }));
   const wrong = <Wrong o={o} err={err ?? o.bootError ?? (info ? null : o.infoError)} />, votes = f?.votes ?? [], name = (v: string) => nameOf(id, v);
   const cancel = old && <Main second={votes.length > 0 && !rot} disabled={busy} onClick={() => act(cancelSwap)}>Cancel with your Orak</Main>;
-  const list = (said: (a: string) => string | undefined, keys?: { ed: Uint8Array; pq: Uint8Array }) => <ul className="pals">{people.map((p) => <Row key={p.address} account={id!} f={p} said={said(p.address)} next={keys} />)}</ul>;
+  const list = (said: (a: string) => string | undefined, keys?: OrakKeys) => <ul className="pals">{people.map((p) => <Row key={p.address} account={id!} f={p} said={said(p.address)} next={keys} />)}</ul>;
   const trace = r?.tx && r.phase === "landed" && DONE[r.kind] && <p className="trace">{DONE[r.kind]}{r.tx.fee !== undefined && <Cost paid={r.tx.fee} />}<OnChain tx={r.tx} /></p>;
 
   const words = (): ReactNode => {

@@ -3,6 +3,7 @@
 // after the other. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import type { PqScheme } from "orak-stellar-sdk/browser";
 import { remember, usePayLink } from "../components/pay-link";
 import { Slip } from "../components/Slip";
 import { fmtLeft, shortAddr } from "../data";
@@ -24,6 +25,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
   const [err, setErr] = useState<string | null>(null);
   const link = usePayLink(), asked = link.asked;
   const [swap, setSwap] = useState<number>();
+  const [pq, setPq] = useState<PqScheme>("ml-dsa-65"), falcon = !team && !!o.info?.falcon && !!o.device?.keys?.falcon; // only an account that takes both has a choice
   const locked = team ? held.find((d, i) => two.includes(i) && d?.locked) : o.device?.locked ? o.device : undefined;
   const r = o.run, front = locked ?? (team ? held[r?.on ?? two[0] ?? 0] : o.device);
   useEffect(() => void boot(), []);
@@ -45,7 +47,7 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
   const forget = () => (link.clear(), setTo(""), setAmount(""));
   const submit = () => {
     setErr(null);
-    pay(to, amount, asked?.shop?.domain ?? (to === ALICE ? "Alice" : undefined), asked?.asset, team ? two : undefined)
+    pay(to, amount, asked?.shop?.domain ?? (to === ALICE ? "Alice" : undefined), asked?.asset, team ? two : undefined, falcon && pq === "falcon-512" ? pq : undefined)
       .then((tx) => void (tx && asked && remember(asked)))
       .catch((x) => setErr((x as Error).message));
   };
@@ -81,6 +83,11 @@ export default function Send({ team, onCall, edge, next }: { team?: boolean; onC
               <div className="slip-to" role="group" aria-label="Which two sign">
                 <span>Who signs</span>
                 <span className="slip-two">{held.map((d, i) => <button key={i} type="button" aria-pressed={two.includes(i)} aria-label={`Orak ${i + 1}`} disabled={!d?.keys || two.includes(i)} onClick={() => setPicked([two[1], i])}>{i + 1}</button>)}</span>
+              </div>
+            )}
+            pq={falcon && (
+              <div className="slip-to slip-pq" role="radiogroup" aria-label="Quantum-safe signature">
+                {(["ml-dsa-65", "falcon-512"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={pq === k} onClick={() => setPq(k)}>{k === "ml-dsa-65" ? "ML-DSA-65" : "Falcon-512"}</button>)}
               </div>
             )}
             friend={ALICE ? { name: "Alice", address: ALICE } : undefined}

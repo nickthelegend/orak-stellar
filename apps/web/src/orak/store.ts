@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { Keypair, Operation, hash, type xdr } from "@stellar/stellar-sdk";
 import {
+  FALCON512_PK,
   AcceptedError,
   FeeTooHighError,
   MLDSA65_PK,
@@ -60,6 +61,7 @@ import {
   readKeys,
   viewAs,
   friendSends,
+  orakFor,
   orakHash,
   setFriends,
   unlock,
@@ -79,6 +81,8 @@ import {
   type TxSigner,
   type WebSerialPort,
   DAY, TRY_WAIT, WAITS,
+  type OrakKeys,
+  type PqScheme,
 } from "orak-stellar-sdk/browser";
 import { LOCAL } from "../api";
 import { RUNS } from "../data";
@@ -122,6 +126,8 @@ export interface Run {
   halves?: { ed: boolean; pq: boolean };
   /** the two signatures themselves: as the Orak made them, or what a thief sent in their place (null: it had none) */
   made?: { ed: Uint8Array; pq: Uint8Array | null };
+  /** which quantum-safe signature it was asked for, when it isn't ML-DSA-65 */
+  pq?: PqScheme;
   review?: Review;
   signMs?: number;
   /** network fee in XLM, simulated once it is signed. The page's own fee payer pays it, not the account */
@@ -144,6 +150,8 @@ interface Saved {
   phone?: boolean;
   /** seconds a new Orak waits in the account that is being opened */
   wait?: number;
+  /** that account takes Falcon-512 too */
+  falcon?: boolean;
   /** which Orak holds slot 0 ("usb": the one outside this page, else the name of a software one), and which one it replaced */
   current: string;
   previous?: string;
@@ -244,6 +252,7 @@ const NAMES: Record<string, string> = {
   "1": "PqSignatureMissing", "2": "BelowThreshold", "3": "UnknownDevice", "4": "NeedsOrak", "5": "OverDailyLimit",
   "6": "NotAllowlisted", "7": "OverAgentCap", "8": "NoPasskey", "9": "NoAgent", "10": "BadWebAuthn", "13": "NoRotation", "14": "TimelockActive", "15": "RotationPending",
   "16": "NotFriend", "17": "Locked", "18": "NotLocked", "19": "AlreadyVoted", "20": "OldRound", "21": "BadFriends",
+  "30": "FalconSignatureWrong", "31": "NoSuchSignature",
 };
 /** The account's own reason, in one line. */
 export function why(error = ""): string {
@@ -482,6 +491,16 @@ const keepWait = () => {
   return saved!.wait!;
 };
 
+/** as large as a real one, for asking what it costs */
+const FALCON_BLANK = new Uint8Array(FALCON512_PK);
+/** Whether the account that is about to open takes Falcon-512 as well. It can't be changed later. */
+export const takesFalcon = () => !!saved && !saved.account && !!saved.falcon;
+export function chooseFalcon(on: boolean) {
+  if (!saved || saved.account) return;
+  save({ falcon: on || undefined });
+  void priceOpening();
+}
+
 /** Step one: the Orak makes its keys (you hold "I wrote them") while friendbot funds this page's fee payer. */
 export async function makeKeys() {
   begin();
@@ -493,18 +512,18 @@ export async function makeKeys() {
 }
 
 /** The account contract's code, with friends (orak_account.wasm beside it is what older accounts have), and what its constructor gets: this Orak, one signature, 50 XLM a day, and the wait that was picked. */
-const code = () =>
-  fetch("/orak/orak_account_v2.wasm").then(async (r) => {
+const code = (falcon = false) =>
+  fetch(`/orak/orak_account_${falcon ? "falcon" : "v2"}.wasm`).then(async (r) => {
     if (!r.ok) throw new Error(`the account contract's code did not load (HTTP ${r.status})`);
     return new Uint8Array(await r.arrayBuffer());
   });
-const rules = (keys: { ed: Uint8Array; pq: Uint8Array }, wait: number) => [vec([orakVal(keys)]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(wait)];
+const rules = (keys: OrakKeys, wait: number, falcon = false) => [vec([orakVal(orakFor(keys, falcon))]), u32(1), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(wait)];
 
 /** Asks the network what an account costs before anyone makes one: keys of the right size are all it needs. */
 export async function priceOpening() {
   try {
     const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error("testnet took too long")), 15_000));
-    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code()), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) }, TRY_WAIT))]), tooDear: undefined });
+    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code(saved?.falcon)), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK), falcon: FALCON_BLANK }, TRY_WAIT, saved?.falcon))]), tooDear: undefined });
   } catch (e) {
     set({ openCost: null, tooDear: e instanceof FeeTooHighError ? e.message : undefined }); // anything else: opening says it
   }
@@ -529,8 +548,8 @@ export async function open() {
     const id = contractIdFor(payer().publicKey(), salt);
     const fund = friendbot(id); // a contract address can hold XLM before its code is deployed
     fund.catch(() => {});
-    const { wasmHash } = await uploadWasm(s, payer(), await code()); // already on testnet: uploads only if it has expired
-    const d = await deployContract(s, payer(), wasmHash, rules(keys, wait), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee, topUp });
+    const { wasmHash } = await uploadWasm(s, payer(), await code(saved!.falcon)); // already on testnet: uploads only if it has expired
+    const d = await deployContract(s, payer(), wasmHash, rules(keys, wait, saved!.falcon), salt, { shown: state.openCost ?? undefined, show: (openCost) => set({ openCost }), ask: askFee, topUp });
     if (d.contractId !== id) throw new Error(`the account landed at ${d.contractId}, not ${id}`);
     txs.deploy = ref(d.tx);
     at((step = "fund"));
@@ -551,7 +570,7 @@ export async function open() {
 // ------------------------------------------------------------------ asking the Orak
 /** One Orak that must hold for a request, and its slot in the account. */
 interface Holder { slot: number; device: Device }
-interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: Device; /** the treasury asks these two, one after the other */ team?: Holder[]; account?: string; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean }
+interface Ask { kind: string; title: string; by?: string; contract: string; fn: string; args: xdr.ScVal[]; device: Device; /** the treasury asks these two, one after the other */ team?: Holder[]; account?: string; claim?: Claim; amount?: string; asset?: string; to?: string; of?: [number, number]; expectRefusal?: boolean; keep?: boolean; /** ML-DSA-65 when nothing is said */ pq?: PqScheme }
 
 const askFee: NonNullable<FeeWatch["ask"]> = (xlm, was) =>
   new Promise((done) => set({ feeAsk: { xlm, was, answer: (yes) => (set({ feeAsk: undefined }), done(yes)) } }));
@@ -564,7 +583,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
   const holders = a.team ?? [{ slot: 0, device: a.device }], account = a.account ?? saved!.account!;
   if (holders.some((h) => h.device.away)) throw new Error("Wake your phone first.");
   if (holders.some((h) => h.device.locked)) throw new Error("Type your PIN on the Orak first.");
-  set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, on: a.team && holders[0].slot } });
+  set({ run: { kind: a.kind, title: a.title, phase: "asking", amount: a.amount, asset: a.asset, to: a.to, of: a.of, pq: a.pq, on: a.team && holders[0].slot } });
   for (const h of holders) await h.device.dismiss();
   const read: { by?: Device } = {}; // the Orak that read it last
   const sign: AuthSigner = orakSigner(
@@ -573,6 +592,7 @@ async function ask(a: Ask): Promise<TxRecord | null> {
       link: device.link,
       keys: device.keys!,
       claim: a.claim,
+      pq: a.pq,
       waitMs: 9 * 60_000, // the authorization itself expires after about ten minutes
       onReview: (review) => {
         setRun({ phase: "review", review, ...(a.team && { on: slot }) });
@@ -644,13 +664,13 @@ const transfer = (to: string, amount: string) => ({
 });
 
 /** A payment. A shop that wants USDC from an account without any takes a swap first, so two approvals. */
-export async function pay(to: string, amount: string, label?: string, asset: "XLM" | "USDC" = "XLM", two?: number[]): Promise<TxRecord | null> {
+export async function pay(to: string, amount: string, label?: string, asset: "XLM" | "USDC" = "XLM", two?: number[], pq?: PqScheme): Promise<TxRecord | null> {
   if (busy()) throw new Error("the Orak is busy with another request");
   const account = two ? saved!.treasury! : saved!.account!, team = two?.map((slot) => ({ slot, device: oraks()[slot]! }));
   const steps = await stepsFor(s, account, to, amount, asset, label);
   let tx: TxRecord | null = null;
   for (const [i, x] of steps.entries()) {
-    tx = await ask({ ...x, account, team, device: state.device!, by: two && `Oraks ${two.map((n) => n + 1).join(" and ")}`, keep: !two && x.kind === "pay" && asset === "XLM", of: steps.length > 1 ? [i + 1, steps.length] : undefined });
+    tx = await ask({ ...x, pq, account, team, device: state.device!, by: two && `Oraks ${two.map((n) => n + 1).join(" and ")}`, keep: !two && !pq && x.kind === "pay" && asset === "XLM", of: steps.length > 1 ? [i + 1, steps.length] : undefined });
     if (!tx) return null;
   }
   return tx;
@@ -774,7 +794,7 @@ export const oraks = (): (Device | null)[] => {
   const first = !saved?.first || saved.first === saved.current ? state.device : saved.first === saved.previous ? state.other : null;
   return [first, ...state.crew];
 };
-const teamRules = (keys: { ed: Uint8Array; pq: Uint8Array }[]) => [vec(keys.map(orakVal)), u32(2), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(DAY)];
+const teamRules = (keys: OrakKeys[]) => [vec(keys.map((k) => orakVal(orakFor(k, false)))), u32(2), none(), addr(TESTNET.xlmSac), i128(DAILY_LIMIT * 10_000_000n), u64(DAY)];
 
 /** Asked before anybody makes a key: three keys of the right size are all it needs. */
 export async function priceTreasury() {
@@ -906,7 +926,7 @@ export async function newOrak() {
 /** Says before anybody starts a key swap whether this account's payer can pay for it: keys of the right size are all it needs. */
 export async function priceSwap() {
   try {
-    const next = orakVal({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK) });
+    const next = orakVal(orakFor({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK), falcon: FALCON_BLANK }, !!state.info?.falcon));
     await canPay(s, { payer: payer(), account: saved!.account!, contract: saved!.account!, fn: "propose_rotation", args: [u32(0), next] });
     set({ swapDear: undefined });
   } catch (e) {
@@ -915,7 +935,7 @@ export async function priceSwap() {
 }
 
 export async function proposeSwap(by: "orak" | "passkey") {
-  const next = state.other!.keys!;
+  const next = orakFor(state.other!.keys!, !!state.info?.falcon);
   const base = { ...self(), fn: "propose_rotation", args: [u32(0), orakVal(next)] };
   if (by === "orak") return void (await ask({ ...base, kind: "propose", title: "Ask for the key swap", device: state.device! }));
   if (busy()) return;
@@ -1016,8 +1036,8 @@ export async function finishSwap() {
   set({ run: { kind: "finish", title, phase: "asking" } });
   try {
     // anybody may finish any swap, so this page never does it for an Orak that isn't the one it has here
-    const next = (mine ? state.other : state.device)?.keys, { rotation } = await accountInfo(s, id);
-    if (rotation && (!next || rotation.orak !== toHex(orakHash(rotation.slot, next)))) throw new Error("Another Orak wants in, not yours.");
+    const next = (mine ? state.other : state.device)?.keys, { rotation, falcon } = await accountInfo(s, id);
+    if (rotation && (!next || rotation.orak !== toHex(orakHash(rotation.slot, orakFor(next, falcon))))) throw new Error("Another Orak wants in, not yours.");
     // the ledger's clock decides, not this computer's: ask until the account agrees
     for (let i = 0; ; i++) {
       try {
