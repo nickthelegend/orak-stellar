@@ -15,7 +15,7 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 | Try it | Open [the browser demo](https://orak-stellar.vercel.app/try) and press **Make my keys**. Allow about a minute for a payment with test XLM, with no wallet or money of your own. |
 | Watch it | [Watch the five-minute film](https://orak-stellar-film.vercel.app). |
 | What runs on Stellar | One account contract has [five recorded demo instances and a separate hardware account](#testnet-accounts) on testnet. Start with [the friends account](https://stellar.expert/explorer/testnet/contract/CD7RUOW7KQH7EKLALTAQUDWZBPBZCE67FYEZPVVA4BF362PQM5N5CWVV). |
-| Working tests | [664 tests](#tests) cover the contract, firmware, SDK, apps, agent and relay. Run `pnpm test:contract && make -C firmware/test && pnpm test && pnpm --filter orak-stellar-phone test:app` with the listed tools ([CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml), [TESTING.md](TESTING.md)). |
+| Working tests | [682 tests](#tests) cover the contract, firmware, SDK, apps, agent and relay. Run `pnpm test:contract && make -C firmware/test && pnpm test && pnpm --filter orak-stellar-phone test:app` with the listed tools ([CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml), [TESTING.md](TESTING.md)). |
 | Proof | [Compare payments and refusals](#proof). Run `pnpm verify` to check every transaction in the numbered demo records against Horizon. |
 | Innovation | A second, post-quantum signature that the [account itself](contracts/orak-account/src/lib.rs#L399-L427) asks for, made over bytes that the [phone reads on its own](firmware/orak_stellar/src/app/oa.c), and a phone that rings when money wants to leave. |
 | Who needs it | [Anybody with more on Stellar than they would leave on a laptop](#who-needs-it): small payments go by passkey, and the large ones ring on a device of their own. |
@@ -141,12 +141,12 @@ storage code, compiled for a computer: no wallet lost ([the test](firmware/test/
 
 ## Tests
 
-These 664 tests count each suite once. Browser scenarios, QEMU runs, storage stress checks and the optional relay timing run are separate in [TESTING.md](TESTING.md).
+These 682 tests count each suite once. Browser scenarios, QEMU runs, storage stress checks and the optional relay timing run are separate in [TESTING.md](TESTING.md).
 
 | Suite | Tests | Command | What it shows |
 |---|---:|---|---|
 | Account | 56 | `pnpm test:contract` | Signature rules, caps, recovery and friends, and 6 on Falcon-512 |
-| Firmware and SDK | 388 | `pnpm test:firmware` | Signing, review, USB, app requests and the waits |
+| Firmware and SDK | 400 | `pnpm test:firmware` | Signing, review, USB, app requests and the waits |
 | Word entry and keypad | 18 + 20 | `make -C firmware/test words keypad` | Recovery input and key scans, also run by `test:firmware` |
 | Agent | 11 | `pnpm --filter orak-stellar-agent test` | Tool calls with scripted replies |
 | Relay | 10 | `pnpm --filter orak-stellar-relay test` | Room and message limits |
@@ -286,8 +286,8 @@ The five demo accounts are paid until June 20, 2027 or later ([`pnpm extend:stor
 
 ```sh
 pnpm verify                  # four server checks, then the numbered demo transactions against Horizon
-pnpm test:contract           # 50 contract tests
-pnpm test:firmware           # 388 tests in TypeScript: 208 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
+pnpm test:contract           # 56 contract tests
+pnpm test:firmware           # 400 tests in TypeScript: 220 of the firmware's logic, 17 of the friends' codes, 31 of the line to your phone, the rest of the SDK. In C: 18 of typing the words, 20 of the keypad, the PIN's store
 pnpm test:flash:qemu         # the web installer against the ESP32 ROM and firmware
 pnpm test:browser:flash      # the same through /flash in Chrome, plus unsupported browsers
 pnpm test:words:qemu         # the 24 words typed on the ESP32 firmware, in Espressif QEMU

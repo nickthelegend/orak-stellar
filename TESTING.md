@@ -1,11 +1,11 @@
 # Testing
 
-The [664 tests](README.md#tests) count the contract, SDK, word entry, keypad, agent, relay, wallet, extension, installer and Android unit suites once each. Rows below also include subsets, historical runs, integration scenarios and individual stress checks. Do not add those again.
+The [682 tests](README.md#tests) count the contract, SDK, word entry, keypad, agent, relay, wallet, extension, installer and Android unit suites once each. Rows below also include subsets, historical runs, integration scenarios and individual stress checks. Do not add those again.
 
 | Suite | Command | Count | Runs against |
 |---|---|---:|---|
-| Account contract | `pnpm test:contract` | 50 passed (Dec 30), 24 of them on [friends](#trusted-friends-dec-30-2026) | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
-| Firmware logic + SDK | `pnpm test:firmware` | 388 passed (Dec 31) | 161 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 42 of them on what [friends](#trusted-friends-dec-30-2026) ask of an Orak; 17 on the new Orak's code and the friends' own transactions; 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, as a native build with ASan/UBSan and as the browser's WebAssembly (the holds in the browser's only); 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 25 on what another app may ask, 12 on an old account moving in, 5 on the daily limit, 5 on a busy server and 11 on the waits a new account can have. One more, ten minutes in real time, only runs when asked |
+| Account contract | `pnpm test:contract` | 56 passed (Jan 1): 50, 24 of them on [friends](#trusted-friends-dec-30-2026), and 6 on [Falcon-512](#falcon-512-jan-1-2027); the same 50 pass in that build too | soroban-sdk 30 test host (native), real ML-DSA-65 / ed25519 / P-256 host functions |
+| Firmware logic + SDK | `pnpm test:firmware` | 400 passed (Jan 1) | 12 on [Falcon-512](#falcon-512-jan-1-2027), 161 on the firmware's C/C++ (oa.c, words_in.c, stellar.c, keys.c, bip39.c, ui.c, ed25519, mldsa-native), 42 of them on what [friends](#trusted-friends-dec-30-2026) ask of an Orak; 17 on the new Orak's code and the friends' own transactions; 24 on its PIN, 16 on [what can end a hold](#holds-dec-23-2026) and 7 on keys that can't be read, as a native build with ASan/UBSan and as the browser's WebAssembly (the holds in the browser's only); 8 on what an install writes to a phone in use; 14 on the page's own USB connection; 32 on payment links (SEP-7: the standard's own example, and every way a link can be wrong); 20 on the network fee, top-ups and storage prices (real XDR, no chain); 31 on the line to your own phone, 25 on what another app may ask, 12 on an old account moving in, 5 on the daily limit, 5 on a busy server and 11 on the waits a new account can have. One more, ten minutes in real time, only runs when asked |
 | The PIN's store | `make -C firmware/test vault` (part of `pnpm test:firmware`) | 1,116,697 checks passed | vault.c on a model of the flash chip, with the power cut at every single write and erase ([below](#the-pin-dec-22-2026)), and with damaged records and unreadable parts |
 | Is there an older wallet? | `make -C firmware/test settings` (part of `pnpm test:firmware`) | 309,940 checks passed | settings.c on a page that ESP-IDF's own NVS wrote, with each of its 1,536 bits wrong in turn, and with pages that can't be read ([below](#keys-that-cant-be-read-dec-23-2026)) |
 | The same against ESP-IDF's NVS | `firmware/test/nvs/run.sh`, by hand: it fetches Espressif's source | PASS, 3,000 phones and 35,040 updates | settings.c and vault.c beside ESP-IDF 5.5.4's own NVS, compiled for this computer: random use, power cuts, one wrong bit 547,000 times, and the whole update with the plug pulled at any step |
@@ -115,6 +115,21 @@ over the daily limit; a forged passkey assertion; passkey changing settings or m
 allowlist; agent over its caps; agent touching other tokens or settings; an agent signature under the Orak domain;
 an unknown slot or empty proof; below the treasury threshold; settings without an Orak; bad constructor configs.
 Plus `cost_of_one_orak_approval` (3,396,915 CPU instructions on the native host).
+
+## Falcon-512 (Jan 1, 2027)
+
+An account built with the contract's `falcon` feature takes an ML-DSA-65 or a Falcon-512 signature beside the ed25519 one. Without the feature the contract builds to the same bytes as before
+(SHA-256 `2584ffcb…`, on macOS arm64).
+
+- **Contract** (`contracts/orak-account/src/test/falcon.rs`, 6 tests). Accepted: a payment with either signature on one account, and a 2-of-3 treasury with one of each. Refused: the wrong ed25519 half;
+  somebody else's Falcon key, a signature over another payment, one changed bit; any other length; one Orak that signs both ways for two; a new Orak whose Falcon key isn't one, or is in use. The signatures in
+  `falcon.txt` come from the Orak's own signer (`make -C firmware/test falcon-vectors`).
+- **Firmware and SDK** (`device-core.test.ts`, 6 tests on both builds). noble's own Falcon-512 checks what the Orak signed; the same words give the same key; a swapped address still can't be signed; a name it
+  doesn't know is refused; no key before the 24 words; a new Orak's code covers all three keys.
+- **Memory** (`make -C firmware/test leftovers`). Falcon's key and its signing leave no secret on the stack or in the memory they give back.
+- **On testnet** (`pnpm demo:falcon`, [record](demos/results/falcon.json)). One Orak in Espressif QEMU paid with each. A stolen ed25519 key alone failed on chain. Two made-up signatures were refused before they were sent.
+
+On the real phone none of this has run. A Falcon signature took 1.5 seconds in QEMU, where ML-DSA-65 took 0.7.
 
 ## Release kit and installer (Dec 30, 2026)
 
