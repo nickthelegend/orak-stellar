@@ -66,7 +66,7 @@ export function backupCard(name: string): string {
   return fs.readFileSync(f, "utf8").trim();
 }
 
-export const PORTS: Record<string, number> = { R: 5571, R2: 5576, T1: 5572, T2: 5573, T3: 5574, N: 5575 };
+export const PORTS: Record<string, number> = { R: 5571, R2: 5576, T1: 5572, T2: 5573, T3: 5574, N: 5575, F: 5577 };
 
 const fleet = new Map<string, QemuOrak>();
 

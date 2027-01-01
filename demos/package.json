@@ -8,6 +8,7 @@
     "setup": "tsx src/setup.ts",
     "demo": "tsx src/run.ts",
     "friends": "tsx src/friends.ts",
+    "falcon": "tsx src/falcon.ts",
     "table": "tsx src/table.ts",
     "typecheck": "tsc --noEmit"
   },

@@ -1,0 +1,47 @@
+{
+  "when": "2027-01-01T08:52:53.415Z",
+  "network": "testnet",
+  "signer": "the Orak's firmware in Espressif QEMU, not the phone",
+  "account": "CC3LVBDKXMQ5FLNT7S755G7KG6DRBBMA3QYMQMHUFYL6YCRELF652V37",
+  "explorer": "https://stellar.expert/explorer/testnet/contract/CC3LVBDKXMQ5FLNT7S755G7KG6DRBBMA3QYMQMHUFYL6YCRELF652V37",
+  "wasmHash": "190be7c6eae7428dc42f919370a507d9f8f57ee8a03e91c2a3df3b90787c4e59",
+  "orak": {
+    "address": "GCFDH7QQMWQ4FXASRBON7PPSKQHBDDZRAUCUPHTHIRYNYMLAVI3BFJCB",
+    "mldsa": "#da6669fc",
+    "falcon": "#7f9976de"
+  },
+  "upload": "4538d0395eb6fc23e4e5ebc05845d72d3dabb792a3887cb58e510025cc0dc8ed",
+  "deploy": "eee3c2dd994dbb330b21801252747049a21949f9731dfd027da973371598d69a",
+  "paid": {
+    "mldsa": {
+      "what": "25 XLM, ed25519 + ML-DSA-65",
+      "tx": "0c60641706c6da5932871528a92e48a2c8a946a9e6b7a84f2f11c5e823dbbd5d",
+      "signatureBytes": 3309,
+      "instructions": 4642083,
+      "bytes": 4408,
+      "feeXlm": 0.0018237,
+      "successful": true
+    },
+    "falcon": {
+      "what": "25 XLM, ed25519 + Falcon-512",
+      "tx": "4b06b25672a58f0ce0cb8164a91ad63dd3a0e4e74729b140e77f6a269eece80d",
+      "signatureBytes": 666,
+      "instructions": 7824613,
+      "bytes": 1764,
+      "feeXlm": 0.0013429,
+      "successful": true
+    }
+  },
+  "stolenKeyAlone": {
+    "what": "50 XLM with the real ed25519 key only",
+    "tx": "e9b24ce71393a70eaa079aaf73389a615a5403f81d2579a2505b8e32a87e02ab",
+    "error": "Error(Contract, #1) | HostError: Error(Auth, InvalidAction)",
+    "bytes": 1092,
+    "feeXlm": 0.0023597,
+    "successful": false
+  },
+  "notSent": {
+    "madeUpFalcon": "Error(Contract, #30) | HostError: Error(Auth, InvalidAction)",
+    "madeUpMldsa": "HostError: Error(Auth, InvalidAction)"
+  }
+}
