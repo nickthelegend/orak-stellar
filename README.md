@@ -300,6 +300,7 @@ pnpm demo:friends            # demo 10 again, on a new account. `--record` write
 pnpm test:browser:phone      # a second browser becomes the Orak, and signs three payments. After `pnpm web:build`
 pnpm test:browser:move       # two old accounts move in, one from a stand-in for Freighter. After `pnpm web:build`
 pnpm test:browser:wallet     # another app's page asks for a payment, and for an approve that comes back unsigned. After `pnpm web:build`
+pnpm test:browser:falcon     # one account pays with ML-DSA-65 and with Falcon-512, and both signatures are read back from testnet. After `pnpm web:build`
 pnpm test:browser:amounts    # amounts with seven decimals beside the open phone, at 8 window sizes. After `pnpm web:build`
 pnpm test:link:testnet       # a shop's link in USDC, paid by an account that has only XLM
 pnpm test:x402:testnet       # an agent's key pays Stellar's x402 demo until the contract refuses

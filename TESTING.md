@@ -128,6 +128,8 @@ An account built with the contract's `falcon` feature takes an ML-DSA-65 or a Fa
   doesn't know is refused; no key before the 24 words; a new Orak's code covers all three keys.
 - **Memory** (`make -C firmware/test leftovers`). Falcon's key and its signing leave no secret on the stack or in the memory they give back.
 - **On testnet** (`pnpm demo:falcon`, [record](demos/results/falcon.json)). One Orak in Espressif QEMU paid with each. A stolen ed25519 key alone failed on chain. Two made-up signatures were refused before they were sent.
+- **On the page** (`pnpm test:browser:falcon`, in Chrome at 1440 and 390, on testnet). A new visitor opens an account that takes Falcon-512 too, pays 25 XLM with each signature, and the test reads from Horizon
+  that one is 3,309 bytes long and the other 666.
 
 On the real phone none of this has run. A Falcon signature took 1.5 seconds in QEMU, where ML-DSA-65 took 0.7.
 
