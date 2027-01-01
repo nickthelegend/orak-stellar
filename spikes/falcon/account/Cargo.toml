@@ -1,0 +1,33 @@
+[package]
+name = "orak-falcon-account"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+authors = ["Nivesh Gajengi"]
+description = "Spike: a Stellar account that needs ed25519 AND Falcon-512 from the same Orak"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "=30.0.0"
+# Soundness Labs' Falcon-512 verifier (MIT), the code Veridise audited (report V2, 2026-09-10), pinned.
+falcon-512-core = { git = "https://github.com/SoundnessLabs/stellar-pq", rev = "0744bbd65ad34b36594c1176ec5803a5d5f2ee80" }
+
+[dev-dependencies]
+soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
+ed25519-dalek = { version = "2.2", default-features = false, features = ["alloc"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
