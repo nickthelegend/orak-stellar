@@ -24,6 +24,9 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
 
 - **A quantum computer with your old key gets nothing.** If ed25519 falls, a forged ed25519 signature is still refused, because the account also wants
   ML-DSA-65 (FIPS 204) for the same payment (demo 1, contract tests).
+- **An account opened with Falcon-512 takes either of the two, never neither.** That makes it as strong as the weaker one: a thief who can forge ML-DSA-65 or Falcon-512 and has
+  the ed25519 key can pay. An account opened without it has no Falcon code at all. The Falcon key comes from the same 32 bytes, and the signer uses whole numbers only and is wiped after each use
+  ([tested](firmware/test/test_leftovers.c)). Neither the signer nor the check is a final standard: that one isn't published.
 - **A compromised laptop can't move funds above the passkey's limit and the agent's allowance.** Anything else needs an ed25519 *and* an ML-DSA-65
   signature from an Orak slot, and a real Orak's keys never leave it. (The browser Orak is software: [its keys can be read](#the-browser-orak-is-not-a-safe-place-for-keys).) Replacing an Orak has its own way, behind [the wait](#friends-who-can-bring-it-back).
 - **What you see is what you sign.** The Orak parses the Soroban authorization preimage (network id, nonce, expiry,
@@ -33,7 +36,7 @@ The measured numbers and every limit are under [Limits and honest caveats](#limi
   else, such as a token's `approve`, a new contract or a second call hidden inside a payment, it says why, shows the contract's whole address and
   offers no button to sign (tested). Before the December 30 change the firmware did offer to sign a call that it could only name.
 - **Domain separation.** Orak ed25519 signs `"orak-stellar/v1" || payload`, ML-DSA-65 signs the payload with the FIPS 204
-  context `"orak-stellar/v1"`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
+  context `"orak-stellar/v1"`, Falcon-512 signs `"orak-stellar/falcon-512/v1" || payload`, the agent signs `"orak-agent/v1" || payload`. A signature from one role never passes as
   another (tested). Soroban's nonce and expiry stop replays (tested).
 - **Limits on chain, not in the app.** The passkey daily limit and the agent's allowlist and caps are enforced in
   `__check_auth`; they apply only to SAC `transfer` calls, never to settings.

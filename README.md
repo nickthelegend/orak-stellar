@@ -17,7 +17,7 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 | What runs on Stellar | One account contract has [five recorded demo instances and a separate hardware account](#testnet-accounts) on testnet. Start with [the friends account](https://stellar.expert/explorer/testnet/contract/CD7RUOW7KQH7EKLALTAQUDWZBPBZCE67FYEZPVVA4BF362PQM5N5CWVV). |
 | Working tests | [664 tests](#tests) cover the contract, firmware, SDK, apps, agent and relay. Run `pnpm test:contract && make -C firmware/test && pnpm test && pnpm --filter orak-stellar-phone test:app` with the listed tools ([CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml), [TESTING.md](TESTING.md)). |
 | Proof | [Compare payments and refusals](#proof). Run `pnpm verify` to check every transaction in the numbered demo records against Horizon. |
-| Innovation | A second, post-quantum signature that the [account itself](contracts/orak-account/src/lib.rs#L381-L405) asks for, made over bytes that the [phone reads on its own](firmware/orak_stellar/src/app/oa.c), and a phone that rings when money wants to leave. |
+| Innovation | A second, post-quantum signature that the [account itself](contracts/orak-account/src/lib.rs#L399-L427) asks for, made over bytes that the [phone reads on its own](firmware/orak_stellar/src/app/oa.c), and a phone that rings when money wants to leave. |
 | Who needs it | [Anybody with more on Stellar than they would leave on a laptop](#who-needs-it): small payments go by passkey, and the large ones ring on a device of their own. |
 | Not real yet | [Testnet only, no audit](#whats-real-and-whats-not). The browser Orak holds test keys, and the real phone has signed one payment so far. |
 | Built since December 14 | Every commit here is from [December 17, 2026](https://github.com/nickthelegend/orak-stellar/commit/d6698ea) or later. [Reused work](#built-during-the-hackathon) is listed: the board, case, drivers, shell and key libraries. |
@@ -112,20 +112,20 @@ Horizon shows whether a transaction succeeded. Error names come from simulations
 
 | Claim | On testnet | Code |
 |---|---|---|
-| An agent pays a real service that isn't ours, Stellar's own [x402 demo](https://stellar.org/x402-demo), until the account cap stops it | paid [`4d90b536…`](https://stellar.expert/explorer/testnet/tx/4d90b536407d5ab8fef5f4e7881b851a372967fb7d5208a79438c5aeb0ce26b7) and [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7), the third [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed: `OverAgentCap` | [`x402.ts`](packages/agent/src/x402.ts), which leaves the allowance check to the account; [`lib.rs:488`](contracts/orak-account/src/lib.rs#L488-L500), which has |
-| An Orak payment needs both signatures, ed25519 and ML-DSA-65 | [`2d5a69a5…`](https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7) landed | [`lib.rs:397`](contracts/orak-account/src/lib.rs#L397-L404) |
-| Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:388`](contracts/orak-account/src/lib.rs#L388-L390) |
-| A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:403`](contracts/orak-account/src/lib.rs#L403) |
-| An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:397`](contracts/orak-account/src/lib.rs#L397-L404): both signatures cover the exact payment |
-| The Orak refuses a destination that differs from the address supplied for review | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:456`](firmware/orak_stellar/src/app/oa.c#L456-L474), [refusal](firmware/orak_stellar/src/app/oa.c#L672) |
-| A lost Orak is replaced, and the old one stops working | swap [`7bd3def3…`](https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d) landed, old Orak [`56d997dc…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) failed | [`lib.rs:328`](contracts/orak-account/src/lib.rs#L328-L371) |
-| The old Orak can stop a swap it didn't want | [`d76a5c33…`](https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6) landed | [`lib.rs:342`](contracts/orak-account/src/lib.rs#L342-L351) |
-| A passkey can spend only up to a daily limit | [`878a5e90…`](https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c) failed: `OverDailyLimit` | [`lib.rs:466`](contracts/orak-account/src/lib.rs#L465-L469) |
-| An AI agent can pay only its allowlist, within caps | [`9909a31e…`](https://stellar.expert/explorer/testnet/tx/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6) failed: `OverAgentCap` | [`lib.rs:488`](contracts/orak-account/src/lib.rs#L488-L500) |
-| A treasury needs 2 of 3 Oraks | one: [`70bfe00b…`](https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2) failed, two: [`f52f904a…`](https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b) landed | [`lib.rs:393`](contracts/orak-account/src/lib.rs#L393-L395) |
-| A friend can lock an account and stop passkey payments | lock [`43af2dce…`](https://stellar.expert/explorer/testnet/tx/43af2dce434e36142d6ef4a329bd1461012c7bbd4ff64cea311c3612ea5f2024) landed, 5 XLM by passkey [`dde745af…`](https://stellar.expert/explorer/testnet/tx/dde745af1026e3d17f6bf442c87171db01dc111eee62e7c1dd1ed8d3bf9231aa) failed: `Locked` | [`friends.rs:177`](contracts/orak-account/src/friends.rs#L177-L185), [`lib.rs:456`](contracts/orak-account/src/lib.rs#L456) |
-| Two of three friends bring it back with a new Orak, after a wait | [`bd6cac75…`](https://stellar.expert/explorer/testnet/tx/bd6cac75fb8e2d11bada27b71b8ea4d60ff0c30af445790192c2a5d5426ac6a8) and [`9e692f2e…`](https://stellar.expert/explorer/testnet/tx/9e692f2e42e397ecfd027dbcba2cfa8a806b6cb87a00047b299fc1d523fa1868) agreed, [`0e68a696…`](https://stellar.expert/explorer/testnet/tx/0e68a696b3779de0d886d6c7e120afbb9ea5e30f56bb6b484037fe7edfa30375) finished, the new Orak paid [`7d1e37b0…`](https://stellar.expert/explorer/testnet/tx/7d1e37b0b9f4475ea038ae28d5d7bcf38228262781c6e0c8ce43a5e8dd3c697b) | [`friends.rs:189`](contracts/orak-account/src/friends.rs#L189-L228) |
-| The old Orak can stop the friends too | [`9067ef3c…`](https://stellar.expert/explorer/testnet/tx/9067ef3c687957acc1d9fdbabd861d3c7798ec94b05f3766a7fbf151ed68706c) landed | [`lib.rs:342`](contracts/orak-account/src/lib.rs#L342-L351) |
+| An agent pays a real service that isn't ours, Stellar's own [x402 demo](https://stellar.org/x402-demo), until the account cap stops it | paid [`4d90b536…`](https://stellar.expert/explorer/testnet/tx/4d90b536407d5ab8fef5f4e7881b851a372967fb7d5208a79438c5aeb0ce26b7) and [`ea77f80d…`](https://stellar.expert/explorer/testnet/tx/ea77f80d7cea14279a574275e2292bdc5d0897592bd943d3b184f0a13160e6d7), the third [`c858f927…`](https://stellar.expert/explorer/testnet/tx/c858f92722fba1b40d94fbc9af2d958f8c58968d88200d723ab01d2af23fc167) failed: `OverAgentCap` | [`x402.ts`](packages/agent/src/x402.ts), which leaves the allowance check to the account; [`lib.rs:509`](contracts/orak-account/src/lib.rs#L509-L521), which has |
+| An Orak payment needs both signatures, ed25519 and ML-DSA-65 | [`2d5a69a5…`](https://stellar.expert/explorer/testnet/tx/2d5a69a54d7243a9a231b1a579d07453270809be80f9818c308536d359d5bef7) landed | [`lib.rs:415`](contracts/orak-account/src/lib.rs#L415-L425) |
+| Today's key (ed25519), stolen, moves nothing alone | [`5da55ac8…`](https://stellar.expert/explorer/testnet/tx/5da55ac8b416ece165eb131e4d3173e7d8f67475289be69f53583657b289ebd5) failed: `PqSignatureMissing` | [`lib.rs:406`](contracts/orak-account/src/lib.rs#L406-L408) |
+| A made-up post-quantum signature moves nothing | [`6d9016fb…`](https://stellar.expert/explorer/testnet/tx/6d9016fbf23034f6475f4e07d209bb44d425fbd6046e80657db2dd3fb5ff4a5b) failed | [`lib.rs:422`](contracts/orak-account/src/lib.rs#L422) |
+| An approval for one payment can't be used for another | [`5057bbbb…`](https://stellar.expert/explorer/testnet/tx/5057bbbb24f9578ac176130e1c23bbc01bd96b1fc0ca4f3370472d1e4add0c12) failed | [`lib.rs:415`](contracts/orak-account/src/lib.rs#L415-L425): both signatures cover the exact payment |
+| The Orak refuses a destination that differs from the address supplied for review | no transaction, by design: [the screen](demos/shots/9-browser-wont-sign.png) | [`oa.c:531`](firmware/orak_stellar/src/app/oa.c#L531-L549), [refusal](firmware/orak_stellar/src/app/oa.c#L750) |
+| A lost Orak is replaced, and the old one stops working | swap [`7bd3def3…`](https://stellar.expert/explorer/testnet/tx/7bd3def311efc17b5732ecc12d313613a07a6366c143679482fa1d051ddbc48d) landed, old Orak [`56d997dc…`](https://stellar.expert/explorer/testnet/tx/56d997dcf4939cf1af4b35294ef30c21fd88eac5526204712dc4cea82fd96537) failed | [`lib.rs:346`](contracts/orak-account/src/lib.rs#L346-L389) |
+| The old Orak can stop a swap it didn't want | [`d76a5c33…`](https://stellar.expert/explorer/testnet/tx/d76a5c3315567a523fac2f0a250349cfc6e6cb683b80b5e78dba0697b3f18da6) landed | [`lib.rs:360`](contracts/orak-account/src/lib.rs#L360-L369) |
+| A passkey can spend only up to a daily limit | [`878a5e90…`](https://stellar.expert/explorer/testnet/tx/878a5e90858629bbf98ce618cc057a05ad85a5df63e18eaa70cf010e3203358c) failed: `OverDailyLimit` | [`lib.rs:487`](contracts/orak-account/src/lib.rs#L486-L490) |
+| An AI agent can pay only its allowlist, within caps | [`9909a31e…`](https://stellar.expert/explorer/testnet/tx/9909a31e769669a9d7047582d8224a4e689d1748afe40145b98f8cf2b6b41ea6) failed: `OverAgentCap` | [`lib.rs:509`](contracts/orak-account/src/lib.rs#L509-L521) |
+| A treasury needs 2 of 3 Oraks | one: [`70bfe00b…`](https://stellar.expert/explorer/testnet/tx/70bfe00b032287f1d8e0fd544e04d81273be5f7a54cc16013d3ccd73532bb9b2) failed, two: [`f52f904a…`](https://stellar.expert/explorer/testnet/tx/f52f904a585f63d973332a3e09459e188a57945b44045d2dd0d604025777f56b) landed | [`lib.rs:411`](contracts/orak-account/src/lib.rs#L411-L413) |
+| A friend can lock an account and stop passkey payments | lock [`43af2dce…`](https://stellar.expert/explorer/testnet/tx/43af2dce434e36142d6ef4a329bd1461012c7bbd4ff64cea311c3612ea5f2024) landed, 5 XLM by passkey [`dde745af…`](https://stellar.expert/explorer/testnet/tx/dde745af1026e3d17f6bf442c87171db01dc111eee62e7c1dd1ed8d3bf9231aa) failed: `Locked` | [`friends.rs:179`](contracts/orak-account/src/friends.rs#L179-L187), [`lib.rs:477`](contracts/orak-account/src/lib.rs#L477) |
+| Two of three friends bring it back with a new Orak, after a wait | [`bd6cac75…`](https://stellar.expert/explorer/testnet/tx/bd6cac75fb8e2d11bada27b71b8ea4d60ff0c30af445790192c2a5d5426ac6a8) and [`9e692f2e…`](https://stellar.expert/explorer/testnet/tx/9e692f2e42e397ecfd027dbcba2cfa8a806b6cb87a00047b299fc1d523fa1868) agreed, [`0e68a696…`](https://stellar.expert/explorer/testnet/tx/0e68a696b3779de0d886d6c7e120afbb9ea5e30f56bb6b484037fe7edfa30375) finished, the new Orak paid [`7d1e37b0…`](https://stellar.expert/explorer/testnet/tx/7d1e37b0b9f4475ea038ae28d5d7bcf38228262781c6e0c8ce43a5e8dd3c697b) | [`friends.rs:191`](contracts/orak-account/src/friends.rs#L191-L230) |
+| The old Orak can stop the friends too | [`9067ef3c…`](https://stellar.expert/explorer/testnet/tx/9067ef3c687957acc1d9fdbabd861d3c7798ec94b05f3766a7fbf151ed68706c) landed | [`lib.rs:360`](contracts/orak-account/src/lib.rs#L360-L369) |
 | An Orak payment cost about 0.0018 XLM and declared 4.6% of the instruction limit | median of 10 landed approvals | [COSTS.md](demos/results/COSTS.md) |
 
 The [verifier](scripts/verify.mjs) checks 63 numbered demo transactions after four [server checks](scripts/servers.mjs). The records show 49 successes and 14 failures. The separate [phone record](demos/results/phone.json), x402 and other standalone links are outside that count. Testnet history can expire.
@@ -145,7 +145,7 @@ These 664 tests count each suite once. Browser scenarios, QEMU runs, storage str
 
 | Suite | Tests | Command | What it shows |
 |---|---:|---|---|
-| Account | 50 | `pnpm test:contract` | Signature rules, caps, recovery and friends |
+| Account | 56 | `pnpm test:contract` | Signature rules, caps, recovery and friends, and 6 on Falcon-512 |
 | Firmware and SDK | 388 | `pnpm test:firmware` | Signing, review, USB, app requests and the waits |
 | Word entry and keypad | 18 + 20 | `make -C firmware/test words keypad` | Recovery input and key scans, also run by `test:firmware` |
 | Agent | 11 | `pnpm --filter orak-stellar-agent test` | Tool calls with scripted replies |
@@ -175,7 +175,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The dates be
 
 - [mldsa-native](third_party), the post-quantum signature on the phone, a pinned submodule; Southern Storm's ed25519 for Arduino
   ([src/ed25519](firmware/orak_stellar/src/ed25519)); LVGL, LovyanGFX and the ESP32 Arduino core
-- In the Falcon experiment: Thomas Pornin's [c-fn-dsa](https://github.com/pornin/c-fn-dsa) signs, Soundness Labs' [falcon-512-core](https://github.com/SoundnessLabs/stellar-pq) checks
+- For Falcon-512: Thomas Pornin's [c-fn-dsa](https://github.com/pornin/c-fn-dsa) signs ([src/fndsa](firmware/orak_stellar/src/fndsa)), Soundness Labs' [falcon-512-core](https://github.com/SoundnessLabs/stellar-pq) checks
 - Stellar's soroban-sdk and stellar-sdk, the noble and scure crypto libraries, React, three.js, and the Geist, Tektur, Fustat and Nova Mono fonts
 - The generated illustrations were made with ChatGPT ([docs/ART.md](docs/ART.md))
 
@@ -229,24 +229,28 @@ ask, but the Orak decodes the authorization bytes itself, shows what it read, an
 Daily life gets its own rules, all checked by the contract. They are ours, not Stellar's: a passkey for small payments under a daily limit, an AI agent with
 an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak replaced behind a clock, by the passkey or by friends you picked. Its 24 words bring the same keys back, on a new Orak.
 
-### Falcon-512 too, as an experiment
+### The same Orak signs with Falcon-512 too
 
-Stellar says it will [add Falcon](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan) once that standard is final. We tried it now: the ESP32 code made its own Falcon-512 key
-and signed a payment of 25 XLM, which [landed](https://stellar.expert/explorer/testnet/tx/860452b4acf60afbf2a109118082028622b9ed63b6497d5623737019f79d2629). A thief with the real ed25519 key and no chip
-was [refused](https://stellar.expert/explorer/testnet/tx/a38d146e707402b9f08860509d8af07e990d4aa07f14b456065220a56ab6a4bc).
+Stellar checks ML-DSA itself, and says it will [add Falcon](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan) once that standard is final. An Orak makes a key for
+each from the same 24 words. One Orak paid 25 XLM from one account twice, and a thief with its real ed25519 key alone was [refused](https://stellar.expert/explorer/testnet/tx/e9b24ce71393a70eaa079aaf73389a615a5403f81d2579a2505b8e32a87e02ab):
 
-| One payment on testnet | ed25519 + Falcon-512 | ed25519 + ML-DSA-65 |
+| One payment on testnet | ed25519 + ML-DSA-65 | ed25519 + Falcon-512 |
 |---|---:|---:|
-| Post-quantum signature | 666 bytes | 3,309 bytes |
-| Whole transaction | 1,708 bytes | 4,408 bytes |
-| Instructions | 7.9 million | 4.6 million |
-| Checked by | our contract | Stellar itself |
+| It landed | [`0c606417…`](https://stellar.expert/explorer/testnet/tx/0c60641706c6da5932871528a92e48a2c8a946a9e6b7a84f2f11c5e823dbbd5d) | [`4b06b256…`](https://stellar.expert/explorer/testnet/tx/4b06b25672a58f0ce0cb8164a91ad63dd3a0e4e74729b140e77f6a269eece80d) |
+| Post-quantum signature | 3,309 bytes | 666 bytes |
+| Whole transaction | 4,408 bytes | 1,764 bytes |
+| Instructions | 4.6 million | 7.8 million |
+| Checked by | Stellar itself | [our contract](contracts/orak-account/src/falcon.rs) |
 
-**An experiment**: the chip code ran in Espressif QEMU, not on the board, with an account contract of its own ([spikes/falcon](spikes/falcon)). The wallet above uses ML-DSA-65.
+**Try it:** at [/try](https://orak-stellar.vercel.app/try) pick **Falcon-512 too** before you press **Make my keys**, then choose the signature for each payment. `pnpm demo:falcon` makes the payments above again.
+
+- **ML-DSA-65 stays the default.** Falcon's final standard isn't published yet, and its keys may have to change then. The choice is made when an account opens. Every other account runs the code it always had.
+- **An account that takes both is as strong as the weaker one.** Somebody who can forge either of them still needs the ed25519 key too.
+- **Not on the real phone yet.** The Orak above ran in Espressif QEMU, the one at /try runs in your browser. The Android app and the extension sign with ML-DSA-65.
 
 | Path | What |
 |---|---|
-| `contracts/orak-account` | The account contract (soroban-sdk 30), 50 tests |
+| `contracts/orak-account` | The account contract (soroban-sdk 30), 50 tests, and 6 more with its `falcon` feature |
 | `firmware/orak_stellar` | The Orak's firmware: payment review, hold to sign, both keys, 24 words |
 | `firmware/web` | The same firmware logic built as WebAssembly, for the browser Orak |
 | `firmware/test` | The same logic built for this computer (ASan, UBSan), for tests |
@@ -259,7 +263,7 @@ was [refused](https://stellar.expert/explorer/testnet/tx/a38d146e707402b9f088605
 | `apps/phone` | The Android app: Kotlin, the firmware's C code, and one page drawn on the web app's table |
 | `apps/extension` | The extension for Chrome: it carries a site's question to your Orak and the answer back |
 | `demos` | The testnet demos, their recorded results and the Orak's screens |
-| `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)), and the [Falcon-512 experiment](spikes/falcon) |
+| `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)), and the first [Falcon-512 experiment](spikes/falcon) |
 
 ## Costs (median of landed transactions)
 
