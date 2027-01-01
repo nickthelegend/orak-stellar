@@ -1,12 +1,12 @@
 # Orak Stellar
 [![CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml) [![Firmware images](https://github.com/nickthelegend/orak-stellar/actions/workflows/firmware.yml/badge.svg?branch=main)](https://github.com/nickthelegend/orak-stellar/actions/workflows/firmware.yml) [![Android app](https://github.com/nickthelegend/orak-stellar/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/nickthelegend/orak-stellar/actions/workflows/android.yml) [![Security scan](https://github.com/nickthelegend/orak-stellar/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/nickthelegend/orak-stellar/actions/workflows/codeql.yml) [![682 tests](https://img.shields.io/badge/tests-682-blue)](#tests) ![Stellar testnet](https://img.shields.io/badge/Stellar-testnet-5055a5) [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**The post-quantum hardware wallet. Every large payment from your Stellar account is signed twice on the phone, while you hold its
+**The post-quantum hardware wallet. Every large payment from your account on Stellar is signed twice on a small flip phone of its own, while you hold its
 button: with ed25519, and with ML-DSA-65 (FIPS 204), which is built to survive a quantum computer. Stellar checks both.**
 
 Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-stellar.vercel.app](https://orak-stellar.vercel.app)** · **[Watch the film](https://orak-stellar-film.vercel.app)** (5 min, or [one minute](https://orak-stellar-film.vercel.app/launch))
 
-**A real Orak signed its first payment on Stellar testnet on December 30:** [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). The one online is the phone's own program running in your browser, and it says so.
+**A real Orak signed its first payment on Stellar testnet on December 30:** [`e6aaf79b…`](https://stellar.expert/explorer/testnet/tx/e6aaf79b123856a0317f2b79d7dd380ce3efe78d8124389d8fa929e808c87d09). The [online demo](https://orak-stellar.vercel.app/try) is the phone's own program running in your browser, and it says so.
 
 ## For judges
 
@@ -17,7 +17,7 @@ Built for Stellar Hacks: Full Orbit. Testnet only, unaudited. **Online: [orak-st
 | What runs on Stellar | One account contract has [five recorded demo instances and a separate hardware account](#testnet-accounts) on testnet. Start with [the friends account](https://stellar.expert/explorer/testnet/contract/CD7RUOW7KQH7EKLALTAQUDWZBPBZCE67FYEZPVVA4BF362PQM5N5CWVV). |
 | Working tests | [682 tests](#tests) cover the contract, firmware, SDK, apps, agent and relay. Run `pnpm test:contract && make -C firmware/test && pnpm test && pnpm --filter orak-stellar-phone test:app` with the listed tools ([CI](https://github.com/nickthelegend/orak-stellar/actions/workflows/ci.yml), [TESTING.md](TESTING.md)). |
 | Proof | [Compare payments and refusals](#proof). Run `pnpm verify` to check every transaction in the numbered demo records against Horizon. |
-| Innovation | A second, post-quantum signature that the [account itself](contracts/orak-account/src/lib.rs#L399-L427) asks for, made over bytes that the [phone reads on its own](firmware/orak_stellar/src/app/oa.c), and a phone that rings when money wants to leave. |
+| Innovation | A second, post-quantum signature that the [account itself](contracts/orak-account/src/lib.rs#L399-L427) asks for, made over bytes that the [phone reads on its own](firmware/orak_stellar/src/app/oa.c), and a phone that rings when money wants to leave. The same firmware also [signs with Falcon-512](#the-same-orak-signs-with-falcon-512-too) (666 bytes against 3,309), in the browser and the emulator, not yet on the real phone. |
 | Who needs it | [Anybody with more on Stellar than they would leave on a laptop](#who-needs-it): small payments go by passkey, and the large ones ring on a device of their own. |
 | Not real yet | [Testnet only, no audit](#whats-real-and-whats-not). The browser Orak holds test keys, and the real phone has signed one payment so far. |
 | Built since December 14 | Every commit here is from [December 17, 2026](https://github.com/nickthelegend/orak-stellar/commit/d6698ea) or later. [Reused work](#built-during-the-hackathon) is listed: the board, case, drivers, shell and key libraries. |

@@ -28,7 +28,7 @@ It starts the bridge, in its three ways, and the web server once, asks them for 
 
 ## What to look at, in order
 
-1. **The contract:** `contracts/orak-account/src/lib.rs`, `verify_oraks` and `__check_auth`, then `friends.rs`. 50 tests: `pnpm test:contract`.
+1. **The contract:** `contracts/orak-account/src/lib.rs`, `verify_oraks` and `__check_auth`, then `friends.rs`. 56 tests, 6 of them on Falcon-512: `pnpm test:contract`.
 2. **What the Orak does before it signs:** `firmware/orak_stellar/src/core/stellar.c` reads the authorization bytes, and
    `src/app/oa.c` compares them with what the laptop claimed and runs the signing job. `pnpm test:firmware` checks that C
    code against independent implementations, as a native build and as the browser build.
