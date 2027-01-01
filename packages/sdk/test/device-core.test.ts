@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { falcon512padded } from "@noble/post-quantum/falcon.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { Address, Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
@@ -167,6 +168,90 @@ describe("signing a Soroban authorization", () => {
     expect(Buffer.from(s.pq).equals(Buffer.from(expected))).toBe(true);
     const edExpected = ed25519.sign(new Uint8Array([...enc.encode("orak-stellar/v1"), ...sha256(pre)]), ind.edSecret);
     expect(Buffer.from(s.ed).equals(Buffer.from(edExpected))).toBe(true);
+  });
+
+  describe("with Falcon-512, when it is asked to", () => {
+    const pre = preimage(transferInvocation(ACCOUNT, A_TO, 250_000_000n), true), payload = sha256(pre);
+    const message = new Uint8Array([...enc.encode("orak-stellar/falcon-512/v1"), ...payload]);
+
+    /** the software Orak works it out in a frame, and here the frames come from the test */
+    const falconKey = (h: Pick<Hands, "link" | "idle">) => {
+      const key = h.link.falconKey();
+      h.idle?.(200);
+      return key;
+    };
+
+    it("says that it can, and gives the same key for the same words", async () => {
+      const a = await device(ABANDON), b = await device(ABANDON), other = await device(SEP5_24);
+      expect((await a.link.getHello()).falcon).toBe(true);
+      const key = await falconKey(a);
+      expect([key.length, key[0]]).toEqual([897, 9]);
+      expect(await falconKey(b)).toEqual(key);
+      expect(await falconKey(a)).toEqual(key); // kept after the first time
+      expect(await falconKey(other)).not.toEqual(key);
+    });
+
+    it("one Orak signs the same payment both ways, and noble's Falcon and ML-DSA each check theirs", async () => {
+      const h = await device(), { link, keys, approve } = h;
+      const all = { ...keys, falcon: await falconKey(h) };
+      const sign = async (pq?: "falcon-512") => {
+        const { id, review } = await link.request(pre, { to: A_TO, amount: "25", label: "Alice" }, pq);
+        expect([review.title, review.payload, review.mismatch]).toEqual(["Send 25 XLM", Buffer.from(payload).toString("hex"), false]);
+        const out = link.outcome(id, 20000);
+        approve();
+        return out;
+      };
+      const ml = await sign(), fa = await sign("falcon-512");
+      expect([ml.pq.length, fa.pq.length]).toEqual([3309, 666]);
+      expect(fa.ed).toEqual(ml.ed); // the classical half is the same
+      expect(ml_dsa65.verify(ml.pq, payload, keys.pq, { context: enc.encode("orak-stellar/v1") })).toBe(true);
+      expect(falcon512padded.verify(fa.pq, message, all.falcon)).toBe(true);
+      verifyOrak(all, payload, ml);
+      verifyOrak(all, payload, fa);
+      expect(() => verifyOrak(keys, payload, fa)).toThrow(/no Falcon key/);
+      for (const at of [0, 1, 41, 300]) {
+        const bad = Uint8Array.from(fa.pq);
+        bad[at] ^= 1;
+        expect(() => verifyOrak(all, payload, { ed: fa.ed, pq: bad })).toThrow(/Falcon-512 signature does not verify/);
+      }
+      expect(() => verifyOrak(all, sha256(payload), { ed: fa.ed, pq: fa.pq })).toThrow();
+    });
+
+    it("the screen shows the same review, and a swapped destination still can't be signed", async () => {
+      const { link, approve } = await device();
+      const { id, review } = await link.request(pre, { to: ACCOUNT, amount: "25", label: "Alice" }, "falcon-512");
+      expect(review.mismatch).toBe(true);
+      const no = link.outcome(id, 1500);
+      approve();
+      await expect(no).rejects.toThrow(/did not answer|owner rejected/); // the only button there is Reject
+    });
+
+    it("refuses a signature it doesn't know by name", async () => {
+      const { link } = await device();
+      await expect(link.request(pre, undefined, "falcon-1024" as never)).rejects.toThrow(/asks for a signature this Orak can't make/);
+      await expect(link.request(pre)).resolves.toBeTruthy(); // and the next one is asked as always
+    });
+
+    it("has no Falcon key to give before it has its words", async () => {
+      await expect((await blank(build)).link.falconKey()).rejects.toThrow(/no keys/);
+    });
+
+    it("reads a new Orak with a Falcon key; its code covers all three keys, and half a key is refused", async () => {
+      const h = await device(), { keys } = h, next = { ...keys, falcon: await falconKey(h) };
+      const ask = async (c: Call) => (await device()).link.request(preimage(new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: new Address(c.contract).toScAddress(), functionName: c.fn, args: c.args })),
+        subInvocations: [],
+      })));
+      const THEIRS = StrKey.encodeContract(Buffer.alloc(32, 9));
+      expect((await ask({ contract: ACCOUNT, fn: "propose_rotation", args: [u32(0), orakScVal(next)] })).review.title).toBe("Replace Orak key 0");
+      const code = (await ask(bringBack(THEIRS, ACCOUNT, 4, 0, next))).review.code;
+      expect(code).toBe(orakCode(0, next));
+      expect(code).not.toBe(orakCode(0, keys));
+      const good = Buffer.from(orakScVal(next).toXDR()), at = good.indexOf(Buffer.from(next.falcon)), cut = Buffer.concat([good.subarray(0, at - 4), Buffer.from([0, 0, 3, 128]), good.subarray(at, at + 896), good.subarray(at + 900)]);
+      const short = xdr.ScVal.fromXDR(cut.toString("base64"), "base64"); // 896 bytes instead of 897 (and its three bytes of padding)
+      await expect(ask({ contract: ACCOUNT, fn: "propose_rotation", args: [u32(0), short] })).rejects.toThrow(/a new key it can't read/);
+      expect(() => orakScVal({ ...next, falcon: next.falcon.slice(1) })).toThrow(/897/);
+    });
   });
 
   it("catches a swapped destination: WON'T SIGN, a hold does nothing, Reject answers", async () => {

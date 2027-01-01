@@ -2,6 +2,7 @@
 // same code drives the USB Orak from the bridge and the software Orak in a browser tab.
 // Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { fromB64, fromHex, toB64 } from "./bytes.js";
+import { FALCON512_PK } from "./network.js";
 
 /** Who made a signature. Only "device" is the physical Orak; "software" is the firmware as WebAssembly in a page. */
 export type SignerKind = "device" | "qemu" | "software" | "host-test";
@@ -86,12 +87,18 @@ export interface Hello {
   address: string;
   pq_fp: string;
   context: string;
+  /** it can sign with Falcon-512 too */
+  falcon?: boolean;
 }
+/** The quantum-safe half of an approval. ML-DSA-65 unless Falcon-512 is asked for. */
+export type PqScheme = "ml-dsa-65" | "falcon-512";
 export interface Keys {
   address: string;
   ed: Uint8Array;
   pq: Uint8Array;
   pqFingerprint: string;
+  /** the Falcon-512 key, once falconKey() has asked for it */
+  falcon?: Uint8Array;
 }
 export interface Review {
   id: string;
@@ -119,7 +126,8 @@ export interface Signed {
   ed: Uint8Array;
   pq: Uint8Array;
   signMs: number;
-  attempts: number;
+  /** how often ML-DSA-65 had to start over; a Falcon-512 signature doesn't say */
+  attempts?: number;
 }
 export interface Claim {
   /** the Orak compares it with the bytes. Without it there is only a name, and the Orak says that the caller calls itself so */
@@ -236,8 +244,24 @@ export class OrakLink extends Emitter {
     };
   }
 
+  /** Its Falcon-512 public key, from the same backup words. The Orak works it out when it is asked for the first time. */
+  async falconKey(): Promise<Uint8Array> {
+    if (this.hello && !this.hello.falcon) throw new OrakError("This Orak doesn't know Falcon-512. Update it first.", "error");
+    let m: any;
+    for (const t0 = Date.now(); ; await new Promise((r) => setTimeout(r, 50))) {
+      const p = this.wait((x) => x.t === "falcon" || x.t === "error", 30000, "its Falcon key");
+      this.send({ t: "falcon" });
+      m = await p;
+      if (!/^(busy|keys still loading)/.test(m.error ?? "") || Date.now() - t0 > 30000) break;
+    }
+    if (m.t === "error") throw new OrakError(m.error, "error");
+    const pk = fromB64(m.pq);
+    if (pk.length !== FALCON512_PK) throw new OrakError(`its Falcon key has ${pk.length} bytes`, "error");
+    return pk;
+  }
+
   /** Sends a Soroban authorization preimage; resolves with the review the device drew from the bytes. */
-  async request(preimage: Uint8Array, claim?: Claim): Promise<{ id: string; review: Review }> {
+  async request(preimage: Uint8Array, claim?: Claim, pq: PqScheme = "ml-dsa-65"): Promise<{ id: string; review: Review }> {
     const id = `r${++this.seq}-${Date.now() % 100000}`;
     const p = this.wait((m) => m.id === id && ["review", "refused", "error"].includes(m.t), 30000, "the review");
     const msg: Record<string, unknown> = { t: "sign", id, preimage: toB64(preimage) };
@@ -248,6 +272,7 @@ export class OrakLink extends Emitter {
       if (claim.asset) msg.claim_asset = claim.asset;
       if (claim.day) msg.claim_day = claim.day;
     }
+    if (pq !== "ml-dsa-65") msg.pq = pq;
     this.send(msg);
     // the Orak answers in well under a second. A line that lost its end is still waiting there: finish it, and say it again
     const line = this.last, again = setInterval(() => (this.transport.write(""), this.transport.write(line)), 6000);

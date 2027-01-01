@@ -2,7 +2,7 @@
 // struct is an ScMap with symbol keys in sorted order; an enum variant is a Vec [Symbol(name), value];
 // Option::None is Void. Copyright (c) 2026 Nivesh Gajengi. MIT License.
 import { Address, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { MLDSA65_PK, MLDSA65_SIG } from "./network.js";
+import { FALCON512_PK, FALCON512_SIG, MLDSA65_PK, MLDSA65_SIG } from "./network.js";
 
 export const bytes = (b: Uint8Array) => xdr.ScVal.scvBytes(Uint8Array.from(b));
 export const sym = (s: string) => xdr.ScVal.scvSymbol(s);
@@ -28,20 +28,30 @@ function need(b: Uint8Array, n: number, what: string) {
 export interface OrakKeys {
   ed: Uint8Array; // 32
   pq: Uint8Array; // 1952
+  falcon?: Uint8Array; // 897, for an account that takes Falcon-512 too
+}
+/** An Orak's keys as one account wants them: an account that takes Falcon-512 registers that key too, every other one has no place for it. */
+export function orakFor(k: OrakKeys, falcon: boolean): OrakKeys {
+  if (falcon && !k.falcon) throw new Error("This account takes Falcon-512, and this Orak has no Falcon key. Update the Orak first.");
+  return falcon ? { ed: k.ed, pq: k.pq, falcon: k.falcon } : { ed: k.ed, pq: k.pq };
 }
 export const orak = (k: OrakKeys) =>
-  struct({ ed: bytes(need(k.ed, 32, "ed25519 key")), pq: bytes(need(k.pq, MLDSA65_PK, "ML-DSA-65 key")) });
+  struct({
+    ed: bytes(need(k.ed, 32, "ed25519 key")),
+    pq: bytes(need(k.pq, MLDSA65_PK, "ML-DSA-65 key")),
+    ...(k.falcon && { falcon: bytes(need(k.falcon, FALCON512_PK, "Falcon-512 key")) }),
+  });
 
 export interface OrakSignature {
   device: number;
   ed: Uint8Array; // 64
-  pq?: Uint8Array; // 3309, or missing (the attacker's ed25519-only try)
+  pq?: Uint8Array; // 3309 of ML-DSA-65 or 666 of Falcon-512, or missing (the attacker's ed25519-only try)
 }
 export const orakSig = (s: OrakSignature) =>
   struct({
     device: u32(s.device),
     ed: bytes(need(s.ed, 64, "ed25519 signature")),
-    pq: s.pq ? bytes(need(s.pq, MLDSA65_SIG, "ML-DSA-65 signature")) : none(),
+    pq: s.pq ? bytes(s.pq.length === FALCON512_SIG ? s.pq : need(s.pq, MLDSA65_SIG, "ML-DSA-65 signature")) : none(),
   });
 
 export const proofOrak = (sigs: OrakSignature[]) =>

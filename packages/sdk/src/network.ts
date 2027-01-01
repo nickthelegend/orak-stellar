@@ -29,4 +29,8 @@ export const ORAK_CONTEXT = "orak-stellar/v1";
 export const AGENT_CONTEXT = "orak-agent/v1";
 export const MLDSA65_PK = 1952;
 export const MLDSA65_SIG = 3309;
+/** What a Falcon-512 signature is bound to (contract: FALCON_CONTEXT in src/falcon.rs). */
+export const FALCON_CONTEXT = "orak-stellar/falcon-512/v1";
+export const FALCON512_PK = 897;
+export const FALCON512_SIG = 666;
 export const STROOPS = 10_000_000n;

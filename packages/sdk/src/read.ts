@@ -16,7 +16,9 @@ export interface AccountInfo {
   explorer: string;
   balanceXlm: number;
   threshold: number;
-  oraks: { slot: number; address: string; pqFingerprint: string }[];
+  oraks: { slot: number; address: string; pqFingerprint: string; /** only on an account that takes Falcon-512 too */ falconFingerprint?: string }[];
+  /** its Oraks may sign with Falcon-512 instead of ML-DSA-65 */
+  falcon: boolean;
   passkey: string | null;
   dailyLimitXlm: number;
   timelockSecs: number;
@@ -65,7 +67,8 @@ export async function accountInfo(s: rpc.Server, id: string): Promise<AccountInf
     explorer: contractUrl(id),
     balanceXlm: balance,
     threshold: cfg.threshold,
-    oraks: cfg.oraks.map((o: any, slot: number) => ({ slot, address: gAddress(o.ed), pqFingerprint: pqFingerprint(o.pq) })),
+    oraks: cfg.oraks.map((o: any, slot: number) => ({ slot, address: gAddress(o.ed), pqFingerprint: pqFingerprint(o.pq), ...(o.falcon && { falconFingerprint: pqFingerprint(o.falcon) }) })),
+    falcon: !!cfg.oraks[0]?.falcon,
     passkey: cfg.passkey ? toHex(cfg.passkey).slice(0, 16) + "…" : null,
     dailyLimitXlm: Number(cfg.daily_limit) / XLM,
     timelockSecs: Number(cfg.timelock),

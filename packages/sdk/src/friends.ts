@@ -7,7 +7,7 @@ import { Account, Keypair, Operation, StrKey, Transaction, TransactionBuilder, r
 import { sendAndWait, type TxRecord } from "./chain.js";
 import { FEE_LIMIT, feeMargin } from "./fee-bump.js";
 import type { TxSigner } from "./move.js";
-import { MLDSA65_PK, TESTNET } from "./network.js";
+import { FALCON512_PK, MLDSA65_PK, TESTNET } from "./network.js";
 import { addr, orak, u32, vec, type OrakKeys } from "./scval.js";
 
 export const MIN_FRIENDS = 2, MAX_FRIENDS = 5;
@@ -44,10 +44,11 @@ export function wrongFriends(account: string, who: string[], need: number): stri
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 /** What a vote on chain counts for: one new Orak, in one slot. */
 export function orakHash(slot: number, k: OrakKeys): Uint8Array {
-  if (k.ed.length !== 32 || k.pq.length !== MLDSA65_PK) throw new Error("not an Orak’s keys");
-  const b = new Uint8Array(4 + 32 + MLDSA65_PK);
+  if (k.ed.length !== 32 || k.pq.length !== MLDSA65_PK || (k.falcon && k.falcon.length !== FALCON512_PK)) throw new Error("not an Orak’s keys");
+  const b = new Uint8Array(4 + 32 + MLDSA65_PK + (k.falcon?.length ?? 0));
   new DataView(b.buffer).setUint32(0, slot);
   b.set(k.ed, 4), b.set(k.pq, 36);
+  if (k.falcon) b.set(k.falcon, 36 + MLDSA65_PK);
   return sha256(b);
 }
 /** The same hash for people to read out to each other: its first 60 bits, as "ABCD-EFGH-IJKL". Both pages and a friend's Orak show it. */

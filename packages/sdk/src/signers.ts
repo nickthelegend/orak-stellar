@@ -1,6 +1,6 @@
 // The three kinds of approval the Orak account accepts, as AuthSigners for chain.ts:
 //   orakSigner    an Orak (the physical device, the firmware in Espressif QEMU, or the software Orak in a page) signs
-//                 ed25519 + ML-DSA-65
+//                 ed25519 + ML-DSA-65, or ed25519 + Falcon-512 when it is asked to
 //   agentSigner   an AI agent's own ed25519 key (software, by design: it is the agent's allowance key)
 //   passkeySigner a P-256 WebAuthn assertion (the web app uses the browser's passkey; the CLI uses a software P-256
 //                 key in WebAuthn format, labelled as such)
@@ -9,12 +9,13 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { p256 } from "@noble/curves/nist.js";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { falcon512padded } from "@noble/post-quantum/falcon.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import type { xdr } from "@stellar/stellar-sdk";
 import { toB64Url, toHex } from "./bytes.js";
 import type { AuthRequest, AuthSigner } from "./chain.js";
-import { OrakLink, PANEL, type Claim, type Keys, type Review, type Signed, type SignerKind } from "./protocol.js";
-import { AGENT_CONTEXT, ORAK_CONTEXT } from "./network.js";
+import { OrakLink, PANEL, type Claim, type Keys, type PqScheme, type Review, type Signed, type SignerKind } from "./protocol.js";
+import { AGENT_CONTEXT, FALCON512_SIG, FALCON_CONTEXT, ORAK_CONTEXT } from "./network.js";
 import { proofAgent, proofOrak, proofPasskey, type OrakSignature } from "./scval.js";
 
 const utf8 = (s: string) => new TextEncoder().encode(s);
@@ -31,11 +32,15 @@ const cat = (...a: Uint8Array[]) => {
 /** What every signature covers: sha256 of the authorization preimage, as the network computes it. */
 export const payloadOf = (preimage: Uint8Array) => sha256(preimage);
 
-/** Both halves of an Orak approval, checked against the device's public keys. Throws on anything off. */
-export function verifyOrak(keys: Pick<Keys, "ed" | "pq">, payload: Uint8Array, s: Pick<Signed, "ed" | "pq">) {
+/** Both halves of an Orak approval, checked against the device's public keys. Throws on anything off. The length says which kind the
+ *  second half is, as it does for the contract. */
+export function verifyOrak(keys: Pick<Keys, "ed" | "pq" | "falcon">, payload: Uint8Array, s: Pick<Signed, "ed" | "pq">) {
   if (!ed25519.verify(s.ed, cat(utf8(ORAK_CONTEXT), payload), keys.ed))
     throw new Error("the Orak's ed25519 signature does not verify");
-  if (!ml_dsa65.verify(s.pq, payload, keys.pq, { context: utf8(ORAK_CONTEXT) }))
+  if (s.pq.length === FALCON512_SIG) {
+    if (!keys.falcon) throw new Error("a Falcon-512 signature, and no Falcon key to check it with");
+    if (!falcon512padded.verify(s.pq, cat(utf8(FALCON_CONTEXT), payload), keys.falcon)) throw new Error("the Orak's Falcon-512 signature does not verify");
+  } else if (!ml_dsa65.verify(s.pq, payload, keys.pq, { context: utf8(ORAK_CONTEXT) }))
     throw new Error("the Orak's ML-DSA-65 signature does not verify");
 }
 
@@ -63,6 +68,8 @@ export interface OrakSignerOptions {
   onSigned?: (s: Signed) => Promise<void> | void;
   /** how long to wait for the person, in ms (default three minutes) */
   waitMs?: number;
+  /** the quantum-safe half: ML-DSA-65, or Falcon-512 on an account that takes it (and `keys.falcon` to check it with) */
+  pq?: PqScheme;
   events?: OrakEvent[];
 }
 
@@ -70,7 +77,7 @@ export interface OrakSignerOptions {
 export async function orakApprove(o: OrakSignerOptions, req: AuthRequest): Promise<OrakSignature> {
   const signer = o.link.hello?.signer;
   if (signer === "host-test") throw new Error("refusing a host-test harness signature for a network transaction");
-  const { id, review } = await o.link.request(req.preimage, o.claim);
+  const { id, review } = await o.link.request(req.preimage, o.claim, o.pq);
   if (review.payload !== toHex(req.payload))
     throw new Error(`the Orak hashed a different payload (${review.payload}) than the laptop (${toHex(req.payload)})`);
   const answer = o.link.outcome(id, o.waitMs); // listening before anything else is awaited: a quick hang-up must not be missed
@@ -82,6 +89,7 @@ export async function orakApprove(o: OrakSignerOptions, req: AuthRequest): Promi
     await o.link.touch(at.x, at.y, act === "hold" ? PANEL.holdMs : 120);
   }
   const signed = await answer;
+  if ((signed.pq.length === FALCON512_SIG) !== (o.pq === "falcon-512")) throw new Error("the Orak signed with the other quantum-safe signature, not the one it was asked for");
   verifyOrak(o.keys, req.payload, signed);
   await o.onSigned?.(signed);
   o.events?.push({
