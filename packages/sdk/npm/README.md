@@ -52,6 +52,18 @@ link.close();
 
 The Orak reads the amount and the address out of the bytes it signs, and compares them with your `claim`. If they differ, it only offers "Reject".
 
+### With Falcon-512
+
+An account can be opened to take Falcon-512 as well as ML-DSA-65. Then ask for it by name (from 0.2.0):
+
+```js
+if (!link.hello.falcon) throw new Error("This Orak has no Falcon key.");
+const both = { ...keys, falcon: await link.falconKey() };
+// … sign: orakSigner([{ slot: 0, link, keys: both, pq: "falcon-512", claim }])
+```
+
+The signature is 666 bytes instead of 3,309. Falcon's final standard isn't published yet, and the one real Orak doesn't have this firmware: so far it runs in Espressif's emulator and in the browser.
+
 In a web page, import from `orak-sdk/browser`: the same without Node's USB, plus Web Serial (`WebSerialTransport`).
 
 ## What is not real yet
@@ -59,7 +71,7 @@ In a web page, import from `orak-sdk/browser`: the same without Node's USB, plus
 - **Test money only.** Stellar testnet, and nobody from outside has audited the code or the contract.
 - **No secure chip.** The Orak is an ESP32. Whoever has the device and its flash can copy the keys out, and only a PIN stands in the way.
 - **One real Orak has signed one payment.** Everything else ran on an emulator or in software.
-- **The interface can change.** This is 0.1.0.
+- **The interface can change.** This is 0.2.0.
 
 More: [how it works](https://github.com/nickthelegend/orak-stellar#how-it-works), [SECURITY.md](https://github.com/nickthelegend/orak-stellar/blob/main/SECURITY.md), [TESTING.md](https://github.com/nickthelegend/orak-stellar/blob/main/TESTING.md).
 
