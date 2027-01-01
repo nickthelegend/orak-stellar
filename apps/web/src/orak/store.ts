@@ -509,8 +509,8 @@ const keepWait = () => {
   return saved!.wait!;
 };
 
-/** as large as a real one, for asking what it costs */
-const FALCON_BLANK = new Uint8Array(FALCON512_PK);
+/** as large as a real one and with its first byte, without which the contract takes it for no key: for asking what it costs */
+const FALCON_BLANK = new Uint8Array(FALCON512_PK).fill(9, 0, 1);
 /** Step one: the Orak makes its keys (you hold "I wrote them") while friendbot funds this page's fee payer. */
 export async function makeKeys() {
   begin();
