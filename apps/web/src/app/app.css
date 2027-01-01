@@ -300,6 +300,10 @@
   .desk-type:has(.how-long + .how-long) .desk-go .btn { flex: 1 1 40%; min-width: 0; padding: 0 10px; }
   @media (max-height: 760px) {
     .desk-type:has(.how-long + .how-long) { gap: 10px; }
+    .desk-type:has(.how-long + .how-long) h1 { font-size: clamp(30px, 9vw, 60px); }
+    .desk-type:has(.how-long + .how-long) .desk-go { gap: 8px; }
+    .desk-type:has(.how-long + .how-long) .desk-go .btn { min-height: 48px; height: 48px; }
+    .how-long + .how-long button, .how-long:has(+ .how-long) button { min-height: 44px; }
     .desk-slip:has(.slip-pq) { gap: 8px; }
     .desk-slip:has(.slip-pq) .slip-amount { padding-bottom: 8px; }
     .desk-slip:has(.slip-pq) .slip-amount :is(input, strong) { height: 72px; min-height: 0; font-size: calc(86px * var(--fit, 1)); }
