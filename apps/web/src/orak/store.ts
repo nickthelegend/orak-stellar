@@ -486,21 +486,31 @@ export function chooseWait(secs: number, first: number) {
   picked(first, secs);
   if (settable(first)) save({ wait: secs });
 }
+/** Whether the account that is about to open takes Falcon-512 as well. Kept as the wait is: a first visitor has no record to write it into yet. It can't be changed later. Only the Orak in this page is offered it: the one on USB has an older firmware. */
+let both: boolean | undefined;
+export const takesFalcon = () => key === SOFT && !saved?.account && (saved?.falcon ?? both ?? pickedBoth());
+const pickedBoth = (is?: boolean) => {
+  try {
+    if (is !== undefined) sessionStorage.setItem("orak.falcon", is ? "1" : "");
+    return !!sessionStorage.getItem("orak.falcon");
+  } catch {
+    return false; // a browser that keeps nothing
+  }
+};
+export function chooseFalcon(on: boolean) {
+  both = on;
+  pickedBoth(on);
+  if (saved && !saved.account) save({ falcon: on });
+  void priceOpening();
+}
 const keepWait = () => {
   if (!saved!.wait) save({ wait: chosen ?? (key === SOFT ? TRY_WAIT : DAY) });
+  if (saved!.falcon === undefined) save({ falcon: takesFalcon() });
   return saved!.wait!;
 };
 
 /** as large as a real one, for asking what it costs */
 const FALCON_BLANK = new Uint8Array(FALCON512_PK);
-/** Whether the account that is about to open takes Falcon-512 as well. It can't be changed later. */
-export const takesFalcon = () => !!saved && !saved.account && !!saved.falcon;
-export function chooseFalcon(on: boolean) {
-  if (!saved || saved.account) return;
-  save({ falcon: on || undefined });
-  void priceOpening();
-}
-
 /** Step one: the Orak makes its keys (you hold "I wrote them") while friendbot funds this page's fee payer. */
 export async function makeKeys() {
   begin();
@@ -523,7 +533,7 @@ const rules = (keys: OrakKeys, wait: number, falcon = false) => [vec([orakVal(or
 export async function priceOpening() {
   try {
     const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error("testnet took too long")), 15_000));
-    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code(saved?.falcon)), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK), falcon: FALCON_BLANK }, TRY_WAIT, saved?.falcon))]), tooDear: undefined });
+    set({ openCost: await Promise.race([slow, deployCost(s, hash(await code(takesFalcon())), rules({ ed: new Uint8Array(32), pq: new Uint8Array(MLDSA65_PK), falcon: FALCON_BLANK }, TRY_WAIT, takesFalcon()))]), tooDear: undefined });
   } catch (e) {
     set({ openCost: null, tooDear: e instanceof FeeTooHighError ? e.message : undefined }); // anything else: opening says it
   }

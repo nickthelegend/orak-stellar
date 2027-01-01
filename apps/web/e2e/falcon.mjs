@@ -47,6 +47,7 @@ async function run(name, size) {
   await p.getByRole("heading", { name: /^Send$/ }).or(p.getByRole("alert")).first().waitFor({ timeout: 90_000 });
   const opened = await saved();
   if (!opened.account) throw new Error(`no account: ${await p.getByRole("alert").allInnerTexts()}`);
+  if (!opened.falcon) throw new Error("the choice was lost: an account without Falcon-512 was opened");
   say(`opened ${opened.account}, and it takes Falcon-512 too`);
   const sent = [];
   for (const [label, bytes] of [["Falcon-512", 666], ["ML-DSA-65", 3309]]) {
