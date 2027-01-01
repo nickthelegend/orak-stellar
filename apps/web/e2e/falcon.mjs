@@ -34,12 +34,25 @@ async function run(name, size) {
     if (process.env.SHOTS) await picture(p, { path: path.join(process.env.SHOTS, `falcon-${name}-${what}.png`) });
     if (bad.length) errors.push(`${what}: ${bad.join("; ")}`);
   };
+  /** The same page in windows as low as a laptop's: nothing may lie on anything, and the way on has to be in sight. */
+  const low = async (what, go) => {
+    for (const [width, height] of name === "wide" ? [[1440, 780], [1280, 720], [1366, 630]] : [[390, 664], [360, 640]]) {
+      await p.setViewportSize({ width, height });
+      await snap(`${what}-${width}x${height}`);
+      const r = await go.boundingBox();
+      if (!r || r.y < 0 || r.y + r.height > height) errors.push(`${what} at ${width} x ${height}: its button is out of sight`);
+      const gap = await p.evaluate(() => document.querySelector(".desk-in :is(h1, .slip-amount)").getBoundingClientRect().top - document.querySelector(".tries").getBoundingClientRect().bottom);
+      if (gap < 6) errors.push(`${what} at ${width} x ${height}: ${gap.toFixed(0)} px between the tabs and what is below them`);
+    }
+    await p.setViewportSize(size);
+  };
   const button = (re) => p.getByRole("button", { name: re }).first(), saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("orak.soft.account.v1") ?? "{}"));
   await p.goto(site.url + "/try");
   await p.getByText(/Free: test money pays the \d+/).waitFor({ timeout: 60_000 });
   const choice = p.getByRole("radiogroup", { name: "Quantum-safe signature" });
   await choice.getByRole("radio", { name: /Falcon-512 too/ }).click();
   await snap("first");
+  await low("first", button(/Make my keys/));
   await button(/Make my keys/).click();
   await picked(p, "24 new backup words", "words", 90_000);
   await p.waitForTimeout(1000);
@@ -54,6 +67,7 @@ async function run(name, size) {
     await choice.getByRole("radio", { name: label }).click();
     await p.getByLabel("Amount in XLM").fill("25");
     await snap(`send-${bytes}`);
+    if (bytes === 666) await low("send", button(/Ask the Orak/));
     await button(/Ask the Orak/).click();
     await picked(p, "Send 25 XLM");
     await p.locator(".kp figcaption", { hasText: label }).waitFor({ timeout: 10_000 }); // beside the phone: the key it will sign with

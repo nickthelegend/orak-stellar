@@ -279,3 +279,31 @@
   }
 }
 @media (max-width: 379px) { .how-long button { padding: 0 11px; } .how-long { gap: 2px; } }
+/* two choices above the button, or one more row on the slip: in a low window the large type gives way, not the tabs */
+@media (min-width: 1024px) and (min-aspect-ratio: 112/100) and (max-height: 840px) {
+  .desk-type:has(.how-long + .how-long) { gap: clamp(9px, 1.9vh, 24px); }
+  .desk-type:has(.how-long + .how-long) h1 { font-size: min(6.1vw, 9.2vh); }
+  .desk-type:has(.how-long + .how-long) p { font-size: 18px; }
+  .desk-type:has(.how-long + .how-long) .desk-go { margin-top: 0; }
+  .how-long + .how-long > span, .how-long:has(+ .how-long) > span { margin-bottom: 0; }
+  .desk-slip:has(.slip-pq) { gap: clamp(8px, 2.4vh, 22px); }
+  .desk-slip:has(.slip-pq) .slip-amount { padding-bottom: 12px; }
+  .desk-slip:has(.slip-pq) .slip-amount :is(input, strong) { height: 15vh; min-height: 0; font-size: calc(17vh * var(--fit, 1)); }
+  .desk-slip:has(.slip-pq) .slip-to { min-height: 60px; }
+  .try .desk-in:has(.how-long + .how-long, .slip-pq) { padding-bottom: 32px; }
+}
+@media (max-width: 1023px), (max-aspect-ratio: 112/100) { /* and on a phone, so that the Orak keeps its place above */
+  .desk-type:has(.how-long + .how-long) { gap: 16px; }
+  .desk-type:has(.how-long + .how-long) h1 { font-size: clamp(30px, 10vw, 76px); white-space: nowrap; }
+  .desk-type:has(.how-long + .how-long) h1 br { display: none; }
+  .desk-type:has(.how-long + .how-long) p { font-size: 18px; }
+  .desk-type:has(.how-long + .how-long) .desk-go .btn { flex: 1 1 40%; min-width: 0; padding: 0 10px; }
+  @media (max-height: 760px) {
+    .desk-type:has(.how-long + .how-long) { gap: 10px; }
+    .desk-slip:has(.slip-pq) { gap: 8px; }
+    .desk-slip:has(.slip-pq) .slip-amount { padding-bottom: 8px; }
+    .desk-slip:has(.slip-pq) .slip-amount :is(input, strong) { height: 72px; min-height: 0; font-size: calc(86px * var(--fit, 1)); }
+    .desk-slip:has(.slip-pq) .slip-to { min-height: 54px; }
+    .desk-slip:has(.slip-pq) .slip-end { padding-top: 12px; }
+  }
+}
