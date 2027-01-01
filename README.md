@@ -175,6 +175,7 @@ Stellar Hacks: Full Orbit scores work done since December 14, 2026. The dates be
 
 - [mldsa-native](third_party), the post-quantum signature on the phone, a pinned submodule; Southern Storm's ed25519 for Arduino
   ([src/ed25519](firmware/orak_stellar/src/ed25519)); LVGL, LovyanGFX and the ESP32 Arduino core
+- In the Falcon experiment: Thomas Pornin's [c-fn-dsa](https://github.com/pornin/c-fn-dsa) signs, Soundness Labs' [falcon-512-core](https://github.com/SoundnessLabs/stellar-pq) checks
 - Stellar's soroban-sdk and stellar-sdk, the noble and scure crypto libraries, React, three.js, and the Geist, Tektur, Fustat and Nova Mono fonts
 - The generated illustrations were made with ChatGPT ([docs/ART.md](docs/ART.md))
 
@@ -228,6 +229,21 @@ ask, but the Orak decodes the authorization bytes itself, shows what it read, an
 Daily life gets its own rules, all checked by the contract. They are ours, not Stellar's: a passkey for small payments under a daily limit, an AI agent with
 an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak replaced behind a clock, by the passkey or by friends you picked. Its 24 words bring the same keys back, on a new Orak.
 
+### Falcon-512 too, as an experiment
+
+Stellar says it will [add Falcon](https://stellar.org/blog/foundation-news/introducing-the-quantum-preparedness-plan) once that standard is final. We tried it now: the ESP32 code made its own Falcon-512 key
+and signed a payment of 25 XLM, which [landed](https://stellar.expert/explorer/testnet/tx/860452b4acf60afbf2a109118082028622b9ed63b6497d5623737019f79d2629). A thief with the real ed25519 key and no chip
+was [refused](https://stellar.expert/explorer/testnet/tx/a38d146e707402b9f08860509d8af07e990d4aa07f14b456065220a56ab6a4bc).
+
+| One payment on testnet | ed25519 + Falcon-512 | ed25519 + ML-DSA-65 |
+|---|---:|---:|
+| Post-quantum signature | 666 bytes | 3,309 bytes |
+| Whole transaction | 1,708 bytes | 4,408 bytes |
+| Instructions | 7.9 million | 4.6 million |
+| Checked by | our contract | Stellar itself |
+
+**An experiment**: the chip code ran in Espressif QEMU, not on the board, with an account contract of its own ([spikes/falcon](spikes/falcon)). The wallet above uses ML-DSA-65.
+
 | Path | What |
 |---|---|
 | `contracts/orak-account` | The account contract (soroban-sdk 30), 50 tests |
@@ -243,7 +259,7 @@ an allowlist and caps, treasuries that need 2 of 3 Oraks, and a lost Orak replac
 | `apps/phone` | The Android app: Kotlin, the firmware's C code, and one page drawn on the web app's table |
 | `apps/extension` | The extension for Chrome: it carries a site's question to your Orak and the answer back |
 | `demos` | The testnet demos, their recorded results and the Orak's screens |
-| `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)) |
+| `spikes`, `firmware-spike` | The go/no-go gate: ML-DSA on the ESP32 and in Soroban ([spikes/GATE.md](spikes/GATE.md)), and the [Falcon-512 experiment](spikes/falcon) |
 
 ## Costs (median of landed transactions)
 

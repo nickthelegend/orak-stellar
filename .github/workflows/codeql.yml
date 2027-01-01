@@ -43,6 +43,7 @@ jobs:
               - "**/test.rs"
               - "**/e2e/**"
               - "third_party/**"
+              - "firmware-spike/falcon_spike/src/fndsa/**"
               - "firmware/orak_stellar/src/ed25519/**"
               - "firmware/orak_stellar/src/ui/**"
               - "firmware/orak_stellar/src/fonts/**"
