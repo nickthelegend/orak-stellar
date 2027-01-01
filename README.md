@@ -246,7 +246,7 @@ each from the same 24 words. One Orak paid 25 XLM from one account twice, and a 
 
 - **ML-DSA-65 stays the default.** Falcon's final standard isn't published yet, and its keys may have to change then. The choice is made when an account opens. Every other account runs the code it always had.
 - **An account that takes both is as strong as the weaker one.** Somebody who can forge either of them still needs the ed25519 key too.
-- **Not on the real phone yet.** The Orak above ran in Espressif QEMU, the one at /try runs in your browser. The Android app and the extension sign with ML-DSA-65.
+- **Not on the real phone yet.** The Orak above ran in Espressif QEMU, the one at /try runs in your browser. The installer's image, the Android app and the extension sign with ML-DSA-65.
 
 | Path | What |
 |---|---|
