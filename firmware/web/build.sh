@@ -54,12 +54,16 @@ while IFS= read -r f; do
   n=$((n + 1))
 done < <(find "$lvgl/src" -name '*.c' ! -path '*/drivers/*' ! -path '*/libs/thorvg/*' ! -path '*/draw/nxp/*' ! -path '*/draw/renesas/*' \
   ! -path '*/draw/sdl/*' ! -path '*/draw/vg_lite/*' ! -path '*/draw/opengles/*' ! -path '*/libs/freetype/*' ! -path '*/libs/ffmpeg/*' | LC_ALL=C sort)
-for f in src/app/oa.c src/app/words_in.c src/app/pin.c src/app/ui.c src/app/ui_pin.c src/app/pad.c src/app/keypad.c src/core/stellar.c src/core/keys.c src/core/bip39.c src/core/hash.c src/core/vault.c src/ui/orak_ui.c mldsa_unit.c \
+for f in src/app/oa.c src/app/words_in.c src/app/pin.c src/app/ui.c src/app/ui_pin.c src/app/pad.c src/app/keypad.c src/core/stellar.c src/core/keys.c src/core/falcon.c src/core/bip39.c src/core/hash.c src/core/vault.c src/ui/orak_ui.c mldsa_unit.c \
   src/fonts/gk_mono_12.c src/fonts/gk_mono_14.c src/fonts/gk_sans_14.c src/fonts/gk_sans_16.c src/fonts/gk_sans_20.c \
   src/fonts/gk_sans_28.c src/fonts/gk_display_44.c; do
   o="$obj/fw/$(echo "$f" | tr '/' '_').o"; rm -f "$o"
   opt=(); [ "$f" = mldsa_unit.c ] && opt=(-O2)
   compile "$fw/$f" "$o" -std=gnu11 -Wall -Wno-unused-function ${opt[@]+"${opt[@]}"}
+done
+for f in "$fw"/src/fndsa/*.c; do # Falcon-512's signer
+  o="$obj/fw/fndsa_$(basename "$f").o"; rm -f "$o"
+  compile "$f" "$o" -std=gnu11 -O2
 done
 for f in "$fw"/src/core/ed.cpp "$fw"/src/ed25519/{Ed25519,Curve25519,BigNumberUtil,SHA512,Hash,Crypto}.cpp "$here/cxx.cpp"; do
   o="$obj/fw/$(basename "$f").o"; rm -f "$o"

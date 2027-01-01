@@ -319,7 +319,7 @@ static void draw_signing(void) {
   lv_obj_t *t = ou_text(OU_ROOT, &gk_sans_20, C_TEXT, "Signing");
   lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 240);
   lv_obj_t *s = ou_wrap(ou_text(OU_ROOT, &gk_sans_14, C_MUTED,
-                                "ed25519, then ML-DSA-65 as one big job. The key is made inside the job and wiped."),
+                                oa_falcon() ? "ed25519, then Falcon-512 as one big job. The key is made inside the job and wiped." : "ed25519, then ML-DSA-65 as one big job. The key is made inside the job and wiped."),
                         260);
   lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(s, LV_ALIGN_TOP_MID, 0, 276);
@@ -333,10 +333,11 @@ static void draw_signed(void) {
   lv_obj_t *c = ou_card(OU_ROOT, 16, 300, 288, 92);
   char ms[40], at[16];
   snprintf(ms, sizeof ms, "%u ms%s", (unsigned)oa_last_sign_ms(), WHERE == UI_ON_WEB ? " (web)" : SOFT ? " (QEMU)" : "");
-  snprintf(at, sizeof at, "%d", oa_last_attempts());
-  ou_fact_in(c, 10, 288, "Signatures", "ed25519 + ML-DSA-65", C_TEXT, true);
-  ou_fact_in(c, 38, 288, "ML-DSA time", ms, C_TEXT, true);
-  ou_fact_in(c, 66, 288, "Attempts", at, C_TEXT, false);
+  if (oa_falcon()) snprintf(at, sizeof at, "%d bytes", OA_FALCON_SIG);
+  else snprintf(at, sizeof at, "%d", oa_last_attempts());
+  ou_fact_in(c, 10, 288, "Signatures", oa_falcon() ? "ed25519 + Falcon-512" : "ed25519 + ML-DSA-65", C_TEXT, true);
+  ou_fact_in(c, 38, 288, oa_falcon() ? "Falcon time" : "ML-DSA time", ms, C_TEXT, true);
+  ou_fact_in(c, 66, 288, oa_falcon() ? "Falcon signature" : "Attempts", at, C_TEXT, false);
   ou_button(16, 412, 288, "Done", false, true, dismiss_click);
 }
 

@@ -88,3 +88,14 @@ int snprintf(char *out, size_t cap, const char *fmt, ...) {
   va_end(a);
   return n;
 }
+
+/* 64 x 64 -> 128 bits for Falcon's key maker: clang calls it, and there is no compiler-rt in this build. In 32-bit halves, so that it
+ * can't call itself. */
+__int128 __multi3(__int128 a, __int128 b) {
+  uint64_t al = (uint64_t)a, bl = (uint64_t)b, ah = (uint64_t)((unsigned __int128)a >> 64), bh = (uint64_t)((unsigned __int128)b >> 64);
+  uint64_t a0 = (uint32_t)al, a1 = al >> 32, b0 = (uint32_t)bl, b1 = bl >> 32;
+  uint64_t p0 = a0 * b0, p1 = a0 * b1, p2 = a1 * b0, p3 = a1 * b1;
+  uint64_t mid = (p0 >> 32) + (uint32_t)p1 + (uint32_t)p2;
+  uint64_t lo = (mid << 32) | (uint32_t)p0, hi = p3 + (p1 >> 32) + (p2 >> 32) + (mid >> 32) + al * bh + ah * bl;
+  return (__int128)(((unsigned __int128)hi << 64) | lo);
+}

@@ -529,6 +529,15 @@ static void read_friends(const sx_auth *a, sx_review *r) {
   strcpy(r->detail, "together can replace this Orak. Each one can lock the account.");
 }
 
+/* An Orak's public keys: {ed, pq}, or {ed, falcon, pq} on an account that takes Falcon-512 too. falcon->len is 0 without one. */
+static bool read_orak(const sx_val *m, sx_val *ed, sx_val *pq, sx_val *falcon) {
+  bool third = map_find(m, "falcon", falcon);
+  if (third && (falcon->type != SX_BYTES || falcon->len != 897)) return false;
+  if (!third) falcon->len = 0;
+  return map_find(m, "ed", ed) && ed->type == SX_BYTES && ed->len == 32 && map_find(m, "pq", pq) && pq->type == SX_BYTES &&
+         pq->len == 1952 && m->len == (third ? 3 : 2);
+}
+
 /* friend_lock(me) and bring_back(me, round, slot, {ed, pq}) on somebody else's account, for the owner of this Orak as that one's friend. */
 static bool read_help(const sx_auth *a, sx_review *r) {
   const sx_inv *iv = &a->inv[0];
@@ -540,9 +549,8 @@ static bool read_help(const sx_auth *a, sx_review *r) {
     strcpy(r->title, "Lock a friend's account");
     strcpy(r->detail, "Its passkey and its agent stop, until its own Orak unlocks it.");
   } else {
-    sx_val ed, pq;
-    if (A[1].type != SX_U32 || A[2].type != SX_U32 || !map_find(&A[3], "ed", &ed) || ed.type != SX_BYTES || ed.len != 32 ||
-        !map_find(&A[3], "pq", &pq) || pq.type != SX_BYTES || pq.len != 1952 || A[3].len != 2) {
+    sx_val ed, pq, falcon;
+    if (A[1].type != SX_U32 || A[2].type != SX_U32 || A[3].type != SX_MAP || !read_orak(&A[3], &ed, &pq, &falcon)) {
       strcpy(r->wont, "a new key it can't read");
       return true;
     }
@@ -555,6 +563,7 @@ static bool read_help(const sx_auth *a, sx_review *r) {
     orak_sha256_update(&s, slot, 4);
     orak_sha256_update(&s, ed.data, 32);
     orak_sha256_update(&s, pq.data, pq.len);
+    if (falcon.len) orak_sha256_update(&s, falcon.data, falcon.len);
     orak_sha256_final(&s, h);
     b32(h, 8, c);
     snprintf(r->code, sizeof r->code, "%.4s-%.4s-%.4s", c, c + 4, c + 8);
@@ -620,8 +629,8 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
   r->action = SX_ACT_SETTING;
   sx_strkey(&iv->contract, r->from);
   if (sym_eq(iv->fn, "propose_rotation") && iv->nargs == 2 && A[0].type == SX_U32 && A[1].type == SX_MAP) {
-    sx_val ed, pq;
-    if (!map_find(&A[1], "pq", &pq) || pq.type != SX_BYTES || !map_find(&A[1], "ed", &ed) || ed.type != SX_BYTES || ed.len != 32 || A[1].len != 2) {
+    sx_val ed, pq, falcon;
+    if (!read_orak(&A[1], &ed, &pq, &falcon)) {
       strcpy(r->wont, "a new key it can't read");
       return;
     }
@@ -632,7 +641,13 @@ void sx_review_build(const sx_auth *a, sx_review *r) {
     sx_addr g = {SX_ADDR_ACCOUNT, {0}, 0};
     memcpy(g.key, ed.data, 32);
     sx_short(&g, edk);
-    snprintf(r->detail, sizeof r->detail, "New key %s, ML-DSA %s. Lands after the timelock.", edk, fp);
+    if (falcon.len) {
+      char ffp[12];
+      fingerprint(falcon.data, falcon.len, ffp);
+      snprintf(r->detail, sizeof r->detail, "New key %s, ML-DSA %s, Falcon %s. Lands after the timelock.", edk, fp, ffp);
+    } else {
+      snprintf(r->detail, sizeof r->detail, "New key %s, ML-DSA %s. Lands after the timelock.", edk, fp);
+    }
   } else if (sym_eq(iv->fn, "cancel_rotation") && iv->nargs == 0) {
     strcpy(r->title, "Cancel the key rotation");
     strcpy(r->detail, "Keeps the current Orak keys.");

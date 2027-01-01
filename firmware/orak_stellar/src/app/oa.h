@@ -8,6 +8,8 @@
  *   {"t":"sign","id":"r1","preimage":"<base64 HashIdPreimage XDR>",
  *    "claim_to":"G...","claim_amount":"12.5","claim_label":"Alice"}   (claim_* optional: what the laptop says)
  *                                                  an allowance has claim_day too: the most in a day
+ *                                                  "pq":"falcon-512" asks for Falcon-512 instead of ML-DSA-65
+ *   {"t":"falcon"}                                 the Falcon-512 public key (hello says "falcon":true when it can)
  *   {"t":"new_keys"}                               make fresh words on the device (shown on its screen only)
  *   {"t":"restore"}                                asks for the 24 backup words, typed on the Orak itself
  *   {"t":"lock"}                                   forgets the opened keys until the PIN is typed (nothing without a PIN)
@@ -41,6 +43,11 @@ extern "C" {
 #define OA_MLDSA_PK 1952
 #define OA_MLDSA_SK 4032
 #define OA_MLDSA_SIG 3309
+/* Falcon-512, the other quantum-safe signature (../core/falcon.h). The Android app builds without it for now. */
+#ifndef OA_FALCON
+#define OA_FALCON 1
+#endif
+#define OA_FALCON_SIG 666
 #define OA_MAX_PREIMAGE 4096
 #define OA_LINE_MAX 8192
 
@@ -99,6 +106,7 @@ const char *oa_refusal(void);
 const char *oa_refused_contract(void); /* what it would have called, or nothing */
 uint32_t oa_last_sign_ms(void);
 int oa_last_attempts(void);
+bool oa_falcon(void);                 /* the request on the screen asks for Falcon-512, not ML-DSA-65 */
 const char *oa_words(int i);          /* only while the words screen is up */
 const char *oa_signer(void);
 const wi_state *oa_entry(void);       /* only while words are being typed */

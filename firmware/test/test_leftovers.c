@@ -8,6 +8,7 @@
 #include <stddef.h>
 void arc4random_buf(void *b, size_t n); /* leftovers_heap.c: an older Linux has none */
 #include "phone.c"
+#include "../orak_stellar/src/fndsa/inner.h"
 #include <pthread.h>
 #include <stdio.h>
 #include <sys/mman.h>
@@ -23,7 +24,7 @@ extern size_t HEAP_N;
 
 /* ---- the pieces to look for */
 typedef struct { uint8_t b[8]; const char *of; } piece;
-static piece PIECES[60000];
+static piece PIECES[120000];
 static size_t N_PIECES;
 static int by_bytes(const void *a, const void *b) { return memcmp(a, b, 8); }
 static void add(const uint8_t *b, const char *of) {
@@ -102,18 +103,41 @@ static void job_words(void) { op_words_of(ENT, WORDS), DID = true; }
 static void job_back(void) { DID = op_entropy_of(WORDS, BACK); }
 /* the 24 words alone, the way every Orak goes from them to its two keys */
 static void job_derive(void) {
-  static uint8_t ed[32], pub[32], xi[32];
-  derive_from_entropy(ENT, ed, pub, xi);
+  static uint8_t ed[32], pub[32], xi[32], fx[32];
+  derive_from_entropy(ENT, ed, pub, xi, fx);
   DID = !memcmp(pub, ED, 32);
 }
 /* what op_sign() does between the finger and the answer */
 static void job_signature(void) {
   uint8_t pub[OP_ED];
-  derive_from_entropy(ENT, ED_SECRET, pub, XI);
+  derive_from_entropy(ENT, ED_SECRET, pub, XI, FX);
   job_sign();
   DID = JOB_RC == 0;
   kv_zero(ED_SECRET, sizeof ED_SECRET);
   kv_zero(XI, sizeof XI);
+  kv_zero(FX, sizeof FX);
+}
+static void job_falcon(void) { FALCON = true, job_signature(), FALCON = false; }
+static void job_falcon_public(void) {
+  uint8_t pub[OP_ED];
+  derive_from_entropy(ENT, ED_SECRET, pub, XI, FX);
+  job_falcon_pk();
+  DID = JOB_RC == 0;
+  kv_zero(ED_SECRET, sizeof ED_SECRET);
+  kv_zero(XI, sizeof XI);
+  kv_zero(FX, sizeof FX);
+}
+/* f, g and F, the way the signer works with them: one byte each */
+static void secret_falcon(const uint8_t fx[32]) {
+  static uint8_t fsk[FNDSA_SIGN_KEY_SIZE(9)], fpk[OK_FALCON_PK], tmp[59 * 512 + 31];
+  static int8_t f[3][512];
+  if (!fndsa_keygen_seeded_temp(9, fx, 32, fsk, fpk, tmp, sizeof tmp)) exit(puts("FAIL  no Falcon key"));
+  secret("the Falcon key", fsk + 1, sizeof fsk - 1);
+  const uint8_t *at = fsk + 1;
+  for (int k = 0; k < 3; k++) {
+    at += fndsa_trim_i8_decode(9, at, f[k], k < 2 ? 6 : 8);
+    secret("the Falcon key's small numbers", f[k], 512);
+  }
 }
 /* the test itself: a job that forgets to clean up has to be seen */
 static void job_careless(void) {
@@ -130,13 +154,14 @@ int main(void) {
   if (!PQ_SIG) PQ_SIG = (uint8_t *)malloc(OA_MLDSA_SIG); /* else the first request does this */
   for (int i = 0; i < 32; i++) ENT[i] = (uint8_t)(i * 73 + 41);
   /* every step's secret, worked out here once */
-  static uint8_t seed[64], ed[32], xi[32], chain[32], key[64], sk[OA_MLDSA_SK];
+  static uint8_t seed[64], ed[32], xi[32], fx[32], chain[32], key[64], sk[OA_MLDSA_SK];
   static char words[24 * 9];
   op_words_of(ENT, WORDS);
   for (int i = 0; i < 24; i++) strcat(strcat(words, i ? " " : ""), op_word(WORDS[i]));
   gk_sha512_once((const uint8_t *)words, strlen(words), key);
   bip39_seed(WORDS, 24, "", seed);
   ok_derive(seed, ed, xi);
+  ok_derive_falcon(seed, fx);
   static const uint32_t PATH[3] = {44 | BIP32_H, 148 | BIP32_H, 0 | BIP32_H};
   secret("the 32 bytes behind the words", ENT, 32);
   secret("the words", words, strlen(words));
@@ -153,11 +178,15 @@ int main(void) {
   if (orak_mldsa_keypair_internal(PQ, sk, xi)) return puts("FAIL  no key"), 1;
   secret("the ML-DSA key", sk + 32, 32); /* K. rho before it and tr after it are public or made from what is */
   secret("the ML-DSA key", sk + 128, 128 * 11); /* s1 and s2 */
+  secret("the Falcon seed", fx, 32);
+  secret_falcon(fx);
   qsort(PIECES, N_PIECES, sizeof *PIECES, by_bytes);
 
   look("the public keys from the 32 bytes", job_public);
   look("the two keys from the words", job_derive);
   look("one signature with both keys", job_signature);
+  look("one signature with ed25519 and Falcon-512", job_falcon);
+  look("the Falcon public key", job_falcon_public);
   look("the words from the 32 bytes", job_words);
   look("the 32 bytes from the words", job_back);
   if (!look(NULL, job_careless)) return puts("FAIL  a job that leaves its secret behind wasn't noticed: this test sees nothing"), 1;

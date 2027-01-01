@@ -13,7 +13,7 @@ add_library(orak SHARED jni.c phone.c
   ${FW}/src/ed25519/Ed25519.cpp ${FW}/src/ed25519/Curve25519.cpp ${FW}/src/ed25519/BigNumberUtil.cpp
   ${FW}/src/ed25519/SHA512.cpp ${FW}/src/ed25519/Hash.cpp ${FW}/src/ed25519/Crypto.cpp)
 target_include_directories(orak PRIVATE ${FW}/src/app)
-target_compile_definitions(orak PRIVATE ORAK_MLDSA_LEVEL=65)
+target_compile_definitions(orak PRIVATE ORAK_MLDSA_LEVEL=65 OA_FALCON=0)
 target_compile_options(orak PRIVATE -O2 -Wall -Wno-unused-function -fvisibility=hidden -fstack-protector-strong
   "-ffile-prefix-map=${REPO}=." $<$<COMPILE_LANGUAGE:C>:-std=gnu11> $<$<COMPILE_LANGUAGE:CXX>:-std=c++11 -fno-exceptions -fno-rtti>)
 if(ANDROID)

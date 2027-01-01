@@ -3,8 +3,8 @@
 # Runs firmware/tools/sync-mldsa.sh first when vendor/mldsa is missing (needs the mldsa-native submodule). Copyright (c) 2026 Nivesh Gajengi. MIT License.
 FW = ../orak_stellar
 B = build
-C_SRC = $(FW)/src/app/oa.c $(FW)/src/app/words_in.c $(FW)/src/app/pin.c $(FW)/src/core/vault.c $(FW)/src/core/stellar.c $(FW)/src/core/keys.c $(FW)/src/core/bip39.c $(FW)/src/core/hash.c \
-        $(FW)/mldsa_unit.c host.c
+C_SRC = $(FW)/src/app/oa.c $(FW)/src/app/words_in.c $(FW)/src/app/pin.c $(FW)/src/core/vault.c $(FW)/src/core/stellar.c $(FW)/src/core/keys.c $(FW)/src/core/falcon.c $(FW)/src/core/bip39.c $(FW)/src/core/hash.c \
+        $(wildcard $(FW)/src/fndsa/*.c) $(FW)/mldsa_unit.c host.c
 CXX_SRC = $(FW)/src/core/ed.cpp $(FW)/src/ed25519/Ed25519.cpp $(FW)/src/ed25519/Curve25519.cpp \
           $(FW)/src/ed25519/BigNumberUtil.cpp $(FW)/src/ed25519/SHA512.cpp $(FW)/src/ed25519/Hash.cpp \
           $(FW)/src/ed25519/Crypto.cpp
@@ -61,6 +61,13 @@ $(B)/orak-host: $(C_SRC) $(CXX_SRC) $(wildcard $(FW)/src/app/*.h $(FW)/src/core/
 	cd $(B)/cxx && $(CXX) $(CFLAGS) -std=c++11 -c $(addprefix ../../,$(CXX_SRC))
 	$(CXX) $(SAN) -o $@ $(B)/c/*.o $(B)/cxx/*.o
 
+# keys and signatures for contracts/orak-account/src/test/falcon.txt
+falcon-vectors: $(B)/falcon-vectors
+	@$(B)/falcon-vectors
+$(B)/falcon-vectors: falcon_vectors.c $(FW)/src/core/falcon.c $(wildcard $(FW)/src/fndsa/*.[ch])
+	@mkdir -p $(B)
+	@$(CC) -O2 -Wall -std=gnu11 -o $@ $(filter %.c,$^)
+
 clean:
 	rm -rf $(B)
-.PHONY: all keypad words vault settings leftovers clean
+.PHONY: all keypad words vault settings leftovers falcon-vectors clean

@@ -103,7 +103,7 @@ static bool its(const char *id) { return SCREEN == OA_SCR_REVIEW && !strcmp(id, 
 int op_sign(const char *id, const uint8_t ent[OP_ENT]) {
   if (!its(id) || MISMATCH || !REVIEW.testnet || !HAVE_KEYS) return OP_NOT_THIS;
   uint8_t pub[OP_ED];
-  derive_from_entropy(ent, ED_SECRET, pub, XI);
+  derive_from_entropy(ent, ED_SECRET, pub, XI, NULL);
   bool same = !memcmp(pub, ED_PUB, OP_ED);
   if (same) oa_approve(); /* the job runs in here, from its first byte to its last */
   kv_zero(ED_SECRET, sizeof ED_SECRET);
@@ -199,7 +199,7 @@ const char *op_ask(size_t *n) {
 bool op_public_of(const uint8_t ent[OP_ENT], uint8_t ed[OP_ED], uint8_t pq[OP_PQ]) {
   uint8_t secret[32], xi[32], *sk = (uint8_t *)malloc(OA_MLDSA_SK);
   if (!sk) return false;
-  derive_from_entropy(ent, secret, ed, xi);
+  derive_from_entropy(ent, secret, ed, xi, NULL);
   bool ok = orak_mldsa_keypair_internal(pq, sk, xi) == 0;
   kv_zero(secret, sizeof secret);
   kv_zero(xi, sizeof xi);

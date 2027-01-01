@@ -4,6 +4,9 @@
 #include "../core/ed.h"
 #include "../core/hash.h"
 #include "../core/keys.h"
+#if OA_FALCON
+#include "../core/falcon.h"
+#endif
 #include "../../vendor/mldsa/mldsa_native.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +26,13 @@ static int SCREEN = OA_SCR_BOOT;
 static bool HAVE_KEYS;
 static uint8_t ED_SECRET[32], ED_PUB[32], XI[32];
 static uint8_t *PQ_PK; /* heap, once computed */
+#if OA_FALCON
+static uint8_t FX[32], C_FX[32]; /* the Falcon key's seed, and the candidate's */
+static uint8_t *FALCON_PK;       /* heap, once the laptop has asked for it */
+#define FX_OF(x) x
+#else
+#define FX_OF(x) NULL
+#endif
 static char ADDR[72], FP[12];
 
 /* ---- a candidate key set (restore / new words) waiting for the hold */
@@ -58,10 +68,11 @@ static oa_claim CLAIM;
 static bool MISMATCH;
 static char MISMATCH_WHY[96];
 static char REFUSAL[96];
+static bool FALCON; /* it asks for Falcon-512 */
 static char REFUSED_CALLS[70]; /* the contract it would have called, when it could read that much */
 
 /* ---- the big job */
-enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN, JOB_TRY, JOB_SET_PIN, JOB_REHEARSE };
+enum { JOB_NONE, JOB_PK, JOB_CAND_PK, JOB_SIGN, JOB_TRY, JOB_SET_PIN, JOB_REHEARSE, JOB_FALCON_PK };
 static volatile int JOB;
 static volatile bool JOB_DONE;
 static int JOB_RC;
@@ -206,17 +217,25 @@ static void address_of(const uint8_t pub[32], char out[72]) {
   sx_strkey(&a, out);
 }
 
-/* words -> seed -> both keys (the ed25519 half right away; xi for the ML-DSA job) */
-static void derive_from_entropy(const uint8_t ent[32], uint8_t ed_secret[32], uint8_t ed_pub[32], uint8_t xi[32]) {
+/* words -> seed -> the keys (the ed25519 half right away; xi for the ML-DSA job, fx for the Falcon one) */
+static void derive_from_entropy(const uint8_t ent[32], uint8_t ed_secret[32], uint8_t ed_pub[32], uint8_t xi[32], uint8_t *fx) {
   uint16_t idx[24];
   uint8_t seed[64];
   bip39_from_entropy(ent, 32, idx);
   bip39_seed(idx, 24, "", seed);
   ok_derive(seed, ed_secret, xi);
+  if (fx) ok_derive_falcon(seed, fx);
   ok_ed_pub(ed_secret, ed_pub);
   if (H->crash_test) H->crash_test();
   kv_zero(seed, sizeof seed);
   kv_zero(idx, sizeof idx);
+}
+static void forget_falcon(void) {
+#if OA_FALCON
+  kv_zero(FX, 32);
+  free(FALCON_PK);
+  FALCON_PK = NULL;
+#endif
 }
 /* the opened keys leave the memory */
 static void forget_keys(void) {
@@ -227,8 +246,12 @@ static void forget_keys(void) {
   kv_zero(ADDR, sizeof ADDR);
   kv_zero(FP, sizeof FP);
   if (PQ_PK) kv_zero(PQ_PK, OA_MLDSA_PK);
+  forget_falcon();
 }
 static void forget_candidate(void) {
+#if OA_FALCON
+  kv_zero(C_FX, 32);
+#endif
   kv_zero(C_ENT, 32);
   kv_zero(C_ED_SECRET, 32);
   kv_zero(C_XI, 32);
@@ -249,20 +272,42 @@ static void job_keygen(uint8_t *pk_out, const uint8_t xi[32]) {
   free(sk);
 }
 
+/* ed25519 over "orak-stellar/v1" || payload */
+static void sign_ed(void) {
+  uint8_t m[sizeof OA_CONTEXT - 1 + 32];
+  memcpy(m, OA_CONTEXT, sizeof OA_CONTEXT - 1);
+  memcpy(m + sizeof OA_CONTEXT - 1, PAYLOAD, 32);
+  ok_ed_sign(ED_SECRET, ED_PUB, m, sizeof m, ED_SIG);
+}
+#if OA_FALCON
+static void job_falcon_pk(void) {
+  if (!FALCON_PK) FALCON_PK = (uint8_t *)malloc(OK_FALCON_PK);
+  JOB_RC = FALCON_PK && ok_falcon_public(FX, FALCON_PK) ? 0 : -2;
+}
+static void job_sign_falcon(void) {
+  uint8_t rnd[OK_FALCON_RND];
+  if (DETERMINISTIC) memset(rnd, 0, sizeof rnd);
+  else H->rng(rnd, sizeof rnd);
+  if (PQ_SIG) sign_ed();
+  JOB_RC = PQ_SIG && ok_falcon_sign(FX, PAYLOAD, rnd, PQ_SIG) ? 0 : -2;
+  kv_zero(rnd, sizeof rnd);
+}
+#endif
+
 static void job_sign(void) {
+#if OA_FALCON
+  if (FALCON) {
+    job_sign_falcon();
+    return;
+  }
+#endif
   uint8_t *pk = (uint8_t *)malloc(OA_MLDSA_PK);
   uint8_t *sk = (uint8_t *)malloc(OA_MLDSA_SK);
   if (!pk || !sk || !PQ_SIG) {
     JOB_RC = -2;
     goto out;
   }
-  /* ed25519 over "orak-stellar/v1" || payload */
-  {
-    uint8_t m[sizeof OA_CONTEXT - 1 + 32];
-    memcpy(m, OA_CONTEXT, sizeof OA_CONTEXT - 1);
-    memcpy(m + sizeof OA_CONTEXT - 1, PAYLOAD, 32);
-    ok_ed_sign(ED_SECRET, ED_PUB, m, sizeof m, ED_SIG);
-  }
+  sign_ed();
   /* ML-DSA-65, pure FIPS 204 with context: M' = 0 || |ctx| || ctx || payload, hedged (rnd from the RNG) */
   JOB_RC = orak_mldsa_keypair_internal(pk, sk, XI);
   if (JOB_RC != 0) goto out;
@@ -291,7 +336,7 @@ static void job_try(void) {
   TRY = kv_try(PIN.typed, &HELD);
   if (TRY != KV_OK || PIN.step != PIN_UNLOCK) return;
   if (HELD.kind == OA_KEYS_WORDS && HELD.n == 32) {
-    derive_from_entropy(HELD.b, ED_SECRET, ED_PUB, XI);
+    derive_from_entropy(HELD.b, ED_SECRET, ED_PUB, XI, FX_OF(FX));
     job_keygen(PQ_PK, XI);
   } else JOB_RC = -3;
   kv_zero(&HELD, sizeof HELD);
@@ -308,6 +353,9 @@ static void job_entry(void *arg) {
     case JOB_PK: job_keygen(PQ_PK, XI); break;
     case JOB_CAND_PK: job_keygen(C_PQ_PK, C_XI); break;
     case JOB_SIGN: job_sign(); break;
+#if OA_FALCON
+    case JOB_FALCON_PK: job_falcon_pk(); break;
+#endif
     case JOB_TRY: job_try(); break;
     case JOB_REHEARSE: kv_rehearse(); break;
     case JOB_SET_PIN: job_set_pin(); break;
@@ -330,11 +378,16 @@ static bool start_job(int kind) {
 }
 
 /* ------------------------------------------------------------------ replies */
+#if OA_FALCON
+#define FALCON_TOO "\"falcon\":true,"
+#else
+#define FALCON_TOO ""
+#endif
 static void send_hello(void) {
   snprintf(OUT, sizeof OUT,
            "{\"t\":\"hello\",\"fw\":\"orak-stellar " OA_FW_VERSION "\",\"edition\":\"Stellar\",\"signer\":\"%s\","
            "\"board\":\"%s\",\"has_keys\":%s,\"pin\":%s,\"locked\":%s,\"address\":\"%s\",\"pq_fp\":\"%s\",\"context\":\"" OA_CONTEXT "\","
-           "\"pq\":\"ML-DSA-65\",\"screen\":%d}",
+           "\"pq\":\"ML-DSA-65\"," FALCON_TOO "\"screen\":%d}",
            H->signer, H->board, HAVE_KEYS || LOCKED || JOB == JOB_PK ? "true" : "false", kv_has_pin() ? "true" : "false", LOCKED ? "true" : "false", HAVE_KEYS ? ADDR : "", HAVE_KEYS && PQ_PK ? FP : "",
            SCREEN);
   H->send(OUT);
@@ -354,6 +407,20 @@ static void send_keys(void) {
   snprintf(OUT + n, sizeof OUT - (size_t)n, "\"}");
   H->send(OUT);
 }
+
+#if OA_FALCON
+static void send_falcon(void) {
+  int n = snprintf(OUT, sizeof OUT, "{\"t\":\"falcon\",\"address\":\"%s\",\"pq\":\"", ADDR);
+  n += (int)b64_enc(FALCON_PK, OK_FALCON_PK, OUT + n);
+  snprintf(OUT + n, sizeof OUT - (size_t)n, "\"}");
+  H->send(OUT);
+}
+static void handle_falcon(void) {
+  if (!HAVE_KEYS) send_error("", LOCKED ? IS_LOCKED : JOB == JOB_PK ? "keys still loading" : "no keys: set up or restore this Orak first");
+  else if (FALCON_PK && JOB != JOB_FALCON_PK) send_falcon();
+  else if (JOB != JOB_FALCON_PK && !start_job(JOB_FALCON_PK)) send_error("", "busy: try again in a moment"); /* else the answer comes with the job */
+}
+#endif
 
 /* ------------------------------------------------------------------ requests */
 static bool amounts_equal(const char *a, const char *b) {
@@ -392,6 +459,7 @@ static void send_review(void) {
            "\"memo\":\"%s\",\"day\":\"%s\",\"agent\":\"%s\",\"network\":\"%s\",\"mismatch\":%s,",
            REQ_ID, REVIEW.title, REVIEW.to, REVIEW.amount, REVIEW.asset, REVIEW.memo, REVIEW.day, REVIEW.agent, REVIEW.network, MISMATCH ? "true" : "false");
   if (REVIEW.code[0]) snprintf(OUT + strlen(OUT), 32, "\"code\":\"%s\",", REVIEW.code);
+  if (FALCON) strcat(OUT, "\"pq\":\"Falcon-512\",");
   if (REVIEW.nfriends) {
     strcat(OUT, "\"friends\":[");
     for (int i = 0; i < REVIEW.nfriends; i++) snprintf(OUT + strlen(OUT), SX_STRKEY_LEN + 8, "%s\"%s\"", i ? "," : "", REVIEW.friends[i]);
@@ -423,6 +491,13 @@ static void handle_sign(const char *line) {
   }
   if (!jget(line, "preimage", b64, sizeof b64)) {
     refuse("no preimage, or it is too long");
+    return;
+  }
+  char pq[16];
+  FALCON = jget(line, "pq", pq, sizeof pq);
+  if (FALCON && (!OA_FALCON || strcmp(pq, "falcon-512"))) {
+    FALCON = false;
+    refuse("it asks for a signature this Orak can't make");
     return;
   }
   long n = b64_dec(b64, PRE, sizeof PRE);
@@ -510,7 +585,7 @@ static bool may_replace(bool words) {
   return false;
 }
 static void begin_candidate(bool is_new) {
-  derive_from_entropy(C_ENT, C_ED_SECRET, C_ED_PUB, C_XI);
+  derive_from_entropy(C_ENT, C_ED_SECRET, C_ED_PUB, C_XI, FX_OF(C_FX));
   address_of(C_ED_PUB, C_ADDR);
   if (!C_PQ_PK) C_PQ_PK = (uint8_t *)malloc(OA_MLDSA_PK);
   CAND = true;
@@ -645,6 +720,9 @@ void oa_line(const char *line) {
   if (!strcmp(t, "hello")) send_hello();
   else if (!strcmp(t, "keys")) send_keys();
   else if (!strcmp(t, "sign")) handle_sign(line);
+#if OA_FALCON
+  else if (!strcmp(t, "falcon")) handle_falcon();
+#endif
   else if (!strcmp(t, "restore")) handle_restore(line);
   else if (!strcmp(t, "new_keys")) handle_new_keys();
   else if (!strcmp(t, "lock")) oa_lock();
@@ -690,6 +768,10 @@ void oa_approve(void) {
     memcpy(ED_SECRET, C_ED_SECRET, 32);
     memcpy(ED_PUB, C_ED_PUB, 32);
     memcpy(XI, C_XI, 32);
+    forget_falcon();
+#if OA_FALCON
+    memcpy(FX, C_FX, 32);
+#endif
     if (!PQ_PK) PQ_PK = (uint8_t *)malloc(OA_MLDSA_PK);
     if (PQ_PK) memcpy(PQ_PK, C_PQ_PK, OA_MLDSA_PK);
     memcpy(ADDR, C_ADDR, sizeof ADDR);
@@ -859,6 +941,15 @@ void oa_poll(void) {
       set_screen(resting());
     }
     redraw(); /* with the fingerprint */
+#if OA_FALCON
+  } else if (kind == JOB_FALCON_PK) {
+    if (JOB_RC == 0) send_falcon();
+    else {
+      free(FALCON_PK);
+      FALCON_PK = NULL;
+      send_error("", "out of memory for the Falcon key");
+    }
+#endif
   } else if (kind == JOB_SIGN) {
     SIGN_MS = H->now_ms() - JOB_T0;
     if (JOB_RC != 0) {
@@ -870,9 +961,11 @@ void oa_poll(void) {
     hex(PAYLOAD, 32, payload);
     int n = snprintf(OUT, sizeof OUT,
                      "{\"t\":\"signed\",\"id\":\"%s\",\"signer\":\"%s\",\"payload\":\"%s\",\"ed_sig\":\"%s\","
-                     "\"sign_ms\":%u,\"attempts\":%d,\"pq_sig\":\"",
-                     REQ_ID, H->signer, payload, edsig, (unsigned)SIGN_MS, ATTEMPTS);
-    n += (int)b64_enc(PQ_SIG, OA_MLDSA_SIG, OUT + n);
+                     "\"sign_ms\":%u,",
+                     REQ_ID, H->signer, payload, edsig, (unsigned)SIGN_MS);
+    if (FALCON) n += snprintf(OUT + n, sizeof OUT - (size_t)n, "\"pq\":\"Falcon-512\",\"pq_sig\":\"");
+    else n += snprintf(OUT + n, sizeof OUT - (size_t)n, "\"attempts\":%d,\"pq_sig\":\"", ATTEMPTS);
+    n += (int)b64_enc(PQ_SIG, FALCON ? OA_FALCON_SIG : OA_MLDSA_SIG, OUT + n);
     snprintf(OUT + n, sizeof OUT - (size_t)n, "\"}");
     H->send(OUT);
     set_screen(OA_SCR_SIGNED);
@@ -894,7 +987,7 @@ void oa_init(const oa_hal *hal) {
     return;
   }
   if (kv_read(&k) && k.kind == OA_KEYS_WORDS && k.n == 32) {
-    derive_from_entropy(k.b, ED_SECRET, ED_PUB, XI);
+    derive_from_entropy(k.b, ED_SECRET, ED_PUB, XI, FX_OF(FX));
     kv_zero(&k, sizeof k);
     address_of(ED_PUB, ADDR);
     if (PQ_PK && start_job(JOB_PK)) {
@@ -918,6 +1011,7 @@ const char *oa_refusal(void) { return REFUSAL; }
 const char *oa_refused_contract(void) { return REFUSED_CALLS; }
 uint32_t oa_last_sign_ms(void) { return SIGN_MS; }
 int oa_last_attempts(void) { return ATTEMPTS; }
+bool oa_falcon(void) { return FALCON; }
 const char *oa_words(int i) { return SHOW_WORDS && i >= 0 && i < 24 ? bip39_word(WORDS[i]) : ""; }
 const wi_state *oa_entry(void) { return SCREEN == OA_SCR_ENTRY ? &IN : NULL; }
 const pin_entry *oa_pin(void) { return SCREEN == OA_SCR_PIN ? &PIN : NULL; }
