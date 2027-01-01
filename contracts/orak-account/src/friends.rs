@@ -110,6 +110,8 @@ fn orak_hash(env: &Env, slot: u32, new: &Orak) -> BytesN<32> {
     let mut b = Bytes::from_array(env, &slot.to_be_bytes());
     b.append(&Bytes::from(&new.ed));
     b.append(&Bytes::from(&new.pq));
+    #[cfg(feature = "falcon")]
+    b.append(&Bytes::from(&new.falcon));
     env.crypto().sha256(&b).to_bytes()
 }
 

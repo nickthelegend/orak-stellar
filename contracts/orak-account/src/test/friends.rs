@@ -386,7 +386,7 @@ fn votes_for_different_oraks_or_slots_never_add_up() {
     let other = Device::new(56).orak(&t.env);
     assert_eq!((votes(t, &f.mia, &f.new), votes(t, &f.sam, &other)), (Ok(None), Ok(None)));
     // a new Orak made of one's ed25519 key and the other's ML-DSA key is a third one
-    let mixed = Orak { ed: f.new.ed.clone(), pq: other.pq.clone() };
+    let mixed = Orak { pq: other.pq.clone(), ..f.new.clone() };
     assert_eq!(votes(t, &f.dad, &mixed), Ok(None));
     assert_eq!((t.client().rotation(), t.client().friends().votes.len()), (None, 3));
     // Sam sees that he had the wrong one: his vote moves, it doesn't count twice
@@ -565,7 +565,7 @@ fn friends_of_a_treasury_replace_one_orak_and_two_cancel() {
     // an Orak that is in the account already would count twice
     let twice = t.devices[1].orak(&t.env);
     assert_eq!(votes_in(t, &a, 1, 2, &twice), Err(Some(Error::BadConfig)));
-    assert_eq!(votes_in(t, &a, 1, 2, &Orak { ed: new.ed.clone(), pq: twice.pq }), Err(Some(Error::BadConfig)));
+    assert_eq!(votes_in(t, &a, 1, 2, &Orak { pq: twice.pq, ..new.clone() }), Err(Some(Error::BadConfig)));
     assert!(matches!((votes_in(t, &a, 1, 2, &new), votes_in(t, &b, 1, 2, &new)), (Ok(None), Ok(Some(_)))));
     oraks_approve(t, &two[..1], "cancel_rotation", &[]);
     assert!(t.client().try_cancel_rotation().is_err(), "one of its Oraks alone");

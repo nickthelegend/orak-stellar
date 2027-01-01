@@ -733,6 +733,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40404c3f5f511ec4da6fe866ddf6a717c309fdbb69fbbad7b0f3edab8f2e835f"
 
 [[package]]
+name = "falcon-512-core"
+version = "0.1.0"
+source = "git+https://github.com/SoundnessLabs/stellar-pq?rev=0744bbd65ad34b36594c1176ec5803a5d5f2ee80#0744bbd65ad34b36594c1176ec5803a5d5f2ee80"
+dependencies = [
+ "sha3",
+]
+
+[[package]]
 name = "ff"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1256,6 +1264,7 @@ name = "orak-account"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "falcon-512-core",
  "ml-dsa",
  "p256",
  "sha2",

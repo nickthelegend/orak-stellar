@@ -11,8 +11,13 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 doctest = false
 
+[features]
+# The same account, whose Oraks can also sign with Falcon-512: orak_account_falcon.wasm. Without it the build is the one that is deployed.
+falcon = ["dep:falcon-512-core"]
+
 [dependencies]
 soroban-sdk = { workspace = true }
+falcon-512-core = { workspace = true, optional = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }

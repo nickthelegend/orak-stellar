@@ -13,6 +13,8 @@ publish = false
 
 [workspace.dependencies]
 soroban-sdk = "=30.0.0"
+# Soundness Labs' Falcon-512 verifier (MIT), the code Veridise audited (report V2, 2026-09-10), pinned.
+falcon-512-core = { git = "https://github.com/SoundnessLabs/stellar-pq", rev = "0744bbd65ad34b36594c1176ec5803a5d5f2ee80" }
 
 [profile.release]
 opt-level = "z"
@@ -23,6 +25,10 @@ debug-assertions = false
 panic = "abort"
 codegen-units = 1
 lto = true
+
+# The Falcon check is most of what such a payment costs: fast rather than small.
+[profile.release.package.falcon-512-core]
+opt-level = 3
 
 [profile.release-with-logs]
 inherits = "release"

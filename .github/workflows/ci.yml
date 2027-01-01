@@ -27,6 +27,7 @@ jobs:
             target
           key: cargo-1.94.0-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
       - run: cargo test --locked -p orak-account
+      - run: cargo test --locked -p orak-account --features falcon # the account that takes Falcon-512 too
       - name: Stellar CLI, the official release with its checksum pinned
         run: |
           f=stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz
@@ -35,7 +36,9 @@ jobs:
           mkdir "$RUNNER_TEMP/stellar" && tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP/stellar"
           echo "$RUNNER_TEMP/stellar" >> "$GITHUB_PATH"
       - name: Build the contract's Wasm # a Linux build has the live contract's size but not its hash; macOS arm64 matches it
-        run: stellar contract build --manifest-path contracts/orak-account/Cargo.toml
+        run: |
+          stellar contract build --manifest-path contracts/orak-account/Cargo.toml
+          stellar contract build --manifest-path contracts/orak-account/Cargo.toml --features falcon --out-dir target/falcon
 
   device:
     name: Orak firmware logic, on the host and as WebAssembly

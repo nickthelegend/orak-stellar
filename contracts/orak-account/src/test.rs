@@ -6,6 +6,8 @@
 //! signed `SorobanAuthorizationEntry`s, so the host's nonce check runs too.
 extern crate std;
 
+#[cfg(feature = "falcon")]
+mod falcon;
 mod friends;
 
 use super::*;
@@ -46,6 +48,8 @@ impl Device {
         let pk = self.pq.verifying_key().encode();
         Orak {
             ed: BytesN::from_array(env, &self.ed.verifying_key().to_bytes()),
+            #[cfg(feature = "falcon")]
+            falcon: self.falcon_key(env),
             pq: BytesN::from_array(env, pk.as_slice().try_into().unwrap()),
         }
     }
@@ -63,7 +67,7 @@ impl Device {
         OrakSig {
             device: slot,
             ed: self.ed_sig(env, ORAK_CONTEXT, payload),
-            pq: Some(self.pq_sig(env, payload, ORAK_CONTEXT)),
+            pq: Some(self.pq_sig(env, payload, ORAK_CONTEXT).into()),
         }
     }
 }
@@ -252,7 +256,7 @@ fn stolen_ed25519_with_a_forged_pq_signature_is_refused() {
     let s = OrakSig {
         device: 0,
         ed: d.ed_sig(&t.env, ORAK_CONTEXT, &PAYLOAD),
-        pq: Some(attacker.pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT)),
+        pq: Some(attacker.pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT).into()),
     };
     assert_trapped(
         check(&t, orak(&t, std::vec![s]), std::vec![transfer_ctx(&t, &t.xlm, &t.alice, XLM)]),
@@ -267,7 +271,7 @@ fn wrong_ed25519_key_is_refused() {
     let s = OrakSig {
         device: 0,
         ed: attacker.ed_sig(&t.env, ORAK_CONTEXT, &PAYLOAD),
-        pq: Some(t.devices[0].pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT)),
+        pq: Some(t.devices[0].pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT).into()),
     };
     assert_trapped(
         check(&t, orak(&t, std::vec![s]), std::vec![transfer_ctx(&t, &t.xlm, &t.alice, XLM)]),
@@ -283,28 +287,28 @@ fn wrong_context_is_refused() {
     let s = OrakSig {
         device: 0,
         ed: d.ed_sig(&t.env, ORAK_CONTEXT, &PAYLOAD),
-        pq: Some(d.pq_sig(&t.env, &PAYLOAD, b"orak-stellar/v2")),
+        pq: Some(d.pq_sig(&t.env, &PAYLOAD, b"orak-stellar/v2").into()),
     };
     assert_trapped(check(&t, orak(&t, std::vec![s]), std::vec![]), "pq context v2");
     // ML-DSA with no context at all.
     let s = OrakSig {
         device: 0,
         ed: d.ed_sig(&t.env, ORAK_CONTEXT, &PAYLOAD),
-        pq: Some(d.pq_sig(&t.env, &PAYLOAD, b"")),
+        pq: Some(d.pq_sig(&t.env, &PAYLOAD, b"").into()),
     };
     assert_trapped(check(&t, orak(&t, std::vec![s]), std::vec![]), "pq empty context");
     // ed25519 over the bare payload (what a plain Stellar signer would sign).
     let s = OrakSig {
         device: 0,
         ed: d.ed_sig(&t.env, b"", &PAYLOAD),
-        pq: Some(d.pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT)),
+        pq: Some(d.pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT).into()),
     };
     assert_trapped(check(&t, orak(&t, std::vec![s]), std::vec![]), "ed without the domain");
     // An agent-domain ed25519 signature can't stand in for the Orak's half.
     let s = OrakSig {
         device: 0,
         ed: d.ed_sig(&t.env, AGENT_CONTEXT, &PAYLOAD),
-        pq: Some(d.pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT)),
+        pq: Some(d.pq_sig(&t.env, &PAYLOAD, ORAK_CONTEXT).into()),
     };
     assert_trapped(check(&t, orak(&t, std::vec![s]), std::vec![]), "ed under the agent domain");
 }

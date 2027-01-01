@@ -28,15 +28,23 @@
 //!   the passkey and the agent; enough of them together can bring the account
 //!   back with a new Orak, under the same timelock and the same cancel.
 //!
+//! Built with the `falcon` feature, each Orak also registers a Falcon-512 key,
+//! and an approval may carry a Falcon-512 signature instead of the ML-DSA-65
+//! one (`falcon.rs`). The ed25519 half is needed either way.
+//!
 //! Replays are refused by the host itself: every Soroban auth payload commits
 //! to a nonce the host consumes, and to the network id.
 #![no_std]
 
+#[cfg(feature = "falcon")]
+mod falcon;
 mod friends;
 mod webauthn;
 #[cfg(test)]
 mod test;
 
+#[cfg(feature = "falcon")]
+pub use falcon::{Orak, OrakSig};
 use soroban_sdk::{
     auth::{Context, ContractContext, CustomAccountInterface},
     contract, contracterror, contractevent, contractimpl, contracttype,
@@ -108,6 +116,7 @@ pub enum Error {
 
 /// One Orak: its ed25519 public key and its ML-DSA-65 public key, both derived
 /// on the device from the same backup words.
+#[cfg(not(feature = "falcon"))]
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Orak {
@@ -118,6 +127,7 @@ pub struct Orak {
 /// One Orak approval. `pq` is optional in the type only so that an
 /// ed25519-only attempt is refused with a readable error instead of a decode
 /// failure.
+#[cfg(not(feature = "falcon"))]
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OrakSig {
@@ -237,6 +247,10 @@ fn check_config(c: &Config) -> Result<(), Error> {
     if n == 0 || n > MAX_ORAKS || c.threshold == 0 || c.threshold > n || c.daily_limit < 0 {
         return Err(Error::BadConfig);
     }
+    #[cfg(feature = "falcon")]
+    if c.oraks.iter().any(|o| !falcon::is_key(&o)) {
+        return Err(Error::BadConfig);
+    }
     Ok(())
 }
 
@@ -246,6 +260,10 @@ fn check_new_orak(c: &Config, slot: u32, new: &Orak) -> Result<(), Error> {
         return Err(Error::UnknownDevice);
     }
     if c.oraks.iter().any(|o| o.ed == new.ed || o.pq == new.pq) {
+        return Err(Error::BadConfig);
+    }
+    #[cfg(feature = "falcon")]
+    if !falcon::is_key(new) || c.oraks.iter().any(|o| o.falcon == new.falcon) {
         return Err(Error::BadConfig);
     }
     Ok(())
@@ -400,7 +418,10 @@ fn verify_oraks(env: &Env, c: &Config, payload: &Hash<32>, sigs: &Vec<OrakSig>) 
         let o = c.oraks.get_unchecked(s.device);
         // Both trap (and the auth fails) unless the signature verifies.
         env.crypto().ed25519_verify(&o.ed, &ed_msg, &s.ed);
+        #[cfg(not(feature = "falcon"))]
         env.crypto().ml_dsa_65_verify(&o.pq, &pq_msg, &s.pq.unwrap(), &ctx);
+        #[cfg(feature = "falcon")]
+        falcon::verify_either(env, &o, &pq_msg, &s.pq.unwrap(), &ctx);
     }
     Ok(())
 }
